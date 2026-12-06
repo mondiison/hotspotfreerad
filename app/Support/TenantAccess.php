@@ -20,11 +20,28 @@ use Illuminate\Validation\Rules\Exists;
 
 class TenantAccess
 {
+    /**
+     * 2026-12-06: a staff member confined to one shop (users.shop_id) sees a
+     * narrower slice of the tenant than a normal tenant_staff/tenant_admin
+     * would -- this is additive on top of the existing tenant filter, never
+     * a replacement for it, and is a no-op for anyone with shop_id null
+     * (tenant_admin/super_admin always, and any staff member meant to roam
+     * across every shop in the tenant).
+     */
+    private static function restrictToAssignedShop(Builder $query, User $user, string $shopIdColumn = 'shop_id'): Builder
+    {
+        return $user->shop_id
+            ? $query->where($shopIdColumn, $user->shop_id)
+            : $query;
+    }
+
     public static function scopeShops(Builder $query, User $user): Builder
     {
-        return $user->isSuperAdmin()
+        $query = $user->isSuperAdmin()
             ? $query
             : $query->where('tenant_id', $user->tenant_id);
+
+        return self::restrictToAssignedShop($query, $user, 'id');
     }
 
     /**
@@ -46,23 +63,29 @@ class TenantAccess
 
     public static function scopeRouters(Builder $query, User $user): Builder
     {
-        return $user->isSuperAdmin()
+        $query = $user->isSuperAdmin()
             ? $query
             : $query->whereHas('shop', fn (Builder $shop) => $shop->where('tenant_id', $user->tenant_id));
+
+        return self::restrictToAssignedShop($query, $user);
     }
 
     public static function scopePackages(Builder $query, User $user): Builder
     {
-        return $user->isSuperAdmin()
+        $query = $user->isSuperAdmin()
             ? $query
             : $query->whereHas('shop', fn (Builder $shop) => $shop->where('tenant_id', $user->tenant_id));
+
+        return self::restrictToAssignedShop($query, $user);
     }
 
     public static function scopePayments(Builder $query, User $user): Builder
     {
-        return $user->isSuperAdmin()
+        $query = $user->isSuperAdmin()
             ? $query
             : $query->whereHas('shop', fn (Builder $shop) => $shop->where('tenant_id', $user->tenant_id));
+
+        return self::restrictToAssignedShop($query, $user);
     }
 
     public static function scopeExpenses(Builder $query, User $user): Builder
@@ -84,56 +107,75 @@ class TenantAccess
 
     public static function scopeSubscriptions(Builder $query, User $user): Builder
     {
-        return $user->isSuperAdmin()
+        $query = $user->isSuperAdmin()
             ? $query
             : $query->whereHas('shop', fn (Builder $shop) => $shop->where('tenant_id', $user->tenant_id));
+
+        return self::restrictToAssignedShop($query, $user);
     }
 
     public static function scopeCustomers(Builder $query, User $user): Builder
     {
-        return $user->isSuperAdmin()
+        $query = $user->isSuperAdmin()
             ? $query
             : $query->whereHas('shop', fn (Builder $shop) => $shop->where('tenant_id', $user->tenant_id));
+
+        return self::restrictToAssignedShop($query, $user);
     }
 
     public static function scopePppoeSubscribers(Builder $query, User $user): Builder
     {
-        return $user->isSuperAdmin()
+        $query = $user->isSuperAdmin()
             ? $query
             : $query->whereHas('shop', fn (Builder $shop) => $shop->where('tenant_id', $user->tenant_id));
+
+        return self::restrictToAssignedShop($query, $user);
     }
 
     public static function scopePosDevices(Builder $query, User $user): Builder
     {
-        return $user->isSuperAdmin()
+        $query = $user->isSuperAdmin()
             ? $query
             : $query->whereHas('shop', fn (Builder $shop) => $shop->where('tenant_id', $user->tenant_id));
+
+        return self::restrictToAssignedShop($query, $user);
     }
 
     public static function scopeTrustedWifiDevices(Builder $query, User $user): Builder
     {
-        return $user->isSuperAdmin()
+        $query = $user->isSuperAdmin()
             ? $query
             : $query->whereHas('shop', fn (Builder $shop) => $shop->where('tenant_id', $user->tenant_id));
+
+        return self::restrictToAssignedShop($query, $user);
     }
 
     public static function scopeVoucherBatches(Builder $query, User $user): Builder
     {
-        return $user->isSuperAdmin()
+        $query = $user->isSuperAdmin()
             ? $query
             : $query->whereHas('shop', fn (Builder $shop) => $shop->where('tenant_id', $user->tenant_id));
+
+        return self::restrictToAssignedShop($query, $user);
     }
 
     public static function scopeVouchers(Builder $query, User $user): Builder
     {
-        return $user->isSuperAdmin()
+        $query = $user->isSuperAdmin()
             ? $query
             : $query->whereHas('shop', fn (Builder $shop) => $shop->where('tenant_id', $user->tenant_id));
+
+        return self::restrictToAssignedShop($query, $user);
     }
 
     public static function assertShop(Shop $shop, User $user): void
     {
         abort_unless($user->isSuperAdmin() || $shop->tenant_id === $user->tenant_id, 403);
+
+        // 2026-12-06: every other assertX() funnels through here, so a
+        // shop-restricted staff member (users.shop_id) is blocked from
+        // acting on any shop but their own in one place, for free.
+        abort_unless(! $user->shop_id || $shop->id === $user->shop_id, 403);
     }
 
     public static function assertRouter(Router $router, User $user): void
@@ -201,8 +243,10 @@ class TenantAccess
     {
         $rule = Rule::exists('shops', 'id');
 
-        return $user->isSuperAdmin()
-            ? $rule
-            : $rule->where('tenant_id', $user->tenant_id);
+        if (! $user->isSuperAdmin()) {
+            $rule = $rule->where('tenant_id', $user->tenant_id);
+        }
+
+        return $user->shop_id ? $rule->where('id', $user->shop_id) : $rule;
     }
 }

@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\StaffPermissions;
+use App\Support\TenantAccess;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
@@ -23,6 +25,7 @@ class UserManagementService
             'role' => ['required', Rule::in($roles)],
             'permissions' => ['nullable', 'array'],
             'permissions.*' => [Rule::in(StaffPermissions::keys())],
+            'shop_id' => ['nullable', TenantAccess::shopExistsRule($actor)],
             'is_active' => ['nullable', 'boolean'],
             'password' => [$managedUser ? 'nullable' : 'required', 'string', 'min:8'],
         ];
@@ -75,6 +78,19 @@ class UserManagementService
             : Tenant::whereKey($user->tenant_id)->get();
     }
 
+    /**
+     * 2026-12-06: shops a staff member could be assigned to -- scoped to
+     * whichever tenant the form currently has selected (not the acting
+     * admin's own tenant, since a super admin manages staff across every
+     * tenant), matching tenantOptions()'s own shape.
+     */
+    public function shopOptions(?int $tenantId): Collection
+    {
+        return $tenantId
+            ? Shop::where('tenant_id', $tenantId)->orderBy('name')->get()
+            : collect();
+    }
+
     public function assertCanManage(User $actor, User $managedUser): void
     {
         abort_unless($actor->isSuperAdmin() || $managedUser->tenant_id === $actor->tenant_id, 403);
@@ -92,6 +108,13 @@ class UserManagementService
 
         $data['permissions'] = ($data['role'] ?? null) === 'tenant_staff'
             ? array_values(array_intersect($data['permissions'] ?? [], StaffPermissions::keys()))
+            : null;
+
+        // 2026-12-06: shop_id only ever means something for a staff member
+        // restricted to one shop -- a tenant_admin/super_admin must always
+        // stay unrestricted regardless of what was submitted.
+        $data['shop_id'] = ($data['role'] ?? null) === 'tenant_staff'
+            ? ($data['shop_id'] ?? null)
             : null;
 
         if (blank($data['password'] ?? null)) {

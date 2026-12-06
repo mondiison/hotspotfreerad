@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\Admin\UsersIndex;
+use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -393,6 +394,71 @@ class AdminUserManagementTest extends TestCase
         $this->assertSame($tenant->id, $created->tenant_id);
         $this->assertSame('tenant_staff', $created->role);
         $this->assertSame(['vouchers', 'pos'], $created->permissions);
+    }
+
+    public function test_livewire_user_index_restricts_a_staff_member_to_one_shop(): void
+    {
+        $tenant = Tenant::create([
+            'company_name' => 'Mondi Internet',
+            'owner_email' => 'owner@example.com',
+        ]);
+        $shop = Shop::create(['tenant_id' => $tenant->id, 'name' => 'Branch One']);
+        $actor = User::factory()->create([
+            'tenant_id' => $tenant->id,
+            'role' => 'tenant_admin',
+            'is_active' => true,
+        ]);
+
+        Livewire::actingAs($actor)
+            ->test(UsersIndex::class)
+            ->call('create')
+            ->set('name', 'Branch Cashier')
+            ->set('email', 'branch-cashier@example.com')
+            ->set('user_role', 'tenant_staff')
+            ->set('user_permissions', ['vouchers'])
+            ->set('user_shop_id', (string) $shop->id)
+            ->set('password', 'secret-password')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertSee('User created.');
+
+        $created = User::where('email', 'branch-cashier@example.com')->firstOrFail();
+
+        $this->assertSame($shop->id, $created->shop_id);
+    }
+
+    public function test_livewire_user_index_never_saves_a_shop_id_for_a_tenant_admin(): void
+    {
+        $tenant = Tenant::create([
+            'company_name' => 'Mondi Internet',
+            'owner_email' => 'owner@example.com',
+        ]);
+        $shop = Shop::create(['tenant_id' => $tenant->id, 'name' => 'Branch One']);
+        $actor = User::factory()->create([
+            'tenant_id' => $tenant->id,
+            'role' => 'tenant_admin',
+            'is_active' => true,
+        ]);
+
+        // 2026-12-06: shop_id only ever means something for tenant_staff --
+        // even if a stray value somehow reached the form (e.g. switching
+        // role after picking a shop), saving as tenant_admin must self-heal
+        // it back to null rather than persist a meaningless restriction on
+        // an otherwise-unrestricted admin.
+        Livewire::actingAs($actor)
+            ->test(UsersIndex::class)
+            ->call('create')
+            ->set('name', 'Co-Admin')
+            ->set('email', 'co-admin@example.com')
+            ->set('user_role', 'tenant_admin')
+            ->set('user_shop_id', (string) $shop->id)
+            ->set('password', 'secret-password')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $created = User::where('email', 'co-admin@example.com')->firstOrFail();
+
+        $this->assertNull($created->shop_id);
     }
 
     public function test_livewire_user_index_cannot_delete_self(): void

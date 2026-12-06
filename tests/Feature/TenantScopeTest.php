@@ -7,7 +7,9 @@ use App\Models\Router;
 use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\TenantAccess;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 class TenantScopeTest extends TestCase
@@ -118,6 +120,69 @@ class TenantScopeTest extends TestCase
             ->assertOk()
             ->assertSee($ownPackage->name)
             ->assertDontSee($otherPackage->name);
+    }
+
+    public function test_shop_scoped_staff_only_sees_their_assigned_shop(): void
+    {
+        [$tenant] = $this->tenants();
+        $ownShop = $this->shop($tenant, 'Own Shop');
+        $otherShop = $this->shop($tenant, 'Other Shop In Same Tenant');
+
+        $user = User::factory()->create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $ownShop->id,
+            'role' => 'tenant_staff',
+            'permissions' => ['vouchers'],
+            'is_active' => true,
+        ]);
+
+        $visibleShopIds = TenantAccess::scopeShops(Shop::query(), $user)->pluck('id')->all();
+
+        $this->assertSame([$ownShop->id], $visibleShopIds);
+        $this->assertNotContains($otherShop->id, $visibleShopIds);
+    }
+
+    public function test_shop_scoped_staff_cannot_act_on_a_different_shop_in_the_same_tenant(): void
+    {
+        [$tenant] = $this->tenants();
+        $ownShop = $this->shop($tenant, 'Own Shop');
+        $otherShop = $this->shop($tenant, 'Other Shop In Same Tenant');
+        $otherPackage = $this->package($otherShop, 'Other Shop Plan');
+
+        $user = User::factory()->create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => $ownShop->id,
+            'role' => 'tenant_staff',
+            'permissions' => ['packages'],
+            'is_active' => true,
+        ]);
+
+        $visiblePackageIds = TenantAccess::scopePackages(Package::query(), $user)->pluck('id')->all();
+
+        $this->assertNotContains($otherPackage->id, $visiblePackageIds);
+
+        $this->expectException(HttpException::class);
+        TenantAccess::assertShop($otherShop, $user);
+    }
+
+    public function test_unrestricted_staff_still_sees_every_shop_in_the_tenant(): void
+    {
+        [$tenant] = $this->tenants();
+        $firstShop = $this->shop($tenant, 'First Shop');
+        $secondShop = $this->shop($tenant, 'Second Shop');
+
+        $user = User::factory()->create([
+            'tenant_id' => $tenant->id,
+            'shop_id' => null,
+            'role' => 'tenant_staff',
+            'permissions' => ['vouchers'],
+            'is_active' => true,
+        ]);
+
+        $visibleShopIds = TenantAccess::scopeShops(Shop::query(), $user)->pluck('id')->all();
+
+        $this->assertContains($firstShop->id, $visibleShopIds);
+        $this->assertContains($secondShop->id, $visibleShopIds);
     }
 
     private function tenants(): array

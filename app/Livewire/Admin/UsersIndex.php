@@ -49,6 +49,8 @@ class UsersIndex extends Component
 
     public array $user_permissions = [];
 
+    public string $user_shop_id = '';
+
     public string $password = '';
 
     public bool $is_active = true;
@@ -98,6 +100,7 @@ class UsersIndex extends Component
         $this->email = (string) $managedUser->email;
         $this->user_role = (string) $managedUser->role;
         $this->user_permissions = $managedUser->permissions ?? [];
+        $this->user_shop_id = (string) ($managedUser->shop_id ?? '');
         $this->password = '';
         $this->is_active = (bool) $managedUser->is_active;
         $this->savedMessage = null;
@@ -115,6 +118,7 @@ class UsersIndex extends Component
             'email' => $this->email,
             'role' => $this->user_role,
             'permissions' => $this->user_permissions,
+            'shop_id' => $this->user_shop_id ?: null,
             'password' => $this->password,
             'is_active' => $this->is_active,
         ], $users->rules($actor, $managedUser))->validate();
@@ -227,6 +231,7 @@ class UsersIndex extends Component
             'tenants' => $this->tenants($users),
             'deletingUser' => $this->deletingUserId ? User::find($this->deletingUserId) : null,
             'permissionOptions' => StaffPermissions::catalog(),
+            'shopOptions' => $users->shopOptions($this->tenant_id !== '' ? (int) $this->tenant_id : null),
         ]);
     }
 
@@ -244,6 +249,7 @@ class UsersIndex extends Component
             'email',
             'password',
             'user_permissions',
+            'user_shop_id',
         ]);
         $this->user_role = 'tenant_admin';
         $this->is_active = true;

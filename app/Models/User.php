@@ -27,6 +27,7 @@ class User extends Authenticatable implements PasskeyUser
      */
     protected $fillable = [
         'tenant_id',
+        'shop_id',
         'name',
         'email',
         'avatar_path',
@@ -74,6 +75,17 @@ class User extends Authenticatable implements PasskeyUser
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);
+    }
+
+    /**
+     * 2026-12-06: a staff member's optional restriction to one shop within
+     * their tenant -- null for tenant_admin/super_admin and for a staff
+     * member meant to roam across every shop in the tenant. See
+     * App\Support\TenantAccess, the single place this is enforced.
+     */
+    public function shop(): BelongsTo
+    {
+        return $this->belongsTo(Shop::class);
     }
 
     public function client(): BelongsTo

@@ -206,6 +206,18 @@
                         </div>
                     </flux:checkbox.group>
                     <flux:error name="permissions" />
+
+                    <flux:field>
+                        <flux:label>Assigned shop</flux:label>
+                        <flux:select wire:model.live="user_shop_id">
+                            <flux:select.option value="">Every shop in the tenant</flux:select.option>
+                            @foreach ($shopOptions as $shop)
+                                <flux:select.option value="{{ $shop->id }}">{{ $shop->name }}</flux:select.option>
+                            @endforeach
+                        </flux:select>
+                        <flux:description>Restricts this staff member to one shop -- across the web admin and the operator mobile app alike. Leave as "Every shop" if they're meant to work across the whole tenant.</flux:description>
+                        <flux:error name="shop_id" />
+                    </flux:field>
                 @endif
 
                 <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 p-4">
