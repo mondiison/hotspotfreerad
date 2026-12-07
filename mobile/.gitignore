@@ -12,6 +12,12 @@
 .swiftpm/
 migrate_working_dir/
 
+# Firebase config -- project-specific, not needed to build/contribute code,
+# and this repo is public. Each developer drops their own copy locally per
+# the setup notes (see android/app/src/<flavor>/google-services.json).
+google-services.json
+GoogleService-Info.plist
+
 # IntelliJ related
 *.iml
 *.ipr

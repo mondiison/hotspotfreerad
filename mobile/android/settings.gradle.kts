@@ -21,6 +21,12 @@ plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
     id("com.android.application") version "9.1.0" apply false
     id("org.jetbrains.kotlin.android") version "2.4.0" apply false
+    // Processes google-services.json at build time. Applied in
+    // app/build.gradle.kts -- resolves a flavor-specific file from that
+    // flavor's own source set (app/src/<flavor>/google-services.json), so
+    // every flavor built here needs its own registered Firebase app, even
+    // one (operator) that doesn't use push yet.
+    id("com.google.gms.google-services") version "4.5.0" apply false
 }
 
 include(":app")

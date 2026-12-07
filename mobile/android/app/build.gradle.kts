@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+    id("com.google.gms.google-services")
 }
 
 android {
@@ -19,10 +20,9 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        // Overridden per-flavor below -- every real build must pick one via
+        // `flutter run --flavor operator` or `--flavor customer`.
         applicationId = "com.hotspotfreerad.mobile"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
@@ -31,6 +31,24 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+    }
+
+    // Two genuinely separate, side-by-side-installable apps from one
+    // codebase -- the operator/tenant-staff app (unchanged package name,
+    // keeping every existing install/Sanctum-session valid) and the new
+    // customer app. Each flavor needs its own google-services.json in
+    // app/src/<flavorName>/google-services.json for the Google Services
+    // plugin applied above to resolve.
+    flavorDimensions += "app"
+    productFlavors {
+        create("operator") {
+            dimension = "app"
+            applicationId = "com.hotspotfreerad.mobile"
+        }
+        create("customer") {
+            dimension = "app"
+            applicationId = "com.hotspotfreerad.customer"
+        }
     }
 
     buildTypes {
