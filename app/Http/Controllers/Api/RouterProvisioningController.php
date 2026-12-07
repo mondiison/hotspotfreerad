@@ -14,6 +14,7 @@ use App\Support\TenantAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Reseller model Phase 3 (2026-11-14): the phone-facing half of zero-touch
@@ -40,24 +41,8 @@ class RouterProvisioningController extends Controller
     {
         $user = $request->user();
 
-        $validated = $request->validate([
-            'shop_id' => ['required', TenantAccess::shopExistsRule($user)],
-            'name' => ['required', 'string', 'max:255'],
-            // Same three options the web wizard's Identity step offers --
-            // added here specifically for a router sitting behind CGNAT,
-            // where raw WireGuard can never form a tunnel at all (the Pi
-            // itself being behind CGNAT is the identical problem from the
-            // other end). zerotier_node_id is deliberately NOT required
-            // here even when this is zerotier/wireguard_zerotier -- unlike
-            // RouterManagementService::rules()' stricter web-wizard
-            // version, this endpoint runs before the router has ever
-            // enabled ZeroTier at all (that only happens once THIS
-            // bootstrap script actually runs), so there's no node ID yet
-            // to supply -- it's entered later, once known, the same
-            // "no working WireGuard yet" manual-entry path already
-            // documented in CLAUDE.md for this exact scenario.
-            'tunnel_mode' => ['nullable', Rule::in(['wireguard', 'wireguard_zerotier', 'zerotier'])],
-        ]);
+        $validated = $request->validate(self::provisioningRules(TenantAccess::shopExistsRule($user)));
+        self::validateWirelessCompatibility($validated);
 
         $shop = TenantAccess::scopeShops(Shop::query(), $user)->findOrFail($validated['shop_id']);
 
@@ -68,6 +53,7 @@ class RouterProvisioningController extends Controller
             'wireguard_internal_ip' => $routers->suggestedWireguardInternalIp(),
             'shared_secret' => $routers->suggestedSharedSecret(),
             'tunnel_mode' => $validated['tunnel_mode'] ?? 'wireguard',
+            'provisioning_settings' => self::provisioningSettingsFrom($validated),
         ], $user);
 
         $script = $provisioning->generateBootstrapScript($router);
@@ -192,7 +178,55 @@ class RouterProvisioningController extends Controller
         return response()->json([
             'bootstrap_pushed_at' => $router->bootstrap_pushed_at,
             'auto_provisioned_at' => $router->auto_provisioned_at,
+            'fresh_infrastructure_pushed_at' => $router->fresh_infrastructure_pushed_at,
             'is_online' => (bool) $router->is_online,
         ]);
+    }
+
+    /**
+     * Shared with Api\Client\RouterProvisioningController -- the identical
+     * widened field set (2026-12-08: RouterOS version, built-in Wi-Fi +
+     * interface, SSID), since the only thing that actually differs between
+     * the two callers is which $shopIdRule scopes shop_id. ros_version is
+     * stored for reference/validation only -- the real script generator
+     * (MikroTikProvisioningService::generateFreshInfrastructureScript())
+     * only ever emits RouterOS 7's /interface wifi syntax, never a legacy
+     * RouterOS 6 /interface wireless branch (confirmed by reading it --
+     * that branch was only ever built for the unrelated standalone script
+     * generator tool). Built-in Wi-Fi is therefore RouterOS-7-only in this
+     * real onboarding flow too; validateWirelessCompatibility() below is
+     * what stops a RouterOS-6 + built-in-Wi-Fi combination from silently
+     * generating a script that can never actually turn a radio on.
+     */
+    public static function provisioningRules($shopIdRule): array
+    {
+        return [
+            'shop_id' => ['required', $shopIdRule],
+            'name' => ['required', 'string', 'max:255'],
+            'tunnel_mode' => ['nullable', Rule::in(['wireguard', 'wireguard_zerotier', 'zerotier'])],
+            'ros_version' => ['nullable', Rule::in(['6', '7'])],
+            'enable_builtin_wifi' => ['nullable', 'boolean'],
+            'builtin_wifi_interface' => ['required_if:enable_builtin_wifi,true', 'nullable', 'string', 'max:40'],
+            'hotspot_ssid' => ['nullable', 'string', 'max:32'],
+        ];
+    }
+
+    public static function validateWirelessCompatibility(array $validated): void
+    {
+        if (($validated['ros_version'] ?? '7') === '6' && (bool) ($validated['enable_builtin_wifi'] ?? false)) {
+            throw ValidationException::withMessages([
+                'enable_builtin_wifi' => 'Built-in Wi-Fi automation needs RouterOS 7 -- a RouterOS 6 router needs an external access point instead.',
+            ]);
+        }
+    }
+
+    public static function provisioningSettingsFrom(array $validated): array
+    {
+        return array_filter([
+            'ros_version' => $validated['ros_version'] ?? null,
+            'enable_builtin_wifi' => (bool) ($validated['enable_builtin_wifi'] ?? false),
+            'builtin_wifi_interface' => $validated['builtin_wifi_interface'] ?? null,
+            'hotspot_ssid' => $validated['hotspot_ssid'] ?? null,
+        ], fn ($value) => $value !== null);
     }
 }

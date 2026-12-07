@@ -198,6 +198,74 @@ class RouterAutoProvisioningServiceTest extends TestCase
         app(RouterAutoProvisioningService::class)->reconcile();
     }
 
+    public function test_a_router_with_builtin_wifi_gets_fresh_infrastructure_script_pushed_once(): void
+    {
+        config(['services.mikrotik.auto_provision_routers' => true]);
+        $router = $this->makeRouter(['provisioning_settings' => ['enable_builtin_wifi' => true]]);
+
+        $this->mock(RouterOsConnectionService::class, function ($mock) use ($router): void {
+            $mock->shouldReceive('provisionHotspot')->once()->andReturn(['success' => true, 'steps' => []]);
+            $mock->shouldReceive('provisionPos')->once()->andReturn(['success' => true, 'steps' => []]);
+            $mock->shouldReceive('provisionStaffWifi')->once()->andReturn(['success' => true, 'steps' => []]);
+            $mock->shouldReceive('provisionLan')->once()->andReturn(['success' => true, 'steps' => []]);
+            $mock->shouldReceive('pushFreshInfrastructureScript')->once()
+                ->with(\Mockery::on(fn ($r) => $r->is($router)), \Mockery::type('string'))
+                ->andReturn(['success' => true, 'steps' => []]);
+        });
+
+        $result = app(RouterAutoProvisioningService::class)->reconcile();
+
+        $this->assertSame([$router->name], $result['provisioned']);
+
+        $router->refresh();
+        $this->assertNotNull($router->auto_provisioned_at);
+        $this->assertNotNull($router->fresh_infrastructure_pushed_at);
+    }
+
+    public function test_a_router_without_builtin_wifi_never_gets_fresh_infrastructure_script_pushed(): void
+    {
+        config(['services.mikrotik.auto_provision_routers' => true]);
+        $router = $this->makeRouter(['provisioning_settings' => ['enable_builtin_wifi' => false]]);
+
+        $this->mock(RouterOsConnectionService::class, function ($mock): void {
+            $mock->shouldReceive('provisionHotspot')->once()->andReturn(['success' => true, 'steps' => []]);
+            $mock->shouldReceive('provisionPos')->once()->andReturn(['success' => true, 'steps' => []]);
+            $mock->shouldReceive('provisionStaffWifi')->once()->andReturn(['success' => true, 'steps' => []]);
+            $mock->shouldReceive('provisionLan')->once()->andReturn(['success' => true, 'steps' => []]);
+            $mock->shouldNotReceive('pushFreshInfrastructureScript');
+        });
+
+        app(RouterAutoProvisioningService::class)->reconcile();
+
+        $router->refresh();
+        $this->assertNull($router->fresh_infrastructure_pushed_at);
+    }
+
+    public function test_a_router_already_pushed_fresh_infrastructure_script_is_not_pushed_again(): void
+    {
+        config(['services.mikrotik.auto_provision_routers' => true]);
+        // A router can only reach provisionRouter() again (after already being
+        // auto_provisioned_at) via a code path outside pendingRouters()'s own
+        // whereNull() guard -- this test exists purely to prove the explicit
+        // fresh_infrastructure_pushed_at !== null guard inside
+        // pushFreshInfrastructureIfBuiltinWifiNeeded() itself, independent of
+        // that outer query-level protection.
+        $router = $this->makeRouter([
+            'provisioning_settings' => ['enable_builtin_wifi' => true],
+            'fresh_infrastructure_pushed_at' => now()->subDay(),
+        ]);
+
+        $this->mock(RouterOsConnectionService::class, function ($mock): void {
+            $mock->shouldReceive('provisionHotspot')->once()->andReturn(['success' => true, 'steps' => []]);
+            $mock->shouldReceive('provisionPos')->once()->andReturn(['success' => true, 'steps' => []]);
+            $mock->shouldReceive('provisionStaffWifi')->once()->andReturn(['success' => true, 'steps' => []]);
+            $mock->shouldReceive('provisionLan')->once()->andReturn(['success' => true, 'steps' => []]);
+            $mock->shouldNotReceive('pushFreshInfrastructureScript');
+        });
+
+        app(RouterAutoProvisioningService::class)->reconcile();
+    }
+
     public function test_dry_run_only_tests_connectivity_and_writes_nothing(): void
     {
         config(['services.mikrotik.auto_provision_routers' => true]);

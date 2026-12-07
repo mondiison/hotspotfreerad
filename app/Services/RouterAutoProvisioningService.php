@@ -22,7 +22,10 @@ use Illuminate\Database\Eloquent\Collection;
  */
 class RouterAutoProvisioningService
 {
-    public function __construct(private readonly RouterOsConnectionService $routerOs) {}
+    public function __construct(
+        private readonly RouterOsConnectionService $routerOs,
+        private readonly MikroTikProvisioningService $provisioning,
+    ) {}
 
     /**
      * @return array{enabled: bool, provisioned: list<string>, pending: list<string>, errors: list<string>}
@@ -109,6 +112,8 @@ class RouterAutoProvisioningService
             $router->forceFill(['auto_provisioned_at' => now()])->save();
             $result['provisioned'][] = $router->name;
 
+            $this->pushFreshInfrastructureIfBuiltinWifiNeeded($router);
+
             return;
         }
 
@@ -127,5 +132,41 @@ class RouterAutoProvisioningService
                 $result['errors'][] = "{$router->name}: {$step['label']} - {$step['error']}";
             }
         }
+    }
+
+    /**
+     * 2026-12-08: closes a real gap in the zero-touch onboarding flow --
+     * RouterProvisioningController only ever pushes generateBootstrapScript()
+     * from the phone (WAN/tunnel/firewall only); the actual wireless radio/
+     * SSID only exists in generateFreshInfrastructureScript(), which was
+     * never pushed automatically before this. Without it, a zero-touch
+     * router with built-in Wi-Fi enabled would come fully online (tunnel/
+     * RADIUS/hotspot profile all self-heal via the idempotent provision*()
+     * calls above) but the Wi-Fi radio itself would never actually turn on.
+     *
+     * Fresh Infrastructure Script is explicitly NOT idempotent (documented
+     * elsewhere in this codebase), so this only ever runs once per router --
+     * gated on fresh_infrastructure_pushed_at being null, and this method is
+     * only ever reached the one time a router's auto_provisioned_at just
+     * got set for the first time (pendingRouters()'s own whereNull() query
+     * means provisionRouter() is never called again for an already-
+     * provisioned router). A failed push here needs a human to paste the
+     * script by hand afterward -- same fallback this whole feature already
+     * has for every other provisioning step.
+     */
+    private function pushFreshInfrastructureIfBuiltinWifiNeeded(Router $router): void
+    {
+        if ($router->fresh_infrastructure_pushed_at !== null) {
+            return;
+        }
+
+        if (! (bool) data_get($router->provisioning_settings, 'enable_builtin_wifi')) {
+            return;
+        }
+
+        $script = $this->provisioning->generateFreshInfrastructureScript($router);
+        $this->routerOs->pushFreshInfrastructureScript($router, $script);
+
+        $router->forceFill(['fresh_infrastructure_pushed_at' => now()])->save();
     }
 }

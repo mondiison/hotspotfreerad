@@ -19,6 +19,10 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::middleware('api')
                 ->prefix('api/customer')
                 ->group(__DIR__.'/../routes/api_customer.php');
+
+            Route::middleware('api')
+                ->prefix('api/client')
+                ->group(__DIR__.'/../routes/api_client.php');
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
