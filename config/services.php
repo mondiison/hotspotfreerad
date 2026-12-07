@@ -18,6 +18,14 @@ return [
         'key' => env('POSTMARK_API_KEY'),
     ],
 
+    'firebase' => [
+        // Absolute path to a Firebase service-account JSON key file -- blank
+        // (the default) makes FcmPushService a logged no-op everywhere,
+        // same "inert until deliberately enabled" pattern this app already
+        // uses for WireGuard/ZeroTier management flags.
+        'credentials' => env('FIREBASE_CREDENTIALS'),
+    ],
+
     'resend' => [
         'key' => env('RESEND_API_KEY'),
     ],

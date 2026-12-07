@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Rules\NigerianPhoneNumber;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
@@ -38,5 +40,36 @@ class CustomerAccount extends Model
     public function isVerified(): bool
     {
         return $this->email_verified_at !== null && $this->pin_hash !== null;
+    }
+
+    public function fcmTokens(): HasMany
+    {
+        return $this->hasMany(FcmToken::class);
+    }
+
+    public function notifications(): HasMany
+    {
+        return $this->hasMany(CustomerNotification::class);
+    }
+
+    /**
+     * Resolves a real, verified account for a phone number collected
+     * elsewhere in the app (a hotspot Customer, a PppoeSubscriber) -- used
+     * by every push-notification trigger point to find who to notify,
+     * without requiring the customer to have ever "linked" anything. A
+     * blank or unregistered phone, or one that registered but never
+     * completed verification, both correctly resolve to null -- there's
+     * no account to push to either way.
+     */
+    public static function verifiedForPhone(?string $phone): ?self
+    {
+        if (blank($phone)) {
+            return null;
+        }
+
+        return self::where('phone', NigerianPhoneNumber::normalize($phone))
+            ->whereNotNull('email_verified_at')
+            ->whereNotNull('pin_hash')
+            ->first();
     }
 }

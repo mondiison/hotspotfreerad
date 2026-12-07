@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Api\Customer\AuthController;
+use App\Http\Controllers\Api\Customer\DeviceTokenController;
+use App\Http\Controllers\Api\Customer\NotificationController;
 use App\Http\Controllers\Api\Customer\SubscriptionController;
 use App\Http\Middleware\EnsureCustomerToken;
 use Illuminate\Support\Facades\Route;
@@ -22,4 +24,10 @@ Route::middleware(['auth:sanctum', EnsureCustomerToken::class])->group(function 
     Route::post('/logout', [AuthController::class, 'logout'])->name('api.customer.logout');
     Route::get('/me', [AuthController::class, 'me'])->name('api.customer.me');
     Route::get('/subscriptions', [SubscriptionController::class, 'index'])->name('api.customer.subscriptions');
+
+    Route::post('/device-tokens', [DeviceTokenController::class, 'store'])->name('api.customer.device-tokens.store');
+    Route::delete('/device-tokens', [DeviceTokenController::class, 'destroy'])->name('api.customer.device-tokens.destroy');
+
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('api.customer.notifications.index');
+    Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('api.customer.notifications.read');
 });

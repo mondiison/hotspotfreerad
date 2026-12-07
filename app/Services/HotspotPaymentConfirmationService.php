@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\CustomerAccount;
 use App\Models\Payment;
 use App\Models\PppoeSubscriber;
 use App\Models\Subscription;
@@ -36,6 +37,7 @@ class HotspotPaymentConfirmationService
         private readonly GatewayCredentialResolver $credentials,
         private readonly VoucherManagementService $vouchers,
         private readonly PppoeSubscriberManagementService $pppoeSubscribers,
+        private readonly CustomerNotificationService $notifications,
     ) {}
 
     /**
@@ -101,7 +103,7 @@ class HotspotPaymentConfirmationService
     {
         return DB::transaction(function () use ($payment, $verification): Subscription|Voucher|PppoeSubscriber {
             $payment->refresh();
-            $payment->loadMissing(['package', 'subscription', 'voucher', 'pppoeSubscriber']);
+            $payment->loadMissing(['package', 'subscription', 'voucher', 'pppoeSubscriber', 'customer']);
 
             if ($payment->status === 'successful' && $payment->subscription) {
                 return $payment->subscription;
@@ -140,6 +142,8 @@ class HotspotPaymentConfirmationService
                     $this->wallet->creditForPayment($payment->fresh(['shop.tenant', 'package']));
                 }
 
+                $this->notifyCustomer($payment->customer?->phone, 'Voucher purchased', 'Your voucher code is ready -- check the payment confirmation for the code.');
+
                 return $voucher;
             }
 
@@ -158,6 +162,8 @@ class HotspotPaymentConfirmationService
                 if ($payment->shop->tenant?->wallet_enabled) {
                     $this->wallet->creditForPayment($payment->fresh(['shop.tenant', 'package']));
                 }
+
+                $this->notifyCustomer($subscriber->phone, 'Plan renewed', 'Your PPPoE plan has been renewed and is active.');
 
                 return $subscriber;
             }
@@ -182,8 +188,24 @@ class HotspotPaymentConfirmationService
                 $this->wallet->creditForPayment($payment->fresh(['shop.tenant', 'package']));
             }
 
+            $this->notifyCustomer($payment->customer?->phone, 'Payment received', 'Your payment was successful and your internet access is now active.');
+
             return $subscription;
         });
+    }
+
+    /**
+     * Best-effort -- a blank/unmatched phone (the overwhelming majority of
+     * payments today, since the customer app is brand new) is a silent
+     * no-op, never something that should ever block a real payment grant.
+     */
+    private function notifyCustomer(?string $phone, string $title, string $body): void
+    {
+        $account = CustomerAccount::verifiedForPhone($phone);
+
+        if ($account) {
+            $this->notifications->send($account, $title, $body);
+        }
     }
 
     public function verificationMatchesPayment(array $verification, Payment $payment): bool

@@ -3,6 +3,7 @@
 use App\Mail\HotspotTestMail;
 use App\Mail\PppoeExpiryReminderMail;
 use App\Models\Client;
+use App\Models\CustomerAccount;
 use App\Models\Payment;
 use App\Models\PosDevice;
 use App\Models\PppoeSubscriber;
@@ -14,6 +15,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Services\AbandonedPaymentCleanupService;
+use App\Services\CustomerNotificationService;
 use App\Services\FreeRadiusClientSyncService;
 use App\Services\HotspotPaymentConfirmationService;
 use App\Services\MikroTikProvisioningService;
@@ -282,7 +284,7 @@ Artisan::command('hotspot:sync-expired-pppoe {--dry-run}', function (PppoeSubscr
  * below -- these are billing reminders, not something that needs minute-
  * level timeliness the way RADIUS expiry/session-disconnect syncs do.
  */
-Artisan::command('hotspot:pppoe-expiry-reminders {--dry-run}', function (MikroTikProvisioningService $provisioning): int {
+Artisan::command('hotspot:pppoe-expiry-reminders {--dry-run}', function (MikroTikProvisioningService $provisioning, CustomerNotificationService $notifications): int {
     $sent = ['three_day' => 0, 'one_day' => 0, 'expired' => 0];
 
     $eligible = fn () => PppoeSubscriber::query()
@@ -304,18 +306,27 @@ Artisan::command('hotspot:pppoe-expiry-reminders {--dry-run}', function (MikroTi
 
     foreach ($threeDay as $subscriber) {
         Mail::to($subscriber->email)->send(new PppoeExpiryReminderMail($subscriber, PppoeExpiryReminderMail::STAGE_THREE_DAY, $provisioning->pppoeRenewalUrl($subscriber)));
+        if ($account = CustomerAccount::verifiedForPhone($subscriber->phone)) {
+            $notifications->send($account, 'Plan expires in 3 days', "Your {$subscriber->shop->name} plan expires in 3 days. Renew any time to keep your access running.");
+        }
         $subscriber->forceFill(['reminder_3day_sent_at' => now()])->save();
         $sent['three_day']++;
     }
 
     foreach ($oneDay as $subscriber) {
         Mail::to($subscriber->email)->send(new PppoeExpiryReminderMail($subscriber, PppoeExpiryReminderMail::STAGE_ONE_DAY, $provisioning->pppoeRenewalUrl($subscriber)));
+        if ($account = CustomerAccount::verifiedForPhone($subscriber->phone)) {
+            $notifications->send($account, 'Plan expires tomorrow', "Your {$subscriber->shop->name} plan expires tomorrow. Renew any time to keep your access running.");
+        }
         $subscriber->forceFill(['reminder_1day_sent_at' => now()])->save();
         $sent['one_day']++;
     }
 
     foreach ($expired as $subscriber) {
         Mail::to($subscriber->email)->send(new PppoeExpiryReminderMail($subscriber, PppoeExpiryReminderMail::STAGE_EXPIRED, $provisioning->pppoeRenewalUrl($subscriber)));
+        if ($account = CustomerAccount::verifiedForPhone($subscriber->phone)) {
+            $notifications->send($account, 'Plan expired', "Your {$subscriber->shop->name} plan has expired. Renew to get back online.");
+        }
         $subscriber->forceFill(['reminder_expired_sent_at' => now()])->save();
         $sent['expired']++;
     }
