@@ -3,10 +3,9 @@
 use App\Mail\HotspotTestMail;
 use App\Mail\PppoeExpiryReminderMail;
 use App\Models\Client;
-use App\Models\ClientBillingSubscription;
+use App\Models\Payment;
 use App\Models\PosDevice;
 use App\Models\PppoeSubscriber;
-use App\Models\Payment;
 use App\Models\Router;
 use App\Models\RouterMetricSample;
 use App\Models\SecurityActivity;
@@ -14,7 +13,7 @@ use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\Voucher;
-use App\Models\VoucherBatch;
+use App\Services\AbandonedPaymentCleanupService;
 use App\Services\FreeRadiusClientSyncService;
 use App\Services\HotspotPaymentConfirmationService;
 use App\Services\MikroTikProvisioningService;
@@ -480,7 +479,7 @@ Artisan::command('hotspot:retry-pending-payments {--dry-run}', function (Hotspot
 
         try {
             $subscription = $payments->verifyAndGrant($payment, (string) $payment->provider_reference, $resourceType);
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             $subscription = null;
         }
 
@@ -503,7 +502,7 @@ Artisan::command('hotspot:retry-pending-payments {--dry-run}', function (Hotspot
  * forever because the retry job above needs a provider reference. See
  * AbandonedPaymentCleanupService for the Flutterwave card exception.
  */
-Artisan::command('hotspot:expire-abandoned-payments {--minutes=60 : Only payments older than this} {--dry-run}', function (App\Services\AbandonedPaymentCleanupService $cleanup): int {
+Artisan::command('hotspot:expire-abandoned-payments {--minutes=60 : Only payments older than this} {--dry-run}', function (AbandonedPaymentCleanupService $cleanup): int {
     $result = $cleanup->run((int) $this->option('minutes'), (bool) $this->option('dry-run'));
 
     if ($this->option('dry-run')) {
@@ -897,3 +896,57 @@ Artisan::command('hotspot:resync-walled-garden {router? : Router ID to resync} {
 
     return $failures > 0 ? Command::FAILURE : Command::SUCCESS;
 })->purpose('Re-push a router walled-garden allow-list live over the RouterOS API synchronously -- use when no queue worker is running or to force a resync without changing the gateway');
+
+Artisan::command('hotspot:migrate-wireguard-endpoint {router? : Router ID to migrate} {--all : Migrate every router with RouterOS API credentials configured} {--host= : New WireGuard endpoint host (defaults to services.wireguard.endpoint_host)} {--port= : New WireGuard endpoint port (defaults to services.wireguard.endpoint_port)}', function (RouterOsConnectionService $routerOs, ?string $router = null): int {
+    if (! $router && ! $this->option('all')) {
+        $this->error('Pass a router ID or --all.');
+
+        return Command::FAILURE;
+    }
+
+    $host = $this->option('host') ?: (string) config('services.wireguard.endpoint_host');
+    $port = (int) ($this->option('port') ?: config('services.wireguard.endpoint_port'));
+
+    if (blank($host)) {
+        $this->error('No endpoint host given and services.wireguard.endpoint_host is blank -- pass --host explicitly.');
+
+        return Command::FAILURE;
+    }
+
+    $routers = $router
+        ? Router::where('id', $router)->get()
+        : Router::whereNotNull('api_username')->get();
+
+    if ($routers->isEmpty()) {
+        $this->info('No matching router(s) found.');
+
+        return Command::SUCCESS;
+    }
+
+    $this->warn("Migrating router(s) to endpoint {$host}:{$port} -- each router's existing WireGuard peer trust (public key, RADIUS client address) is left untouched, only endpoint-address/endpoint-port change.");
+
+    $failures = 0;
+
+    foreach ($routers as $routerModel) {
+        $label = "Router {$routerModel->id} ({$routerModel->name})";
+
+        if (! $routerOs->isConfigured($routerModel)) {
+            $this->warn("{$label}: no RouterOS API credentials configured yet, skipped.");
+
+            continue;
+        }
+
+        $result = $routerOs->applyWireguardEndpoint($routerModel, $host, $port);
+
+        if ($result['success']) {
+            $this->info("{$label}: WireGuard endpoint updated.");
+
+            continue;
+        }
+
+        $failures++;
+        $this->error("{$label}: {$result['error']}");
+    }
+
+    return $failures > 0 ? Command::FAILURE : Command::SUCCESS;
+})->purpose('VPS migration helper (Part A): update one or every router\'s live WireGuard peer endpoint-address/endpoint-port -- a router-by-router cutover with no other config touched');

@@ -1882,6 +1882,65 @@ class RouterOsConnectionService
     }
 
     /**
+     * 2026-12-07, VPS migration (Part A): each router's WireGuard peer
+     * `endpoint-address`/`endpoint-port` is baked in as a literal value at
+     * provisioning time (see MikroTikProvisioningService's own docblock --
+     * WIREGUARD_ENDPOINT_HOST isn't a DNS hostname on this install today),
+     * so moving the tunnel server to a new box needs this one property
+     * updated per router. Deliberately scoped to just this property -- the
+     * router's RADIUS client address (10.8.0.1, tunnel-internal) and the
+     * WireGuard server's own public key never need to change as part of
+     * this migration, see docs/freeradius-mysql-setup.md and the plan this
+     * was built from.
+     */
+    public function applyWireguardEndpoint(Router $router, string $host, int $port): array
+    {
+        if (! $this->isConfigured($router)) {
+            return ['success' => false, 'error' => 'RouterOS API credentials not generated yet.'];
+        }
+
+        $existingId = $this->existingWireguardPeerId($router);
+
+        if ($existingId === null) {
+            return [
+                'success' => false,
+                'error' => 'This router has no WireGuard peer configured yet -- paste the Bootstrap Script first, then try again.',
+            ];
+        }
+
+        $query = (new Query('/interface/wireguard/peers/set'))
+            ->equal('numbers', $existingId)
+            ->equal('endpoint-address', $host)
+            ->equal('endpoint-port', (string) $port);
+
+        $result = $this->runSteps($router, ['Update WireGuard peer endpoint' => $query]);
+
+        return [
+            'success' => $result['success'],
+            'error' => $result['success'] ? null : ($result['steps'][0]['error'] ?? 'Unknown error.'),
+        ];
+    }
+
+    /**
+     * A router has exactly one WireGuard peer -- the tunnel server itself
+     * (this app never models a router with more than one peer) -- so this
+     * just takes the first row rather than matching by name, mirroring
+     * existingWifiConfigurationId()'s shape for the one property that
+     * genuinely has no natural "name" to match on instead.
+     */
+    private function existingWireguardPeerId(Router $router): ?string
+    {
+        try {
+            $row = collect($this->client($router, 8)->query(new Query('/interface/wireguard/peers/print'))->read())
+                ->first(fn ($r) => is_array($r));
+
+            return $row['.id'] ?? null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
      * The directory this app's own hotspot profile (`saas-prof`, created by
      * `provisionHotspot()`) uses -- correct as a default for a router being
      * freshly onboarded through this app, but NOT guaranteed for a router
@@ -2502,6 +2561,7 @@ class RouterOsConnectionService
 
             if ($row === null) {
                 $skippedVlans[] = $vlanId;
+
                 continue;
             }
 
