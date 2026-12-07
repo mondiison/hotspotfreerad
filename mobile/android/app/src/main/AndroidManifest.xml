@@ -1,6 +1,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
 
+    <!-- Android 13+ requires this to be declared AND granted at runtime
+         before a notification (including an FCM push) can actually be
+         shown. firebase_messaging's own requestPermission() call handles
+         the runtime prompt, but doesn't add this manifest entry itself.
+         Harmless on the operator flavor too, which doesn't send any
+         notifications yet: declaring it is a no-op without a runtime
+         request to go with it. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+
     <!-- Bluetooth thermal-printer pairing/printing (flutter_blue_plus). Classic
          Bluetooth permissions for pre-Android-12 devices, the new runtime-granted
          ones for Android 12+. neededForBluetoothLe is false since this app only

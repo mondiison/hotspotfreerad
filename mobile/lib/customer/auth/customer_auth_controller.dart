@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/customer_account.dart';
 import '../api/customer_api_client.dart';
+import '../push/push_notification_service.dart';
 import 'customer_auth_state.dart';
 
 final customerApiClientProvider = Provider<CustomerApiClient>((ref) {
@@ -42,6 +43,7 @@ class CustomerAuthController extends Notifier<CustomerAuthState> {
       state = CustomerAuthState.authenticated(
         CustomerAccount.fromJson(response['account'] as Map<String, dynamic>),
       );
+      await ref.read(pushNotificationServiceProvider).registerDeviceToken();
     } catch (_) {
       try {
         await client.clearToken();
@@ -85,6 +87,7 @@ class CustomerAuthController extends Notifier<CustomerAuthState> {
     state = CustomerAuthState.authenticated(
       CustomerAccount.fromJson(response['account'] as Map<String, dynamic>),
     );
+    await ref.read(pushNotificationServiceProvider).registerDeviceToken();
   }
 
   Future<void> login({required String phone, required String pin, required String deviceName}) async {
@@ -99,6 +102,7 @@ class CustomerAuthController extends Notifier<CustomerAuthState> {
     state = CustomerAuthState.authenticated(
       CustomerAccount.fromJson(response['account'] as Map<String, dynamic>),
     );
+    await ref.read(pushNotificationServiceProvider).registerDeviceToken();
   }
 
   Future<void> logout() async {

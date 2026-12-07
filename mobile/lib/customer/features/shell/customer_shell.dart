@@ -3,15 +3,16 @@ import 'package:flutter/material.dart';
 import '../account/account_screen.dart';
 import '../home/home_screen.dart';
 import '../notifications/notifications_screen.dart';
-import 'coming_soon_screen.dart';
+import '../packages/shops_screen.dart';
+import '../vouchers/voucher_redeem_screen.dart';
 
-/// The five-tab shape Part B's plan calls for, built in two passes: Home,
-/// Notifications, and Account are real today (the backend behind them is
-/// fully built and tested); Packages and Vouchers are placeholders until
-/// the next pass wires up actual checkout/redeem screens against the
-/// existing gateway flows. Each tab keeps its own Scaffold/AppBar rather
-/// than one shared AppBar across all five, since "Buy a package" and
-/// "Your notifications" want genuinely different title/actions.
+/// The five-tab shape Part B's plan calls for -- every tab is now a real
+/// screen backed by its own fully-built-and-tested backend endpoint. Each
+/// tab is body-only content (no own Scaffold/AppBar) dropped straight into
+/// this shell's single shared Scaffold -- CustomerPackagesScreen, pushed
+/// on top of CustomerShopsScreen when a shop is tapped, is a genuinely
+/// separate route and does carry its own AppBar/back button, same as any
+/// other pushed screen in this app.
 class CustomerShell extends StatefulWidget {
   const CustomerShell({super.key});
 
@@ -26,8 +27,8 @@ class _CustomerShellState extends State<CustomerShell> {
 
   static const _tabs = [
     CustomerHomeScreen(),
-    ComingSoonScreen(icon: Icons.inventory_2_outlined, message: 'Buying a package here is coming soon.'),
-    ComingSoonScreen(icon: Icons.confirmation_number_outlined, message: 'Redeeming a voucher here is coming soon.'),
+    CustomerShopsScreen(),
+    CustomerVoucherRedeemScreen(),
     CustomerNotificationsScreen(),
     CustomerAccountScreen(),
   ];

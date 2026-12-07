@@ -2,12 +2,52 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/customer_auth_controller.dart';
+import '../../lock/app_lock_service.dart';
 
-class CustomerAccountScreen extends ConsumerWidget {
+class CustomerAccountScreen extends ConsumerStatefulWidget {
   const CustomerAccountScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CustomerAccountScreen> createState() => _CustomerAccountScreenState();
+}
+
+class _CustomerAccountScreenState extends ConsumerState<CustomerAccountScreen> {
+  bool? _lockEnabled;
+  bool _lockSupported = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLockState();
+  }
+
+  Future<void> _loadLockState() async {
+    final service = ref.read(appLockServiceProvider);
+    final enabled = await service.isEnabled();
+    final supported = await service.isSupported();
+    if (!mounted) return;
+    setState(() {
+      _lockEnabled = enabled;
+      _lockSupported = supported;
+    });
+  }
+
+  Future<void> _toggleLock(bool value) async {
+    if (value) {
+      // Confirm the device can actually unlock itself again before
+      // turning this on -- a biometric/PIN check right now, the same one
+      // that'll be asked for every time the app reopens, so turning the
+      // toggle on IS proving it works, not just trusting isSupported().
+      final confirmed = await ref.read(appLockServiceProvider).authenticate();
+      if (!confirmed) return;
+    }
+
+    await ref.read(appLockServiceProvider).setEnabled(value);
+    if (mounted) setState(() => _lockEnabled = value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final auth = ref.watch(customerAuthControllerProvider);
     final account = auth.account;
 
@@ -29,6 +69,19 @@ class CustomerAccountScreen extends ConsumerWidget {
                 _InfoRow(icon: Icons.email_outlined, label: account?.email ?? ''),
               ],
             ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Card(
+          child: SwitchListTile(
+            title: const Text('App lock'),
+            subtitle: Text(
+              _lockSupported
+                  ? 'Require your fingerprint, face, or device PIN to reopen the app.'
+                  : 'Set up a fingerprint, face unlock, or screen lock on this device first.',
+            ),
+            value: _lockEnabled ?? false,
+            onChanged: (_lockEnabled == null || !_lockSupported) ? null : _toggleLock,
           ),
         ),
         const SizedBox(height: 24),
