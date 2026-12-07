@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Jobs\SyncRouterWalledGarden;
+use App\Models\ClientBillingPayment;
 use App\Models\Payment;
 use App\Models\Router;
 use App\Models\Tenant;
@@ -115,8 +116,15 @@ class WalletService
      * returning the refreshed wallet so callers can chain further entries
      * against the up-to-date balance within the same DB transaction.
      */
-    public function applyEntry(Wallet $wallet, string $type, float $amount, string $description, ?int $paymentId = null, ?int $withdrawalId = null): Wallet
-    {
+    public function applyEntry(
+        Wallet $wallet,
+        string $type,
+        float $amount,
+        string $description,
+        ?int $paymentId = null,
+        ?int $withdrawalId = null,
+        ?int $clientBillingPaymentId = null,
+    ): Wallet {
         $balanceAfter = $type === 'credit'
             ? round((float) $wallet->balance + $amount, 2)
             : round((float) $wallet->balance - $amount, 2);
@@ -127,6 +135,7 @@ class WalletService
             'wallet_id' => $wallet->id,
             'payment_id' => $paymentId,
             'wallet_withdrawal_id' => $withdrawalId,
+            'client_billing_payment_id' => $clientBillingPaymentId,
             'type' => $type,
             'amount' => round($amount, 2),
             'balance_after' => $balanceAfter,
@@ -134,5 +143,50 @@ class WalletService
         ]);
 
         return $wallet->refresh();
+    }
+
+    /**
+     * 2026-12-08: credits the owning tenant's wallet a commission cut when
+     * one of their Clients pays a (now platform-wide) subscription -- the
+     * platform receives the payment directly, so unlike creditForPayment()
+     * above (where the tenant genuinely received the full gross amount into
+     * a platform-held balance and the fee is backed out of it), there's
+     * only ever ONE line here: the tenant never held this money at all,
+     * they're only ever being credited their share of it.
+     *
+     * Reuses tenants.client_commission_rate -- the same column
+     * TenantManagementService::createClientCommissionSubaccount() already
+     * defines (a tenant's cut of what a Client pays them), now realized via
+     * this wallet credit instead of that now-superseded Paystack-subaccount
+     * mechanism (that pilot assumed a Client paid the tenant's own gateway
+     * directly, which is no longer how platform-wide Client billing works).
+     */
+    public function creditCommissionForClientPayment(ClientBillingPayment $payment): void
+    {
+        $payment->loadMissing('client.tenant');
+        $tenant = $payment->client->tenant;
+        $rate = (float) ($tenant->client_commission_rate ?? 0);
+
+        if ($rate <= 0) {
+            return;
+        }
+
+        $commission = round((float) $payment->amount * ($rate / 100), 2);
+
+        if ($commission <= 0) {
+            return;
+        }
+
+        DB::transaction(function () use ($tenant, $commission, $payment, $rate): void {
+            $wallet = Wallet::query()->lockForUpdate()->firstOrCreate(['tenant_id' => $tenant->id]);
+
+            $this->applyEntry(
+                $wallet,
+                'credit',
+                $commission,
+                'Client subscription commission ('.rtrim(rtrim(number_format($rate, 2), '0'), '.').'%) — '.$payment->client->name,
+                clientBillingPaymentId: $payment->id,
+            );
+        });
     }
 }

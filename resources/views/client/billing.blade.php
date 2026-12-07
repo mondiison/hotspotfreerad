@@ -1,10 +1,18 @@
 <x-layouts.client title="Billing">
-    @php $subscription = $client->currentBillingSubscription; @endphp
+    @php
+        $subscription = $client->currentBillingSubscription;
+        $plan = $subscription?->clientBillingPlan;
+        $needsPayment = in_array($subscription?->status, ['trialing', 'past_due'], true)
+            || ($subscription?->status === 'active' && $subscription->current_period_ends_at?->isPast());
+        $annualSavingsPercent = ($plan && $plan->annual_price && $plan->price > 0)
+            ? round((1 - ((float) $plan->annual_price / 12) / (float) $plan->price) * 100)
+            : null;
+    @endphp
 
     <div class="rounded-lg border border-zinc-200 bg-white p-5">
         <p class="text-sm text-zinc-500">Plan</p>
-        <p class="text-lg font-semibold">{{ $subscription?->clientBillingPlan?->name ?? 'No plan' }}</p>
-        <p class="text-sm text-zinc-500">{{ $subscription?->currency }} {{ number_format($subscription?->amount ?? $subscription?->clientBillingPlan?->price ?? 0, 2) }} / cycle</p>
+        <p class="text-lg font-semibold">{{ $plan?->name ?? 'No plan' }}</p>
+        <p class="text-sm text-zinc-500">{{ $subscription?->currency }} {{ number_format($subscription?->amount ?? $plan?->price ?? 0, 2) }} / {{ $subscription?->billing_cycle === 'annual' ? 'year' : 'month' }}</p>
 
         <p class="mt-4 text-sm text-zinc-500">Status</p>
         <p class="font-medium">
@@ -16,12 +24,29 @@
             @endif
         </p>
 
-        @if (in_array($subscription?->status, ['trialing', 'past_due'], true) || ($subscription?->status === 'active' && $subscription->current_period_ends_at?->isPast()))
-            <form method="POST" action="{{ route('client.billing.checkout') }}" class="mt-5">
+        @if ($needsPayment)
+            <form method="POST" action="{{ route('client.billing.checkout') }}" class="mt-5 space-y-4">
                 @csrf
                 @if (! $gateway)
-                    <p class="text-sm text-amber-600">Your provider hasn't set up a payment method yet. Contact them directly.</p>
+                    <p class="text-sm text-amber-600">Payments aren't configured yet. Contact support.</p>
                 @else
+                    @if ($plan?->annual_price)
+                        <fieldset class="grid grid-cols-2 gap-3">
+                            <label class="cursor-pointer rounded-lg border border-zinc-200 p-3 has-[:checked]:border-zinc-900 has-[:checked]:ring-1 has-[:checked]:ring-zinc-900">
+                                <input type="radio" name="billing_cycle" value="monthly" checked class="sr-only">
+                                <span class="block text-sm font-semibold">Monthly</span>
+                                <span class="block text-sm text-zinc-500">{{ $plan->currency }} {{ number_format($plan->price, 2) }}/mo</span>
+                            </label>
+                            <label class="cursor-pointer rounded-lg border border-zinc-200 p-3 has-[:checked]:border-zinc-900 has-[:checked]:ring-1 has-[:checked]:ring-zinc-900">
+                                <input type="radio" name="billing_cycle" value="annual" class="sr-only">
+                                <span class="block text-sm font-semibold">Annual</span>
+                                <span class="block text-sm text-zinc-500">{{ $plan->currency }} {{ number_format($plan->annual_price, 2) }}/yr</span>
+                                @if ($annualSavingsPercent > 0)
+                                    <span class="mt-1 inline-block rounded-full bg-lime-100 px-2 py-0.5 text-xs font-medium text-lime-800">Save {{ $annualSavingsPercent }}%</span>
+                                @endif
+                            </label>
+                        </fieldset>
+                    @endif
                     <flux:button type="submit" variant="primary">Pay now</flux:button>
                 @endif
             </form>

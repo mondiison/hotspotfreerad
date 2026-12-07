@@ -31,4 +31,9 @@ class WalletTransaction extends Model
     {
         return $this->belongsTo(WalletWithdrawal::class, 'wallet_withdrawal_id');
     }
+
+    public function clientBillingPayment(): BelongsTo
+    {
+        return $this->belongsTo(ClientBillingPayment::class);
+    }
 }

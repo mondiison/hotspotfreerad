@@ -1,7 +1,7 @@
 <x-layouts.admin
     title="Client plans"
     heading="Client plans"
-    subheading="Plans you define yourself, sold to your own Clients -- separate from the platform billing plans a super admin manages."
+    subheading="One shared price list every tenant's Clients subscribe from."
 >
     <div class="mb-4 flex justify-end">
         <flux:button :href="route('admin.client-billing-plans.create')" wire:navigate variant="primary">New plan</flux:button>
@@ -22,7 +22,12 @@
                 @forelse ($plans as $plan)
                     <tr>
                         <td class="px-4 py-2 font-medium">{{ $plan->name }}</td>
-                        <td class="px-4 py-2">{{ $plan->currency }} {{ number_format($plan->price, 2) }}</td>
+                        <td class="px-4 py-2">
+                            {{ $plan->currency }} {{ number_format($plan->price, 2) }}/mo
+                            @if ($plan->annual_price)
+                                <span class="text-zinc-500">&middot; {{ $plan->currency }} {{ number_format($plan->annual_price, 2) }}/yr</span>
+                            @endif
+                        </td>
                         <td class="px-4 py-2">{{ $plan->client_subscriptions_count }}</td>
                         <td class="px-4 py-2">
                             <flux:badge :color="$plan->is_active ? 'lime' : 'zinc'">{{ $plan->is_active ? 'Active' : 'Inactive' }}</flux:badge>

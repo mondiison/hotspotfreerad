@@ -1,7 +1,7 @@
 <x-layouts.admin
     :title="$plan->exists ? 'Edit client plan' : 'New client plan'"
     :heading="$plan->exists ? 'Edit client plan' : 'New client plan'"
-    subheading="Shown to a client when they pick a plan, and charged to them once their free trial lapses."
+    subheading="Shown to every tenant's Client when they pick a plan, and charged to them once their free trial lapses. One shared price list across the whole platform."
 >
     <form
         method="POST"
@@ -16,9 +16,18 @@
         <flux:input name="name" label="Name" :value="old('name', $plan->name)" required />
 
         <div class="grid grid-cols-2 gap-4">
-            <flux:input type="number" step="0.01" name="price" label="Price" :value="old('price', $plan->price)" required />
+            <flux:input type="number" step="0.01" name="price" label="Monthly price" :value="old('price', $plan->price)" required />
             <flux:input name="currency" label="Currency" :value="old('currency', $plan->currency ?: 'NGN')" maxlength="3" required />
         </div>
+
+        <flux:input
+            type="number"
+            step="0.01"
+            name="annual_price"
+            label="Annual price (discounted, optional)"
+            description="Leave blank to offer monthly billing only. A filled-in value shows as a savings option next to the monthly price."
+            :value="old('annual_price', $plan->annual_price)"
+        />
 
         <flux:input type="number" name="shop_limit" label="Shop limit (blank = unlimited)" :value="old('shop_limit', $plan->shop_limit)" />
 

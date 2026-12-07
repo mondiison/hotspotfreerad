@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\ClientBillingPayment;
 use App\Services\ClientBillingConfirmationService;
 use App\Services\Payments\ClientHostedCheckoutManager;
+use App\Services\PlatformPaymentSettingsService;
 use App\Support\PaymentGatewayCatalog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,8 +17,13 @@ use Illuminate\View\View;
 class BillingController extends Controller
 {
     /**
-     * Client-to-Tenant checkout is scoped to Monnify/Paystack/Squad/Stripe
-     * only -- Flutterwave has no tenant-level credential storage yet.
+     * 2026-12-08: Client subscription payments are now platform-received
+     * (the super admin owns pricing and the gateway), not tenant-received
+     * -- mirrors Admin\BillingController::checkout()'s own
+     * PlatformPaymentSettingsService::activeGateway() usage exactly,
+     * one layer deeper. Still scoped to Monnify/Paystack/Squad/Stripe --
+     * Flutterwave has no platform-wide v3-card-checkout path wired into
+     * this particular flow.
      */
     private const SUPPORTED_GATEWAYS = [
         PaymentGatewayCatalog::MONNIFY,
@@ -26,38 +32,49 @@ class BillingController extends Controller
         PaymentGatewayCatalog::STRIPE,
     ];
 
-    public function index(Request $request): View
+    public function index(Request $request, PlatformPaymentSettingsService $platformSettings): View
     {
         $client = $request->user()->client->load(['tenant', 'currentBillingSubscription.clientBillingPlan']);
 
         return view('client.billing', [
             'client' => $client,
-            'gateway' => $client->tenant->client_checkout_gateway,
+            'gateway' => $platformSettings->activeGateway(),
         ]);
     }
 
-    public function checkout(Request $request, ClientHostedCheckoutManager $hostedGateways): RedirectResponse
+    public function checkout(Request $request, ClientHostedCheckoutManager $hostedGateways, PlatformPaymentSettingsService $platformSettings): RedirectResponse
     {
+        $data = $request->validate([
+            'billing_cycle' => ['nullable', 'in:monthly,annual'],
+        ]);
+
         $client = $request->user()->client->load(['tenant', 'currentBillingSubscription.clientBillingPlan']);
-        $tenant = $client->tenant;
         $subscription = $client->currentBillingSubscription;
         $plan = $subscription?->clientBillingPlan;
-        $gateway = $tenant->client_checkout_gateway;
+        $gateway = $platformSettings->activeGateway();
+        $cycle = $data['billing_cycle'] ?? 'monthly';
 
         if (! $plan) {
             return redirect()->route('client.billing.index')->withErrors(['billing' => 'No billing plan is attached to your account. Contact your provider.']);
         }
 
-        if (! in_array($gateway, self::SUPPORTED_GATEWAYS, true)) {
-            return redirect()->route('client.billing.index')->withErrors(['billing' => 'Your provider has not configured a payment method yet. Contact them directly.']);
+        if ($cycle === 'annual' && blank($plan->annual_price)) {
+            return redirect()->route('client.billing.index')->withErrors(['billing' => 'Annual billing is not available for this plan.']);
         }
+
+        if (! in_array($gateway, self::SUPPORTED_GATEWAYS, true)) {
+            return redirect()->route('client.billing.index')->withErrors(['billing' => 'Payments are not configured yet. Contact support.']);
+        }
+
+        $amount = $cycle === 'annual' ? $plan->annual_price : $plan->price;
 
         $payment = ClientBillingPayment::create([
             'client_id' => $client->id,
             'client_billing_plan_id' => $plan->id,
             'provider' => $gateway,
             'tx_ref' => 'CBF-'.now()->format('YmdHis').'-'.str()->upper(str()->random(8)),
-            'amount' => $plan->price,
+            'amount' => $amount,
+            'billing_cycle' => $cycle,
             'currency' => $plan->currency,
             'status' => 'pending',
             'payload' => [
@@ -67,7 +84,7 @@ class BillingController extends Controller
         ]);
 
         if (! $hostedGateways->isConfigured($payment, $gateway)) {
-            return redirect()->route('client.billing.index')->withErrors(['billing' => 'Your provider\'s payment credentials are not configured yet. Contact them directly.']);
+            return redirect()->route('client.billing.index')->withErrors(['billing' => 'Payment credentials are not configured yet. Contact support.']);
         }
 
         $result = $hostedGateways->start($payment);

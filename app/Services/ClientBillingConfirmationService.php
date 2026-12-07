@@ -4,7 +4,7 @@ namespace App\Services;
 
 use App\Models\ClientBillingPayment;
 use App\Models\ClientBillingSubscription;
-use App\Services\Payments\GatewayCredentialResolver;
+use App\Services\Payments\GatewayCredentials;
 use App\Services\Payments\Gateways\MonnifyGateway;
 use App\Services\Payments\Gateways\PaystackGateway;
 use App\Services\Payments\Gateways\SquadGateway;
@@ -19,15 +19,18 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Mirrors PlatformBillingConfirmationService exactly, one layer deeper --
- * a Client's payment to its Tenant instead of a Tenant's payment to the
- * platform. Reuses the existing Verification\*VerificationMatcher classes
- * completely unchanged, since a gateway's response shape never changes
- * based on who owns the credentials underneath it.
+ * a Client's payment to the platform, same as a Tenant's own payment to the
+ * platform (2026-12-08: moved off the tenant's own gateway once Client
+ * plans/pricing became platform-wide). Reuses the existing
+ * Verification\*VerificationMatcher classes completely unchanged, since a
+ * gateway's response shape never changes based on who owns the credentials
+ * underneath it.
  */
 class ClientBillingConfirmationService
 {
     public function __construct(
-        private readonly GatewayCredentialResolver $credentials,
+        private readonly PlatformPaymentSettingsService $settings,
+        private readonly WalletService $wallet,
         private readonly MonnifyGateway $monnifyGateway,
         private readonly PaystackGateway $paystackGateway,
         private readonly SquadGateway $squadGateway,
@@ -42,7 +45,7 @@ class ClientBillingConfirmationService
             return true;
         }
 
-        $credentials = $this->credentials->forTenant($payment->client->tenant, $payment->provider);
+        $credentials = new GatewayCredentials($this->settings->gatewaySettings($payment->provider));
 
         $verification = match ($payment->provider) {
             PaymentGatewayCatalog::STRIPE => $this->stripeGateway->verifyPayment($credentials, $providerReference),
@@ -81,14 +84,18 @@ class ClientBillingConfirmationService
                 return;
             }
 
+            $cycle = $payment->billing_cycle === 'annual' ? 'annual' : 'monthly';
+            $periodEndsAt = $cycle === 'annual' ? now()->addYear() : now()->addMonth();
+
             $subscription = ClientBillingSubscription::create([
                 'client_id' => $payment->client_id,
                 'client_billing_plan_id' => $payment->client_billing_plan_id,
                 'status' => 'active',
+                'billing_cycle' => $cycle,
                 'amount' => $payment->amount,
                 'currency' => $payment->currency,
                 'current_period_starts_at' => now(),
-                'current_period_ends_at' => now()->addMonth(),
+                'current_period_ends_at' => $periodEndsAt,
                 'provider' => $payment->provider,
                 'provider_reference' => (string) $this->providerReferenceFromVerification($verification, $payment),
                 'payload' => [
@@ -105,6 +112,12 @@ class ClientBillingConfirmationService
                 'payload' => array_merge($payment->payload ?? [], ['verification' => $verification]),
             ]);
         });
+
+        // Outside the DB transaction above (same precedent as every other
+        // post-payment side effect in this codebase, e.g. HotspotPaymentConfirmationService's
+        // customer notification) -- a failure crediting the tenant's wallet
+        // should never roll back a genuinely successful subscription.
+        $this->wallet->creditCommissionForClientPayment($payment->fresh());
     }
 
     public function verificationMatchesPayment(array $verification, ClientBillingPayment $payment): bool

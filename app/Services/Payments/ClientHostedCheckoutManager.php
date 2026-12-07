@@ -8,6 +8,7 @@ use App\Services\Payments\Gateways\MonnifyGateway;
 use App\Services\Payments\Gateways\PaystackGateway;
 use App\Services\Payments\Gateways\SquadGateway;
 use App\Services\Payments\Gateways\StripeGateway;
+use App\Services\PlatformPaymentSettingsService;
 use App\Support\PaymentGatewayCatalog;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Request;
@@ -15,17 +16,18 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * A Client paying its Tenant, mirroring PlatformHostedCheckoutManager's
+ * A Client paying the platform directly (2026-12-08: moved off the tenant's
+ * own gateway once Client plans/pricing became platform-wide -- see
+ * ClientBillingPlan's own docblock), mirroring PlatformHostedCheckoutManager's
  * shape almost line for line -- except there's no Flutterwave-card-vs-v4
- * split to worry about here at all: Flutterwave has no tenant-level
- * credential storage yet (confirmed by research before this shipped), so
- * this is scoped to Monnify/Paystack/Squad/Stripe only, every one of them
- * going through the exact same shared HostedGateway path.
+ * split to worry about here at all: this is scoped to Monnify/Paystack/
+ * Squad/Stripe only, every one of them going through the exact same shared
+ * HostedGateway path.
  */
 class ClientHostedCheckoutManager
 {
     public function __construct(
-        private readonly GatewayCredentialResolver $credentials,
+        private readonly PlatformPaymentSettingsService $settings,
         private readonly MonnifyGateway $monnifyGateway,
         private readonly PaystackGateway $paystackGateway,
         private readonly SquadGateway $squadGateway,
@@ -118,9 +120,7 @@ class ClientHostedCheckoutManager
 
     private function credentialsFor(ClientBillingPayment $payment, string $gateway): GatewayCredentials
     {
-        $payment->loadMissing('client.tenant');
-
-        return $this->credentials->forTenant($payment->client->tenant, $gateway);
+        return new GatewayCredentials($this->settings->gatewaySettings($gateway));
     }
 
     private function gatewayFor(string $gateway): HostedGateway

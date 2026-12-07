@@ -16,6 +16,7 @@ use App\Models\TenantBillingSubscription;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Models\VoucherBatch;
+use App\Services\PlatformPaymentSettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
@@ -309,10 +310,11 @@ class ClientResellingTest extends TestCase
     public function test_client_can_start_paystack_checkout_and_a_successful_callback_activates_the_subscription(): void
     {
         [$tenant, , $client] = $this->tenantShopAndTrialingClient();
-        $tenant->update([
-            'client_checkout_gateway' => 'paystack',
-            'payment_gateway_settings' => ['paystack' => ['secret_key' => 'sk_test_tenant']],
-        ]);
+        $superAdmin = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+        app(PlatformPaymentSettingsService::class)->update([
+            'active_gateway' => 'paystack',
+            'gateway_settings' => ['secret_key' => 'sk_test_platform'],
+        ], $superAdmin);
         $clientUser = User::factory()->create([
             'tenant_id' => $tenant->id,
             'client_id' => $client->id,
@@ -361,10 +363,67 @@ class ClientResellingTest extends TestCase
         ]);
     }
 
+    public function test_a_successful_client_payment_credits_the_owning_tenants_wallet_commission(): void
+    {
+        [$tenant, , $client] = $this->tenantShopAndTrialingClient();
+        $tenant->update(['client_commission_rate' => 20]);
+        $superAdmin = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+        app(PlatformPaymentSettingsService::class)->update([
+            'active_gateway' => 'paystack',
+            'gateway_settings' => ['secret_key' => 'sk_test_platform'],
+        ], $superAdmin);
+        $clientUser = User::factory()->create([
+            'tenant_id' => $tenant->id,
+            'client_id' => $client->id,
+            'role' => 'client',
+            'is_active' => true,
+        ]);
+
+        Http::fake([
+            'api.paystack.co/transaction/initialize' => fn ($request) => Http::response([
+                'status' => true,
+                'data' => ['reference' => $request['reference'], 'authorization_url' => 'https://checkout.paystack.com/client-subscription'],
+            ]),
+        ]);
+
+        $this->actingAs($clientUser)->post(route('client.billing.checkout'));
+        $payment = ClientBillingPayment::firstOrFail();
+
+        Http::fake([
+            'api.paystack.co/transaction/verify/*' => Http::response([
+                'status' => true,
+                'data' => [
+                    'status' => 'success',
+                    'reference' => $payment->tx_ref,
+                    'currency' => $payment->currency,
+                    'amount' => ((float) $payment->amount) * 100,
+                ],
+            ]),
+        ]);
+
+        $this->actingAs($clientUser)->get(route('client.billing.callback', ['reference' => $payment->tx_ref]));
+
+        // 5000 (the plan's monthly price) * 20% = 1000, credited to the
+        // owning tenant's wallet -- the platform received the payment
+        // directly, so this is the only wallet line for this payment (no
+        // matching debit the way the hotspot-customer wallet flow has,
+        // since the tenant never held the full gross amount to begin with).
+        $this->assertSame(1000.0, (float) $tenant->fresh()->wallet?->balance);
+        $this->assertDatabaseHas('wallet_transactions', [
+            'client_billing_payment_id' => $payment->id,
+            'type' => 'credit',
+            'amount' => 1000,
+        ]);
+    }
+
     public function test_a_successful_paystack_webhook_activates_the_subscription_too(): void
     {
         [$tenant, , $client] = $this->tenantShopAndTrialingClient();
-        $tenant->update(['payment_gateway_settings' => ['paystack' => ['secret_key' => 'sk_test_tenant']]]);
+        $superAdmin = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+        app(PlatformPaymentSettingsService::class)->update([
+            'active_gateway' => 'paystack',
+            'gateway_settings' => ['secret_key' => 'sk_test_platform'],
+        ], $superAdmin);
         $plan = $client->currentBillingSubscription->clientBillingPlan;
 
         $payment = ClientBillingPayment::create([
@@ -399,7 +458,7 @@ class ClientResellingTest extends TestCase
                 'status' => 'success',
             ],
         ];
-        $signature = hash_hmac('sha512', json_encode($payload), 'sk_test_tenant');
+        $signature = hash_hmac('sha512', json_encode($payload), 'sk_test_platform');
 
         $this->withHeaders(['x-paystack-signature' => $signature])
             ->postJson(route('client.billing.webhook'), $payload)
@@ -426,7 +485,7 @@ class ClientResellingTest extends TestCase
     public function test_tenant_admin_cannot_create_a_client_until_reselling_is_enabled(): void
     {
         [$tenant] = $this->tenantAndShop();
-        $plan = ClientBillingPlan::create(['tenant_id' => $tenant->id, 'name' => 'Standard', 'price' => 5000, 'currency' => 'NGN', 'is_active' => true]);
+        $plan = ClientBillingPlan::create(['name' => 'Standard', 'price' => 5000, 'currency' => 'NGN', 'is_active' => true]);
         $tenantAdmin = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
 
         $this->actingAs($tenantAdmin)
@@ -441,6 +500,17 @@ class ClientResellingTest extends TestCase
         [$tenant, $shop] = $this->tenantAndShop();
         $this->subscribeTenantToAClientResellingCapablePlatformPlan($tenant);
         $tenantAdmin = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $superAdmin = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+
+        // 2026-12-08: Client plans/pricing are platform-wide now -- only a
+        // super admin creates them, same list every tenant's Clients see.
+        $planResponse = $this->actingAs($superAdmin)->post(route('admin.client-billing-plans.store'), [
+            'name' => 'Standard',
+            'price' => 5000,
+            'currency' => 'NGN',
+        ]);
+        $planResponse->assertRedirect();
+        $plan = ClientBillingPlan::firstOrFail();
 
         $this->actingAs($tenantAdmin)
             ->get(route('admin.clients.index'))
@@ -452,14 +522,6 @@ class ClientResellingTest extends TestCase
         $this->post(route('admin.clients.checkout-gateway'), ['client_checkout_gateway' => 'paystack'])
             ->assertRedirect(route('admin.clients.index'));
         $this->assertSame('paystack', $tenant->refresh()->client_checkout_gateway);
-
-        $planResponse = $this->post(route('admin.client-billing-plans.store'), [
-            'name' => 'Standard',
-            'price' => 5000,
-            'currency' => 'NGN',
-        ]);
-        $planResponse->assertRedirect();
-        $plan = ClientBillingPlan::where('tenant_id', $tenant->id)->firstOrFail();
 
         $this->post(route('admin.clients.store'), [
             'name' => 'Downtown Reseller',
@@ -580,7 +642,6 @@ class ClientResellingTest extends TestCase
         $tenant->update(['client_reselling_enabled' => true, 'default_client_trial_days' => 14]);
 
         $plan = ClientBillingPlan::create([
-            'tenant_id' => $tenant->id,
             'name' => 'Standard',
             'price' => 5000,
             'currency' => 'NGN',

@@ -35,7 +35,7 @@ class ClientManagementService
             'name' => ['required', 'string', 'max:255'],
             'client_billing_plan_id' => [
                 $isCreate ? 'required' : 'prohibited',
-                Rule::exists('client_billing_plans', 'id')->where('tenant_id', $user->tenant_id),
+                Rule::exists('client_billing_plans', 'id')->where('is_active', true),
             ],
             'shop_ids' => ['nullable', 'array'],
             'shop_ids.*' => [TenantAccess::shopExistsRule($user)],
@@ -105,12 +105,13 @@ class ClientManagementService
      */
     private function createTrialSubscription(Client $client, int $planId, User $user): void
     {
-        $plan = ClientBillingPlan::where('tenant_id', $user->tenant_id)->findOrFail($planId);
+        $plan = ClientBillingPlan::findOrFail($planId);
 
         ClientBillingSubscription::create([
             'client_id' => $client->id,
             'client_billing_plan_id' => $plan->id,
             'status' => 'trialing',
+            'billing_cycle' => 'monthly',
             'amount' => $plan->price,
             'currency' => $plan->currency,
             'trial_ends_at' => now()->addDays((int) ($user->tenant?->default_client_trial_days ?? 14)),

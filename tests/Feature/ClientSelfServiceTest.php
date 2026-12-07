@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Livewire\Client\PackagesIndex;
 use App\Livewire\Client\VouchersIndex;
+use App\Models\BillingPlan;
 use App\Models\Client;
 use App\Models\ClientBillingPlan;
 use App\Models\ClientBillingSubscription;
@@ -12,6 +13,7 @@ use App\Models\Payment;
 use App\Models\Router;
 use App\Models\Shop;
 use App\Models\Tenant;
+use App\Models\TenantBillingSubscription;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Models\VoucherBatch;
@@ -331,14 +333,14 @@ class ClientSelfServiceTest extends TestCase
         // which requires the TENANT (not the Client) to have an active
         // platform billing subscription -- unrelated to client reselling,
         // but still a real prerequisite this fixture must satisfy.
-        $platformPlan = \App\Models\BillingPlan::create([
+        $platformPlan = BillingPlan::create([
             'name' => 'Growth',
             'slug' => 'growth-'.$tenant->id,
             'monthly_price' => 10000,
             'currency' => 'NGN',
             'is_active' => true,
         ]);
-        \App\Models\TenantBillingSubscription::create([
+        TenantBillingSubscription::create([
             'tenant_id' => $tenant->id,
             'billing_plan_id' => $platformPlan->id,
             'status' => 'active',
@@ -349,7 +351,6 @@ class ClientSelfServiceTest extends TestCase
         ]);
 
         $plan = ClientBillingPlan::create([
-            'tenant_id' => $tenant->id,
             'name' => 'Standard',
             'price' => 5000,
             'currency' => 'NGN',

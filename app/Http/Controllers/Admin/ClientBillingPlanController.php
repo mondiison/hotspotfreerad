@@ -10,12 +10,18 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
+/**
+ * Platform-wide (2026-12-08) -- same abort_unless($request->user()->isSuperAdmin(), 403)
+ * gate every other super-admin-only admin controller already uses
+ * (TenantController, SecurityController, BillingPlanController).
+ */
 class ClientBillingPlanController extends Controller
 {
     public function index(Request $request): View
     {
-        $plans = ClientBillingPlan::where('tenant_id', $request->user()->tenant_id)
-            ->withCount('clientSubscriptions')
+        abort_unless($request->user()->isSuperAdmin(), 403);
+
+        $plans = ClientBillingPlan::withCount('clientSubscriptions')
             ->orderBy('price')
             ->get();
 
@@ -24,8 +30,10 @@ class ClientBillingPlanController extends Controller
         ]);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
+        abort_unless($request->user()->isSuperAdmin(), 403);
+
         return view('admin.client-billing-plans.form', [
             'plan' => new ClientBillingPlan,
         ]);
@@ -49,6 +57,8 @@ class ClientBillingPlanController extends Controller
 
     public function update(Request $request, ClientBillingPlan $clientBillingPlan, ClientBillingPlanManagementService $plans): RedirectResponse
     {
+        $plans->assertOwner($clientBillingPlan, $request->user());
+
         $plans->update($clientBillingPlan, $plans->validated($request), $request->user());
 
         return redirect()->route('admin.client-billing-plans.index')->with('status', 'Plan updated.');
