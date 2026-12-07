@@ -43,12 +43,16 @@ class AuthController extends Controller
             'pin' => ['required', 'string', 'min:4', 'max:8', 'confirmed'],
         ]);
 
-        $account = $auth->completeRegistration($data['phone'], $data['otp'], $data['pin']);
-        $token = $account->createToken($request->string('device_name', 'Unknown device'), ['customer']);
+        $result = $auth->completeRegistration(
+            $data['phone'],
+            $data['otp'],
+            $data['pin'],
+            (string) $request->string('device_name', 'Unknown device'),
+        );
 
         return response()->json([
-            'token' => $token->plainTextToken,
-            'account' => new CustomerAccountResource($account),
+            'token' => $result['token'],
+            'account' => new CustomerAccountResource($result['account']),
         ]);
     }
 

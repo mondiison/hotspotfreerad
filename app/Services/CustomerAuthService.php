@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Mail\CustomerOtpMail;
 use App\Models\CustomerAccount;
 use App\Rules\NigerianPhoneNumber;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
@@ -54,26 +55,47 @@ class CustomerAuthService
         return $account;
     }
 
-    public function completeRegistration(string $phone, string $otp, string $pin): CustomerAccount
+    /**
+     * Verifying the account and issuing its first login token are one
+     * atomic unit, not two separate steps the controller used to chain --
+     * confirmed live: a failure creating the token (e.g. a genuinely
+     * missing personal_access_tokens table) used to still leave the
+     * account committed as verified-with-a-PIN-set, with no token ever
+     * returned -- stuck in limbo, since a retry then correctly said "no
+     * pending registration" (it wasn't pending anymore) with no way back
+     * in except realizing the PIN had actually already been saved and
+     * using the ordinary login screen instead. Wrapping both in one
+     * transaction means any failure in either half now rolls the whole
+     * thing back, leaving the account genuinely still pending and the
+     * same OTP retryable, rather than silently advancing to a half-done
+     * state the API response never even confirmed.
+     *
+     * @return array{account: CustomerAccount, token: string}
+     */
+    public function completeRegistration(string $phone, string $otp, string $pin, string $deviceName): array
     {
-        $account = CustomerAccount::where('phone', NigerianPhoneNumber::normalize($phone))->first();
+        return DB::transaction(function () use ($phone, $otp, $pin, $deviceName): array {
+            $account = CustomerAccount::where('phone', NigerianPhoneNumber::normalize($phone))->first();
 
-        if (! $account || $account->isVerified()) {
-            throw ValidationException::withMessages(['phone' => 'No pending registration found for this phone number.']);
-        }
+            if (! $account || $account->isVerified()) {
+                throw ValidationException::withMessages(['phone' => 'No pending registration found for this phone number.']);
+            }
 
-        if (! $account->otp_hash || ! $account->otp_expires_at || $account->otp_expires_at->isPast() || ! Hash::check($otp, $account->otp_hash)) {
-            throw ValidationException::withMessages(['otp' => 'This code is invalid or has expired.']);
-        }
+            if (! $account->otp_hash || ! $account->otp_expires_at || $account->otp_expires_at->isPast() || ! Hash::check($otp, $account->otp_hash)) {
+                throw ValidationException::withMessages(['otp' => 'This code is invalid or has expired.']);
+            }
 
-        $account->forceFill([
-            'email_verified_at' => now(),
-            'pin_hash' => Hash::make($pin),
-            'otp_hash' => null,
-            'otp_expires_at' => null,
-        ])->save();
+            $account->forceFill([
+                'email_verified_at' => now(),
+                'pin_hash' => Hash::make($pin),
+                'otp_hash' => null,
+                'otp_expires_at' => null,
+            ])->save();
 
-        return $account;
+            $token = $account->createToken($deviceName, ['customer']);
+
+            return ['account' => $account, 'token' => $token->plainTextToken];
+        });
     }
 
     public function attemptLogin(string $phone, string $pin): CustomerAccount
