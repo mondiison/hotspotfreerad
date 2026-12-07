@@ -53,7 +53,12 @@ class FcmPushService
                     'message' => [
                         'token' => $deviceToken,
                         'notification' => ['title' => $title, 'body' => $body],
-                        'data' => array_map('strval', $data),
+                        // FCM requires `data` to be a JSON object, never an array --
+                        // PHP's json_encode([]) always produces `[]`, so an empty
+                        // $data has to be cast to force `{}` instead (confirmed
+                        // live: a plain empty array here was rejected outright
+                        // with "Cannot bind a list to map for field 'data'").
+                        'data' => (object) array_map('strval', $data),
                     ],
                 ]);
 
