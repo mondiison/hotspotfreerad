@@ -19,8 +19,14 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('client_billing_plans', function (Blueprint $table) {
-            $table->dropIndex(['tenant_id', 'is_active']);
+            // Confirmed live on production (2026-12-08): MySQL refuses to
+            // drop an index while a foreign key still depends on it
+            // ("Cannot drop index ... needed in a foreign key constraint",
+            // error 1553) -- the FK itself has to go first. Local dev's
+            // SQLite test DB never enforces this ordering, which is why
+            // this wasn't caught until it actually ran against MySQL.
             $table->dropForeign(['tenant_id']);
+            $table->dropIndex(['tenant_id', 'is_active']);
             $table->dropColumn('tenant_id');
             $table->decimal('annual_price', 10, 2)->nullable()->after('price');
         });
