@@ -78,10 +78,13 @@ return [
         // more historical RouterOS CVE exposure, and SSH is routinely run on
         // non-standard ports in real deployments as accepted practice. See
         // RemoteSshForwardService's own docblock and docs/remote-ssh-forwarding-setup.md.
+        // Deliberately gates only whether the mobile app SHOWS a public SSH
+        // address, not whether anything auto-applies one -- the actual
+        // firewall edit is a manual, admin-reviewed step per router (ufw,
+        // not bare iptables, on this VPS -- see RemoteSshForwardService's
+        // own docblock and docs/remote-ssh-forwarding-setup.md). Set this
+        // true only once that manual setup has actually been done.
         'manage_ssh_forwards' => (bool) env('WIREGUARD_MANAGE_SSH_FORWARDS', false),
-        // Same stdin-driven ("add <port> <target_ip>\n" / "remove <port>\n"), no-CLI-args
-        // shape as set_peer_script/set_route_script above, for the same sudoers reason.
-        'set_ssh_forward_script' => env('WIREGUARD_SET_SSH_FORWARD_SCRIPT', '/usr/local/sbin/hotspotfreerad-ssh-forward'),
         // Custom protocol name every route this app manages is tagged with (registered
         // once in /etc/iproute2/rt_protos -- see docs/wireguard-server-setup.md), so
         // reconciliation can safely add/remove routes without ever touching anything

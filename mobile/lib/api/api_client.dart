@@ -59,6 +59,13 @@ class ApiClient {
   /// testing through XAMPP's Apache (mod_php) instead worked cleanly. Not
   /// an application bug; likely specific to that one machine's PHP
   /// install, not something every dev setup needs to work around.
+  // TEMP (local testing session, 2026-11-19): pointed at the local dev
+  // backend via `adb reverse tcp:8080 tcp:80`, which forwards the phone's
+  // own localhost:8080 to this machine's XAMPP Apache on :80 over the USB
+  // connection -- the app's self-signed TLS trust-store is irrelevant here
+  // since this is plain http. Revert to the production constant below
+  // before shipping.
+  // static const String baseUrl = 'http://127.0.0.1:8080/HotspotFreeRAD/public/api';
   static const String baseUrl = 'https://mmsradius.com/api';
 
   final Dio _dio;

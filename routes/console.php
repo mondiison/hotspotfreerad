@@ -776,32 +776,36 @@ Schedule::command('hotspot:sync-wireguard-routes')
     ->everyFiveMinutes()
     ->withoutOverlapping();
 
-Artisan::command('hotspot:sync-ssh-forwards {--dry-run}', function (RemoteSshForwardService $sshForwards): int {
-    $dryRun = (bool) $this->option('dry-run');
-    $result = $sshForwards->reconcile(dryRun: $dryRun);
+Artisan::command('hotspot:list-ssh-forwards', function (RemoteSshForwardService $sshForwards): int {
+    $desired = $sshForwards->desiredForwards();
 
-    if (! $result['enabled']) {
-        $this->info('Remote SSH port-forwarding is disabled. Set WIREGUARD_MANAGE_SSH_FORWARDS=true on the VPS (see docs/remote-ssh-forwarding-setup.md) to enable it. No changes made.');
+    if ($desired === []) {
+        $this->info('No routers have a WireGuard tunnel IP + remote SSH port allocated yet -- nothing to forward.');
 
         return Command::SUCCESS;
     }
 
-    $added = count($result['added']);
-    $errorCount = count($result['errors']);
-    $addedLabel = $dryRun ? 'would forward' : 'forwarded';
+    // Reporting-only, by design: this never touches the live firewall.
+    // Confirmed live (2026-12-08) this VPS runs ufw, not bare iptables --
+    // an unattended script editing ufw's own rule file carries a much
+    // bigger blast radius than an iptables wrapper ever did (installing
+    // iptables-persistent on this box removed ufw outright, taking the
+    // live firewall down with it). Per the user's explicit choice, an
+    // admin applies and reviews each forward by hand -- see
+    // docs/remote-ssh-forwarding-setup.md for the exact ufw/before.rules
+    // lines to add for each row this prints.
+    $this->info(count($desired).' router(s) have a port to forward. Add each of these to /etc/ufw/before.rules by hand (see docs/remote-ssh-forwarding-setup.md), then `ufw reload`:');
+    $this->newLine();
 
-    $this->info("SSH forward sync: {$addedLabel} {$added} router(s), {$errorCount} error(s).");
-
-    foreach ($result['errors'] as $error) {
-        $this->error($error);
+    foreach ($desired as $forward) {
+        $this->line("  port {$forward['port']} -> {$forward['target_ip']}:22");
     }
 
-    return $errorCount > 0 ? Command::FAILURE : Command::SUCCESS;
-})->purpose('Reconcile per-router SSH port-forwards on the VPS from router records (adds only, never removes a forward)');
+    $this->newLine();
+    $this->comment('This command never edits the firewall -- it only reports what\'s desired, for an admin to apply manually.');
 
-Schedule::command('hotspot:sync-ssh-forwards')
-    ->everyFiveMinutes()
-    ->withoutOverlapping();
+    return Command::SUCCESS;
+})->purpose('List the per-router SSH port-forwards an admin should apply by hand on the VPS (reporting only -- never touches the firewall)');
 
 Artisan::command('hotspot:auto-provision-routers {--dry-run}', function (RouterAutoProvisioningService $autoProvision): int {
     $dryRun = (bool) $this->option('dry-run');

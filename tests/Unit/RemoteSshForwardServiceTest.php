@@ -13,40 +13,6 @@ class RemoteSshForwardServiceTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_reconcile_is_a_no_op_when_disabled(): void
-    {
-        config(['services.wireguard.manage_ssh_forwards' => false]);
-
-        $result = app(RemoteSshForwardService::class)->reconcile();
-
-        $this->assertFalse($result['enabled']);
-        $this->assertSame([], $result['added']);
-        $this->assertSame([], $result['errors']);
-    }
-
-    public function test_reconcile_reports_an_error_instead_of_crashing_when_the_wrapper_script_is_unavailable(): void
-    {
-        config(['services.wireguard.manage_ssh_forwards' => true]);
-        $this->makeRouter(['remote_ssh_port' => 22000, 'wireguard_internal_ip' => '10.8.0.90']);
-
-        $result = app(RemoteSshForwardService::class)->reconcile();
-
-        $this->assertTrue($result['enabled']);
-        $this->assertNotEmpty($result['errors']);
-        $this->assertSame([], $result['added']);
-    }
-
-    public function test_dry_run_reports_what_would_be_forwarded_without_touching_anything(): void
-    {
-        config(['services.wireguard.manage_ssh_forwards' => true]);
-        $router = $this->makeRouter(['remote_ssh_port' => 22001, 'wireguard_internal_ip' => '10.8.0.91']);
-
-        $result = app(RemoteSshForwardService::class)->reconcile(dryRun: true);
-
-        $this->assertSame([$router->remote_ssh_port], $result['added']);
-        $this->assertSame([], $result['errors']);
-    }
-
     public function test_desired_forwards_excludes_a_router_with_no_port_allocated_yet(): void
     {
         $withPort = $this->makeRouter(['remote_ssh_port' => 22002, 'wireguard_internal_ip' => '10.8.0.92']);
@@ -100,6 +66,16 @@ class RemoteSshForwardServiceTest extends TestCase
         $router->forceFill(['remote_ssh_port' => null])->save();
 
         $this->assertNull(app(RemoteSshForwardService::class)->publicAddressFor($router));
+    }
+
+    public function test_desired_forwards_are_ordered_by_port(): void
+    {
+        $this->makeRouter(['remote_ssh_port' => 22030, 'wireguard_internal_ip' => '10.8.0.98']);
+        $this->makeRouter(['remote_ssh_port' => 22010, 'wireguard_internal_ip' => '10.8.0.99']);
+
+        $ports = array_column(app(RemoteSshForwardService::class)->desiredForwards(), 'port');
+
+        $this->assertSame([22010, 22030], $ports);
     }
 
     private function makeRouter(array $overrides = []): Router

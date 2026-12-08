@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Router;
-use Illuminate\Support\Facades\Process;
 
 /**
  * Direct live report (2026-12): a phone off the WireGuard/ZeroTier tunnel
@@ -19,64 +18,33 @@ use Illuminate\Support\Facades\Process;
  * real security boundary against a determined scanner -- this narrows
  * what's actually exposed, it doesn't hide it.
  *
- * Mirrors WireGuardPeerSyncService/WireGuardRouteSyncService's own shape
- * exactly: off by default (WIREGUARD_MANAGE_SSH_FORWARDS=false), every
- * call goes through `sudo -n` so a missing sudoers grant fails fast
- * instead of hanging, and the actual rule-mutating command goes through
- * a stdin-driven wrapper script (no CLI arguments at all) so its sudoers
- * entry needs no wildcards -- see docs/remote-ssh-forwarding-setup.md.
- * Deliberately never removes a forward automatically (same "never
- * removes a peer" precedent WireGuardPeerSyncService documents) -- a
- * decommissioned router's rule is left for an admin to clean up by hand.
+ * The apply step is deliberately NOT automated. An earlier version of
+ * this had `reconcile()` shell out via `sudo -n` to a wrapper script that
+ * edited the firewall directly -- mirroring WireGuardPeerSyncService's
+ * established shape, which assumes a bare-iptables host. Confirmed live
+ * (2026-12-08) that this VPS actually runs `ufw`, not bare iptables --
+ * `ufw`'s own reload/boot process flushes and rebuilds its NAT/filter
+ * tables purely from /etc/ufw/before.rules, so a rule added by a separate
+ * script would silently vanish on the next `ufw reload`/reboot unless
+ * that script also owned and rewrote ufw's own rule file -- a much
+ * larger, riskier blast radius than a plain iptables wrapper ever had
+ * (confirmed the hard way: installing iptables-persistent on this box
+ * removed ufw outright, taking the live firewall down with it). Given
+ * that mismatch, the user explicitly chose "manual, admin-applied" over
+ * teaching this app to rewrite ufw's own config file unattended -- this
+ * class only ever computes WHAT should be forwarded; applying it is a
+ * one-time, by-hand `ufw`/`/etc/ufw/before.rules` edit per router, done
+ * and reviewed by an admin (see docs/remote-ssh-forwarding-setup.md).
+ *
+ * `publicAddressFor()` is what actually gates the mobile app's "Read-only
+ * login" card: it only shows a public SSH address once an admin has
+ * both finished that manual setup (WIREGUARD_MANAGE_SSH_FORWARDS=true)
+ * and this specific router has a port allocated -- there's no live
+ * check that the admin's manual edit was actually applied correctly,
+ * since nothing here is allowed to inspect or touch the live firewall.
  */
 class RemoteSshForwardService
 {
-    /**
-     * @return array{enabled: bool, desired: array<int,array{port:int,target_ip:string}>, added: array<int,int>, errors: array<int,string>}
-     */
-    public function reconcile(bool $dryRun = false): array
-    {
-        $enabled = (bool) config('services.wireguard.manage_ssh_forwards', false);
-
-        $result = [
-            'enabled' => $enabled,
-            'desired' => $this->desiredForwards(),
-            'added' => [],
-            'errors' => [],
-        ];
-
-        if (! $enabled) {
-            return $result;
-        }
-
-        foreach ($result['desired'] as $forward) {
-            if ($dryRun) {
-                $result['added'][] = $forward['port'];
-
-                continue;
-            }
-
-            try {
-                $set = Process::input("add {$forward['port']} {$forward['target_ip']}\n")
-                    ->run(['sudo', '-n', (string) config('services.wireguard.set_ssh_forward_script')]);
-            } catch (\Throwable $e) {
-                $result['errors'][] = "Failed to forward port {$forward['port']}: ".$e->getMessage();
-
-                continue;
-            }
-
-            if (! $set->successful()) {
-                $result['errors'][] = "Failed to forward port {$forward['port']}: ".trim($set->errorOutput() ?: $set->output());
-
-                continue;
-            }
-
-            $result['added'][] = $forward['port'];
-        }
-
-        return $result;
-    }
-
     /**
      * One desired forward per router with both a tunnel IP and an
      * allocated port. `wireguard_internal_ip` is actually a required,
@@ -94,6 +62,7 @@ class RemoteSshForwardService
         return Router::query()
             ->whereNotNull('wireguard_internal_ip')
             ->whereNotNull('remote_ssh_port')
+            ->orderBy('remote_ssh_port')
             ->get(['wireguard_internal_ip', 'remote_ssh_port'])
             ->map(fn (Router $router): array => [
                 'port' => (int) $router->remote_ssh_port,
@@ -107,7 +76,7 @@ class RemoteSshForwardService
      * SSH client at -- null when the feature is disabled or this router
      * has no WireGuard tunnel IP to forward from (ZeroTier-only), so the
      * API/mobile layer can omit the field cleanly rather than show a
-     * forward that was never actually applied.
+     * forward that may never actually have been applied on the VPS.
      */
     public function publicAddressFor(Router $router): ?array
     {

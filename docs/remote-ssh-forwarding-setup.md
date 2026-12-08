@@ -1,8 +1,14 @@
-# Remote SSH Port-Forwarding Setup (One-Time, On The VPS)
+# Remote SSH Port-Forwarding Setup (Manual, Per-Router, On The VPS)
 
 Closes a real gap in the mobile app's "read-only login" feature: the IPs it shows (`wireguard_internal_ip`/`zerotier_ip`) only work from a device already on that tunnel — a phone on plain mobile data or home Wi-Fi genuinely cannot reach them. This doc sets up the one thing that *can* be reached from anywhere: the VPS's own public IP, which already terminates the WireGuard tunnel as its server/hub (see `docs/wireguard-server-setup.md`).
 
-Do this once per VPS, not once per router.
+## This is a manual, by-hand step — not automated
+
+An earlier version of this doc had the app itself push firewall rules via a `sudo`-gated wrapper script, mirroring how `WireGuardPeerSyncService`/`WireGuardRouteSyncService` already manage other privileged network state. That design assumed a bare-`iptables` host.
+
+**Confirmed live (2026-12-08): this VPS actually runs `ufw`**, not bare iptables. `ufw`'s own reload/boot process flushes and rebuilds its NAT/filter tables purely from `/etc/ufw/before.rules` — a rule added by a separate script outside that file would silently vanish on the next `ufw reload` or reboot unless that script also owned and rewrote ufw's own config, a much bigger blast radius than the original design assumed. This was found out the hard way mid-setup: installing `iptables-persistent` (step 2 of the original doc) **removed `ufw` outright as a conflicting package, taking the live firewall down with it** — restored via `apt install -y ufw && ufw enable`, confirmed back to its original rule set.
+
+Given that mismatch, the decision made was: **the app only ever computes what should be forwarded (`App\Services\RemoteSshForwardService::desiredForwards()`); applying it is a manual, admin-reviewed edit to `/etc/ufw/before.rules` per router.** Nothing in this codebase edits that file unattended.
 
 ## Why SSH only, not Winbox/WebFig too
 
@@ -14,105 +20,122 @@ All three (Winbox, SSH, WebFig) were considered. SSH is the one actually built h
 
 Winbox/WebFig still only work over the existing tunnel IPs (the "Read-only login" card in the app) — this doc doesn't change that.
 
-## Why this needs more than widening a firewall rule
+## 1. One-time VPS prerequisites
 
-`App\Services\RemoteSshForwardService` (the app-side half of this) only ever computes *what should be forwarded* — one external port per router, pointing at that router's own `wireguard_internal_ip:22`. Actually making a connection to `<VPS public IP>:<port>` land on the right router's SSH service is a kernel-level DNAT (destination NAT) rule, which has to live on the VPS itself. The app can't push this from inside PHP without a real, carefully-scoped way to run a privileged network command — which is exactly what this setup grants, narrowly, the same way `docs/wireguard-server-setup.md`/`docs/zerotier-fallback-setup.md` already do for their own privileged operations.
-
-## 1. Enable IP forwarding
-
-The VPS needs to actually forward packets between its public interface and the WireGuard interface, not just route its own traffic.
+Enable IP forwarding (needed regardless of firewall front-end):
 
 ```bash
 sudo sysctl -w net.ipv4.ip_forward=1
 echo "net.ipv4.ip_forward=1" | sudo tee -a /etc/sysctl.d/99-hotspotfreerad-forwarding.conf
 ```
 
-## 2. Install persistence for the iptables rules this will create
-
-Plain `iptables` commands don't survive a reboot on most distros without this.
+Confirm `ufw` is actually the active firewall before touching anything:
 
 ```bash
-sudo apt update
-sudo apt install -y iptables-persistent
+sudo ufw status verbose
 ```
 
-(It'll ask to save your current rules — fine either way, this doc's script re-adds what it needs idempotently.)
+Should show `Status: active`. If it doesn't, stop and figure out why before continuing — don't install a competing firewall package to "fix" this (see the incident above).
 
-## 3. Create the forward wrapper script
-
-Takes no CLI arguments at all (reads `"<action> <port> <target_ip>"` from stdin) so its sudoers rule needs no wildcards — same reasoning `hotspotfreerad-wg-set-peer` already uses in `docs/wireguard-server-setup.md`. Idempotent: re-running `add` for an already-forwarded port is a safe no-op, not a duplicate rule.
+## 2. See what needs forwarding
 
 ```bash
-sudo tee /usr/local/sbin/hotspotfreerad-ssh-forward > /dev/null <<'EOF'
-#!/bin/sh
-set -e
-read -r ACTION PORT TARGET_IP
-
-case "$ACTION" in
-  add)
-    iptables -t nat -C PREROUTING -p tcp --dport "$PORT" -j DNAT --to-destination "$TARGET_IP:22" 2>/dev/null \
-      || iptables -t nat -A PREROUTING -p tcp --dport "$PORT" -j DNAT --to-destination "$TARGET_IP:22"
-    iptables -C FORWARD -p tcp -d "$TARGET_IP" --dport 22 -j ACCEPT 2>/dev/null \
-      || iptables -A FORWARD -p tcp -d "$TARGET_IP" --dport 22 -j ACCEPT
-    netfilter-persistent save 2>/dev/null || true
-    ;;
-  remove)
-    iptables -t nat -D PREROUTING -p tcp --dport "$PORT" -j DNAT --to-destination "$TARGET_IP:22" 2>/dev/null || true
-    iptables -D FORWARD -p tcp -d "$TARGET_IP" --dport 22 -j ACCEPT 2>/dev/null || true
-    netfilter-persistent save 2>/dev/null || true
-    ;;
-  *)
-    echo "unknown action: $ACTION" >&2
-    exit 1
-    ;;
-esac
-EOF
-
-sudo chmod 755 /usr/local/sbin/hotspotfreerad-ssh-forward
+cd /var/www/hotspotfreerad
+php artisan hotspot:list-ssh-forwards
 ```
 
-`App\Services\RemoteSshForwardService` only ever sends `add` — it deliberately never removes a forward automatically (the same "never removes a peer" precedent `WireGuardPeerSyncService` already documents), so a decommissioned router's rule is left for you to remove by hand with `remove` once you're sure it's no longer needed.
+This is purely a report — it never touches the firewall. It prints one line per router that has a WireGuard tunnel IP and an allocated port, e.g.:
 
-## 4. Grant the sudoers rule
+```
+port 22001 -> 10.9.0.11:22
+```
+
+## 3. Back up before.rules first
+
+A mistake in this file can break `ufw reload` or your SSH session to the VPS itself. Back it up every time before editing:
 
 ```bash
-sudo tee /etc/sudoers.d/hotspotfreerad-ssh-forward > /dev/null <<'EOF'
-www-data ALL=(root) NOPASSWD: /usr/local/sbin/hotspotfreerad-ssh-forward
-EOF
-
-sudo chmod 440 /etc/sudoers.d/hotspotfreerad-ssh-forward
-sudo visudo -c
+sudo cp /etc/ufw/before.rules /etc/ufw/before.rules.bak.$(date +%Y%m%d%H%M%S)
 ```
 
-Confirm `www-data` is actually the user the queue/scheduler runs as on this VPS (see `docs/deployment-architecture.md`) — adjust if different. Keep this file scoped to exactly this one script; do not widen it.
+## 4. Add the NAT rules (first router creates the block; later routers just add a line)
 
-## 5. Open the forwarded port range on the VPS's own firewall
-
-Every router gets a port starting at `Router::REMOTE_SSH_PORT_BASE` (`22000`) and counting up. If you're running `ufw` or a cloud provider firewall in front of the VPS, allow that range inbound (adjust the upper bound to comfortably cover however many routers you expect):
+Open the file:
 
 ```bash
-sudo ufw allow 22000:22200/tcp
+sudo nano /etc/ufw/before.rules
 ```
 
-## 6. Set `.env` on the VPS
+A default `/etc/ufw/before.rules` starts straight with a `*filter` table and has no `*nat` section at all. **For the first router**, add a whole new `*nat` block at the very top of the file, above the existing `*filter` line — using the real values `hotspot:list-ssh-forwards` printed (here, port `22001` → `10.9.0.11`):
+
+```
+*nat
+:PREROUTING ACCEPT [0:0]
+:POSTROUTING ACCEPT [0:0]
+
+-A PREROUTING -p tcp --dport 22001 -j DNAT --to-destination 10.9.0.11:22
+-A POSTROUTING -p tcp -d 10.9.0.11 --dport 22 -j MASQUERADE
+
+COMMIT
+
+*filter
+:ufw-before-input - [0:0]
+... (the rest of the file, unchanged)
+```
+
+The `POSTROUTING`/`MASQUERADE` line matters, not just the `DNAT` one — without it, the router sees the connection as coming from the original public client IP and tries to reply straight to it instead of back through the tunnel, which it has no route for. `MASQUERADE` rewrites the source to the VPS's own tunnel IP so the router's reply comes back through the VPS, which un-NATs it back to the real client.
+
+**For every router after the first**, the `*nat`/`COMMIT` block above already exists — just add one more `PREROUTING`/`POSTROUTING` pair inside it, right before the `COMMIT` line, with that router's own port/IP.
+
+## 5. Allow the forwarded connection through ufw's own routing chain
+
+This is separate from step 4 — step 4 rewrites the packet's destination, this permits it to actually be routed/forwarded at all. Do this once per router:
+
+```bash
+sudo ufw route allow proto tcp from any to 10.9.0.11 port 22
+```
+
+## 6. Reload and verify
+
+```bash
+sudo ufw reload
+sudo ufw status verbose
+```
+
+Confirm it still says `Status: active` with no errors. **Keep your current SSH session to the VPS open** while you test a second connection — if something's wrong, you still have a way back in to restore the backup from step 3.
+
+From any network NOT on the tunnel:
+
+```bash
+ssh mmsradius-viewer@<VPS public IP> -p 22001
+```
+
+(The viewer account's own password is shown in the app's "Read-only login" card, same as the tunnel-only path — this only changes *where* you connect to, not *who* you log in as.)
+
+If it fails or breaks something else, restore immediately:
+
+```bash
+sudo cp /etc/ufw/before.rules.bak.<timestamp> /etc/ufw/before.rules
+sudo ufw reload
+```
+
+## 7. Set `.env` on the VPS
 
 ```env
 WIREGUARD_MANAGE_SSH_FORWARDS=true
 ```
 
-Reuses `WIREGUARD_ENDPOINT_HOST`/`WIREGUARD_ENDPOINT_PORT` already set per `docs/wireguard-server-setup.md` — no second public-IP value to configure. `WIREGUARD_MANAGE_SSH_FORWARDS` is `false` by default everywhere (including local dev), so this is a safe no-op until explicitly turned on here.
+This flag only controls whether the mobile app's "Read-only login" card **shows** a public SSH address for a router that has one allocated — it never applies anything itself. Reuses `WIREGUARD_ENDPOINT_HOST`/`WIREGUARD_ENDPOINT_PORT` already set per `docs/wireguard-server-setup.md` — no second public-IP value to configure. Leave this `false` (the default everywhere, including local dev) until the manual setup above has actually been done for at least one router.
 
-## 7. Verify
+## Removing a forward (decommissioned router)
 
-```bash
-cd /var/www/hotspotfreerad
-sudo -u www-data php artisan hotspot:sync-ssh-forwards --dry-run
-```
-
-Should report `SSH forward sync: would forward N router(s), 0 error(s)` for however many routers already have a WireGuard tunnel IP. Drop `--dry-run` to apply immediately instead of waiting for the next scheduled run. Then from any network NOT on the tunnel:
+Not automatic. Remove that router's two lines from the `*nat` block in `/etc/ufw/before.rules`, then:
 
 ```bash
-ssh mmsradius-viewer@<VPS public IP> -p <that router's remote_ssh_port>
+sudo ufw route delete allow proto tcp from any to <that router's wireguard_internal_ip> port 22
+sudo ufw reload
 ```
 
-(The viewer account's own password is shown in the app's "Read-only login" card, same as the tunnel-only path — this only changes *where* you connect to, not *who* you log in as.)
+## Honest status
+
+This exact DNAT+MASQUERADE-over-WireGuard shape is the standard pattern for port-forwarding through a VPN hub, but **has not yet been confirmed end-to-end against a real router through this specific VPS** — test with one router first (steps 4–6) before rolling it out to others.
