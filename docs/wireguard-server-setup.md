@@ -84,11 +84,13 @@ sudo tee /usr/local/sbin/hotspotfreerad-wg-set-peer > /dev/null <<'EOF'
 set -e
 read -r PUBLIC_KEY
 read -r ALLOWED_IP
-exec wg set wg-saas peer "$PUBLIC_KEY" allowed-ips "$ALLOWED_IP/32"
+exec wg set wg-saas peer "$PUBLIC_KEY" allowed-ips "$ALLOWED_IP"
 EOF
 
 sudo chmod 755 /usr/local/sbin/hotspotfreerad-wg-set-peer
 ```
+
+Confirmed live (2026-12-08): the second line read from stdin is already a complete, ready-to-use AllowedIPs value from `WireGuardPeerSyncService::desiredPeers()` — always at least the router's own `/32` tunnel IP, and a comma-separated multi-CIDR list when `route_lan_through_tunnel` is enabled for that router. An earlier version of this script appended its own `/32` here, which doubled it (`10.8.0.11/32/32`, rejected by `wg` as an invalid AllowedIP) the moment this script was actually installed and exercised against a real sync run — this script must pass the value straight through, not append anything to it.
 
 Then grant the sudoers rule — prefer writing it non-interactively with `tee` over `visudo`'s editor, since pasting a multi-line block into `visudo` over SSH is a common source of paste corruption that then loops you at its "What now?" prompt:
 
