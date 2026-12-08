@@ -1,6 +1,8 @@
 # Remote SSH Port-Forwarding Setup (Manual, Per-Router, On The VPS)
 
-Closes a real gap in the mobile app's "read-only login" feature: the IPs it shows (`wireguard_internal_ip`/`zerotier_ip`) only work from a device already on that tunnel — a phone on plain mobile data or home Wi-Fi genuinely cannot reach them. This doc sets up the one thing that *can* be reached from anywhere: the VPS's own public IP, which already terminates the WireGuard tunnel as its server/hub (see `docs/wireguard-server-setup.md`).
+Closes a real gap in the mobile app's "read-only login" feature: the IPs it shows (`wireguard_internal_ip`/`zerotier_ip`) only work from a device already on that tunnel — a phone on plain mobile data or home Wi-Fi genuinely cannot reach them. This doc sets up the one thing that *can* be reached from anywhere: the VPS's own public IP, which already terminates both the WireGuard tunnel (as its server/hub, see `docs/wireguard-server-setup.md`) and the self-hosted ZeroTier network this app also joins (see `docs/zerotier-fallback-setup.md`).
+
+**Which tunnel IP to forward to depends on the router's own `tunnel_mode`** — `App\Services\RemoteSshForwardService` already picks this correctly (reusing the exact same per-tunnel-mode selection `RouterOsConnectionService::candidateHosts()` makes for live API connections): `wireguard_internal_ip` for `wireguard`/`wireguard_zerotier`, `zerotier_ip` for `zerotier`-only. Confirmed live (2026-12-08): every real router on this production VPS is currently `tunnel_mode=zerotier` (CGNAT sites with no WireGuard tunnel at all), so in practice the target is almost always the `10.9.0.x` ZeroTier address, not the `10.8.0.x` WireGuard one — `hotspot:list-ssh-forwards` (step 2 below) always prints the correct one per router, so you never have to work this out by hand.
 
 ## This is a manual, by-hand step — not automated
 
@@ -37,6 +39,14 @@ sudo ufw status verbose
 
 Should show `Status: active`. If it doesn't, stop and figure out why before continuing — don't install a competing firewall package to "fix" this (see the incident above).
 
+If any router you're about to forward is `tunnel_mode=zerotier`, also confirm this VPS is itself joined to the right ZeroTier network and on the subnet you expect:
+
+```bash
+sudo zerotier-cli listnetworks
+```
+
+Confirmed live: on this VPS the ZeroTier interface is named `ztwhmhr6je` (an auto-assigned name), **not** `zerotier1` — the assumption `App\Services\MikroTikProvisioningService` makes about the *router's own* interface name, which is unrelated to whatever name this VPS's own ZeroTier client happens to pick for itself. You don't need to reference an interface name anywhere in this doc's rules — the kernel's routing table picks the right egress interface automatically from the destination IP's subnet — but it's worth knowing in case you ever need to inspect it directly (`ip addr show ztwhmhr6je`).
+
 ## 2. See what needs forwarding
 
 ```bash
@@ -44,11 +54,13 @@ cd /var/www/hotspotfreerad
 php artisan hotspot:list-ssh-forwards
 ```
 
-This is purely a report — it never touches the firewall. It prints one line per router that has a WireGuard tunnel IP and an allocated port, e.g.:
+This is purely a report — it never touches the firewall. It prints one line per router that has a live tunnel IP and an allocated port, e.g.:
 
 ```
 port 22001 -> 10.9.0.11:22
 ```
+
+That's a ZeroTier IP in this example (a `10.9.0.x` address) — correct for a `tunnel_mode=zerotier` router. A WireGuard-only router would print a `10.8.0.x` address instead. Either way, use exactly the IP this command prints — don't substitute `wireguard_internal_ip` by hand assuming it's always the right one.
 
 ## 3. Back up before.rules first
 
@@ -132,10 +144,10 @@ This flag only controls whether the mobile app's "Read-only login" card **shows*
 Not automatic. Remove that router's two lines from the `*nat` block in `/etc/ufw/before.rules`, then:
 
 ```bash
-sudo ufw route delete allow proto tcp from any to <that router's wireguard_internal_ip> port 22
+sudo ufw route delete allow proto tcp from any to <that router's forwarded tunnel IP> port 22
 sudo ufw reload
 ```
 
 ## Honest status
 
-This exact DNAT+MASQUERADE-over-WireGuard shape is the standard pattern for port-forwarding through a VPN hub, but **has not yet been confirmed end-to-end against a real router through this specific VPS** — test with one router first (steps 4–6) before rolling it out to others.
+This exact DNAT+MASQUERADE-over-tunnel shape is the standard pattern for port-forwarding through a VPN hub, but **has not yet been confirmed end-to-end against a real router through this specific VPS** — test with one router first (steps 4–6) before rolling it out to others.

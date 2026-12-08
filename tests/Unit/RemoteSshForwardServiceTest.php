@@ -78,6 +78,73 @@ class RemoteSshForwardServiceTest extends TestCase
         $this->assertSame([22010, 22030], $ports);
     }
 
+    /**
+     * Confirmed live (2026-12-08): every real router on production is
+     * tunnel_mode=zerotier, with a possibly-stale wireguard_internal_ip
+     * left over from before this feature existed -- forwarding to it
+     * would be forwarding to an IP with no live WireGuard peer. The
+     * target has to be zerotier_ip for this tunnel_mode, the exact same
+     * selection RouterOsConnectionService::candidateHosts() already
+     * makes for live API connections.
+     */
+    public function test_desired_forwards_targets_zerotier_ip_for_a_zerotier_only_router(): void
+    {
+        $router = $this->makeRouter([
+            'remote_ssh_port' => 22011,
+            'tunnel_mode' => 'zerotier',
+            'wireguard_internal_ip' => '10.8.0.11',
+            'zerotier_ip' => '10.9.0.11',
+        ]);
+
+        $desired = app(RemoteSshForwardService::class)->desiredForwards();
+
+        $this->assertSame([['port' => $router->remote_ssh_port, 'target_ip' => '10.9.0.11']], $desired);
+    }
+
+    public function test_desired_forwards_prefers_wireguard_ip_for_a_dual_mode_router(): void
+    {
+        $router = $this->makeRouter([
+            'remote_ssh_port' => 22012,
+            'tunnel_mode' => 'wireguard_zerotier',
+            'wireguard_internal_ip' => '10.8.0.12',
+            'zerotier_ip' => '10.9.0.12',
+        ]);
+
+        $desired = app(RemoteSshForwardService::class)->desiredForwards();
+
+        $this->assertSame([['port' => $router->remote_ssh_port, 'target_ip' => '10.8.0.12']], $desired);
+    }
+
+    public function test_desired_forwards_excludes_a_zerotier_only_router_with_no_zerotier_ip_yet(): void
+    {
+        $router = $this->makeRouter([
+            'remote_ssh_port' => 22013,
+            'tunnel_mode' => 'zerotier',
+            'wireguard_internal_ip' => '10.8.0.13',
+        ]);
+        $router->forceFill(['zerotier_ip' => null])->save();
+
+        $this->assertSame([], app(RemoteSshForwardService::class)->desiredForwards());
+    }
+
+    public function test_public_address_for_a_zerotier_only_router_still_resolves_via_the_endpoint_host(): void
+    {
+        config([
+            'services.wireguard.manage_ssh_forwards' => true,
+            'services.wireguard.endpoint_host' => '203.0.113.10',
+        ]);
+        $router = $this->makeRouter([
+            'remote_ssh_port' => 22014,
+            'tunnel_mode' => 'zerotier',
+            'wireguard_internal_ip' => '10.8.0.14',
+            'zerotier_ip' => '10.9.0.14',
+        ]);
+
+        $address = app(RemoteSshForwardService::class)->publicAddressFor($router);
+
+        $this->assertSame(['host' => '203.0.113.10', 'port' => 22014], $address);
+    }
+
     private function makeRouter(array $overrides = []): Router
     {
         $tenant = Tenant::create(['company_name' => 'Demo ISP', 'owner_email' => fake()->unique()->safeEmail()]);

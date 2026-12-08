@@ -46,37 +46,56 @@ use App\Models\Router;
 class RemoteSshForwardService
 {
     /**
-     * One desired forward per router with both a tunnel IP and an
-     * allocated port. `wireguard_internal_ip` is actually a required,
-     * NOT NULL column for every router regardless of tunnel_mode (a
-     * ZeroTier-only router still has one on record -- tunnel_mode only
-     * governs which IP is used operationally), so the whereNotNull() here
-     * is cheap defensive coverage rather than a condition reachable in
-     * practice today -- same precedent WireGuardPeerSyncService::
-     * desiredPeers() already sets with its own whereNotNull() check.
+     * One desired forward per router with an allocated port and a real,
+     * live tunnel IP to forward to. Confirmed live (2026-12-08): a
+     * production router's `tunnel_mode` genuinely can be `zerotier`
+     * (CGNAT sites, no WireGuard tunnel at all), in which case its
+     * `wireguard_internal_ip` -- though always present as a NOT NULL
+     * column regardless of tunnel_mode -- may have no live WireGuard peer
+     * on this VPS at all, or a stale one from before the router switched
+     * modes. The right target for THIS router is `zerotier_ip`, not
+     * `wireguard_internal_ip` -- exactly the same per-tunnel-mode
+     * selection RouterOsConnectionService::candidateHosts() already
+     * makes for live API connections, reused directly here rather than
+     * duplicating that match() a second time. A dual `wireguard_zerotier`
+     * router prefers its WireGuard IP first (candidateHosts()'s own
+     * ordering), matching every other "WireGuard before ZeroTier" tie-
+     * break precedent elsewhere in this codebase -- a static DNAT rule
+     * can only point at one address, unlike RouterOS's own live failover
+     * between RADIUS client entries, so there's no equivalent of trying
+     * both at connection time here.
      *
      * @return array<int,array{port:int,target_ip:string}>
      */
     public function desiredForwards(): array
     {
         return Router::query()
-            ->whereNotNull('wireguard_internal_ip')
             ->whereNotNull('remote_ssh_port')
-            ->orderBy('remote_ssh_port')
-            ->get(['wireguard_internal_ip', 'remote_ssh_port'])
-            ->map(fn (Router $router): array => [
-                'port' => (int) $router->remote_ssh_port,
-                'target_ip' => $router->wireguard_internal_ip,
-            ])
+            ->get(['wireguard_internal_ip', 'zerotier_ip', 'tunnel_mode', 'remote_ssh_port'])
+            ->map(function (Router $router): ?array {
+                $targetIp = $this->targetIpFor($router);
+
+                if (blank($targetIp)) {
+                    return null;
+                }
+
+                return [
+                    'port' => (int) $router->remote_ssh_port,
+                    'target_ip' => $targetIp,
+                ];
+            })
+            ->filter()
+            ->sortBy('port')
+            ->values()
             ->all();
     }
 
     /**
      * The address a Client/tenant_admin should actually point their own
      * SSH client at -- null when the feature is disabled or this router
-     * has no WireGuard tunnel IP to forward from (ZeroTier-only), so the
-     * API/mobile layer can omit the field cleanly rather than show a
-     * forward that may never actually have been applied on the VPS.
+     * has no live tunnel IP to forward from at all, so the API/mobile
+     * layer can omit the field cleanly rather than show a forward that
+     * may never actually have been applied on the VPS.
      */
     public function publicAddressFor(Router $router): ?array
     {
@@ -84,7 +103,7 @@ class RemoteSshForwardService
             return null;
         }
 
-        if (blank($router->wireguard_internal_ip) || blank($router->remote_ssh_port)) {
+        if (blank($this->targetIpFor($router)) || blank($router->remote_ssh_port)) {
             return null;
         }
 
@@ -92,5 +111,10 @@ class RemoteSshForwardService
             'host' => (string) config('services.wireguard.endpoint_host'),
             'port' => (int) $router->remote_ssh_port,
         ];
+    }
+
+    private function targetIpFor(Router $router): ?string
+    {
+        return RouterOsConnectionService::candidateHosts($router)[0] ?? null;
     }
 }
