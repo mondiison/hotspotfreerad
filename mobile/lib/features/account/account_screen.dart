@@ -5,6 +5,7 @@ import '../../auth/auth_controller.dart';
 import '../billing/billing_status_screen.dart';
 import '../branding/branding_shop_list_screen.dart';
 import '../payment_settings/payment_settings_shop_list_screen.dart';
+import '../payments/payments_list_screen.dart';
 import '../reports/reports_screen.dart';
 import '../support/support_screen.dart';
 
@@ -136,6 +137,15 @@ class AccountScreen extends ConsumerWidget {
                 MaterialPageRoute(
                   builder: (_) => const BrandingShopListScreen(),
                 ),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.receipt_outlined),
+              title: const Text('Transactions'),
+              subtitle: const Text('Your payment history'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const PaymentsListScreen()),
               ),
             ),
             ListTile(

@@ -24,7 +24,12 @@ class VouchersIndex extends Component
 {
     use WithPagination;
 
-    public string $status = '';
+    // Defaults to "unused" rather than "All" -- direct feedback: a Client
+    // glancing at this page wants to know what's still available to sell,
+    // not wade through fully-sold/used historical batches first.
+    // clearFilters() still resets back to '' (All), the genuine "show
+    // everything" state, kept distinct from this default.
+    public string $status = 'unused';
 
     public bool $showGenerateModal = false;
 
@@ -102,7 +107,10 @@ class VouchersIndex extends Component
 
     public function clearFilters(): void
     {
-        $this->reset(['status']);
+        // Not $this->reset(['status']) -- Livewire resets a property back
+        // to its declared class default, which is now 'unused', not "All."
+        // "Clear filter" has to mean the latter explicitly.
+        $this->status = '';
         $this->resetPage();
     }
 
@@ -242,7 +250,31 @@ class VouchersIndex extends Component
             'summary' => $this->summary(),
             'shops' => $this->shops(),
             'packages' => $this->packages(),
+            'awaitingRedemption' => $this->awaitingRedemption(),
         ]);
+    }
+
+    /**
+     * Direct feedback (2026-12): a voucher bought online for later use (see
+     * VoucherManagementService::createVoucherForPayment()) is linked to a
+     * real, successful Payment via Voucher::payment() -- but nothing ever
+     * flagged one that's still sitting unredeemed, even though the
+     * customer's own phone/email (when the shop collects it at checkout)
+     * is sitting right there on Payment.payload for a Client to follow up
+     * with. Ordered oldest-paid-first so the longest-outstanding one is
+     * the first thing a Client sees.
+     */
+    private function awaitingRedemption(): Collection
+    {
+        return ClientAccess::scopeVouchers(
+            Voucher::with(['shop', 'package', 'payment'])
+                ->where('status', 'unused')
+                ->whereHas('payment', fn ($query) => $query->where('status', 'successful')),
+            auth()->user()
+        )
+            ->get()
+            ->sortBy(fn (Voucher $voucher) => $voucher->payment->paid_at ?? $voucher->payment->created_at)
+            ->values();
     }
 
     private function summary(): array

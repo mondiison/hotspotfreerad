@@ -72,7 +72,8 @@ class _WifiConnectScreenState extends State<WifiConnectScreen> {
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
-                onPressed: () => AppSettings.openAppSettings(type: AppSettingsType.wifi),
+                onPressed: () =>
+                    AppSettings.openAppSettings(type: AppSettingsType.wifi),
                 icon: const Icon(Icons.wifi),
                 label: const Text('Open Wi-Fi settings'),
               ),
@@ -81,7 +82,8 @@ class _WifiConnectScreenState extends State<WifiConnectScreen> {
                 controller: _passwordController,
                 decoration: const InputDecoration(
                   labelText: 'Router admin password',
-                  helperText: 'Usually printed on the same label as the Wi-Fi name. '
+                  helperText:
+                      'Usually printed on the same label as the Wi-Fi name. '
                       'Leave blank for older routers with no default password.',
                   helperMaxLines: 2,
                 ),
@@ -125,7 +127,10 @@ class _InstructionStep extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CircleAvatar(radius: 14, child: Text(number, style: const TextStyle(fontSize: 13))),
+          CircleAvatar(
+            radius: 14,
+            child: Text(number, style: const TextStyle(fontSize: 13)),
+          ),
           const SizedBox(width: 12),
           Expanded(child: Text(text)),
         ],

@@ -18,7 +18,11 @@ import 'voucher_receipt_builder.dart';
 /// per-row "Print this one" action, closing a real, previously-unused gap
 /// (buildSample() existed with zero callers before this).
 class ThermalPrinterScreen extends StatefulWidget {
-  const ThermalPrinterScreen({super.key, required this.batch, this.singleVoucher});
+  const ThermalPrinterScreen({
+    super.key,
+    required this.batch,
+    this.singleVoucher,
+  });
 
   final VoucherBatch batch;
   final Voucher? singleVoucher;
@@ -48,31 +52,43 @@ class _ThermalPrinterScreenState extends State<ThermalPrinterScreen> {
   Future<void> _printTo(BluetoothDevice device) async {
     setState(() {
       _printing = true;
-      _statusMessage = 'Connecting to ${device.platformName.isNotEmpty ? device.platformName : device.remoteId}...';
+      _statusMessage =
+          'Connecting to ${device.platformName.isNotEmpty ? device.platformName : device.remoteId}...';
     });
 
     try {
-      final characteristic = await _printerService.connectAndFindWritable(device);
+      final characteristic = await _printerService.connectAndFindWritable(
+        device,
+      );
 
       final singleVoucher = widget.singleVoucher;
-      setState(() => _statusMessage = singleVoucher != null ? 'Printing 1 voucher...' : 'Printing ${widget.batch.vouchers.length} voucher(s)...');
+      setState(
+        () => _statusMessage = singleVoucher != null
+            ? 'Printing 1 voucher...'
+            : 'Printing ${widget.batch.vouchers.length} voucher(s)...',
+      );
       final bytes = singleVoucher != null
-          ? await VoucherReceiptBuilder.buildSample(widget.batch, singleVoucher, paperSize: _paperSize)
-          : await VoucherReceiptBuilder.build(widget.batch, paperSize: _paperSize);
+          ? await VoucherReceiptBuilder.buildSample(
+              widget.batch,
+              singleVoucher,
+              paperSize: _paperSize,
+            )
+          : await VoucherReceiptBuilder.build(
+              widget.batch,
+              paperSize: _paperSize,
+            );
       await _printerService.printBytes(characteristic, bytes);
       await _printerService.disconnect(device);
 
       if (!mounted) return;
       setState(() => _statusMessage = null);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Sent to printer.')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Sent to printer.')));
     } catch (e) {
       if (!mounted) return;
       setState(() => _statusMessage = null);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not print: $e')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Could not print: $e')));
     } finally {
       if (mounted) setState(() => _printing = false);
     }
@@ -102,13 +118,20 @@ class _ThermalPrinterScreenState extends State<ThermalPrinterScreen> {
                     ButtonSegment(value: PaperSize.mm80, label: Text('80mm')),
                   ],
                   selected: {_paperSize},
-                  onSelectionChanged: _printing ? null : (selection) => setState(() => _paperSize = selection.first),
+                  onSelectionChanged: _printing
+                      ? null
+                      : (selection) =>
+                            setState(() => _paperSize = selection.first),
                 ),
                 if (_statusMessage != null) ...[
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      const SizedBox(height: 16, width: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                      const SizedBox(
+                        height: 16,
+                        width: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
                       const SizedBox(width: 12),
                       Expanded(child: Text(_statusMessage!)),
                     ],
@@ -122,7 +145,10 @@ class _ThermalPrinterScreenState extends State<ThermalPrinterScreen> {
             padding: const EdgeInsets.all(16),
             child: Row(
               children: [
-                Text('Nearby Bluetooth devices', style: Theme.of(context).textTheme.titleSmall),
+                Text(
+                  'Nearby Bluetooth devices',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
                 const Spacer(),
                 StreamBuilder<bool>(
                   stream: _printerService.isScanning,
@@ -132,7 +158,9 @@ class _ThermalPrinterScreenState extends State<ThermalPrinterScreen> {
                     return TextButton.icon(
                       onPressed: _printing
                           ? null
-                          : () => scanning ? _printerService.stopScan() : _printerService.startScan(),
+                          : () => scanning
+                                ? _printerService.stopScan()
+                                : _printerService.startScan(),
                       icon: Icon(scanning ? Icons.stop : Icons.refresh),
                       label: Text(scanning ? 'Stop' : 'Rescan'),
                     );
@@ -167,14 +195,16 @@ class _ThermalPrinterScreenState extends State<ThermalPrinterScreen> {
                     final name = result.device.platformName.isNotEmpty
                         ? result.device.platformName
                         : (result.advertisementData.advName.isNotEmpty
-                            ? result.advertisementData.advName
-                            : result.device.remoteId.str);
+                              ? result.advertisementData.advName
+                              : result.device.remoteId.str);
 
                     return ListTile(
                       leading: const Icon(Icons.print),
                       title: Text(name),
                       subtitle: Text(result.device.remoteId.str),
-                      trailing: _printing ? null : const Icon(Icons.chevron_right),
+                      trailing: _printing
+                          ? null
+                          : const Icon(Icons.chevron_right),
                       onTap: _printing ? null : () => _printTo(result.device),
                     );
                   },

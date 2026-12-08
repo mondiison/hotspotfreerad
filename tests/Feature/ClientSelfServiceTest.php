@@ -130,6 +130,52 @@ class ClientSelfServiceTest extends TestCase
         $this->assertSame('sold', $voucher->refresh()->status);
     }
 
+    public function test_client_vouchers_page_defaults_to_showing_only_unused_vouchers(): void
+    {
+        [, $shop, $clientUser, , $package] = $this->tenantShopAndClientUser(withPackage: true);
+
+        $unusedBatch = VoucherBatch::create(['shop_id' => $shop->id, 'package_id' => $package->id, 'name' => 'Unused batch', 'quantity' => 1, 'code_length' => 8, 'status' => 'active']);
+        Voucher::create(['voucher_batch_id' => $unusedBatch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'UNUSED-001', 'status' => 'unused']);
+
+        $soldOutBatch = VoucherBatch::create(['shop_id' => $shop->id, 'package_id' => $package->id, 'name' => 'Sold out batch', 'quantity' => 1, 'code_length' => 8, 'status' => 'active']);
+        Voucher::create(['voucher_batch_id' => $soldOutBatch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'SOLD-001', 'status' => 'sold']);
+
+        $component = Livewire::actingAs($clientUser)->test(VouchersIndex::class);
+
+        $component->assertSet('status', 'unused');
+        $component->assertSee('Unused batch')->assertDontSee('Sold out batch');
+
+        $component->call('clearFilters')->assertSet('status', '');
+        $component->assertSee('Unused batch')->assertSee('Sold out batch');
+    }
+
+    public function test_client_vouchers_page_flags_vouchers_bought_online_but_not_yet_redeemed(): void
+    {
+        [, $shop, $clientUser, , $package] = $this->tenantShopAndClientUser(withPackage: true);
+        $batch = VoucherBatch::create(['shop_id' => $shop->id, 'package_id' => $package->id, 'name' => 'Online buys', 'quantity' => 2, 'code_length' => 8, 'status' => 'active']);
+
+        $awaitingVoucher = Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'AWAIT-001', 'status' => 'unused']);
+        Payment::create([
+            'shop_id' => $shop->id, 'package_id' => $package->id, 'voucher_id' => $awaitingVoucher->id,
+            'provider' => 'monnify', 'tx_ref' => 'AWAIT-TX-001', 'amount' => 500, 'currency' => 'NGN',
+            'status' => 'successful', 'paid_at' => now()->subDay(), 'payload' => ['phone' => '08012345678'],
+        ]);
+
+        // Already redeemed -- should not be flagged even with a linked successful payment.
+        $redeemedVoucher = Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'REDEEMED-001', 'status' => 'used']);
+        Payment::create([
+            'shop_id' => $shop->id, 'package_id' => $package->id, 'voucher_id' => $redeemedVoucher->id,
+            'provider' => 'monnify', 'tx_ref' => 'REDEEMED-TX-001', 'amount' => 500, 'currency' => 'NGN',
+            'status' => 'successful', 'paid_at' => now(),
+        ]);
+
+        Livewire::actingAs($clientUser)
+            ->test(VouchersIndex::class)
+            ->assertSee('AWAIT-001')
+            ->assertSee('bought but not yet claimed')
+            ->assertDontSee('REDEEMED-001');
+    }
+
     public function test_client_cannot_inspect_a_voucher_batch_belonging_to_another_shop(): void
     {
         [$tenant, , $clientUser] = $this->tenantShopAndClientUser();
@@ -244,6 +290,24 @@ class ClientSelfServiceTest extends TestCase
             ->assertRedirect(route('client.routers.show', $router));
 
         $this->assertSame('Downtown Free WiFi', $router->refresh()->provisioning_settings['hotspot_ssid']);
+    }
+
+    public function test_client_cannot_change_the_wifi_name_on_a_router_with_no_builtin_wifi(): void
+    {
+        [, $shop, $clientUser] = $this->tenantShopAndClientUser();
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'No Wifi Router',
+            'nas_identifier' => 'no-wifi-router',
+            'wireguard_internal_ip' => '10.8.0.13',
+            'shared_secret' => 'radius-secret',
+        ]);
+
+        $this->actingAs($clientUser)
+            ->put(route('client.routers.update-ssid', $router), ['hotspot_ssid' => 'Hijacked'])
+            ->assertStatus(422);
+
+        $this->assertArrayNotHasKey('hotspot_ssid', $router->refresh()->provisioning_settings ?? []);
     }
 
     public function test_client_cannot_update_the_wifi_name_on_a_router_it_does_not_own(): void

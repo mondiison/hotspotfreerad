@@ -11,7 +11,8 @@ class CustomerLoginScreen extends ConsumerStatefulWidget {
   const CustomerLoginScreen({super.key});
 
   @override
-  ConsumerState<CustomerLoginScreen> createState() => _CustomerLoginScreenState();
+  ConsumerState<CustomerLoginScreen> createState() =>
+      _CustomerLoginScreenState();
 }
 
 class _CustomerLoginScreenState extends ConsumerState<CustomerLoginScreen> {
@@ -37,7 +38,9 @@ class _CustomerLoginScreenState extends ConsumerState<CustomerLoginScreen> {
     });
 
     try {
-      await ref.read(customerAuthControllerProvider.notifier).login(
+      await ref
+          .read(customerAuthControllerProvider.notifier)
+          .login(
             phone: _phoneController.text.trim(),
             pin: _pinController.text,
             deviceName: Platform.isAndroid ? 'Android device' : 'Mobile device',
@@ -62,7 +65,11 @@ class _CustomerLoginScreenState extends ConsumerState<CustomerLoginScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(Icons.wifi_tethering, size: 56, color: Theme.of(context).colorScheme.primary),
+                  Icon(
+                    Icons.wifi_tethering,
+                    size: 56,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
                   const SizedBox(height: 16),
                   Text(
                     'HotspotFreeRAD',
@@ -79,21 +86,36 @@ class _CustomerLoginScreenState extends ConsumerState<CustomerLoginScreen> {
                   TextFormField(
                     controller: _phoneController,
                     keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(labelText: 'Phone number', border: OutlineInputBorder()),
-                    validator: (value) => (value == null || value.isEmpty) ? 'Enter your phone number' : null,
+                    decoration: const InputDecoration(
+                      labelText: 'Phone number',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (value) => (value == null || value.isEmpty)
+                        ? 'Enter your phone number'
+                        : null,
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _pinController,
                     obscureText: true,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'PIN', border: OutlineInputBorder()),
-                    validator: (value) => (value == null || value.isEmpty) ? 'Enter your PIN' : null,
+                    decoration: const InputDecoration(
+                      labelText: 'PIN',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (value) => (value == null || value.isEmpty)
+                        ? 'Enter your PIN'
+                        : null,
                     onFieldSubmitted: (_) => _submit(),
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: 16),
-                    Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                    Text(
+                      _error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
                   ],
                   const SizedBox(height: 24),
                   ElevatedButton(
@@ -102,7 +124,10 @@ class _CustomerLoginScreenState extends ConsumerState<CustomerLoginScreen> {
                         ? const SizedBox(
                             height: 20,
                             width: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
                           )
                         : const Text('Sign in'),
                   ),
@@ -111,8 +136,10 @@ class _CustomerLoginScreenState extends ConsumerState<CustomerLoginScreen> {
                     onPressed: _submitting
                         ? null
                         : () => Navigator.of(context).push(
-                              MaterialPageRoute(builder: (_) => const CustomerRegisterScreen()),
+                            MaterialPageRoute(
+                              builder: (_) => const CustomerRegisterScreen(),
                             ),
+                          ),
                     child: const Text('Create an account'),
                   ),
                 ],

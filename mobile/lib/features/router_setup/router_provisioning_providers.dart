@@ -12,32 +12,32 @@ export '../vouchers/voucher_providers.dart' show shopsProvider;
 /// driving a Riverpod StreamProvider, since wire:poll is a Livewire-only
 /// mechanism with no Flutter equivalent. autoDispose means polling stops
 /// the moment the admin navigates away.
-final routerProvisioningStatusProvider =
-    StreamProvider.autoDispose.family<RouterProvisioningStatus, int>((ref, routerId) {
-  final repository = ref.read(routerProvisioningRepositoryProvider);
-  late final StreamController<RouterProvisioningStatus> controller;
-  Timer? timer;
+final routerProvisioningStatusProvider = StreamProvider.autoDispose
+    .family<RouterProvisioningStatus, int>((ref, routerId) {
+      final repository = ref.read(routerProvisioningRepositoryProvider);
+      late final StreamController<RouterProvisioningStatus> controller;
+      Timer? timer;
 
-  Future<void> poll() async {
-    try {
-      controller.add(await repository.fetchStatus(routerId));
-    } catch (error, stackTrace) {
-      controller.addError(error, stackTrace);
-    }
-  }
+      Future<void> poll() async {
+        try {
+          controller.add(await repository.fetchStatus(routerId));
+        } catch (error, stackTrace) {
+          controller.addError(error, stackTrace);
+        }
+      }
 
-  controller = StreamController<RouterProvisioningStatus>(
-    onListen: () {
-      poll();
-      timer = Timer.periodic(const Duration(seconds: 5), (_) => poll());
-    },
-    onCancel: () => timer?.cancel(),
-  );
+      controller = StreamController<RouterProvisioningStatus>(
+        onListen: () {
+          poll();
+          timer = Timer.periodic(const Duration(seconds: 5), (_) => poll());
+        },
+        onCancel: () => timer?.cancel(),
+      );
 
-  ref.onDispose(() {
-    timer?.cancel();
-    controller.close();
-  });
+      ref.onDispose(() {
+        timer?.cancel();
+        controller.close();
+      });
 
-  return controller.stream;
-});
+      return controller.stream;
+    });

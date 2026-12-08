@@ -6,11 +6,14 @@ import 'auth_state.dart';
 
 final apiClientProvider = Provider<ApiClient>((ref) {
   final client = ApiClient();
-  client.onUnauthorized = () => ref.read(authControllerProvider.notifier).forceLogout();
+  client.onUnauthorized = () =>
+      ref.read(authControllerProvider.notifier).forceLogout();
   return client;
 });
 
-final authControllerProvider = NotifierProvider<AuthController, AuthState>(AuthController.new);
+final authControllerProvider = NotifierProvider<AuthController, AuthState>(
+  AuthController.new,
+);
 
 /// Owns the one piece of state every screen in the app ultimately depends
 /// on: is anyone logged in, and who. build() starts in "bootstrapping" and
@@ -47,7 +50,9 @@ class AuthController extends Notifier<AuthState> {
         if (e.statusCode != 403) rethrow;
         response = await client.get('/client/me');
       }
-      state = AuthState.authenticated(AppUser.fromJson(response['data'] as Map<String, dynamic>));
+      state = AuthState.authenticated(
+        AppUser.fromJson(response['data'] as Map<String, dynamic>),
+      );
     } catch (_) {
       // Covers both a rejected/expired token (ApiException from /me) and a
       // genuinely broken secure-storage read (e.g. a corrupted Android
@@ -68,14 +73,15 @@ class AuthController extends Notifier<AuthState> {
 
   Future<void> login(String email, String password, String deviceName) async {
     final client = ref.read(apiClientProvider);
-    final response = await client.post('/login', data: {
-      'email': email,
-      'password': password,
-      'device_name': deviceName,
-    });
+    final response = await client.post(
+      '/login',
+      data: {'email': email, 'password': password, 'device_name': deviceName},
+    );
 
     await client.saveToken(response['token'] as String);
-    state = AuthState.authenticated(AppUser.fromJson(response['user'] as Map<String, dynamic>));
+    state = AuthState.authenticated(
+      AppUser.fromJson(response['user'] as Map<String, dynamic>),
+    );
   }
 
   Future<void> logout() async {

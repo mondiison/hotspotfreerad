@@ -1,0 +1,132 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../api/api_client.dart';
+import '../../models/client_payment.dart';
+import 'payment_repository.dart';
+
+/// Client-only -- "Transactions" on the More tab. Read-only; no admin-style
+/// confirm/verify/recover actions here, this screen only ever answers "what
+/// came in" for a Client's own shops, scoped via ClientAccess::scopePayments()
+/// on the backend (the exact same scope ClientSalesReportService already
+/// uses for the Reports tab's aggregate figures).
+class PaymentsListScreen extends ConsumerStatefulWidget {
+  const PaymentsListScreen({super.key});
+
+  @override
+  ConsumerState<PaymentsListScreen> createState() => _PaymentsListScreenState();
+}
+
+class _PaymentsListScreenState extends ConsumerState<PaymentsListScreen> {
+  late Future<List<ClientPayment>> _future;
+  final _numberFormat = NumberFormat('#,##0.00');
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _load() {
+    _future = ref.read(paymentRepositoryProvider).fetchPayments();
+  }
+
+  Color _statusColor(BuildContext context, String status) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return switch (status) {
+      'successful' => Colors.green,
+      'pending' => Colors.orange,
+      _ => colorScheme.error,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dateFormat = DateFormat.yMMMd().add_jm();
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Transactions')),
+      body: RefreshIndicator(
+        onRefresh: () async => setState(_load),
+        child: FutureBuilder<List<ClientPayment>>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError) {
+              final error = snapshot.error;
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    error is ApiException
+                        ? error.displayMessage
+                        : 'Could not load transactions: $error',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              );
+            }
+
+            final payments = snapshot.data!;
+            if (payments.isEmpty) {
+              return const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text(
+                    'No transactions yet.',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              );
+            }
+
+            return ListView.separated(
+              itemCount: payments.length,
+              separatorBuilder: (_, _) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final payment = payments[index];
+                final when = payment.paidAt ?? payment.createdAt;
+
+                return ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: _statusColor(
+                      context,
+                      payment.status,
+                    ).withValues(alpha: 0.15),
+                    child: Icon(
+                      payment.isOnline
+                          ? Icons.credit_card
+                          : Icons.storefront_outlined,
+                      color: _statusColor(context, payment.status),
+                      size: 20,
+                    ),
+                  ),
+                  title: Text(_numberFormat.format(payment.amount)),
+                  subtitle: Text(
+                    '${payment.shopName ?? ''}${payment.packageName != null ? ' • ${payment.packageName}' : ''}\n'
+                    '${payment.providerLabel}${when != null ? ' • ${dateFormat.format(when)}' : ''}',
+                  ),
+                  isThreeLine: true,
+                  trailing: Chip(
+                    label: Text(
+                      payment.status,
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    visualDensity: VisualDensity.compact,
+                    backgroundColor: _statusColor(
+                      context,
+                      payment.status,
+                    ).withValues(alpha: 0.15),
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+}

@@ -30,7 +30,8 @@ class AppLockService {
     return value == 'true';
   }
 
-  Future<void> setEnabled(bool enabled) => _storage.write(key: _enabledKey, value: enabled.toString());
+  Future<void> setEnabled(bool enabled) =>
+      _storage.write(key: _enabledKey, value: enabled.toString());
 
   /// Whether this device can actually back the lock at all (biometric
   /// enrolled, or a device PIN/pattern/password set) -- the Account

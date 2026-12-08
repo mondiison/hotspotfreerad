@@ -25,10 +25,14 @@ class _NoTokenApiClient extends ApiClient {
 }
 
 void main() {
-  testWidgets('app boots to the login screen when no token is stored', (WidgetTester tester) async {
+  testWidgets('app boots to the login screen when no token is stored', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [apiClientProvider.overrideWith((ref) => _NoTokenApiClient())],
+        overrides: [
+          apiClientProvider.overrideWith((ref) => _NoTokenApiClient()),
+        ],
         child: const HotspotFreeRadApp(),
       ),
     );

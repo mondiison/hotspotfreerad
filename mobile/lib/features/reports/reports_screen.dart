@@ -54,7 +54,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: Text(
-                    error is ApiException ? error.displayMessage : 'Could not load report: $error',
+                    error is ApiException
+                        ? error.displayMessage
+                        : 'Could not load report: $error',
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -70,43 +72,66 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   spacing: 8,
                   runSpacing: 8,
                   children: report.presets
-                      .map((preset) => ChoiceChip(
-                            label: Text(preset.label),
-                            selected: report.presetSelected == preset.key,
-                            onSelected: (_) => setState(() {
-                              _preset = preset.key;
-                              _load();
-                            }),
-                          ))
+                      .map(
+                        (preset) => ChoiceChip(
+                          label: Text(preset.label),
+                          selected: report.presetSelected == preset.key,
+                          onSelected: (_) => setState(() {
+                            _preset = preset.key;
+                            _load();
+                          }),
+                        ),
+                      )
                       .toList(),
                 ),
                 const SizedBox(height: 16),
                 Row(
                   children: [
                     Expanded(
-                      child: _StatCard(label: 'Sales', value: '${report.salesCount}'),
+                      child: _StatCard(
+                        label: 'Sales',
+                        value: '${report.salesCount}',
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: _StatCard(label: 'Revenue', value: _numberFormat.format(report.revenue)),
+                      child: _StatCard(
+                        label: 'Revenue',
+                        value: _numberFormat.format(report.revenue),
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: _StatCard(label: 'Avg. sale', value: _numberFormat.format(report.averageSale)),
+                      child: _StatCard(
+                        label: 'Avg. sale',
+                        value: _numberFormat.format(report.averageSale),
+                      ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 24),
                 if (report.shopRows.isNotEmpty) ...[
-                  Text('By shop', style: Theme.of(context).textTheme.titleMedium),
+                  Text(
+                    'By shop',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                   const SizedBox(height: 8),
-                  _ReportTable(rows: report.shopRows, numberFormat: _numberFormat),
+                  _ReportTable(
+                    rows: report.shopRows,
+                    numberFormat: _numberFormat,
+                  ),
                   const SizedBox(height: 24),
                 ],
                 if (report.packageRows.isNotEmpty) ...[
-                  Text('By package', style: Theme.of(context).textTheme.titleMedium),
+                  Text(
+                    'By package',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                   const SizedBox(height: 8),
-                  _ReportTable(rows: report.packageRows, numberFormat: _numberFormat),
+                  _ReportTable(
+                    rows: report.packageRows,
+                    numberFormat: _numberFormat,
+                  ),
                 ],
                 if (report.shopRows.isEmpty && report.packageRows.isEmpty)
                   const Padding(
@@ -161,7 +186,9 @@ class _ReportTable extends StatelessWidget {
             ListTile(
               dense: true,
               title: Text(row.label),
-              subtitle: Text('${row.salesCount} sale${row.salesCount == 1 ? '' : 's'}'),
+              subtitle: Text(
+                '${row.salesCount} sale${row.salesCount == 1 ? '' : 's'}',
+              ),
               trailing: Text(
                 numberFormat.format(row.revenue),
                 style: const TextStyle(fontWeight: FontWeight.bold),

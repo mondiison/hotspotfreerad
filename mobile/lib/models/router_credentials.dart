@@ -10,6 +10,12 @@ class RouterCredentials {
   final String? zerotierIp;
   final int winboxPort;
   final int sshPort;
+  // Direct live report (2026-12): wireguardIp/zerotierIp above are
+  // internal-only -- unreachable from a phone off that tunnel. Null
+  // unless the VPS-side SSH port-forward feature is actually enabled for
+  // this router (see RemoteSshForwardService on the backend).
+  final String? publicSshHost;
+  final int? publicSshPort;
   final String username;
   final String password;
   final String note;
@@ -19,17 +25,23 @@ class RouterCredentials {
     required this.zerotierIp,
     required this.winboxPort,
     required this.sshPort,
+    this.publicSshHost,
+    this.publicSshPort,
     required this.username,
     required this.password,
     required this.note,
   });
 
   factory RouterCredentials.fromJson(Map<String, dynamic> json) {
+    final publicSsh = json['public_ssh'] as Map<String, dynamic>?;
+
     return RouterCredentials(
       wireguardIp: json['wireguard_ip'] as String?,
       zerotierIp: json['zerotier_ip'] as String?,
       winboxPort: json['winbox_port'] as int,
       sshPort: json['ssh_port'] as int,
+      publicSshHost: publicSsh?['host'] as String?,
+      publicSshPort: publicSsh?['port'] as int?,
       username: json['username'] as String,
       password: json['password'] as String,
       note: json['note'] as String? ?? '',

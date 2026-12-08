@@ -22,14 +22,18 @@ class PackagesRepository {
       query: (search != null && search.isNotEmpty) ? {'search': search} : null,
     );
     final data = response['shops'] as List<dynamic>;
-    return data.map((e) => CustomerShop.fromJson(e as Map<String, dynamic>)).toList();
+    return data
+        .map((e) => CustomerShop.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 
   Future<List<CustomerPackage>> fetchPackages(int shopId) async {
     final client = _ref.read(customerApiClientProvider);
     final response = await client.get('/shops/$shopId/packages');
     final data = response['packages'] as List<dynamic>;
-    return data.map((e) => CustomerPackage.fromJson(e as Map<String, dynamic>)).toList();
+    return data
+        .map((e) => CustomerPackage.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 
   /// Unlike every other call through CustomerApiClient, "this gateway isn't
@@ -44,15 +48,25 @@ class PackagesRepository {
   /// a generic reason -- the caller shows one friendly "try another shop
   /// or payment method" message either way, matching the web portal's
   /// own "payment-failed" page having no per-reason copy either.
-  Future<CheckoutResult> checkout({required int shopId, required int packageId}) async {
+  Future<CheckoutResult> checkout({
+    required int shopId,
+    required int packageId,
+  }) async {
     final client = _ref.read(customerApiClientProvider);
 
     try {
-      final response = await client.post('/checkout', data: {'shop_id': shopId, 'package_id': packageId});
+      final response = await client.post(
+        '/checkout',
+        data: {'shop_id': shopId, 'package_id': packageId},
+      );
       return CheckoutResult.fromJson(response);
     } on ApiException catch (e) {
       if (e.statusCode == 422) {
-        return CheckoutResult(paymentId: 0, txRef: '', unavailableReason: 'checkout_unavailable');
+        return CheckoutResult(
+          paymentId: 0,
+          txRef: '',
+          unavailableReason: 'checkout_unavailable',
+        );
       }
       rethrow;
     }

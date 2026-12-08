@@ -31,6 +31,13 @@ class Router extends Model
 
     public const VIEWER_SSH_PORT = 22;
 
+    /**
+     * The external port range the VPS's own public IP forwards into a
+     * router's internal :22 (see RemoteSshForwardService). Deliberately
+     * far from any well-known/commonly-scanned range.
+     */
+    public const REMOTE_SSH_PORT_BASE = 22000;
+
     protected $guarded = [];
 
     protected $hidden = [
@@ -99,6 +106,10 @@ class Router extends Model
                 $router->public_token = Str::random(22);
             }
 
+            if (blank($router->remote_ssh_port)) {
+                $router->remote_ssh_port = self::nextRemoteSshPort();
+            }
+
             // The `tunnel_mode` column defaults to 'wireguard' at the DB level too, but
             // that alone only helps a *freshly queried* model -- Eloquent never re-fetches
             // a row after INSERT, so an in-memory $router used immediately after create()
@@ -135,5 +146,32 @@ class Router extends Model
             'viewer_username' => self::VIEWER_USERNAME,
             'viewer_password' => Str::random(24),
         ])->save();
+    }
+
+    /**
+     * Backfills a router created before this feature existed -- same
+     * "creating() only fires on INSERT" reasoning as ensureViewerCredentials()
+     * above. Used by both RouterController::credentials() endpoints.
+     */
+    public function ensureRemoteSshPort(): void
+    {
+        if (filled($this->remote_ssh_port)) {
+            return;
+        }
+
+        $this->forceFill(['remote_ssh_port' => self::nextRemoteSshPort()])->save();
+    }
+
+    /**
+     * A plain max()+1 allocator -- this app's own documented scale (tens
+     * to low hundreds of routers per CLAUDE.md) never makes a gap-filling
+     * allocator worth the extra complexity, the same reasoning this
+     * codebase already applies to its other simple sequential concerns.
+     */
+    private static function nextRemoteSshPort(): int
+    {
+        $highest = self::query()->max('remote_ssh_port');
+
+        return $highest ? $highest + 1 : self::REMOTE_SSH_PORT_BASE;
     }
 }

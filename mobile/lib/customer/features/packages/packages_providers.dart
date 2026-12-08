@@ -15,13 +15,16 @@ class ShopSearchNotifier extends Notifier<String> {
   void set(String value) => state = value;
 }
 
-final shopSearchProvider = NotifierProvider<ShopSearchNotifier, String>(ShopSearchNotifier.new);
+final shopSearchProvider = NotifierProvider<ShopSearchNotifier, String>(
+  ShopSearchNotifier.new,
+);
 
 final shopsProvider = FutureProvider.autoDispose<List<CustomerShop>>((ref) {
   final search = ref.watch(shopSearchProvider);
   return ref.read(packagesRepositoryProvider).fetchShops(search: search);
 });
 
-final packagesProvider = FutureProvider.autoDispose.family<List<CustomerPackage>, int>((ref, shopId) {
-  return ref.read(packagesRepositoryProvider).fetchPackages(shopId);
-});
+final packagesProvider = FutureProvider.autoDispose
+    .family<List<CustomerPackage>, int>((ref, shopId) {
+      return ref.read(packagesRepositoryProvider).fetchPackages(shopId);
+    });

@@ -21,12 +21,19 @@ class BrandingRepository {
     return ShopBranding.fromJson(response);
   }
 
-  Future<ShopBranding> save(int shopId, {required String welcomeMessage, required String contactPhone}) async {
+  Future<ShopBranding> save(
+    int shopId, {
+    required String welcomeMessage,
+    required String contactPhone,
+  }) async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.put('/client/shops/$shopId/branding', data: {
-      'portal_welcome_message': welcomeMessage,
-      'contact_phone': contactPhone,
-    });
+    final response = await client.put(
+      '/client/shops/$shopId/branding',
+      data: {
+        'portal_welcome_message': welcomeMessage,
+        'contact_phone': contactPhone,
+      },
+    );
     return ShopBranding.fromJson(response);
   }
 }

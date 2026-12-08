@@ -25,7 +25,10 @@ class PackagesListScreen extends ConsumerWidget {
           error: (error, _) => Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Text('Could not load packages: $error', textAlign: TextAlign.center),
+              child: Text(
+                'Could not load packages: $error',
+                textAlign: TextAlign.center,
+              ),
             ),
           ),
           data: (packages) {
@@ -44,15 +47,23 @@ class PackagesListScreen extends ConsumerWidget {
             return ListView.separated(
               itemCount: packages.length,
               separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (context, index) => _PackageTile(package: packages[index]),
+              itemBuilder: (context, index) =>
+                  _PackageTile(package: packages[index]),
             );
           },
         ),
       ),
+      // Explicit heroTag: OperatorShell keeps every tab mounted at once
+      // (IndexedStack, not a route push), so this FAB and the Vouchers/
+      // Routers tabs' own FABs are all alive in the tree simultaneously.
+      // Flutter's default FAB hero tag is shared across all of them,
+      // which throws "multiple heroes share the same tag" the moment
+      // more than one tab with a FAB has ever been visited -- confirmed
+      // live.
       floatingActionButton: FloatingActionButton(
-        onPressed: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const PackageFormScreen()),
-        ),
+        heroTag: 'packages-fab',
+        onPressed: () => Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const PackageFormScreen())),
         child: const Icon(Icons.add),
       ),
     );
@@ -69,10 +80,18 @@ class _PackageTile extends ConsumerWidget {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Delete package?'),
-        content: Text('"${package.name}" will be removed. This cannot be undone.'),
+        content: Text(
+          '"${package.name}" will be removed. This cannot be undone.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Delete')),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Delete'),
+          ),
         ],
       ),
     );
@@ -103,7 +122,9 @@ class _PackageTile extends ConsumerWidget {
         onSelected: (value) {
           if (value == 'edit') {
             Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => PackageFormScreen(existing: package)),
+              MaterialPageRoute(
+                builder: (_) => PackageFormScreen(existing: package),
+              ),
             );
           } else if (value == 'delete') {
             _delete(context, ref);

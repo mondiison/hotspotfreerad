@@ -5,6 +5,8 @@ import 'package_repository.dart';
 
 export '../vouchers/voucher_providers.dart' show shopsProvider;
 
-final clientPackagesProvider = FutureProvider.autoDispose<List<ClientPackage>>((ref) {
+final clientPackagesProvider = FutureProvider.autoDispose<List<ClientPackage>>((
+  ref,
+) {
   return ref.read(packageRepositoryProvider).fetchPackages();
 });

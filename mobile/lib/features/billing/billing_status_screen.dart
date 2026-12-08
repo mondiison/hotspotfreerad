@@ -31,11 +31,17 @@ class BillingStatusScreen extends ConsumerWidget {
           error: (error, _) => Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Text('Could not load billing status: $error', textAlign: TextAlign.center),
+              child: Text(
+                'Could not load billing status: $error',
+                textAlign: TextAlign.center,
+              ),
             ),
           ),
           data: (status) {
-            final plans = plansAsync.maybeWhen(data: (data) => data, orElse: () => const <ClientBillingPlanOption>[]);
+            final plans = plansAsync.maybeWhen(
+              data: (data) => data,
+              orElse: () => const <ClientBillingPlanOption>[],
+            );
             ClientBillingPlanOption? plan;
             for (final candidate in plans) {
               if (candidate.name == status.plan) {
@@ -52,7 +58,11 @@ class BillingStatusScreen extends ConsumerWidget {
                   _StatusCard(status: status),
                   if (status.needsPayment) ...[
                     const SizedBox(height: 24),
-                    _PaymentPicker(plan: plan, fallbackAmount: status.amount, fallbackCurrency: status.currency),
+                    _PaymentPicker(
+                      plan: plan,
+                      fallbackAmount: status.amount,
+                      fallbackCurrency: status.currency,
+                    ),
                   ],
                 ],
               ),
@@ -81,7 +91,10 @@ class _StatusCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Plan', style: Theme.of(context).textTheme.labelMedium),
-            Text(status.plan ?? 'No plan', style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              status.plan ?? 'No plan',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
             if (status.amount != null && status.currency != null)
               Text(
                 '${status.currency} ${status.amount!.toStringAsFixed(2)} / ${status.billingCycle == 'annual' ? 'year' : 'month'}',
@@ -99,9 +112,18 @@ class _StatusCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 if (status.isTrialing && status.trialEndsAt != null)
-                  Expanded(child: Text('Trial ends ${dateFormat.format(status.trialEndsAt!)}')),
-                if (status.status == 'active' && status.currentPeriodEndsAt != null)
-                  Expanded(child: Text('Renews ${dateFormat.format(status.currentPeriodEndsAt!)}')),
+                  Expanded(
+                    child: Text(
+                      'Trial ends ${dateFormat.format(status.trialEndsAt!)}',
+                    ),
+                  ),
+                if (status.status == 'active' &&
+                    status.currentPeriodEndsAt != null)
+                  Expanded(
+                    child: Text(
+                      'Renews ${dateFormat.format(status.currentPeriodEndsAt!)}',
+                    ),
+                  ),
               ],
             ),
             if (status.isPastDue) ...[
@@ -119,7 +141,11 @@ class _StatusCard extends StatelessWidget {
 }
 
 class _PaymentPicker extends ConsumerStatefulWidget {
-  const _PaymentPicker({required this.plan, this.fallbackAmount, this.fallbackCurrency});
+  const _PaymentPicker({
+    required this.plan,
+    this.fallbackAmount,
+    this.fallbackCurrency,
+  });
 
   final ClientBillingPlanOption? plan;
   final double? fallbackAmount;
@@ -141,7 +167,9 @@ class _PaymentPickerState extends ConsumerState<_PaymentPicker> {
     });
 
     try {
-      final result = await ref.read(billingRepositoryProvider).checkout(billingCycle: _cycle);
+      final result = await ref
+          .read(billingRepositoryProvider)
+          .checkout(billingCycle: _cycle);
 
       if (!result.isAvailable) {
         setState(() => _error = result.displayMessage);
@@ -150,7 +178,9 @@ class _PaymentPickerState extends ConsumerState<_PaymentPicker> {
 
       if (!mounted) return;
       await Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => _BillingCheckoutWebView(url: result.checkoutUrl!)),
+        MaterialPageRoute(
+          builder: (_) => _BillingCheckoutWebView(url: result.checkoutUrl!),
+        ),
       );
       ref.invalidate(clientBillingStatusProvider);
     } finally {
@@ -169,7 +199,10 @@ class _PaymentPickerState extends ConsumerState<_PaymentPicker> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Choose a billing cycle', style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              'Choose a billing cycle',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             const SizedBox(height: 12),
             if (plan != null)
               Row(
@@ -177,7 +210,8 @@ class _PaymentPickerState extends ConsumerState<_PaymentPicker> {
                   Expanded(
                     child: _CycleOption(
                       label: 'Monthly',
-                      priceLabel: '${plan.currency} ${plan.price.toStringAsFixed(0)}/mo',
+                      priceLabel:
+                          '${plan.currency} ${plan.price.toStringAsFixed(0)}/mo',
                       selected: _cycle == 'monthly',
                       onTap: () => setState(() => _cycle = 'monthly'),
                     ),
@@ -187,8 +221,11 @@ class _PaymentPickerState extends ConsumerState<_PaymentPicker> {
                     Expanded(
                       child: _CycleOption(
                         label: 'Annual',
-                        priceLabel: '${plan.currency} ${plan.annualPrice!.toStringAsFixed(0)}/yr',
-                        badge: plan.annualSavingsPercent != null ? 'Save ${plan.annualSavingsPercent}%' : null,
+                        priceLabel:
+                            '${plan.currency} ${plan.annualPrice!.toStringAsFixed(0)}/yr',
+                        badge: plan.annualSavingsPercent != null
+                            ? 'Save ${plan.annualSavingsPercent}%'
+                            : null,
                         selected: _cycle == 'annual',
                         onTap: () => setState(() => _cycle = 'annual'),
                       ),
@@ -197,10 +234,15 @@ class _PaymentPickerState extends ConsumerState<_PaymentPicker> {
                 ],
               )
             else if (widget.fallbackAmount != null)
-              Text('${widget.fallbackCurrency ?? ''} ${widget.fallbackAmount!.toStringAsFixed(2)}'),
+              Text(
+                '${widget.fallbackCurrency ?? ''} ${widget.fallbackAmount!.toStringAsFixed(2)}',
+              ),
             if (_error != null) ...[
               const SizedBox(height: 12),
-              Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
             ],
             const SizedBox(height: 16),
             ElevatedButton(
@@ -209,7 +251,10 @@ class _PaymentPickerState extends ConsumerState<_PaymentPicker> {
                   ? const SizedBox(
                       height: 20,
                       width: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
                     )
                   : const Text('Pay now'),
             ),
@@ -245,7 +290,10 @@ class _CycleOption extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          border: Border.all(color: selected ? colorScheme.primary : colorScheme.outlineVariant, width: selected ? 2 : 1),
+          border: Border.all(
+            color: selected ? colorScheme.primary : colorScheme.outlineVariant,
+            width: selected ? 2 : 1,
+          ),
           borderRadius: BorderRadius.circular(8),
         ),
         child: Column(
@@ -261,7 +309,14 @@ class _CycleOption extends StatelessWidget {
                   color: Colors.green.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Text(badge!, style: const TextStyle(fontSize: 11, color: Colors.green, fontWeight: FontWeight.w600)),
+                child: Text(
+                  badge!,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Colors.green,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ],
           ],
@@ -282,7 +337,8 @@ class _BillingCheckoutWebView extends StatefulWidget {
   final String url;
 
   @override
-  State<_BillingCheckoutWebView> createState() => _BillingCheckoutWebViewState();
+  State<_BillingCheckoutWebView> createState() =>
+      _BillingCheckoutWebViewState();
 }
 
 class _BillingCheckoutWebViewState extends State<_BillingCheckoutWebView> {

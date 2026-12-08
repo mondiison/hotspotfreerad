@@ -6,9 +6,15 @@ class ClientSupportInfo {
   final String? contactPhone;
   final String? contactEmail;
 
-  ClientSupportInfo({required this.tenantName, this.contactPhone, this.contactEmail});
+  ClientSupportInfo({
+    required this.tenantName,
+    this.contactPhone,
+    this.contactEmail,
+  });
 
-  bool get hasAnyContact => (contactPhone?.isNotEmpty ?? false) || (contactEmail?.isNotEmpty ?? false);
+  bool get hasAnyContact =>
+      (contactPhone?.isNotEmpty ?? false) ||
+      (contactEmail?.isNotEmpty ?? false);
 
   factory ClientSupportInfo.fromJson(Map<String, dynamic> json) {
     return ClientSupportInfo(

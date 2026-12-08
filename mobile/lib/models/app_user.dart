@@ -39,7 +39,10 @@ class AppUser {
   /// reseller role, not something a web ClientAccess-scoped route ever
   /// gates behind a permission key the way tenant_staff's is.
   bool get canManageVouchers =>
-      isSuperAdmin || isTenantAdmin || isClient || (permissions?.contains('vouchers') ?? false);
+      isSuperAdmin ||
+      isTenantAdmin ||
+      isClient ||
+      (permissions?.contains('vouchers') ?? false);
 
   /// Mirrors the backend's own gate exactly -- a Client can self-onboard a
   /// router via the same zero-touch phone flow tenant_admin already has (a

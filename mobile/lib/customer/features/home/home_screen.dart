@@ -17,7 +17,9 @@ class CustomerHomeScreen extends ConsumerWidget {
       child: subscriptionsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => _ScrollableMessage(
-          message: error is ApiException ? error.displayMessage : 'Could not load your plans: $error',
+          message: error is ApiException
+              ? error.displayMessage
+              : 'Could not load your plans: $error',
         ),
         data: (subscriptions) {
           if (subscriptions.isEmpty) {
@@ -29,7 +31,8 @@ class CustomerHomeScreen extends ConsumerWidget {
           return ListView.builder(
             padding: const EdgeInsets.all(16),
             itemCount: subscriptions.length,
-            itemBuilder: (context, index) => _SubscriptionCard(subscription: subscriptions[index]),
+            itemBuilder: (context, index) =>
+                _SubscriptionCard(subscription: subscriptions[index]),
           );
         },
       ),
@@ -90,25 +93,35 @@ class _SubscriptionCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    subscription.package ?? (subscription.isHotspot ? 'Hotspot plan' : 'PPPoE plan'),
+                    subscription.package ??
+                        (subscription.isHotspot
+                            ? 'Hotspot plan'
+                            : 'PPPoE plan'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),
                 if (isExpired)
                   Chip(
                     label: const Text('Expired'),
-                    backgroundColor: Theme.of(context).colorScheme.errorContainer,
+                    backgroundColor: Theme.of(context)
+                        .colorScheme
+                        .errorContainer,
                   ),
               ],
             ),
             if (subscription.shop != null) ...[
               const SizedBox(height: 4),
-              Text(subscription.shop!, style: Theme.of(context).textTheme.bodySmall),
+              Text(
+                subscription.shop!,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ],
             const SizedBox(height: 12),
             if (expiry != null)
               Text(
-                isExpired ? 'Expired ${_formatDate(expiry)}' : 'Expires ${_formatDate(expiry)}',
+                isExpired
+                    ? 'Expired ${_formatDate(expiry)}'
+                    : 'Expires ${_formatDate(expiry)}',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
             if (balance != null && !isExpired) ...[
@@ -128,7 +141,8 @@ class _SubscriptionCard extends StatelessWidget {
     if (difference.isNegative) return 'on ${date.toLocal()}'.split('.').first;
 
     if (difference.inDays >= 1) return 'in ${difference.inDays}d';
-    if (difference.inHours >= 1) return 'in ${difference.inHours}h ${difference.inMinutes % 60}m';
+    if (difference.inHours >= 1)
+      return 'in ${difference.inHours}h ${difference.inMinutes % 60}m';
     return 'in ${difference.inMinutes}m';
   }
 }
@@ -149,7 +163,9 @@ class _BalanceRow extends StatelessWidget {
       children: [
         Text('${_formatDuration(balance.secondsRemaining)} left'),
         if (dataLimit != null && dataRemaining != null)
-          Text('${_formatBytes(dataRemaining)} of ${_formatBytes(dataLimit)} left'),
+          Text(
+            '${_formatBytes(dataRemaining)} of ${_formatBytes(dataLimit)} left',
+          ),
       ],
     );
   }

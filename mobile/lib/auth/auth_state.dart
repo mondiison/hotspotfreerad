@@ -13,5 +13,5 @@ class AuthState {
   const AuthState.unauthenticated() : this(status: AuthStatus.unauthenticated);
 
   const AuthState.authenticated(AppUser user)
-      : this(status: AuthStatus.authenticated, user: user);
+    : this(status: AuthStatus.authenticated, user: user);
 }

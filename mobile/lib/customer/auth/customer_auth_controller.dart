@@ -7,12 +7,15 @@ import 'customer_auth_state.dart';
 
 final customerApiClientProvider = Provider<CustomerApiClient>((ref) {
   final client = CustomerApiClient();
-  client.onUnauthorized = () => ref.read(customerAuthControllerProvider.notifier).forceLogout();
+  client.onUnauthorized = () =>
+      ref.read(customerAuthControllerProvider.notifier).forceLogout();
   return client;
 });
 
 final customerAuthControllerProvider =
-    NotifierProvider<CustomerAuthController, CustomerAuthState>(CustomerAuthController.new);
+    NotifierProvider<CustomerAuthController, CustomerAuthState>(
+      CustomerAuthController.new,
+    );
 
 /// Mirrors the operator app's AuthController shape exactly (bootstrap on
 /// first build, token check against /me) -- the registration/OTP/PIN
@@ -54,13 +57,20 @@ class CustomerAuthController extends Notifier<CustomerAuthState> {
     }
   }
 
-  Future<void> register({required String phone, String? name, required String email}) async {
+  Future<void> register({
+    required String phone,
+    String? name,
+    required String email,
+  }) async {
     final client = ref.read(customerApiClientProvider);
-    await client.post('/register', data: {
-      'phone': phone,
-      if (name != null && name.isNotEmpty) 'name': name,
-      'email': email,
-    });
+    await client.post(
+      '/register',
+      data: {
+        'phone': phone,
+        if (name != null && name.isNotEmpty) 'name': name,
+        'email': email,
+      },
+    );
   }
 
   Future<void> resendOtp(String phone) async {
@@ -75,13 +85,16 @@ class CustomerAuthController extends Notifier<CustomerAuthState> {
     required String deviceName,
   }) async {
     final client = ref.read(customerApiClientProvider);
-    final response = await client.post('/complete-registration', data: {
-      'phone': phone,
-      'otp': otp,
-      'pin': pin,
-      'pin_confirmation': pin,
-      'device_name': deviceName,
-    });
+    final response = await client.post(
+      '/complete-registration',
+      data: {
+        'phone': phone,
+        'otp': otp,
+        'pin': pin,
+        'pin_confirmation': pin,
+        'device_name': deviceName,
+      },
+    );
 
     await client.saveToken(response['token'] as String);
     state = CustomerAuthState.authenticated(
@@ -90,13 +103,16 @@ class CustomerAuthController extends Notifier<CustomerAuthState> {
     await ref.read(pushNotificationServiceProvider).registerDeviceToken();
   }
 
-  Future<void> login({required String phone, required String pin, required String deviceName}) async {
+  Future<void> login({
+    required String phone,
+    required String pin,
+    required String deviceName,
+  }) async {
     final client = ref.read(customerApiClientProvider);
-    final response = await client.post('/login', data: {
-      'phone': phone,
-      'pin': pin,
-      'device_name': deviceName,
-    });
+    final response = await client.post(
+      '/login',
+      data: {'phone': phone, 'pin': pin, 'device_name': deviceName},
+    );
 
     await client.saveToken(response['token'] as String);
     state = CustomerAuthState.authenticated(

@@ -16,6 +16,9 @@ class MikrotikRouter {
   final String tunnelMode;
   final String? shopName;
   final bool isOnline;
+  final DateTime? lastSeenAt;
+  final String? detectedStatus;
+  final bool hasBuiltinWifi;
 
   MikrotikRouter({
     required this.id,
@@ -25,12 +28,16 @@ class MikrotikRouter {
     required this.tunnelMode,
     this.shopName,
     this.isOnline = false,
+    this.lastSeenAt,
+    this.detectedStatus,
+    this.hasBuiltinWifi = false,
   });
 
   /// Whether this router needs the extra ZeroTier node-ID registration
   /// step after the bootstrap push -- see ProvisioningScreen and
   /// RouterProvisioningRepository.fetchZeroTierNodeId()/saveZeroTierNodeId().
-  bool get usesZeroTier => tunnelMode == 'wireguard_zerotier' || tunnelMode == 'zerotier';
+  bool get usesZeroTier =>
+      tunnelMode == 'wireguard_zerotier' || tunnelMode == 'zerotier';
 
   factory MikrotikRouter.fromJson(Map<String, dynamic> json) {
     return MikrotikRouter(
@@ -41,6 +48,11 @@ class MikrotikRouter {
       tunnelMode: json['tunnel_mode'] as String? ?? 'wireguard',
       shopName: json['shop_name'] as String?,
       isOnline: json['is_online'] as bool? ?? false,
+      lastSeenAt: json['last_seen_at'] != null
+          ? DateTime.tryParse(json['last_seen_at'] as String)
+          : null,
+      detectedStatus: json['detected_status'] as String?,
+      hasBuiltinWifi: json['has_builtin_wifi'] as bool? ?? false,
     );
   }
 }
@@ -53,7 +65,10 @@ class RouterProvisioningResult {
   final MikrotikRouter router;
   final String bootstrapScript;
 
-  RouterProvisioningResult({required this.router, required this.bootstrapScript});
+  RouterProvisioningResult({
+    required this.router,
+    required this.bootstrapScript,
+  });
 
   factory RouterProvisioningResult.fromJson(Map<String, dynamic> json) {
     return RouterProvisioningResult(

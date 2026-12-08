@@ -10,7 +10,10 @@ import '../../models/voucher_batch.dart';
 /// printer's own command language) are fundamentally different, but the
 /// same *content fields* are used.
 class VoucherReceiptBuilder {
-  static Future<List<int>> build(VoucherBatch batch, {PaperSize paperSize = PaperSize.mm58}) async {
+  static Future<List<int>> build(
+    VoucherBatch batch, {
+    PaperSize paperSize = PaperSize.mm58,
+  }) async {
     final profile = await CapabilityProfile.load();
     final generator = Generator(paperSize, profile);
     var bytes = <int>[];
@@ -27,7 +30,11 @@ class VoucherReceiptBuilder {
 
   /// A single unused voucher, for a quick test print before committing a
   /// whole batch to paper.
-  static Future<List<int>> buildSample(VoucherBatch batch, Voucher voucher, {PaperSize paperSize = PaperSize.mm58}) async {
+  static Future<List<int>> buildSample(
+    VoucherBatch batch,
+    Voucher voucher, {
+    PaperSize paperSize = PaperSize.mm58,
+  }) async {
     final profile = await CapabilityProfile.load();
     final generator = Generator(paperSize, profile);
     var bytes = <int>[];
@@ -38,12 +45,21 @@ class VoucherReceiptBuilder {
     return bytes;
   }
 
-  static List<int> _ticket(Generator generator, VoucherBatch batch, Voucher voucher) {
+  static List<int> _ticket(
+    Generator generator,
+    VoucherBatch batch,
+    Voucher voucher,
+  ) {
     var bytes = <int>[];
 
     bytes += generator.text(
       batch.shop.name,
-      styles: const PosStyles(align: PosAlign.center, bold: true, height: PosTextSize.size2, width: PosTextSize.size2),
+      styles: const PosStyles(
+        align: PosAlign.center,
+        bold: true,
+        height: PosTextSize.size2,
+        width: PosTextSize.size2,
+      ),
     );
     bytes += generator.text(
       batch.package.name,
@@ -52,7 +68,12 @@ class VoucherReceiptBuilder {
     bytes += generator.hr();
     bytes += generator.text(
       voucher.code,
-      styles: const PosStyles(align: PosAlign.center, bold: true, height: PosTextSize.size2, width: PosTextSize.size2),
+      styles: const PosStyles(
+        align: PosAlign.center,
+        bold: true,
+        height: PosTextSize.size2,
+        width: PosTextSize.size2,
+      ),
     );
     bytes += generator.hr();
     bytes += generator.text(

@@ -8,7 +8,10 @@ class VoucherBatchShop {
   VoucherBatchShop({required this.id, required this.name});
 
   factory VoucherBatchShop.fromJson(Map<String, dynamic> json) {
-    return VoucherBatchShop(id: json['id'] as int, name: json['name'] as String);
+    return VoucherBatchShop(
+      id: json['id'] as int,
+      name: json['name'] as String,
+    );
   }
 }
 

@@ -13,6 +13,34 @@
         </flux:button>
     </div>
 
+    @if ($awaitingRedemption->isNotEmpty())
+        <section class="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-4">
+            <p class="font-medium text-amber-900">{{ $awaitingRedemption->count() }} voucher{{ $awaitingRedemption->count() === 1 ? '' : 's' }} bought but not yet claimed</p>
+            <p class="mt-1 text-sm text-amber-700">Paid for online, still unredeemed -- worth a follow-up with the customer.</p>
+
+            <div class="mt-3 space-y-2">
+                @foreach ($awaitingRedemption as $voucher)
+                    <div class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-100 bg-white px-3 py-2">
+                        <div>
+                            <p class="font-mono text-xs font-semibold">{{ $voucher->code }}</p>
+                            <p class="text-xs text-zinc-500">
+                                {{ $voucher->shop?->name }} &middot; {{ $voucher->package?->name }}
+                                &middot; bought {{ ($voucher->payment->paid_at ?? $voucher->payment->created_at)->diffForHumans() }}
+                            </p>
+                        </div>
+                        @php $phone = $voucher->payment->payload['phone'] ?? null; @endphp
+                        @if ($phone)
+                            <div class="flex gap-2">
+                                <a href="https://wa.me/{{ preg_replace('/\D+/', '', $phone) }}" target="_blank" class="rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-700">WhatsApp</a>
+                                <a href="tel:{{ $phone }}" class="rounded-md border border-zinc-200 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:border-zinc-400">Call</a>
+                            </div>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
+        </section>
+    @endif
+
     <section class="mb-4 grid gap-3 sm:grid-cols-3 xl:grid-cols-5">
         @foreach ([
             ['label' => 'Vouchers', 'value' => $summary['total'], 'status' => ''],

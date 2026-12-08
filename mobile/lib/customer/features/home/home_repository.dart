@@ -16,6 +16,8 @@ class HomeRepository {
     final client = _ref.read(customerApiClientProvider);
     final response = await client.get('/subscriptions');
     final data = response['subscriptions'] as List<dynamic>;
-    return data.map((e) => CustomerSubscription.fromJson(e as Map<String, dynamic>)).toList();
+    return data
+        .map((e) => CustomerSubscription.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 }

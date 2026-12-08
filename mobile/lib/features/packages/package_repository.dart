@@ -20,7 +20,9 @@ class PackageRepository {
     final client = _ref.read(apiClientProvider);
     final response = await client.get('/client/packages');
     final data = response['data'] as List<dynamic>;
-    return data.map((e) => ClientPackage.fromJson(e as Map<String, dynamic>)).toList();
+    return data
+        .map((e) => ClientPackage.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 
   Future<ClientPackage> createPackage({
@@ -35,17 +37,20 @@ class PackageRepository {
     bool isActive = true,
   }) async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.post('/client/packages', data: {
-      'shop_id': shopId,
-      'name': name,
-      'service_type': serviceType,
-      'price': price,
-      'currency': currency,
-      'limit_uptime_seconds': limitUptimeSeconds,
-      if (dataLimitBytes != null) 'data_limit_bytes': dataLimitBytes,
-      'speed_limit_profile': speedLimitProfile,
-      'is_active': isActive,
-    });
+    final response = await client.post(
+      '/client/packages',
+      data: {
+        'shop_id': shopId,
+        'name': name,
+        'service_type': serviceType,
+        'price': price,
+        'currency': currency,
+        'limit_uptime_seconds': limitUptimeSeconds,
+        if (dataLimitBytes != null) 'data_limit_bytes': dataLimitBytes,
+        'speed_limit_profile': speedLimitProfile,
+        'is_active': isActive,
+      },
+    );
     return ClientPackage.fromJson(response['data'] as Map<String, dynamic>);
   }
 
@@ -62,17 +67,20 @@ class PackageRepository {
     required bool isActive,
   }) async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.put('/client/packages/$id', data: {
-      'shop_id': shopId,
-      'name': name,
-      'service_type': serviceType,
-      'price': price,
-      'currency': currency,
-      'limit_uptime_seconds': limitUptimeSeconds,
-      if (dataLimitBytes != null) 'data_limit_bytes': dataLimitBytes,
-      'speed_limit_profile': speedLimitProfile,
-      'is_active': isActive,
-    });
+    final response = await client.put(
+      '/client/packages/$id',
+      data: {
+        'shop_id': shopId,
+        'name': name,
+        'service_type': serviceType,
+        'price': price,
+        'currency': currency,
+        'limit_uptime_seconds': limitUptimeSeconds,
+        if (dataLimitBytes != null) 'data_limit_bytes': dataLimitBytes,
+        'speed_limit_profile': speedLimitProfile,
+        'is_active': isActive,
+      },
+    );
     return ClientPackage.fromJson(response['data'] as Map<String, dynamic>);
   }
 

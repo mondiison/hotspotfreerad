@@ -131,11 +131,18 @@ class HotspotPaymentConfirmationService
             ]);
 
             if ($asVoucher) {
+                // Tenant-configurable (direct live report, 2026-12): a
+                // Brand-settings field now overrides this app's own
+                // previous hardcoded 'BUY'/10-char defaults -- see
+                // TenantBrandService::contentData(), which falls back to
+                // those exact values when a tenant never sets either.
+                $tenant = $payment->shop->tenant;
                 $voucher = $this->vouchers->createVoucherForPayment(
                     $payment,
                     'Voucher purchase -- '.$payment->tx_ref,
-                    'BUY',
-                    'Purchased at checkout -- for later redemption, or for another device/person.'
+                    $tenant?->buy_voucher_prefix ?: 'BUY',
+                    'Purchased at checkout -- for later redemption, or for another device/person.',
+                    $tenant?->buy_voucher_code_length ?: 10,
                 );
 
                 if ($payment->shop->tenant?->wallet_enabled) {

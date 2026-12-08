@@ -5,9 +5,11 @@ import 'package:intl/intl.dart';
 import '../../api/api_client.dart';
 import '../../auth/auth_controller.dart';
 import '../../models/voucher_batch.dart';
+import 'awaiting_redemption_screen.dart';
 import 'batch_detail_screen.dart';
 import 'create_voucher_screen.dart';
 import 'voucher_providers.dart';
+import 'voucher_repository.dart';
 
 /// Part C (2026-12-08): this app's "Vouchers" tab. Used to also carry
 /// toolbar icons for remote access, router setup, a Packages/Billing/
@@ -15,64 +17,283 @@ import 'voucher_providers.dart';
 /// has its own real home (Routers tab, Packages tab, the More tab) under
 /// OperatorShell, so this screen goes back to being just what its name
 /// says: vouchers.
-class BatchListScreen extends ConsumerWidget {
+///
+/// Direct feedback (2026-12): added a status filter (defaulting to
+/// "Unused" -- a Client glancing here wants to know what's still
+/// available to sell, not wade through fully-sold/used historical
+/// batches first, mirroring the identical default-unused fix made to
+/// the web Client vouchers page the same day) and the "awaiting
+/// redemption" banner for vouchers bought online but never claimed.
+/// Converted to a ConsumerStatefulWidget (the same late-Future +
+/// setState shape BrandingScreen/PaymentSettingsScreen/ReportsScreen
+/// already use) since the filter needs to re-fetch on change, bypassing
+/// the plain voucherBatchesProvider (which Home's own stat tile still
+/// uses, unaffected by whatever filter is selected here).
+///
+/// Direct follow-up feedback: the always-visible chip row (five chips,
+/// permanently on screen) was replaced with a search field + a filter
+/// icon that reveals the status choices in a bottom sheet -- the mobile
+/// equivalent of the "collapsible filter overlay" pattern this codebase's
+/// admin web pages already use (a button that opens the fields, with the
+/// currently-active filter still shown as its own small, always-visible
+/// chip so its state is never hidden).
+class BatchListScreen extends ConsumerStatefulWidget {
   const BatchListScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final batchesAsync = ref.watch(voucherBatchesProvider);
-    final auth = ref.watch(authControllerProvider);
-    final canManageVouchers = auth.user?.canManageVouchers ?? false;
+  ConsumerState<BatchListScreen> createState() => _BatchListScreenState();
+}
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Vouchers')),
-      body: RefreshIndicator(
-        onRefresh: () async => ref.invalidate(voucherBatchesProvider),
-        child: batchesAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                error is ApiException && error.statusCode == 403
-                    ? ((auth.user?.isClient ?? false)
-                        // A Client's /api/client/* token is blocked entirely by
-                        // AuthorizeClientApi once its billing subscription lapses
-                        // (hasUsableBillingAccess() false) -- this is the one
-                        // place a 403 here means "payment overdue," not "missing
-                        // staff permission," so it needs its own message.
-                        ? 'Your subscription payment is overdue -- settle billing to regain access.'
-                        : 'Your account does not have permission to manage vouchers. Ask an admin to grant it.')
-                    : 'Could not load batches: $error',
-                textAlign: TextAlign.center,
+const _defaultStatus = 'unused';
+
+const _statusOptions = <String, String>{
+  '': 'All',
+  'unused': 'Unused',
+  'sold': 'Sold',
+  'used': 'Used',
+  'void': 'Void',
+};
+
+class _BatchListScreenState extends ConsumerState<BatchListScreen> {
+  String _status = _defaultStatus;
+  String _search = '';
+  bool _searching = false;
+  final _searchController = TextEditingController();
+  late Future<List<VoucherBatch>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _load() {
+    _future = ref
+        .read(voucherRepositoryProvider)
+        .fetchBatches(status: _status, search: _search);
+  }
+
+  Future<void> _openFilterSheet() async {
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Filter by status',
+                style: Theme.of(context).textTheme.titleMedium,
               ),
-            ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _statusOptions.entries
+                    .map(
+                      (entry) => ChoiceChip(
+                        label: Text(entry.value),
+                        selected: _status == entry.key,
+                        onSelected: (_) => Navigator.of(context).pop(entry.key),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
           ),
-          data: (batches) {
-            if (batches.isEmpty) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    canManageVouchers
-                        ? 'No voucher batches yet.\nTap + to create your first one.'
-                        : 'No voucher batches yet.',
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              );
-            }
-
-            return ListView.separated(
-              itemCount: batches.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (context, index) => _BatchTile(batch: batches[index]),
-            );
-          },
         ),
       ),
+    );
+
+    if (chosen != null) {
+      setState(() {
+        _status = chosen;
+        _load();
+      });
+    }
+  }
+
+  void _toggleSearch() {
+    setState(() {
+      _searching = !_searching;
+      if (!_searching) {
+        _searchController.clear();
+        _search = '';
+        _load();
+      }
+    });
+  }
+
+  void _onSearchChanged(String value) {
+    setState(() {
+      _search = value;
+      _load();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = ref.watch(authControllerProvider);
+    final canManageVouchers = auth.user?.canManageVouchers ?? false;
+    final awaitingAsync = ref.watch(voucherAwaitingRedemptionProvider);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: _searching
+            ? TextField(
+                controller: _searchController,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  hintText: 'Search batches...',
+                  border: InputBorder.none,
+                ),
+                onChanged: _onSearchChanged,
+              )
+            : const Text('Vouchers'),
+        actions: [
+          IconButton(
+            icon: Icon(_searching ? Icons.close : Icons.search),
+            tooltip: _searching ? 'Close search' : 'Search',
+            onPressed: _toggleSearch,
+          ),
+          IconButton(
+            icon: Badge(
+              isLabelVisible: _status != _defaultStatus,
+              child: const Icon(Icons.filter_list),
+            ),
+            tooltip: 'Filter',
+            onPressed: _openFilterSheet,
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: () async {
+          setState(_load);
+          ref.invalidate(voucherAwaitingRedemptionProvider);
+        },
+        child: ListView(
+          children: [
+            awaitingAsync.maybeWhen(
+              data: (vouchers) => vouchers.isEmpty
+                  ? const SizedBox.shrink()
+                  : Card(
+                      margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                      color: Theme.of(context).colorScheme.tertiaryContainer,
+                      child: ListTile(
+                        leading: Icon(
+                          Icons.schedule,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onTertiaryContainer,
+                        ),
+                        title: Text(
+                          '${vouchers.length} voucher${vouchers.length == 1 ? '' : 's'} bought but not yet claimed',
+                          style: TextStyle(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onTertiaryContainer,
+                          ),
+                        ),
+                        subtitle: Text(
+                          'Tap to follow up with the customer',
+                          style: TextStyle(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onTertiaryContainer,
+                          ),
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const AwaitingRedemptionScreen(),
+                          ),
+                        ),
+                      ),
+                    ),
+              orElse: () => const SizedBox.shrink(),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: InputChip(
+                label: Text('Status: ${_statusOptions[_status] ?? _status}'),
+                onPressed: _openFilterSheet,
+                onDeleted: _status == _defaultStatus
+                    ? null
+                    : () => setState(() {
+                        _status = _defaultStatus;
+                        _load();
+                      }),
+              ),
+            ),
+            FutureBuilder<List<VoucherBatch>>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Padding(
+                    padding: EdgeInsets.all(48),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                if (snapshot.hasError) {
+                  final error = snapshot.error;
+                  return Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      error is ApiException && error.statusCode == 403
+                          ? ((auth.user?.isClient ?? false)
+                                // A Client's /api/client/* token is blocked entirely by
+                                // AuthorizeClientApi once its billing subscription lapses
+                                // (hasUsableBillingAccess() false) -- this is the one
+                                // place a 403 here means "payment overdue," not "missing
+                                // staff permission," so it needs its own message.
+                                ? 'Your subscription payment is overdue -- settle billing to regain access.'
+                                : 'Your account does not have permission to manage vouchers. Ask an admin to grant it.')
+                          : 'Could not load batches: $error',
+                      textAlign: TextAlign.center,
+                    ),
+                  );
+                }
+
+                final batches = snapshot.data!;
+                if (batches.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      canManageVouchers
+                          ? 'No voucher batches here.\nTap + to create one, or try a different filter.'
+                          : 'No voucher batches here.',
+                      textAlign: TextAlign.center,
+                    ),
+                  );
+                }
+
+                return ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: batches.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  itemBuilder: (context, index) =>
+                      _BatchTile(batch: batches[index]),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+      // heroTag: see PackagesListScreen's identical fix -- OperatorShell's
+      // IndexedStack keeps every tab's FAB alive at once.
       floatingActionButton: canManageVouchers
           ? FloatingActionButton(
+              heroTag: 'vouchers-fab',
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const CreateVoucherScreen()),
               ),
@@ -91,7 +312,9 @@ class _BatchTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dateFormat = DateFormat.yMMMd();
-    final createdAt = batch.createdAt != null ? DateTime.tryParse(batch.createdAt!) : null;
+    final createdAt = batch.createdAt != null
+        ? DateTime.tryParse(batch.createdAt!)
+        : null;
     final isVoid = batch.status == 'void';
 
     return ListTile(
@@ -99,7 +322,10 @@ class _BatchTile extends StatelessWidget {
         backgroundColor: isVoid
             ? Theme.of(context).colorScheme.surfaceContainerHighest
             : Theme.of(context).colorScheme.primaryContainer,
-        child: Text('${batch.quantity}', style: const TextStyle(fontWeight: FontWeight.bold)),
+        child: Text(
+          '${batch.quantity}',
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
       ),
       title: Text(batch.name),
       subtitle: Text(

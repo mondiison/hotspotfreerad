@@ -26,6 +26,14 @@ class TenantBrandEditor extends Component
 
     public string $contact_address = '';
 
+    // Tenant-configurable (direct live report, 2026-12) -- governs the
+    // "buy a voucher for later" checkout's auto-generated code. See
+    // TenantBrandService::rules()/contentData() for the fallback-to-
+    // previous-hardcoded-defaults behavior when either is left blank.
+    public string $buy_voucher_prefix = 'BUY';
+
+    public string $buy_voucher_code_length = '10';
+
     public ?TemporaryUploadedFile $logo_image = null;
 
     public ?TemporaryUploadedFile $hero_image = null;
@@ -84,5 +92,7 @@ class TenantBrandEditor extends Component
         $this->contact_phone = (string) $tenant->contact_phone;
         $this->contact_email = (string) ($tenant->contact_email ?: $tenant->owner_email);
         $this->contact_address = (string) $tenant->contact_address;
+        $this->buy_voucher_prefix = (string) ($tenant->buy_voucher_prefix ?: 'BUY');
+        $this->buy_voucher_code_length = (string) ($tenant->buy_voucher_code_length ?: 10);
     }
 }

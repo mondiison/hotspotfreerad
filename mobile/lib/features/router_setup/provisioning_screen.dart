@@ -23,7 +23,11 @@ enum _Stage { detecting, pushing, registeringZeroTier, done, failed }
 /// been instructed to switch back to normal Wi-Fi/data -- see that
 /// screen's own docblock.
 class ProvisioningScreen extends ConsumerStatefulWidget {
-  const ProvisioningScreen({super.key, required this.provisioningResult, required this.routerAdminPassword});
+  const ProvisioningScreen({
+    super.key,
+    required this.provisioningResult,
+    required this.routerAdminPassword,
+  });
 
   final RouterProvisioningResult provisioningResult;
 
@@ -55,13 +59,18 @@ class _ProvisioningScreenState extends ConsumerState<ProvisioningScreen> {
     });
 
     try {
-      final detected = await repository.detectFactoryRouter(widget.routerAdminPassword);
+      final detected = await repository.detectFactoryRouter(
+        widget.routerAdminPassword,
+      );
       setState(() {
         _detectedBoard = '${detected.boardName} (RouterOS ${detected.version})';
         _stage = _Stage.pushing;
       });
 
-      await repository.pushBootstrapScript(widget.provisioningResult.bootstrapScript, widget.routerAdminPassword);
+      await repository.pushBootstrapScript(
+        widget.provisioningResult.bootstrapScript,
+        widget.routerAdminPassword,
+      );
 
       // Best-effort: this step's whole purpose is to save a manual,
       // SSH-requiring detour an admin would otherwise have to do later --
@@ -76,15 +85,23 @@ class _ProvisioningScreenState extends ConsumerState<ProvisioningScreen> {
         setState(() => _stage = _Stage.registeringZeroTier);
 
         try {
-          final nodeId = await repository.fetchZeroTierNodeId(widget.routerAdminPassword);
+          final nodeId = await repository.fetchZeroTierNodeId(
+            widget.routerAdminPassword,
+          );
           if (nodeId != null) {
-            final zerotierIp = await repository.registerZeroTierNodeId(widget.provisioningResult.router.id, nodeId);
+            final zerotierIp = await repository.registerZeroTierNodeId(
+              widget.provisioningResult.router.id,
+              nodeId,
+            );
             // See addZeroTierAddress's own docblock -- the backend cannot
             // bind this address itself for a router with no other working
             // tunnel, so the phone (still on the router's local Wi-Fi right
             // now) does it directly.
             if (zerotierIp != null) {
-              await repository.addZeroTierAddress(zerotierIp, widget.routerAdminPassword);
+              await repository.addZeroTierAddress(
+                zerotierIp,
+                widget.routerAdminPassword,
+              );
             }
           }
         } catch (_) {
@@ -118,36 +135,51 @@ class _ProvisioningScreenState extends ConsumerState<ProvisioningScreen> {
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 24),
-            if (_stage == _Stage.detecting || _stage == _Stage.pushing || _stage == _Stage.registeringZeroTier) ...[
+            if (_stage == _Stage.detecting ||
+                _stage == _Stage.pushing ||
+                _stage == _Stage.registeringZeroTier) ...[
               const Center(child: CircularProgressIndicator()),
               const SizedBox(height: 16),
               Center(
-                child: Text(
-                  switch (_stage) {
-                    _Stage.detecting => 'Looking for the router on this Wi-Fi network...',
-                    _Stage.registeringZeroTier => 'Registering with ZeroTier...',
-                    _ => 'Found it${_detectedBoard != null ? ' ($_detectedBoard)' : ''} -- sending setup instructions...',
-                  },
-                  textAlign: TextAlign.center,
-                ),
+                child: Text(switch (_stage) {
+                  _Stage.detecting =>
+                    'Looking for the router on this Wi-Fi network...',
+                  _Stage.registeringZeroTier => 'Registering with ZeroTier...',
+                  _ =>
+                    'Found it${_detectedBoard != null ? ' ($_detectedBoard)' : ''} -- sending setup instructions...',
+                }, textAlign: TextAlign.center),
               ),
             ],
             if (_stage == _Stage.done) ...[
               const Icon(Icons.check_circle, color: Colors.green, size: 48),
               const SizedBox(height: 16),
-              const Text('Setup instructions sent.', textAlign: TextAlign.center),
+              const Text(
+                'Setup instructions sent.',
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 24),
               ElevatedButton(
                 onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => WaitingForRouterScreen(router: widget.provisioningResult.router)),
+                  MaterialPageRoute(
+                    builder: (_) => WaitingForRouterScreen(
+                      router: widget.provisioningResult.router,
+                    ),
+                  ),
                 ),
                 child: const Text('Continue'),
               ),
             ],
             if (_stage == _Stage.failed) ...[
-              Icon(Icons.error_outline, color: Theme.of(context).colorScheme.error, size: 48),
+              Icon(
+                Icons.error_outline,
+                color: Theme.of(context).colorScheme.error,
+                size: 48,
+              ),
               const SizedBox(height: 16),
-              Text(_error ?? 'Something went wrong.', textAlign: TextAlign.center),
+              Text(
+                _error ?? 'Something went wrong.',
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 24),
               ElevatedButton(onPressed: _run, child: const Text('Try again')),
             ],

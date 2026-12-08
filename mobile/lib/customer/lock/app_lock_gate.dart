@@ -18,7 +18,8 @@ class AppLockGate extends ConsumerStatefulWidget {
   ConsumerState<AppLockGate> createState() => _AppLockGateState();
 }
 
-class _AppLockGateState extends ConsumerState<AppLockGate> with WidgetsBindingObserver {
+class _AppLockGateState extends ConsumerState<AppLockGate>
+    with WidgetsBindingObserver {
   bool _locked = false;
   bool _checkedOnStart = false;
   bool _wasBackgrounded = false;
@@ -57,7 +58,9 @@ class _AppLockGateState extends ConsumerState<AppLockGate> with WidgetsBindingOb
       return;
     }
 
-    if (state == AppLifecycleState.resumed && _wasBackgrounded && !_authInProgress) {
+    if (state == AppLifecycleState.resumed &&
+        _wasBackgrounded &&
+        !_authInProgress) {
       _wasBackgrounded = false;
       ref.read(appLockServiceProvider).isEnabled().then((enabled) {
         if (mounted && enabled) setState(() => _locked = true);
@@ -91,11 +94,21 @@ class _AppLockGateState extends ConsumerState<AppLockGate> with WidgetsBindingOb
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.lock_outline, size: 56, color: Theme.of(context).colorScheme.primary),
+                Icon(
+                  Icons.lock_outline,
+                  size: 56,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
                 const SizedBox(height: 16),
-                Text('App locked', style: Theme.of(context).textTheme.titleLarge),
+                Text(
+                  'App locked',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
                 const SizedBox(height: 8),
-                const Text('Unlock to see your plans and account.', textAlign: TextAlign.center),
+                const Text(
+                  'Unlock to see your plans and account.',
+                  textAlign: TextAlign.center,
+                ),
                 const SizedBox(height: 24),
                 FilledButton.icon(
                   onPressed: _authInProgress ? null : _unlock,

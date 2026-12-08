@@ -67,6 +67,8 @@ class ClientPackage {
     final bytes = dataLimitBytes;
     if (bytes == null) return 'Unlimited';
     final gb = bytes / 1073741824;
-    return bytes % 1073741824 == 0 ? '${gb.toStringAsFixed(0)} GB' : '${gb.toStringAsFixed(1)} GB';
+    return bytes % 1073741824 == 0
+        ? '${gb.toStringAsFixed(0)} GB'
+        : '${gb.toStringAsFixed(1)} GB';
   }
 }

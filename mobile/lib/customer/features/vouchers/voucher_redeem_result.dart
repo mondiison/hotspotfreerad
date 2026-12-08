@@ -5,7 +5,12 @@ class VoucherRedeemResult {
   final String? package;
   final String? expiresAt;
 
-  VoucherRedeemResult({required this.message, this.shop, this.package, this.expiresAt});
+  VoucherRedeemResult({
+    required this.message,
+    this.shop,
+    this.package,
+    this.expiresAt,
+  });
 
   factory VoucherRedeemResult.fromJson(Map<String, dynamic> json) {
     final subscription = json['subscription'] as Map<String, dynamic>?;

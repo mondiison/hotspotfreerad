@@ -26,17 +26,65 @@ class VoucherBatchController extends Controller
     {
         $validated = $request->validate([
             'shop_id' => ['nullable', 'integer'],
-            'status' => ['nullable', 'string', 'in:active,void'],
+            // 'unused'/'sold'/'used' filter on the voucher CODES inside a
+            // batch (whereHas below), not the batch's own status column --
+            // mirrors App\Livewire\Client\VouchersIndex::render()'s exact
+            // branching so the mobile app's filter chips behave identically
+            // to the web page's clickable stat tiles.
+            'status' => ['nullable', 'string', 'in:active,void,unused,sold,used'],
+            // Mirrors Api\VoucherBatchController::index()'s own search
+            // param -- added for the mobile app's search+filter redesign
+            // (direct live report, 2026-12), this Client-facing sibling
+            // simply never had it before.
+            'search' => ['nullable', 'string', 'max:255'],
         ]);
+        $status = $validated['status'] ?? null;
 
         $batches = ClientAccess::scopeVoucherBatches(VoucherBatch::query(), $request->user())
             ->with(['shop', 'package'])
             ->when($validated['shop_id'] ?? null, fn ($query, $shopId) => $query->where('shop_id', $shopId))
-            ->when($validated['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
+            ->when(in_array($status, ['active', 'void'], true), fn ($query) => $query->where('status', $status))
+            ->when(
+                in_array($status, ['unused', 'sold', 'used'], true),
+                fn ($query) => $query->whereHas('vouchers', fn ($voucher) => $voucher->where('status', $status))
+            )
+            ->when($validated['search'] ?? null, fn ($query, $search) => $query->where('name', 'like', "%{$search}%"))
             ->latest()
             ->paginate(20);
 
         return VoucherBatchResource::collection($batches);
+    }
+
+    /**
+     * Mirrors VouchersIndex::awaitingRedemption() on the web Livewire side
+     * exactly -- a voucher bought online (linked to a real, successful
+     * Payment via Voucher::payment()) that's still sitting unredeemed.
+     */
+    public function awaitingRedemption(Request $request): JsonResponse
+    {
+        $vouchers = ClientAccess::scopeVouchers(
+            Voucher::with(['shop', 'package', 'payment'])
+                ->where('status', 'unused')
+                ->whereHas('payment', fn ($query) => $query->where('status', 'successful')),
+            $request->user()
+        )
+            ->get()
+            ->sortBy(fn (Voucher $voucher) => $voucher->payment->paid_at ?? $voucher->payment->created_at)
+            ->values();
+
+        return response()->json([
+            'data' => $vouchers->map(fn (Voucher $voucher): array => [
+                'id' => $voucher->id,
+                'code' => $voucher->code,
+                'shop_name' => $voucher->shop?->name,
+                'package_name' => $voucher->package?->name,
+                'amount' => $voucher->payment->amount !== null ? (float) $voucher->payment->amount : null,
+                'provider' => $voucher->payment->provider,
+                'paid_at' => ($voucher->payment->paid_at ?? $voucher->payment->created_at)?->toIso8601String(),
+                'phone' => $voucher->payment->payload['phone'] ?? null,
+                'email' => $voucher->payment->payload['email'] ?? null,
+            ]),
+        ]);
     }
 
     public function store(Request $request, VoucherManagementService $vouchers): JsonResponse

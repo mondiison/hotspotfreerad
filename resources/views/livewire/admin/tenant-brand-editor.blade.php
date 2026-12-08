@@ -131,6 +131,30 @@
                 </div>
             </section>
 
+            <section class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-6">
+                <h2 class="text-base font-semibold">Voucher Codes</h2>
+                <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+                    A customer who buys a voucher for later use (instead of granting their own device access)
+                    gets an auto-generated code shaped by these two settings. Leave blank to keep the defaults.
+                </p>
+
+                <div class="mt-5 grid gap-5 md:grid-cols-2">
+                    <flux:field>
+                        <flux:label>Code prefix</flux:label>
+                        <flux:input wire:model.blur="buy_voucher_prefix" placeholder="BUY" maxlength="10" />
+                        <flux:description>Letters and numbers only, e.g. "BUY" produces codes like BUY7K2P9QX4.</flux:description>
+                        <flux:error name="buy_voucher_prefix" />
+                    </flux:field>
+
+                    <flux:field>
+                        <flux:label>Code length</flux:label>
+                        <flux:input type="number" min="6" max="16" wire:model.blur="buy_voucher_code_length" />
+                        <flux:description>The random part after the prefix -- 6 to 16 characters.</flux:description>
+                        <flux:error name="buy_voucher_code_length" />
+                    </flux:field>
+                </div>
+            </section>
+
             <div class="flex flex-wrap gap-3">
                 <flux:button type="submit" variant="primary" icon="check" wire:loading.attr="disabled" wire:target="save,logo_image,hero_image,flyer_image,slider_images">
                     <span wire:loading.remove wire:target="save">Save Brand</span>

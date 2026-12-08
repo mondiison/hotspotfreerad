@@ -34,6 +34,11 @@ class ClientAccess
         abort_unless($user->isClient() && $shop->client_id === $user->client_id, 403);
     }
 
+    public static function scopeRouters(Builder $query, User $user): Builder
+    {
+        return $query->whereHas('shop', fn (Builder $shop) => $shop->where('client_id', $user->client_id));
+    }
+
     public static function assertRouter(Router $router, User $user): void
     {
         $router->loadMissing('shop');

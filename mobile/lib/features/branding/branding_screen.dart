@@ -11,7 +11,11 @@ import 'branding_repository.dart';
 /// (see BrandingRepository/BrandingController's own docblocks) -- shown
 /// here read-only with a note pointing at the web dashboard.
 class BrandingScreen extends ConsumerStatefulWidget {
-  const BrandingScreen({super.key, required this.shopId, required this.shopName});
+  const BrandingScreen({
+    super.key,
+    required this.shopId,
+    required this.shopName,
+  });
 
   final int shopId;
   final String shopName;
@@ -36,7 +40,9 @@ class _BrandingScreenState extends ConsumerState<BrandingScreen> {
   }
 
   void _load() {
-    _future = ref.read(brandingRepositoryProvider).fetch(widget.shopId).then((branding) {
+    _future = ref.read(brandingRepositoryProvider).fetch(widget.shopId).then((
+      branding,
+    ) {
       if (_loaded == null) {
         _welcomeController.text = branding.portalWelcomeMessage ?? '';
         _phoneController.text = branding.contactPhone ?? '';
@@ -54,7 +60,9 @@ class _BrandingScreenState extends ConsumerState<BrandingScreen> {
     });
 
     try {
-      final updated = await ref.read(brandingRepositoryProvider).save(
+      final updated = await ref
+          .read(brandingRepositoryProvider)
+          .save(
             widget.shopId,
             welcomeMessage: _welcomeController.text.trim(),
             contactPhone: _phoneController.text.trim(),
@@ -92,7 +100,10 @@ class _BrandingScreenState extends ConsumerState<BrandingScreen> {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text('Could not load branding: ${snapshot.error}', textAlign: TextAlign.center),
+                child: Text(
+                  'Could not load branding: ${snapshot.error}',
+                  textAlign: TextAlign.center,
+                ),
               ),
             );
           }
@@ -112,7 +123,11 @@ class _BrandingScreenState extends ConsumerState<BrandingScreen> {
                 if (branding.bannerUrl != null) ...[
                   ClipRRect(
                     borderRadius: BorderRadius.circular(8),
-                    child: Image.network(branding.bannerUrl!, height: 100, fit: BoxFit.cover),
+                    child: Image.network(
+                      branding.bannerUrl!,
+                      height: 100,
+                      fit: BoxFit.cover,
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -143,11 +158,19 @@ class _BrandingScreenState extends ConsumerState<BrandingScreen> {
                 ),
                 const SizedBox(height: 16),
                 if (_error != null) ...[
-                  Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  Text(
+                    _error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
                   const SizedBox(height: 16),
                 ],
                 if (_successMessage != null) ...[
-                  Text(_successMessage!, style: const TextStyle(color: Colors.green)),
+                  Text(
+                    _successMessage!,
+                    style: const TextStyle(color: Colors.green),
+                  ),
                   const SizedBox(height: 16),
                 ],
                 ElevatedButton(
@@ -156,7 +179,10 @@ class _BrandingScreenState extends ConsumerState<BrandingScreen> {
                       ? const SizedBox(
                           height: 20,
                           width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
                         )
                       : const Text('Save'),
                 ),

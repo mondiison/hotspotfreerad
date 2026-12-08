@@ -12,10 +12,12 @@ class CustomerVerifyOtpScreen extends ConsumerStatefulWidget {
   final String phone;
 
   @override
-  ConsumerState<CustomerVerifyOtpScreen> createState() => _CustomerVerifyOtpScreenState();
+  ConsumerState<CustomerVerifyOtpScreen> createState() =>
+      _CustomerVerifyOtpScreenState();
 }
 
-class _CustomerVerifyOtpScreenState extends ConsumerState<CustomerVerifyOtpScreen> {
+class _CustomerVerifyOtpScreenState
+    extends ConsumerState<CustomerVerifyOtpScreen> {
   final _formKey = GlobalKey<FormState>();
   final _otpController = TextEditingController();
   final _pinController = TextEditingController();
@@ -48,7 +50,9 @@ class _CustomerVerifyOtpScreenState extends ConsumerState<CustomerVerifyOtpScree
     });
 
     try {
-      await ref.read(customerAuthControllerProvider.notifier).completeRegistration(
+      await ref
+          .read(customerAuthControllerProvider.notifier)
+          .completeRegistration(
             phone: widget.phone,
             otp: _otpController.text.trim(),
             pin: _pinController.text,
@@ -79,8 +83,11 @@ class _CustomerVerifyOtpScreenState extends ConsumerState<CustomerVerifyOtpScree
     });
 
     try {
-      await ref.read(customerAuthControllerProvider.notifier).resendOtp(widget.phone);
-      if (mounted) setState(() => _info = 'A new code has been sent to your email.');
+      await ref
+          .read(customerAuthControllerProvider.notifier)
+          .resendOtp(widget.phone);
+      if (mounted)
+        setState(() => _info = 'A new code has been sent to your email.');
     } on ApiException catch (e) {
       setState(() => _error = e.displayMessage);
     } finally {
@@ -108,34 +115,58 @@ class _CustomerVerifyOtpScreenState extends ConsumerState<CustomerVerifyOtpScree
                 TextFormField(
                   controller: _otpController,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Verification code', border: OutlineInputBorder()),
-                  validator: (value) => (value == null || value.isEmpty) ? 'Enter the code' : null,
+                  decoration: const InputDecoration(
+                    labelText: 'Verification code',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) => (value == null || value.isEmpty)
+                      ? 'Enter the code'
+                      : null,
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _pinController,
                   obscureText: true,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Choose a PIN', border: OutlineInputBorder()),
-                  validator: (value) =>
-                      (value == null || value.length < 4) ? 'PIN must be at least 4 digits' : null,
+                  decoration: const InputDecoration(
+                    labelText: 'Choose a PIN',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) => (value == null || value.length < 4)
+                      ? 'PIN must be at least 4 digits'
+                      : null,
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _pinConfirmController,
                   obscureText: true,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Confirm PIN', border: OutlineInputBorder()),
-                  validator: (value) => (value == null || value.isEmpty) ? 'Confirm your PIN' : null,
+                  decoration: const InputDecoration(
+                    labelText: 'Confirm PIN',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) => (value == null || value.isEmpty)
+                      ? 'Confirm your PIN'
+                      : null,
                   onFieldSubmitted: (_) => _submit(),
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 16),
-                  Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  Text(
+                    _error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
                 ],
                 if (_info != null) ...[
                   const SizedBox(height: 16),
-                  Text(_info!, style: TextStyle(color: Theme.of(context).colorScheme.primary)),
+                  Text(
+                    _info!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                  ),
                 ],
                 const SizedBox(height: 24),
                 ElevatedButton(
@@ -144,7 +175,10 @@ class _CustomerVerifyOtpScreenState extends ConsumerState<CustomerVerifyOtpScree
                       ? const SizedBox(
                           height: 20,
                           width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
                         )
                       : const Text('Verify & continue'),
                 ),

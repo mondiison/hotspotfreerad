@@ -11,6 +11,14 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * tenant_admin-facing router picker for the remote console (see
  * RouterConsoleController), and Phase 1's router-detail lockdown means
  * tenant_admin must never see those values anywhere, including here.
+ *
+ * last_seen_at/detected_status are neither technical nor secret -- plain
+ * monitoring info, already shown to tenant_admin on the web dashboard
+ * (Router::detected_status) -- so both are safe to add here for every
+ * caller of this shared resource. Both are only ever populated when the
+ * calling controller has run them through
+ * RadiusAccountingStats::refreshRouterHealth() first; a caller that
+ * hasn't just gets null/is_online's own stale DB value, same as before.
  */
 class RouterResource extends JsonResource
 {
@@ -22,6 +30,14 @@ class RouterResource extends JsonResource
             'shop_name' => $this->whenLoaded('shop', fn () => $this->shop?->name),
             'tunnel_mode' => $this->tunnel_mode,
             'is_online' => (bool) $this->is_online,
+            'last_seen_at' => $this->last_seen_at?->toIso8601String(),
+            'detected_status' => $this->detected_status,
+            // Direct live report: the mobile "Change Wi-Fi name" card was
+            // shown unconditionally, even for a router with no built-in
+            // Wi-Fi radio at all -- matching the web admin/Client pages'
+            // own existing enable_builtin_wifi gate so the app can hide/
+            // disable that card the same way.
+            'has_builtin_wifi' => (bool) ($this->provisioning_settings['enable_builtin_wifi'] ?? false),
         ];
     }
 }

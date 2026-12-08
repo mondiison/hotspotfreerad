@@ -93,6 +93,32 @@ class RouterRemoteAccessTest extends TestCase
         ]);
     }
 
+    public function test_credentials_include_a_public_ssh_address_only_when_the_forward_feature_is_enabled(): void
+    {
+        config(['services.wireguard.manage_ssh_forwards' => false, 'services.wireguard.endpoint_host' => '203.0.113.20']);
+        $tenant = Tenant::create(['company_name' => 'Demo Tenant', 'owner_email' => fake()->unique()->safeEmail()]);
+        $shop = Shop::create(['tenant_id' => $tenant->id, 'name' => 'Demo Shop']);
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Demo Router',
+            'nas_identifier' => 'demo-router',
+            'wireguard_internal_ip' => '10.8.0.81',
+            'shared_secret' => 'radius-secret',
+        ]);
+        $user = $this->tenantAdmin($tenant);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $disabled = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/routers/{$router->id}/credentials")->assertOk();
+        $this->assertNull($disabled->json('public_ssh'));
+
+        config(['services.wireguard.manage_ssh_forwards' => true]);
+
+        $enabled = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/routers/{$router->id}/credentials")->assertOk();
+        $this->assertSame(['host' => '203.0.113.20', 'port' => $router->refresh()->remote_ssh_port], $enabled->json('public_ssh'));
+    }
+
     public function test_revealing_credentials_twice_does_not_change_an_already_generated_password(): void
     {
         $tenant = Tenant::create(['company_name' => 'Demo Tenant', 'owner_email' => fake()->unique()->safeEmail()]);
@@ -172,6 +198,11 @@ class RouterRemoteAccessTest extends TestCase
             'nas_identifier' => 'demo-router',
             'wireguard_internal_ip' => '10.8.0.76',
             'shared_secret' => 'radius-secret',
+            // Must actually have built-in Wi-Fi enabled, or the new
+            // enable_builtin_wifi gate (see the dedicated test below)
+            // short-circuits before ever reaching applySsid() -- this
+            // test is specifically about the unreachable-router path.
+            'provisioning_settings' => ['enable_builtin_wifi' => true],
         ]);
         $user = $this->tenantAdmin($tenant);
         $token = $user->createToken('Test Device')->plainTextToken;
@@ -181,6 +212,57 @@ class RouterRemoteAccessTest extends TestCase
 
         $response->assertOk()->assertJsonPath('success', false);
         $this->assertNotNull($response->json('error'));
+    }
+
+    public function test_updating_ssid_is_rejected_with_a_clear_message_when_the_router_has_no_builtin_wifi(): void
+    {
+        $tenant = Tenant::create(['company_name' => 'Demo Tenant', 'owner_email' => fake()->unique()->safeEmail()]);
+        $shop = Shop::create(['tenant_id' => $tenant->id, 'name' => 'Demo Shop']);
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Demo Router',
+            'nas_identifier' => 'demo-router',
+            'wireguard_internal_ip' => '10.8.0.78',
+            'shared_secret' => 'radius-secret',
+        ]);
+        $user = $this->tenantAdmin($tenant);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/routers/{$router->id}/ssid", ['ssid' => 'New Shop Wi-Fi']);
+
+        $response->assertOk()
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('error', 'This router has no built-in Wi-Fi enabled, so there is no SSID to change.');
+    }
+
+    public function test_router_listing_reports_whether_builtin_wifi_is_enabled(): void
+    {
+        $tenant = Tenant::create(['company_name' => 'Demo Tenant', 'owner_email' => fake()->unique()->safeEmail()]);
+        $shop = Shop::create(['tenant_id' => $tenant->id, 'name' => 'Demo Shop']);
+        Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Wifi Router',
+            'nas_identifier' => 'wifi-router',
+            'wireguard_internal_ip' => '10.8.0.79',
+            'shared_secret' => 'radius-secret',
+            'provisioning_settings' => ['enable_builtin_wifi' => true],
+        ]);
+        Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'No Wifi Router',
+            'nas_identifier' => 'no-wifi-router',
+            'wireguard_internal_ip' => '10.8.0.80',
+            'shared_secret' => 'radius-secret',
+        ]);
+        $user = $this->tenantAdmin($tenant);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")->getJson('/api/routers')->assertOk();
+
+        $byName = collect($response->json('data'))->keyBy('name');
+        $this->assertTrue($byName['Wifi Router']['has_builtin_wifi']);
+        $this->assertFalse($byName['No Wifi Router']['has_builtin_wifi']);
     }
 
     public function test_updating_ssid_requires_a_value(): void

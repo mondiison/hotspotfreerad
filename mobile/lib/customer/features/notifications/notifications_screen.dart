@@ -21,7 +21,9 @@ class CustomerNotificationsScreen extends ConsumerWidget {
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Text(
-              error is ApiException ? error.displayMessage : 'Could not load notifications: $error',
+              error is ApiException
+                  ? error.displayMessage
+                  : 'Could not load notifications: $error',
               textAlign: TextAlign.center,
             ),
           ),
@@ -42,7 +44,8 @@ class CustomerNotificationsScreen extends ConsumerWidget {
           return ListView.separated(
             itemCount: notifications.length,
             separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (context, index) => _NotificationTile(notification: notifications[index]),
+            itemBuilder: (context, index) =>
+                _NotificationTile(notification: notifications[index]),
           );
         },
       ),
@@ -60,17 +63,23 @@ class _NotificationTile extends ConsumerWidget {
     return ListTile(
       leading: Icon(
         notification.isRead ? Icons.notifications_none : Icons.notifications,
-        color: notification.isRead ? null : Theme.of(context).colorScheme.primary,
+        color: notification.isRead
+            ? null
+            : Theme.of(context).colorScheme.primary,
       ),
       title: Text(
         notification.title,
-        style: TextStyle(fontWeight: notification.isRead ? FontWeight.normal : FontWeight.bold),
+        style: TextStyle(
+          fontWeight: notification.isRead ? FontWeight.normal : FontWeight.bold,
+        ),
       ),
       subtitle: Text(notification.body),
       onTap: notification.isRead
           ? null
           : () async {
-              await ref.read(notificationsRepositoryProvider).markRead(notification.id);
+              await ref
+                  .read(notificationsRepositoryProvider)
+                  .markRead(notification.id);
               ref.invalidate(notificationsProvider);
             },
     );

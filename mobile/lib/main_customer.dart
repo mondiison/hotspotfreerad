@@ -63,7 +63,12 @@ void main() async {
     // matching PushNotificationService's own posture.
   }
 
-  runApp(UncontrolledProviderScope(container: _container, child: const CustomerApp()));
+  runApp(
+    UncontrolledProviderScope(
+      container: _container,
+      child: const CustomerApp(),
+    ),
+  );
 }
 
 class CustomerApp extends ConsumerWidget {
@@ -80,7 +85,9 @@ class CustomerApp extends ConsumerWidget {
       home: switch (auth.status) {
         CustomerAuthStatus.bootstrapping => const _SplashScreen(),
         CustomerAuthStatus.unauthenticated => const _UnauthenticatedGate(),
-        CustomerAuthStatus.authenticated => const AppLockGate(child: CustomerShell()),
+        CustomerAuthStatus.authenticated => const AppLockGate(
+          child: CustomerShell(),
+        ),
       },
     );
   }
@@ -120,8 +127,6 @@ class _SplashScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(child: CircularProgressIndicator()),
-    );
+    return const Scaffold(body: Center(child: CircularProgressIndicator()));
   }
 }

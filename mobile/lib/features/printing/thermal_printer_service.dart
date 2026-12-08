@@ -39,13 +39,16 @@ class ThermalPrinterService {
   /// that can actually be written to -- most BLE thermal printers expose
   /// exactly one proprietary service with one such characteristic, so this
   /// deliberately doesn't try to recognize a specific vendor UUID.
-  Future<BluetoothCharacteristic> connectAndFindWritable(BluetoothDevice device) async {
+  Future<BluetoothCharacteristic> connectAndFindWritable(
+    BluetoothDevice device,
+  ) async {
     await device.connect(license: License.commercial);
     final services = await device.discoverServices();
 
     for (final service in services) {
       for (final characteristic in service.characteristics) {
-        if (characteristic.properties.write || characteristic.properties.writeWithoutResponse) {
+        if (characteristic.properties.write ||
+            characteristic.properties.writeWithoutResponse) {
           return characteristic;
         }
       }
@@ -64,13 +67,21 @@ class ThermalPrinterService {
   /// everything in one write silently truncates or drops data on most
   /// printers, so this writes in small chunks with a short pause between
   /// each, the standard pattern for BLE ESC/POS printing.
-  Future<void> printBytes(BluetoothCharacteristic characteristic, List<int> bytes) async {
+  Future<void> printBytes(
+    BluetoothCharacteristic characteristic,
+    List<int> bytes,
+  ) async {
     const chunkSize = 100;
     final withoutResponse = characteristic.properties.writeWithoutResponse;
 
     for (var offset = 0; offset < bytes.length; offset += chunkSize) {
-      final end = (offset + chunkSize < bytes.length) ? offset + chunkSize : bytes.length;
-      await characteristic.write(bytes.sublist(offset, end), withoutResponse: withoutResponse);
+      final end = (offset + chunkSize < bytes.length)
+          ? offset + chunkSize
+          : bytes.length;
+      await characteristic.write(
+        bytes.sublist(offset, end),
+        withoutResponse: withoutResponse,
+      );
       await Future.delayed(const Duration(milliseconds: 20));
     }
   }

@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/customer_auth_controller.dart';
 
-final pushNotificationServiceProvider = Provider<PushNotificationService>((ref) {
+final pushNotificationServiceProvider = Provider<PushNotificationService>((
+  ref,
+) {
   return PushNotificationService(ref);
 });
 
@@ -49,10 +51,15 @@ class PushNotificationService {
   Future<void> _sendTokenToBackend(String token) async {
     try {
       final client = _ref.read(customerApiClientProvider);
-      await client.post('/device-tokens', data: {
-        'token': token,
-        'device_name': Platform.isAndroid ? 'Android device' : 'Mobile device',
-      });
+      await client.post(
+        '/device-tokens',
+        data: {
+          'token': token,
+          'device_name': Platform.isAndroid
+              ? 'Android device'
+              : 'Mobile device',
+        },
+      );
     } catch (_) {
       // Best-effort -- see registerDeviceToken()'s own docblock.
     }

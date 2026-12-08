@@ -28,12 +28,17 @@ class BrandingShopListScreen extends ConsumerWidget {
         if (shops.isEmpty) {
           return Scaffold(
             appBar: AppBar(title: const Text('Branding')),
-            body: const Center(child: Text('No shops found for your account yet.')),
+            body: const Center(
+              child: Text('No shops found for your account yet.'),
+            ),
           );
         }
 
         if (shops.length == 1) {
-          return BrandingScreen(shopId: shops.first.id, shopName: shops.first.name);
+          return BrandingScreen(
+            shopId: shops.first.id,
+            shopName: shops.first.name,
+          );
         }
 
         return Scaffold(
@@ -47,7 +52,10 @@ class BrandingShopListScreen extends ConsumerWidget {
                 title: Text(shop.name),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => BrandingScreen(shopId: shop.id, shopName: shop.name)),
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        BrandingScreen(shopId: shop.id, shopName: shop.name),
+                  ),
                 ),
               );
             },

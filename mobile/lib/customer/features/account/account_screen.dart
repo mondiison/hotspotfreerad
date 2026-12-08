@@ -8,7 +8,8 @@ class CustomerAccountScreen extends ConsumerStatefulWidget {
   const CustomerAccountScreen({super.key});
 
   @override
-  ConsumerState<CustomerAccountScreen> createState() => _CustomerAccountScreenState();
+  ConsumerState<CustomerAccountScreen> createState() =>
+      _CustomerAccountScreenState();
 }
 
 class _CustomerAccountScreenState extends ConsumerState<CustomerAccountScreen> {
@@ -61,12 +62,18 @@ class _CustomerAccountScreenState extends ConsumerState<CustomerAccountScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (account?.name != null && account!.name!.isNotEmpty) ...[
-                  Text(account.name!, style: Theme.of(context).textTheme.titleMedium),
+                  Text(
+                    account.name!,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                   const SizedBox(height: 8),
                 ],
                 _InfoRow(icon: Icons.phone, label: account?.phone ?? ''),
                 const SizedBox(height: 8),
-                _InfoRow(icon: Icons.email_outlined, label: account?.email ?? ''),
+                _InfoRow(
+                  icon: Icons.email_outlined,
+                  label: account?.email ?? '',
+                ),
               ],
             ),
           ),
@@ -81,7 +88,9 @@ class _CustomerAccountScreenState extends ConsumerState<CustomerAccountScreen> {
                   : 'Set up a fingerprint, face unlock, or screen lock on this device first.',
             ),
             value: _lockEnabled ?? false,
-            onChanged: (_lockEnabled == null || !_lockSupported) ? null : _toggleLock,
+            onChanged: (_lockEnabled == null || !_lockSupported)
+                ? null
+                : _toggleLock,
           ),
         ),
         const SizedBox(height: 24),
@@ -100,8 +109,14 @@ class _CustomerAccountScreenState extends ConsumerState<CustomerAccountScreen> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Sign out?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Sign out')),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Sign out'),
+          ),
         ],
       ),
     );

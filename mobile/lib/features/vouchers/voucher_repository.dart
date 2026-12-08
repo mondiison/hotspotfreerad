@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../api/api_scope.dart';
 import '../../auth/auth_controller.dart';
 import '../../models/shop.dart';
+import '../../models/voucher_awaiting_redemption.dart';
 import '../../models/voucher_batch.dart';
 
 final voucherRepositoryProvider = Provider<VoucherRepository>((ref) {
@@ -25,18 +26,31 @@ class VoucherRepository {
     return data.map((e) => Shop.fromJson(e as Map<String, dynamic>)).toList();
   }
 
-  Future<List<VoucherBatch>> fetchBatches({int? shopId}) async {
+  Future<List<VoucherBatch>> fetchBatches({
+    int? shopId,
+    String? status,
+    String? search,
+  }) async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.get('${apiPathPrefix(_ref)}/voucher-batches', query: {
-      if (shopId != null) 'shop_id': shopId,
-    });
+    final response = await client.get(
+      '${apiPathPrefix(_ref)}/voucher-batches',
+      query: {
+        if (shopId != null) 'shop_id': shopId,
+        if (status != null && status.isNotEmpty) 'status': status,
+        if (search != null && search.isNotEmpty) 'search': search,
+      },
+    );
     final data = response['data'] as List<dynamic>;
-    return data.map((e) => VoucherBatch.fromJson(e as Map<String, dynamic>)).toList();
+    return data
+        .map((e) => VoucherBatch.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 
   Future<VoucherBatch> fetchBatch(int id) async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.get('${apiPathPrefix(_ref)}/voucher-batches/$id');
+    final response = await client.get(
+      '${apiPathPrefix(_ref)}/voucher-batches/$id',
+    );
     return VoucherBatch.fromJson(response['data'] as Map<String, dynamic>);
   }
 
@@ -50,26 +64,46 @@ class VoucherRepository {
     String? notes,
   }) async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.post('${apiPathPrefix(_ref)}/voucher-batches', data: {
-      'shop_id': shopId,
-      'package_id': packageId,
-      'name': name,
-      'quantity': quantity,
-      'code_length': codeLength,
-      if (prefix != null && prefix.isNotEmpty) 'prefix': prefix,
-      if (notes != null && notes.isNotEmpty) 'notes': notes,
-    });
+    final response = await client.post(
+      '${apiPathPrefix(_ref)}/voucher-batches',
+      data: {
+        'shop_id': shopId,
+        'package_id': packageId,
+        'name': name,
+        'quantity': quantity,
+        'code_length': codeLength,
+        if (prefix != null && prefix.isNotEmpty) 'prefix': prefix,
+        if (notes != null && notes.isNotEmpty) 'notes': notes,
+      },
+    );
     return VoucherBatch.fromJson(response['data'] as Map<String, dynamic>);
   }
 
   Future<int> voidUnused(int batchId) async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.post('${apiPathPrefix(_ref)}/voucher-batches/$batchId/void-unused');
+    final response = await client.post(
+      '${apiPathPrefix(_ref)}/voucher-batches/$batchId/void-unused',
+    );
     return response['voided'] as int;
   }
 
   Future<void> markSold(int voucherId) async {
     final client = _ref.read(apiClientProvider);
     await client.post('${apiPathPrefix(_ref)}/vouchers/$voucherId/mark-sold');
+  }
+
+  /// Client-only -- no operator equivalent exists on the backend (a
+  /// tenant_admin never sells a voucher directly, only a Client does, so
+  /// this always goes to /client/... directly rather than through
+  /// apiPathPrefix()).
+  Future<List<VoucherAwaitingRedemption>> fetchAwaitingRedemption() async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.get('/client/vouchers/awaiting-redemption');
+    final data = response['data'] as List<dynamic>;
+    return data
+        .map(
+          (e) => VoucherAwaitingRedemption.fromJson(e as Map<String, dynamic>),
+        )
+        .toList();
   }
 }

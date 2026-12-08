@@ -20,12 +20,16 @@ class RouterListScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final routersAsync = ref.watch(remoteAccessRoutersProvider);
-    final canProvisionRouters = ref.watch(authControllerProvider).user?.canProvisionRouters ?? false;
+    final canProvisionRouters =
+        ref.watch(authControllerProvider).user?.canProvisionRouters ?? false;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Routers')),
+      // heroTag: see PackagesListScreen's identical fix -- OperatorShell's
+      // IndexedStack keeps every tab's FAB alive at once.
       floatingActionButton: canProvisionRouters
           ? FloatingActionButton(
+              heroTag: 'routers-fab',
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const AddRouterScreen()),
               ),
@@ -41,7 +45,9 @@ class RouterListScreen extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Text(
-                error is ApiException ? error.displayMessage : 'Could not load routers: $error',
+                error is ApiException
+                    ? error.displayMessage
+                    : 'Could not load routers: $error',
                 textAlign: TextAlign.center,
               ),
             ),
@@ -52,7 +58,9 @@ class RouterListScreen extends ConsumerWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: Text(
-                    canProvisionRouters ? 'No routers yet.\nTap + to set up your first one.' : 'No routers yet.',
+                    canProvisionRouters
+                        ? 'No routers yet.\nTap + to set up your first one.'
+                        : 'No routers yet.',
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -64,16 +72,26 @@ class RouterListScreen extends ConsumerWidget {
               separatorBuilder: (_, _) => const Divider(height: 1),
               itemBuilder: (context, index) {
                 final router = routers[index];
+                final statusLine = [
+                  if (router.shopName != null) router.shopName,
+                  router.detectedStatus ??
+                      (router.isOnline ? 'Online' : 'Offline'),
+                  if (router.lastSeenAt != null)
+                    'last seen ${_relativeTime(router.lastSeenAt!)}',
+                ].join(' • ');
+
                 return ListTile(
                   leading: Icon(
                     router.isOnline ? Icons.wifi : Icons.wifi_off,
                     color: router.isOnline ? Colors.green : Colors.grey,
                   ),
                   title: Text(router.name),
-                  subtitle: Text(router.shopName ?? ''),
+                  subtitle: Text(statusLine),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => RouterRemoteAccessScreen(router: router)),
+                    MaterialPageRoute(
+                      builder: (_) => RouterRemoteAccessScreen(router: router),
+                    ),
                   ),
                 );
               },
@@ -83,4 +101,15 @@ class RouterListScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// A small, dependency-free "X ago" formatter -- this is the only place in
+/// the app that needs one, so a package (e.g. timeago) wasn't worth adding
+/// just for this.
+String _relativeTime(DateTime when) {
+  final diff = DateTime.now().difference(when);
+  if (diff.inMinutes < 1) return 'just now';
+  if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+  if (diff.inHours < 24) return '${diff.inHours}h ago';
+  return '${diff.inDays}d ago';
 }

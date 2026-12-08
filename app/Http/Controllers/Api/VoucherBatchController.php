@@ -26,14 +26,28 @@ class VoucherBatchController extends Controller
     {
         $validated = $request->validate([
             'shop_id' => ['nullable', 'integer'],
-            'status' => ['nullable', 'string', 'in:active,void'],
+            // 'unused'/'sold'/'used' filter on the voucher CODES inside a
+            // batch (whereHas below), not the batch's own status column --
+            // mirrors Api\Client\VoucherBatchController::index()'s identical
+            // widening (2026-12, direct live report: the mobile app's
+            // Vouchers-tab filter chips are shared by every role via
+            // apiPathPrefix(), so a tenant_admin/tenant_staff hitting THIS
+            // endpoint with status=unused/sold/used got "The selected
+            // status is invalid" -- only the Client-facing sibling
+            // controller had been widened).
+            'status' => ['nullable', 'string', 'in:active,void,unused,sold,used'],
             'search' => ['nullable', 'string', 'max:255'],
         ]);
+        $status = $validated['status'] ?? null;
 
         $batches = TenantAccess::scopeVoucherBatches(VoucherBatch::query(), $request->user())
             ->with(['shop', 'package'])
             ->when($validated['shop_id'] ?? null, fn ($query, $shopId) => $query->where('shop_id', $shopId))
-            ->when($validated['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
+            ->when(in_array($status, ['active', 'void'], true), fn ($query) => $query->where('status', $status))
+            ->when(
+                in_array($status, ['unused', 'sold', 'used'], true),
+                fn ($query) => $query->whereHas('vouchers', fn ($voucher) => $voucher->where('status', $status))
+            )
             ->when($validated['search'] ?? null, fn ($query, $search) => $query->where('name', 'like', "%{$search}%"))
             ->latest()
             ->paginate(20);

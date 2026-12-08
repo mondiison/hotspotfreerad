@@ -54,6 +54,12 @@ class RouterController extends Controller
             'hotspot_ssid' => ['required', 'string', 'max:32'],
         ]);
 
+        // The view already hides this form entirely when the router has
+        // no built-in Wi-Fi -- this is the same check enforced
+        // server-side, so a direct POST past that can't set a value
+        // nothing will ever read.
+        abort_unless($router->provisioning_settings['enable_builtin_wifi'] ?? false, 422, 'This router has no built-in Wi-Fi enabled.');
+
         $router->update([
             'provisioning_settings' => array_merge($router->provisioning_settings ?? [], [
                 'hotspot_ssid' => $data['hotspot_ssid'],

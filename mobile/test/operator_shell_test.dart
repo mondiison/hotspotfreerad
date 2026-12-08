@@ -27,52 +27,142 @@ class _FakeApiClient extends ApiClient {
   Future<String?> readToken() async => 'fake-token';
 
   @override
-  Future<Map<String, dynamic>> get(String path, {Map<String, dynamic>? query}) async {
+  Future<Map<String, dynamic>> get(
+    String path, {
+    Map<String, dynamic>? query,
+  }) async {
     if (path == '/me') return meResponse;
     return {'data': <dynamic>[]};
   }
 }
 
 void main() {
-  testWidgets('a tenant_admin sees Home, Vouchers, Routers, and More -- no Packages tab', (tester) async {
+  testWidgets(
+    'a tenant_admin sees Home, Vouchers, Routers, and More -- no Packages tab',
+    (tester) async {
+      final fakeClient = _FakeApiClient({
+        'data': {
+          'id': 1,
+          'name': 'Ada Operator',
+          'email': 'ada@example.com',
+          'role': 'tenant_admin',
+          'permissions': null,
+          'tenant': {
+            'id': 1,
+            'company_name': 'Ada ISP',
+            'brand_color': null,
+            'logo_url': null,
+          },
+        },
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [apiClientProvider.overrideWith((ref) => fakeClient)],
+          child: const HotspotFreeRadApp(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.text('Home'), findsWidgets);
+      expect(find.text('Vouchers'), findsWidgets);
+      expect(find.text('Routers'), findsWidgets);
+      expect(find.text('More'), findsWidgets);
+      expect(find.text('Packages'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'a Client sees a Packages tab, and the More tab offers business tools',
+    (tester) async {
+      final fakeClient = _FakeApiClient({
+        'data': {
+          'id': 2,
+          'name': 'Bola Reseller',
+          'email': 'bola@example.com',
+          'role': 'client',
+          'permissions': null,
+          'tenant': {
+            'id': 1,
+            'company_name': 'Ada ISP',
+            'brand_color': null,
+            'logo_url': null,
+          },
+        },
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [apiClientProvider.overrideWith((ref) => fakeClient)],
+          child: const HotspotFreeRadApp(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Packages'), findsWidgets);
+
+      await tester.tap(find.widgetWithText(NavigationDestination, 'More'));
+      await tester.pump();
+
+      expect(find.text('Billing'), findsOneWidget);
+      expect(find.text('Payment settings'), findsOneWidget);
+      expect(find.text('Branding'), findsOneWidget);
+      expect(find.text('Reports'), findsOneWidget);
+
+      // "Support"/"Sign out" sit below the fold of the More tab's ListView,
+      // which only builds the children it can actually see -- scroll until
+      // each one is actually rendered rather than assuming it's already in
+      // the tree.
+      await tester.scrollUntilVisible(
+        find.text('Support'),
+        100,
+        scrollable: find.byType(Scrollable),
+      );
+      expect(find.text('Support'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Sign out'),
+        100,
+        scrollable: find.byType(Scrollable),
+      );
+      expect(find.text('Sign out'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Home renders with no layout overflow on a narrow phone screen', (
+    tester,
+  ) async {
+    // Direct live report: Home's stat-card grid overflowed on a real
+    // device. Confirmed root cause two layers deep -- an aspect-ratio
+    // grid cell with no floor against a wrapped two-line label, AND
+    // (caught by this very test, not by reasoning about it) Card's own
+    // default margin silently eating into the fixed-height cell budget
+    // the first fix introduced. A real narrow width (360, matching a
+    // small Android phone) is set explicitly here, since the test
+    // framework's default 800x600 surface is wide enough to hide the
+    // original wrapping-driven overflow entirely.
+    addTearDown(() => tester.view.resetPhysicalSize());
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+
     final fakeClient = _FakeApiClient({
       'data': {
-        'id': 1,
-        'name': 'Ada Operator',
-        'email': 'ada@example.com',
-        'role': 'tenant_admin',
-        'permissions': null,
-        'tenant': {'id': 1, 'company_name': 'Ada ISP', 'brand_color': null, 'logo_url': null},
-      },
-    });
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [apiClientProvider.overrideWith((ref) => fakeClient)],
-        child: const HotspotFreeRadApp(),
-      ),
-    );
-    await tester.pump();
-    await tester.pump();
-    await tester.pump();
-
-    expect(find.byType(NavigationBar), findsOneWidget);
-    expect(find.text('Home'), findsWidgets);
-    expect(find.text('Vouchers'), findsWidgets);
-    expect(find.text('Routers'), findsWidgets);
-    expect(find.text('More'), findsWidgets);
-    expect(find.text('Packages'), findsNothing);
-  });
-
-  testWidgets('a Client sees a Packages tab, and the More tab offers business tools', (tester) async {
-    final fakeClient = _FakeApiClient({
-      'data': {
-        'id': 2,
-        'name': 'Bola Reseller',
-        'email': 'bola@example.com',
+        'id': 3,
+        'name': 'Chidi Client',
+        'email': 'chidi@example.com',
         'role': 'client',
         'permissions': null,
-        'tenant': {'id': 1, 'company_name': 'Ada ISP', 'brand_color': null, 'logo_url': null},
+        'tenant': {
+          'id': 1,
+          'company_name': 'Chidi ISP',
+          'brand_color': null,
+          'logo_url': null,
+        },
       },
     });
 
@@ -86,24 +176,60 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('Packages'), findsWidgets);
-
-    await tester.tap(find.widgetWithText(NavigationDestination, 'More'));
-    await tester.pump();
-
-    expect(find.text('Billing'), findsOneWidget);
-    expect(find.text('Payment settings'), findsOneWidget);
-    expect(find.text('Branding'), findsOneWidget);
-    expect(find.text('Reports'), findsOneWidget);
-
-    // "Support"/"Sign out" sit below the fold of the More tab's ListView,
-    // which only builds the children it can actually see -- scroll until
-    // each one is actually rendered rather than assuming it's already in
-    // the tree.
-    await tester.scrollUntilVisible(find.text('Support'), 100, scrollable: find.byType(Scrollable));
-    expect(find.text('Support'), findsOneWidget);
-
-    await tester.scrollUntilVisible(find.text('Sign out'), 100, scrollable: find.byType(Scrollable));
-    expect(find.text('Sign out'), findsOneWidget);
+    // A RenderFlex overflow throws during layout, which the test
+    // framework surfaces as a failed test via tester.takeException()
+    // (or an uncaught FlutterError) -- reaching this line at all with
+    // no prior exception is the actual assertion.
+    expect(tester.takeException(), isNull);
+    expect(find.byType(NavigationBar), findsOneWidget);
   });
+
+  testWidgets(
+    'pushing a screen from a tab FAB does not throw a duplicate-hero-tag error',
+    (tester) async {
+      // Direct live report, confirmed from the on-device log: "There are
+      // multiple heroes that share the same tag within a subtree."
+      // OperatorShell's IndexedStack keeps every tab mounted at once (not
+      // just the active one), so a Client -- who has three FAB-bearing
+      // tabs (Vouchers/Packages/Routers) -- had three FloatingActionButtons
+      // alive simultaneously, all sharing Flutter's implicit default FAB
+      // hero tag. The conflict only surfaces on an actual Navigator.push
+      // (Hero flights are computed between routes), which is exactly what
+      // tapping any of those FABs does -- a plain tab switch alone
+      // wouldn't have caught this.
+      final fakeClient = _FakeApiClient({
+        'data': {
+          'id': 4,
+          'name': 'Dupe Hero',
+          'email': 'dupe@example.com',
+          'role': 'client',
+          'permissions': null,
+          'tenant': {
+            'id': 1,
+            'company_name': 'Dupe ISP',
+            'brand_color': null,
+            'logo_url': null,
+          },
+        },
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [apiClientProvider.overrideWith((ref) => fakeClient)],
+          child: const HotspotFreeRadApp(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+
+      await tester.tap(find.widgetWithText(NavigationDestination, 'Vouchers'));
+      await tester.pump();
+
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

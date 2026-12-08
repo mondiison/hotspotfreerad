@@ -9,10 +9,12 @@ class CustomerRegisterScreen extends ConsumerStatefulWidget {
   const CustomerRegisterScreen({super.key});
 
   @override
-  ConsumerState<CustomerRegisterScreen> createState() => _CustomerRegisterScreenState();
+  ConsumerState<CustomerRegisterScreen> createState() =>
+      _CustomerRegisterScreenState();
 }
 
-class _CustomerRegisterScreenState extends ConsumerState<CustomerRegisterScreen> {
+class _CustomerRegisterScreenState
+    extends ConsumerState<CustomerRegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _phoneController = TextEditingController();
   final _nameController = TextEditingController();
@@ -39,7 +41,9 @@ class _CustomerRegisterScreenState extends ConsumerState<CustomerRegisterScreen>
     final phone = _phoneController.text.trim();
 
     try {
-      await ref.read(customerAuthControllerProvider.notifier).register(
+      await ref
+          .read(customerAuthControllerProvider.notifier)
+          .register(
             phone: phone,
             name: _nameController.text.trim(),
             email: _emailController.text.trim(),
@@ -47,7 +51,9 @@ class _CustomerRegisterScreenState extends ConsumerState<CustomerRegisterScreen>
 
       if (mounted) {
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => CustomerVerifyOtpScreen(phone: phone)),
+          MaterialPageRoute(
+            builder: (_) => CustomerVerifyOtpScreen(phone: phone),
+          ),
         );
       }
     } on ApiException catch (e) {
@@ -77,24 +83,42 @@ class _CustomerRegisterScreenState extends ConsumerState<CustomerRegisterScreen>
                 TextFormField(
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(labelText: 'Phone number', border: OutlineInputBorder()),
-                  validator: (value) => (value == null || value.isEmpty) ? 'Enter your phone number' : null,
+                  decoration: const InputDecoration(
+                    labelText: 'Phone number',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) => (value == null || value.isEmpty)
+                      ? 'Enter your phone number'
+                      : null,
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _nameController,
-                  decoration: const InputDecoration(labelText: 'Name (optional)', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(
+                    labelText: 'Name (optional)',
+                    border: OutlineInputBorder(),
+                  ),
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder()),
-                  validator: (value) => (value == null || value.isEmpty) ? 'Enter your email' : null,
+                  decoration: const InputDecoration(
+                    labelText: 'Email',
+                    border: OutlineInputBorder(),
+                  ),
+                  validator: (value) => (value == null || value.isEmpty)
+                      ? 'Enter your email'
+                      : null,
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 16),
-                  Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  Text(
+                    _error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
                 ],
                 const SizedBox(height: 24),
                 ElevatedButton(
@@ -103,7 +127,10 @@ class _CustomerRegisterScreenState extends ConsumerState<CustomerRegisterScreen>
                       ? const SizedBox(
                           height: 20,
                           width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
                         )
                       : const Text('Send code'),
                 ),

@@ -40,7 +40,9 @@ class _AddRouterScreenState extends ConsumerState<AddRouterScreen> {
 
   void _continue() {
     if (!_formKey.currentState!.validate() || _selectedShop == null) {
-      setState(() => _error = _selectedShop == null ? 'Pick a shop first.' : null);
+      setState(
+        () => _error = _selectedShop == null ? 'Pick a shop first.' : null,
+      );
       return;
     }
 
@@ -65,7 +67,8 @@ class _AddRouterScreenState extends ConsumerState<AddRouterScreen> {
       appBar: AppBar(title: const Text('Set up a new router')),
       body: shopsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(child: Text('Could not load shops: $error')),
+        error: (error, _) =>
+            Center(child: Text('Could not load shops: $error')),
         data: (shops) {
           if (shops.isEmpty) {
             return const Center(
@@ -93,8 +96,18 @@ class _AddRouterScreenState extends ConsumerState<AddRouterScreen> {
                   const SizedBox(height: 16),
                   DropdownButtonFormField<Shop>(
                     initialValue: _selectedShop,
-                    decoration: const InputDecoration(labelText: 'Shop', border: OutlineInputBorder()),
-                    items: shops.map((shop) => DropdownMenuItem(value: shop, child: Text(shop.name))).toList(),
+                    decoration: const InputDecoration(
+                      labelText: 'Shop',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: shops
+                        .map(
+                          (shop) => DropdownMenuItem(
+                            value: shop,
+                            child: Text(shop.name),
+                          ),
+                        )
+                        .toList(),
                     onChanged: (shop) => setState(() => _selectedShop = shop),
                     validator: (value) => value == null ? 'Pick a shop' : null,
                   ),
@@ -106,32 +119,54 @@ class _AddRouterScreenState extends ConsumerState<AddRouterScreen> {
                       helperText: 'E.g. "Front desk router" -- just for you to recognize it later',
                       border: OutlineInputBorder(),
                     ),
-                    validator: (value) => (value == null || value.trim().isEmpty) ? 'Required' : null,
+                    validator: (value) =>
+                        (value == null || value.trim().isEmpty)
+                        ? 'Required'
+                        : null,
                   ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
                     initialValue: _tunnelMode,
                     decoration: const InputDecoration(
                       labelText: 'Connection type',
-                      helperText: 'Unsure? Leave this as WireGuard -- switch to ZeroTier only if this '
+                      helperText:
+                          'Unsure? Leave this as WireGuard -- switch to ZeroTier only if this '
                           'site is behind CGNAT (common on Starlink/mobile data) and a plain '
                           'WireGuard tunnel never comes online.',
                       helperMaxLines: 3,
                       border: OutlineInputBorder(),
                     ),
                     items: const [
-                      DropdownMenuItem(value: 'wireguard', child: Text('WireGuard (default)')),
-                      DropdownMenuItem(value: 'wireguard_zerotier', child: Text('WireGuard + ZeroTier fallback')),
-                      DropdownMenuItem(value: 'zerotier', child: Text('ZeroTier only (CGNAT sites)')),
+                      DropdownMenuItem(
+                        value: 'wireguard',
+                        child: Text('WireGuard (default)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'wireguard_zerotier',
+                        child: Text('WireGuard + ZeroTier fallback'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'zerotier',
+                        child: Text('ZeroTier only (CGNAT sites)'),
+                      ),
                     ],
-                    onChanged: (value) => setState(() => _tunnelMode = value ?? 'wireguard'),
+                    onChanged: (value) =>
+                        setState(() => _tunnelMode = value ?? 'wireguard'),
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: 16),
-                    Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                    Text(
+                      _error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
                   ],
                   const SizedBox(height: 24),
-                  ElevatedButton(onPressed: _continue, child: const Text('Continue')),
+                  ElevatedButton(
+                    onPressed: _continue,
+                    child: const Text('Continue'),
+                  ),
                 ],
               ),
             ),

@@ -215,6 +215,32 @@ class MobileApiTest extends TestCase
     /**
      * @return array{0: Tenant, 1: Shop, 2: Package}
      */
+    public function test_tenant_admin_can_filter_voucher_batches_by_voucher_status(): void
+    {
+        // Direct live report, 2026-12: this status filter (unused/sold/
+        // used, on the voucher CODES inside a batch, not the batch's own
+        // status column) had only ever been widened on the Client-facing
+        // sibling controller -- a tenant_admin/tenant_staff hitting THIS
+        // endpoint (which the mobile app's shared Vouchers-tab filter
+        // chips also route through) got "The selected status is invalid"
+        // for every value except active/void.
+        [$tenant, $shop, $package] = $this->fixture();
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $unusedBatch = VoucherBatch::create(['shop_id' => $shop->id, 'package_id' => $package->id, 'name' => 'Unused batch', 'quantity' => 1, 'code_length' => 8, 'status' => 'active']);
+        Voucher::create(['voucher_batch_id' => $unusedBatch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'UNUSED-001', 'status' => 'unused']);
+
+        $usedBatch = VoucherBatch::create(['shop_id' => $shop->id, 'package_id' => $package->id, 'name' => 'Used batch', 'quantity' => 1, 'code_length' => 8, 'status' => 'active']);
+        Voucher::create(['voucher_batch_id' => $usedBatch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'USED-001', 'status' => 'used']);
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson('/api/voucher-batches?status=unused')
+            ->assertOk();
+
+        $this->assertSame([$unusedBatch->name], collect($response->json('data'))->pluck('name')->all());
+    }
+
     private function fixture(string $tenantName = 'Demo Tenant', string $shopName = 'Demo Shop'): array
     {
         $tenant = Tenant::create(['company_name' => $tenantName, 'owner_email' => fake()->unique()->safeEmail()]);

@@ -28,10 +28,19 @@ class PaymentGatewayOption {
     return PaymentGatewayOption(
       key: json['key'] as String,
       name: json['name'] as String,
-      fields: (json['fields'] as Map<String, dynamic>? ?? {}).map((k, v) => MapEntry(k, v as String)),
-      secretFields: (json['secret_fields'] as List<dynamic>? ?? []).map((e) => e as String).toList(),
+      fields: (json['fields'] as Map<String, dynamic>? ?? {}).map(
+        (k, v) => MapEntry(k, v as String),
+      ),
+      secretFields: (json['secret_fields'] as List<dynamic>? ?? [])
+          .map((e) => e as String)
+          .toList(),
       selectFields: (json['select_fields'] as Map<String, dynamic>? ?? {}).map(
-        (k, v) => MapEntry(k, (v as Map<String, dynamic>).map((ok, ov) => MapEntry(ok, ov as String))),
+        (k, v) => MapEntry(
+          k,
+          (v as Map<String, dynamic>).map(
+            (ok, ov) => MapEntry(ok, ov as String),
+          ),
+        ),
       ),
     );
   }
@@ -95,8 +104,12 @@ class PaymentSettingsSnapshot {
       // Laravel JSON-encodes PaymentGatewayCatalog::tenantReadiness()'s
       // associative (string-keyed) array as a JSON object, not an array --
       // a Map here, not a List.
-      readiness: (json['readiness'] as Map<String, dynamic>? ?? {})
-          .map((k, v) => MapEntry(k, PaymentReadinessEntry.fromJson(v as Map<String, dynamic>))),
+      readiness: (json['readiness'] as Map<String, dynamic>? ?? {}).map(
+        (k, v) => MapEntry(
+          k,
+          PaymentReadinessEntry.fromJson(v as Map<String, dynamic>),
+        ),
+      ),
     );
   }
 }

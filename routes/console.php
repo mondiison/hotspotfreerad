@@ -22,6 +22,7 @@ use App\Services\MikroTikProvisioningService;
 use App\Services\PosDeviceManagementService;
 use App\Services\PppoeSubscriberManagementService;
 use App\Services\RadiusProvisioningService;
+use App\Services\RemoteSshForwardService;
 use App\Services\RouterAutoProvisioningService;
 use App\Services\RouterMetricSamplingService;
 use App\Services\RouterOsConnectionService;
@@ -772,6 +773,33 @@ Artisan::command('hotspot:sync-wireguard-routes {--dry-run}', function (WireGuar
 })->purpose('Reconcile the Pi\'s kernel routes for routers with route_lan_through_tunnel enabled (adds and removes, scoped to a dedicated proto tag)');
 
 Schedule::command('hotspot:sync-wireguard-routes')
+    ->everyFiveMinutes()
+    ->withoutOverlapping();
+
+Artisan::command('hotspot:sync-ssh-forwards {--dry-run}', function (RemoteSshForwardService $sshForwards): int {
+    $dryRun = (bool) $this->option('dry-run');
+    $result = $sshForwards->reconcile(dryRun: $dryRun);
+
+    if (! $result['enabled']) {
+        $this->info('Remote SSH port-forwarding is disabled. Set WIREGUARD_MANAGE_SSH_FORWARDS=true on the VPS (see docs/remote-ssh-forwarding-setup.md) to enable it. No changes made.');
+
+        return Command::SUCCESS;
+    }
+
+    $added = count($result['added']);
+    $errorCount = count($result['errors']);
+    $addedLabel = $dryRun ? 'would forward' : 'forwarded';
+
+    $this->info("SSH forward sync: {$addedLabel} {$added} router(s), {$errorCount} error(s).");
+
+    foreach ($result['errors'] as $error) {
+        $this->error($error);
+    }
+
+    return $errorCount > 0 ? Command::FAILURE : Command::SUCCESS;
+})->purpose('Reconcile per-router SSH port-forwards on the VPS from router records (adds only, never removes a forward)');
+
+Schedule::command('hotspot:sync-ssh-forwards')
     ->everyFiveMinutes()
     ->withoutOverlapping();
 

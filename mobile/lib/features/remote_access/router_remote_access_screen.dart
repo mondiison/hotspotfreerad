@@ -25,10 +25,12 @@ class RouterRemoteAccessScreen extends ConsumerStatefulWidget {
   final MikrotikRouter router;
 
   @override
-  ConsumerState<RouterRemoteAccessScreen> createState() => _RouterRemoteAccessScreenState();
+  ConsumerState<RouterRemoteAccessScreen> createState() =>
+      _RouterRemoteAccessScreenState();
 }
 
-class _RouterRemoteAccessScreenState extends ConsumerState<RouterRemoteAccessScreen> {
+class _RouterRemoteAccessScreenState
+    extends ConsumerState<RouterRemoteAccessScreen> {
   late Future<RouterCredentials> _future;
   final _ssidController = TextEditingController();
   bool _savingSsid = false;
@@ -36,7 +38,9 @@ class _RouterRemoteAccessScreenState extends ConsumerState<RouterRemoteAccessScr
   @override
   void initState() {
     super.initState();
-    _future = ref.read(remoteAccessRepositoryProvider).fetchCredentials(widget.router.id);
+    _future = ref
+        .read(remoteAccessRepositoryProvider)
+        .fetchCredentials(widget.router.id);
   }
 
   @override
@@ -47,7 +51,8 @@ class _RouterRemoteAccessScreenState extends ConsumerState<RouterRemoteAccessScr
 
   void _notify(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _copy(String label, String value) async {
@@ -68,9 +73,12 @@ class _RouterRemoteAccessScreenState extends ConsumerState<RouterRemoteAccessScr
           .read(remoteAccessRepositoryProvider)
           .updateSsid(widget.router.id, ssid);
       final success = result['success'] as bool? ?? false;
-      _notify(success
-          ? 'Wi-Fi name updated.'
-          : (result['error'] as String? ?? 'The router rejected this change.'));
+      _notify(
+        success
+            ? 'Wi-Fi name updated.'
+            : (result['error'] as String? ??
+                  'The router rejected this change.'),
+      );
     } on ApiException catch (e) {
       _notify(e.displayMessage);
     } finally {
@@ -94,7 +102,9 @@ class _RouterRemoteAccessScreenState extends ConsumerState<RouterRemoteAccessScr
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  error is ApiException ? error.displayMessage : 'Could not load credentials: $error',
+                  error is ApiException
+                      ? error.displayMessage
+                      : 'Could not load credentials: $error',
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -106,6 +116,71 @@ class _RouterRemoteAccessScreenState extends ConsumerState<RouterRemoteAccessScr
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              // Direct live report: wireguardIp/zerotierIp below are
+              // internal-only -- a phone off that tunnel can never reach
+              // them. This card only renders when the VPS-side SSH
+              // port-forward is actually enabled for this router (see
+              // RemoteSshForwardService on the backend) -- reachable
+              // from any network, SSH only (Winbox/WebFig still need the
+              // tunnel, shown further down).
+              if (credentials.publicSshHost != null &&
+                  credentials.publicSshPort != null) ...[
+                Card(
+                  color: Theme.of(context).colorScheme.primaryContainer,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.public,
+                              size: 20,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onPrimaryContainer,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'SSH -- reachable from anywhere',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onPrimaryContainer,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'No VPN needed -- this forwards through the platform\'s own server. Use the same username/password below.',
+                          style: TextStyle(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onPrimaryContainer,
+                          ),
+                        ),
+                        const Divider(height: 24),
+                        _CredentialRow(
+                          label: 'Host',
+                          value: credentials.publicSshHost!,
+                          onCopy: () =>
+                              _copy('Host', credentials.publicSshHost!),
+                        ),
+                        _CredentialRow(
+                          label: 'Port',
+                          value: '${credentials.publicSshPort}',
+                          onCopy: () =>
+                              _copy('Port', '${credentials.publicSshPort}'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -116,7 +191,10 @@ class _RouterRemoteAccessScreenState extends ConsumerState<RouterRemoteAccessScr
                         children: const [
                           Icon(Icons.visibility_outlined, size: 20),
                           SizedBox(width: 8),
-                          Text('Read-only login', style: TextStyle(fontWeight: FontWeight.bold)),
+                          Text(
+                            'Read-only login',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 4),
@@ -140,7 +218,8 @@ class _RouterRemoteAccessScreenState extends ConsumerState<RouterRemoteAccessScr
                       _CredentialRow(
                         label: 'Winbox port',
                         value: '${credentials.winboxPort}',
-                        onCopy: () => _copy('Port', '${credentials.winboxPort}'),
+                        onCopy: () =>
+                            _copy('Port', '${credentials.winboxPort}'),
                       ),
                       _CredentialRow(
                         label: 'SSH port',
@@ -168,35 +247,53 @@ class _RouterRemoteAccessScreenState extends ConsumerState<RouterRemoteAccessScr
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Change Wi-Fi name', style: TextStyle(fontWeight: FontWeight.bold)),
+                      const Text(
+                        'Change Wi-Fi name',
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
                       const SizedBox(height: 4),
-                      Text(
-                        'Updates the hotspot\'s broadcast SSID directly -- no Winbox needed.',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: 12),
-                      TextField(
-                        controller: _ssidController,
-                        maxLength: 32,
-                        decoration: const InputDecoration(
-                          labelText: 'New Wi-Fi name',
-                          border: OutlineInputBorder(),
+                      // Direct live report: this card was shown
+                      // unconditionally, even for a router with no
+                      // built-in Wi-Fi radio at all, matching the web
+                      // admin/Client pages' own enable_builtin_wifi gate
+                      // -- see RouterResource::has_builtin_wifi (server-
+                      // side, also enforced by both updateSsid()
+                      // controllers as defense in depth).
+                      if (widget.router.hasBuiltinWifi) ...[
+                        Text(
+                          'Updates the hotspot\'s broadcast SSID directly -- no Winbox needed.',
+                          style: Theme.of(context).textTheme.bodySmall,
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton(
-                          onPressed: _savingSsid ? null : _saveSsid,
-                          child: _savingSsid
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : const Text('Save'),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _ssidController,
+                          maxLength: 32,
+                          decoration: const InputDecoration(
+                            labelText: 'New Wi-Fi name',
+                            border: OutlineInputBorder(),
+                          ),
                         ),
-                      ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            onPressed: _savingSsid ? null : _saveSsid,
+                            child: _savingSsid
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Text('Save'),
+                          ),
+                        ),
+                      ] else
+                        Text(
+                          'This router has no built-in Wi-Fi radio enabled, so there\'s no SSID to change here.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
                     ],
                   ),
                 ),

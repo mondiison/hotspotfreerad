@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 /// already lets a tenant set (Tenant.brand_color, surfaced via
 /// UserResource on /api/me), with no second branding system to maintain.
 class AppTheme {
-  static const _defaultSeed = Color(0xFF10B981); // matches the hotspot portal's own fallback brand color
+  static const _defaultSeed = Color(
+    0xFF10B981,
+  ); // matches the hotspot portal's own fallback brand color
 
   static ThemeData build({String? brandColorHex}) {
     final seed = _parseHexColor(brandColorHex) ?? _defaultSeed;

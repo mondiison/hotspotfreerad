@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 
 class _OnboardingSlide {
-  const _OnboardingSlide({required this.icon, required this.title, required this.body});
+  const _OnboardingSlide({
+    required this.icon,
+    required this.title,
+    required this.body,
+  });
 
   final IconData icon;
   final String title;
@@ -40,7 +44,8 @@ class CustomerOnboardingScreen extends StatefulWidget {
   final VoidCallback onDone;
 
   @override
-  State<CustomerOnboardingScreen> createState() => _CustomerOnboardingScreenState();
+  State<CustomerOnboardingScreen> createState() =>
+      _CustomerOnboardingScreenState();
 }
 
 class _CustomerOnboardingScreenState extends State<CustomerOnboardingScreen> {
@@ -60,7 +65,10 @@ class _CustomerOnboardingScreenState extends State<CustomerOnboardingScreen> {
       widget.onDone();
       return;
     }
-    _controller.nextPage(duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+    _controller.nextPage(
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+    );
   }
 
   @override
@@ -73,7 +81,10 @@ class _CustomerOnboardingScreenState extends State<CustomerOnboardingScreen> {
               alignment: Alignment.topRight,
               child: Padding(
                 padding: const EdgeInsets.all(8),
-                child: TextButton(onPressed: widget.onDone, child: const Text('Skip')),
+                child: TextButton(
+                  onPressed: widget.onDone,
+                  child: const Text('Skip'),
+                ),
               ),
             ),
             Expanded(
@@ -81,7 +92,8 @@ class _CustomerOnboardingScreenState extends State<CustomerOnboardingScreen> {
                 controller: _controller,
                 itemCount: _slides.length,
                 onPageChanged: (index) => setState(() => _index = index),
-                itemBuilder: (context, index) => _SlideContent(slide: _slides[index]),
+                itemBuilder: (context, index) =>
+                    _SlideContent(slide: _slides[index]),
               ),
             ),
             Padding(
@@ -134,11 +146,23 @@ class _SlideContent extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(slide.icon, size: 96, color: Theme.of(context).colorScheme.primary),
+          Icon(
+            slide.icon,
+            size: 96,
+            color: Theme.of(context).colorScheme.primary,
+          ),
           const SizedBox(height: 32),
-          Text(slide.title, textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
+          Text(
+            slide.title,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
           const SizedBox(height: 16),
-          Text(slide.body, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyLarge),
+          Text(
+            slide.body,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyLarge,
+          ),
         ],
       ),
     );

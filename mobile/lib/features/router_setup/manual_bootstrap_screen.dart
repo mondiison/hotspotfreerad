@@ -27,11 +27,13 @@ class ManualBootstrapScreen extends StatefulWidget {
 
 class _ManualBootstrapScreenState extends State<ManualBootstrapScreen> {
   Future<void> _copyScript() async {
-    await Clipboard.setData(ClipboardData(text: widget.provisioningResult.bootstrapScript));
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Script copied to clipboard')),
+    await Clipboard.setData(
+      ClipboardData(text: widget.provisioningResult.bootstrapScript),
     );
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Script copied to clipboard')));
   }
 
   @override
@@ -76,7 +78,9 @@ class _ManualBootstrapScreenState extends State<ManualBootstrapScreen> {
               ElevatedButton(
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => WaitingForRouterScreen(router: widget.provisioningResult.router),
+                    builder: (_) => WaitingForRouterScreen(
+                      router: widget.provisioningResult.router,
+                    ),
                   ),
                 ),
                 child: const Text('I\'ve pasted it -- continue'),

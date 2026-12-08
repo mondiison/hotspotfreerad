@@ -16,10 +16,12 @@ class CustomerPackagesScreen extends ConsumerStatefulWidget {
   final CustomerShop shop;
 
   @override
-  ConsumerState<CustomerPackagesScreen> createState() => _CustomerPackagesScreenState();
+  ConsumerState<CustomerPackagesScreen> createState() =>
+      _CustomerPackagesScreenState();
 }
 
-class _CustomerPackagesScreenState extends ConsumerState<CustomerPackagesScreen> {
+class _CustomerPackagesScreenState
+    extends ConsumerState<CustomerPackagesScreen> {
   int? _buyingPackageId;
 
   Future<void> _buy(CustomerPackage package) async {
@@ -33,8 +35,14 @@ class _CustomerPackagesScreenState extends ConsumerState<CustomerPackagesScreen>
           'You\'ll get a voucher code to redeem on any device.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Buy')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Buy'),
+          ),
         ],
       ),
     );
@@ -52,12 +60,16 @@ class _CustomerPackagesScreenState extends ConsumerState<CustomerPackagesScreen>
 
       if (result.checkoutUrl != null) {
         await Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => CheckoutWebViewScreen(url: result.checkoutUrl!)),
+          MaterialPageRoute(
+            builder: (_) => CheckoutWebViewScreen(url: result.checkoutUrl!),
+          ),
         );
       } else if (result.manualBankTransfer != null) {
         if (mounted) await _showBankTransferDetails(result.manualBankTransfer!);
       } else {
-        _notify('This shop can\'t take payments right now. Please try another shop.');
+        _notify(
+          'This shop can\'t take payments right now. Please try another shop.',
+        );
       }
     } on ApiException catch (e) {
       _notify(e.displayMessage);
@@ -71,26 +83,50 @@ class _CustomerPackagesScreenState extends ConsumerState<CustomerPackagesScreen>
       context: context,
       isScrollControlled: true,
       builder: (context) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + MediaQuery.of(context).viewInsets.bottom),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          20,
+          20,
+          20 + MediaQuery.of(context).viewInsets.bottom,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Pay by bank transfer', style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              'Pay by bank transfer',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
             const SizedBox(height: 4),
             Text(
               'Transfer the exact amount, then your voucher will arrive once it\'s confirmed.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 16),
-            if (details.bankName != null) _DetailRow(label: 'Bank', value: details.bankName!, onCopy: _copy),
+            if (details.bankName != null)
+              _DetailRow(
+                label: 'Bank',
+                value: details.bankName!,
+                onCopy: _copy,
+              ),
             if (details.accountNumber != null)
-              _DetailRow(label: 'Account number', value: details.accountNumber!, onCopy: _copy),
+              _DetailRow(
+                label: 'Account number',
+                value: details.accountNumber!,
+                onCopy: _copy,
+              ),
             if (details.accountName != null)
-              _DetailRow(label: 'Account name', value: details.accountName!, onCopy: _copy),
+              _DetailRow(
+                label: 'Account name',
+                value: details.accountName!,
+                onCopy: _copy,
+              ),
             if (details.instructions != null) ...[
               const SizedBox(height: 8),
-              Text(details.instructions!, style: Theme.of(context).textTheme.bodySmall),
+              Text(
+                details.instructions!,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             ],
             const SizedBox(height: 16),
             SizedBox(
@@ -112,7 +148,8 @@ class _CustomerPackagesScreenState extends ConsumerState<CustomerPackagesScreen>
   }
 
   void _notify(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   String _formatPrice(double price, String currency) {
@@ -131,11 +168,15 @@ class _CustomerPackagesScreenState extends ConsumerState<CustomerPackagesScreen>
         child: packagesAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => _ScrollableMessage(
-            message: error is ApiException ? error.displayMessage : 'Could not load packages: $error',
+            message: error is ApiException
+                ? error.displayMessage
+                : 'Could not load packages: $error',
           ),
           data: (packages) {
             if (packages.isEmpty) {
-              return const _ScrollableMessage(message: 'This shop has no packages available right now.');
+              return const _ScrollableMessage(
+                message: 'This shop has no packages available right now.',
+              );
             }
 
             return ListView.builder(
@@ -149,23 +190,32 @@ class _CustomerPackagesScreenState extends ConsumerState<CustomerPackagesScreen>
                   margin: const EdgeInsets.only(bottom: 12),
                   child: ListTile(
                     contentPadding: const EdgeInsets.all(16),
-                    title: Text(package.name, style: Theme.of(context).textTheme.titleMedium),
+                    title: Text(
+                      package.name,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                     subtitle: Padding(
                       padding: const EdgeInsets.only(top: 4),
                       child: Text(
                         [
                           package.formattedDuration,
-                          if (package.formattedDataLimit != null) package.formattedDataLimit!,
+                          if (package.formattedDataLimit != null)
+                            package.formattedDataLimit!,
                         ].join(' · '),
                       ),
                     ),
                     trailing: FilledButton(
-                      onPressed: (_buyingPackageId != null) ? null : () => _buy(package),
+                      onPressed: (_buyingPackageId != null)
+                          ? null
+                          : () => _buy(package),
                       child: buying
                           ? const SizedBox(
                               height: 18,
                               width: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
                             )
                           : Text(_formatPrice(package.price, package.currency)),
                     ),
@@ -181,7 +231,11 @@ class _CustomerPackagesScreenState extends ConsumerState<CustomerPackagesScreen>
 }
 
 class _DetailRow extends StatelessWidget {
-  const _DetailRow({required this.label, required this.value, required this.onCopy});
+  const _DetailRow({
+    required this.label,
+    required this.value,
+    required this.onCopy,
+  });
 
   final String label;
   final String value;
@@ -202,7 +256,10 @@ class _DetailRow extends StatelessWidget {
               ],
             ),
           ),
-          IconButton(icon: const Icon(Icons.copy_outlined), onPressed: () => onCopy(value)),
+          IconButton(
+            icon: const Icon(Icons.copy_outlined),
+            onPressed: () => onCopy(value),
+          ),
         ],
       ),
     );

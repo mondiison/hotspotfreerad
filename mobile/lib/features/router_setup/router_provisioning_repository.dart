@@ -7,9 +7,10 @@ import '../../api/api_scope.dart';
 import '../../auth/auth_controller.dart';
 import '../../models/mikrotik_router.dart';
 
-final routerProvisioningRepositoryProvider = Provider<RouterProvisioningRepository>((ref) {
-  return RouterProvisioningRepository(ref);
-});
+final routerProvisioningRepositoryProvider =
+    Provider<RouterProvisioningRepository>((ref) {
+      return RouterProvisioningRepository(ref);
+    });
 
 /// Thrown by [RouterProvisioningRepository.pushBootstrapScript] -- distinct
 /// from ApiClient's ApiException, since none of these failures ever reach
@@ -65,26 +66,35 @@ class RouterProvisioningRepository {
     String? hotspotSsid,
   }) async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.post('${apiPathPrefix(_ref)}/router-provisioning', data: {
-      'shop_id': shopId,
-      'name': name,
-      'tunnel_mode': tunnelMode,
-      'ros_version': rosVersion,
-      'enable_builtin_wifi': enableBuiltinWifi,
-      if (enableBuiltinWifi && builtinWifiInterface != null) 'builtin_wifi_interface': builtinWifiInterface,
-      if (hotspotSsid != null && hotspotSsid.isNotEmpty) 'hotspot_ssid': hotspotSsid,
-    });
+    final response = await client.post(
+      '${apiPathPrefix(_ref)}/router-provisioning',
+      data: {
+        'shop_id': shopId,
+        'name': name,
+        'tunnel_mode': tunnelMode,
+        'ros_version': rosVersion,
+        'enable_builtin_wifi': enableBuiltinWifi,
+        if (enableBuiltinWifi && builtinWifiInterface != null)
+          'builtin_wifi_interface': builtinWifiInterface,
+        if (hotspotSsid != null && hotspotSsid.isNotEmpty)
+          'hotspot_ssid': hotspotSsid,
+      },
+    );
     return RouterProvisioningResult.fromJson(response);
   }
 
   Future<void> markBootstrapPushed(int routerId) async {
     final client = _ref.read(apiClientProvider);
-    await client.post('${apiPathPrefix(_ref)}/router-provisioning/$routerId/mark-pushed');
+    await client.post(
+      '${apiPathPrefix(_ref)}/router-provisioning/$routerId/mark-pushed',
+    );
   }
 
   Future<RouterProvisioningStatus> fetchStatus(int routerId) async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.get('${apiPathPrefix(_ref)}/router-provisioning/$routerId/status');
+    final response = await client.get(
+      '${apiPathPrefix(_ref)}/router-provisioning/$routerId/status',
+    );
     return RouterProvisioningStatus.fromJson(response);
   }
 
@@ -141,7 +151,8 @@ class RouterProvisioningRepository {
         // identity, purely so a parsing failure never has private key
         // material to leak. The node's own ID is the part before the
         // first ":" in either field.
-        final identity = (row['identity.public'] as String?) ?? (row['identity'] as String?);
+        final identity =
+            (row['identity.public'] as String?) ?? (row['identity'] as String?);
         if (identity == null || identity.isEmpty) continue;
 
         final nodeId = identity.split(':').first;
@@ -215,7 +226,10 @@ class RouterProvisioningRepository {
   /// WireGuard fallback, or a manual script re-paste) ever gives the
   /// backend a reachable path; this call is just what makes the fully
   /// automatic case actually complete.
-  Future<void> addZeroTierAddress(String zerotierIp, String adminPassword) async {
+  Future<void> addZeroTierAddress(
+    String zerotierIp,
+    String adminPassword,
+  ) async {
     final dio = _localRouterDio(adminPassword);
 
     for (var attempt = 0; attempt < 5; attempt++) {
@@ -224,10 +238,10 @@ class RouterProvisioningRepository {
       }
 
       try {
-        await dio.put('/rest/ip/address', data: {
-          'address': '$zerotierIp/24',
-          'interface': 'zerotier1',
-        });
+        await dio.put(
+          '/rest/ip/address',
+          data: {'address': '$zerotierIp/24', 'interface': 'zerotier1'},
+        );
         return;
       } on DioException {
         // The zerotier1 interface itself may not have finished registering
@@ -252,7 +266,9 @@ class RouterProvisioningRepository {
   /// blank-password convention. The admin types it in on the previous
   /// screen; an empty string is still tried for older boards that do use
   /// a blank password.
-  Future<({String boardName, String version})> detectFactoryRouter(String adminPassword) async {
+  Future<({String boardName, String version})> detectFactoryRouter(
+    String adminPassword,
+  ) async {
     final dio = _localRouterDio(adminPassword);
 
     try {
@@ -267,7 +283,10 @@ class RouterProvisioningRepository {
         );
       }
 
-      return (boardName: (data['board-name'] as String?) ?? 'Unknown board', version: version);
+      return (
+        boardName: (data['board-name'] as String?) ?? 'Unknown board',
+        version: version,
+      );
     } on DioException catch (e) {
       throw LocalRouterException(_describeConnectionFailure(e));
     }
@@ -286,19 +305,23 @@ class RouterProvisioningRepository {
     const scriptName = 'mms-zero-touch-bootstrap';
 
     try {
-      final addResponse = await dio.put('/rest/system/script', data: {
-        'name': scriptName,
-        'source': script,
-        // The exact token list MikroTikProvisioningService::scriptObjectPolicy()
-        // uses server-side for the same object type -- confirmed live against
-        // real RouterOS 7 hardware (see that method's own docblock for the
-        // three-round debugging trail that found it): a `/system/script`
-        // object's own `policy=` property only accepts this fixed 5-token
-        // allow-list, nothing more, and never the deny-prefixed ("!x") shape
-        // `/user group` tolerates.
-        'policy': 'read,write,test,sensitive,ftp',
-      });
-      final scriptId = (addResponse.data as Map<String, dynamic>)['.id'] as String;
+      final addResponse = await dio.put(
+        '/rest/system/script',
+        data: {
+          'name': scriptName,
+          'source': script,
+          // The exact token list MikroTikProvisioningService::scriptObjectPolicy()
+          // uses server-side for the same object type -- confirmed live against
+          // real RouterOS 7 hardware (see that method's own docblock for the
+          // three-round debugging trail that found it): a `/system/script`
+          // object's own `policy=` property only accepts this fixed 5-token
+          // allow-list, nothing more, and never the deny-prefixed ("!x") shape
+          // `/user group` tolerates.
+          'policy': 'read,write,test,sensitive,ftp',
+        },
+      );
+      final scriptId =
+          (addResponse.data as Map<String, dynamic>)['.id'] as String;
 
       try {
         await dio.post('/rest/system/script/run', data: {'.id': scriptId});
@@ -316,7 +339,8 @@ class RouterProvisioningRepository {
   }
 
   String _describeConnectionFailure(DioException e) {
-    if (e.type == DioExceptionType.connectionTimeout || e.type == DioExceptionType.connectionError) {
+    if (e.type == DioExceptionType.connectionTimeout ||
+        e.type == DioExceptionType.connectionError) {
       return 'Could not reach a router at $factoryRouterHost. Make sure your phone is still '
           'connected to the router\'s own Wi-Fi network, then try again.';
     }
@@ -332,7 +356,9 @@ class RouterProvisioningRepository {
     }
 
     final data = e.response?.data;
-    final detail = (data is Map && data['detail'] is String) ? data['detail'] as String : e.message;
+    final detail = (data is Map && data['detail'] is String)
+        ? data['detail'] as String
+        : e.message;
     return 'The router rejected this request: $detail';
   }
 
@@ -354,11 +380,13 @@ class RouterProvisioningRepository {
   /// works identically over either transport; only the factory-default
   /// service availability differs.
   Dio _localRouterDio(String adminPassword) {
-    final dio = Dio(BaseOptions(
-      baseUrl: 'http://$factoryRouterHost',
-      connectTimeout: const Duration(seconds: 6),
-      receiveTimeout: const Duration(seconds: 10),
-    ));
+    final dio = Dio(
+      BaseOptions(
+        baseUrl: 'http://$factoryRouterHost',
+        connectTimeout: const Duration(seconds: 6),
+        receiveTimeout: const Duration(seconds: 10),
+      ),
+    );
 
     dio.options.headers['Authorization'] =
         'Basic ${base64Encode(utf8.encode('admin:$adminPassword'))}';

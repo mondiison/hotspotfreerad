@@ -26,7 +26,8 @@ class HardwareSetupScreen extends ConsumerStatefulWidget {
   final String tunnelMode;
 
   @override
-  ConsumerState<HardwareSetupScreen> createState() => _HardwareSetupScreenState();
+  ConsumerState<HardwareSetupScreen> createState() =>
+      _HardwareSetupScreenState();
 }
 
 class _HardwareSetupScreenState extends ConsumerState<HardwareSetupScreen> {
@@ -55,13 +56,17 @@ class _HardwareSetupScreenState extends ConsumerState<HardwareSetupScreen> {
     });
 
     try {
-      final result = await ref.read(routerProvisioningRepositoryProvider).createRouter(
+      final result = await ref
+          .read(routerProvisioningRepositoryProvider)
+          .createRouter(
             shopId: widget.shopId,
             name: widget.name,
             tunnelMode: widget.tunnelMode,
             rosVersion: _rosVersion,
             enableBuiltinWifi: _enableBuiltinWifi,
-            builtinWifiInterface: _enableBuiltinWifi ? _wifiInterfaceController.text.trim() : null,
+            builtinWifiInterface: _enableBuiltinWifi
+                ? _wifiInterfaceController.text.trim()
+                : null,
             hotspotSsid: _ssidController.text.trim(),
           );
 
@@ -74,11 +79,15 @@ class _HardwareSetupScreenState extends ConsumerState<HardwareSetupScreen> {
       // admin is back on normal connectivity.
       if (_rosVersion == '6') {
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => ManualBootstrapScreen(provisioningResult: result)),
+          MaterialPageRoute(
+            builder: (_) => ManualBootstrapScreen(provisioningResult: result),
+          ),
         );
       } else {
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => WifiConnectScreen(provisioningResult: result)),
+          MaterialPageRoute(
+            builder: (_) => WifiConnectScreen(provisioningResult: result),
+          ),
         );
       }
     } on ApiException catch (e) {
@@ -109,7 +118,8 @@ class _HardwareSetupScreenState extends ConsumerState<HardwareSetupScreen> {
                   initialValue: _rosVersion,
                   decoration: const InputDecoration(
                     labelText: 'RouterOS version',
-                    helperText: 'Check the label on the router, or RouterOS\'s own "About" screen if '
+                    helperText:
+                        'Check the label on the router, or RouterOS\'s own "About" screen if '
                         'it\'s already been touched before. Unsure? Most routers sold new today ship '
                         'with RouterOS 7.',
                     helperMaxLines: 3,
@@ -138,9 +148,13 @@ class _HardwareSetupScreenState extends ConsumerState<HardwareSetupScreen> {
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('This router has built-in Wi-Fi'),
-                  subtitle: const Text('Turn this on to let the setup script configure the customer hotspot Wi-Fi.'),
+                  subtitle: const Text(
+                    'Turn this on to let the setup script configure the customer hotspot Wi-Fi.',
+                  ),
                   value: _enableBuiltinWifi,
-                  onChanged: _rosVersion == '6' ? null : (value) => setState(() => _enableBuiltinWifi = value),
+                  onChanged: _rosVersion == '6'
+                      ? null
+                      : (value) => setState(() => _enableBuiltinWifi = value),
                 ),
                 if (_enableBuiltinWifi && _rosVersion == '7') ...[
                   const SizedBox(height: 8),
@@ -148,12 +162,15 @@ class _HardwareSetupScreenState extends ConsumerState<HardwareSetupScreen> {
                     controller: _wifiInterfaceController,
                     decoration: const InputDecoration(
                       labelText: 'Wireless interface',
-                      helperText: 'The radio\'s own interface name -- "wifi1" is correct for almost '
+                      helperText:
+                          'The radio\'s own interface name -- "wifi1" is correct for almost '
                           'every router with one built-in radio.',
                       border: OutlineInputBorder(),
                     ),
                     validator: (value) =>
-                        (value == null || value.trim().isEmpty) ? 'Required when built-in Wi-Fi is on' : null,
+                        (value == null || value.trim().isEmpty)
+                        ? 'Required when built-in Wi-Fi is on'
+                        : null,
                   ),
                 ],
                 const SizedBox(height: 16),
@@ -161,7 +178,8 @@ class _HardwareSetupScreenState extends ConsumerState<HardwareSetupScreen> {
                   controller: _ssidController,
                   decoration: const InputDecoration(
                     labelText: 'Wi-Fi network name (optional)',
-                    helperText: 'What customers will see and connect to -- e.g. "MMS Hotspot." '
+                    helperText:
+                        'What customers will see and connect to -- e.g. "MMS Hotspot." '
                         'Leave blank to decide later.',
                     helperMaxLines: 2,
                     border: OutlineInputBorder(),
@@ -170,7 +188,12 @@ class _HardwareSetupScreenState extends ConsumerState<HardwareSetupScreen> {
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 16),
-                  Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  Text(
+                    _error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
                 ],
                 const SizedBox(height: 24),
                 ElevatedButton(
@@ -179,7 +202,10 @@ class _HardwareSetupScreenState extends ConsumerState<HardwareSetupScreen> {
                       ? const SizedBox(
                           height: 20,
                           width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
                         )
                       : const Text('Continue'),
                 ),

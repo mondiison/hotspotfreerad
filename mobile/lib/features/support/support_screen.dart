@@ -30,7 +30,9 @@ class SupportScreen extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Text(
-                error is ApiException ? error.displayMessage : 'Could not load support info: $error',
+                error is ApiException
+                    ? error.displayMessage
+                    : 'Could not load support info: $error',
                 textAlign: TextAlign.center,
               ),
             ),
@@ -44,7 +46,10 @@ class SupportScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Contact ${info.tenantName}', style: Theme.of(context).textTheme.titleMedium),
+                      Text(
+                        'Contact ${info.tenantName}',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                       const SizedBox(height: 4),
                       Text(
                         '${info.tenantName} manages your account and can help with billing, '
@@ -60,20 +65,26 @@ class SupportScreen extends ConsumerWidget {
                             if (info.contactPhone != null)
                               FilledButton.tonalIcon(
                                 onPressed: () => _launch(
-                                  Uri.parse('https://wa.me/${info.contactPhone!.replaceAll(RegExp(r'\D'), '')}'),
+                                  Uri.parse(
+                                    'https://wa.me/${info.contactPhone!.replaceAll(RegExp(r'\D'), '')}',
+                                  ),
                                 ),
                                 icon: const Icon(Icons.chat_outlined),
                                 label: const Text('WhatsApp'),
                               ),
                             if (info.contactPhone != null)
                               OutlinedButton.icon(
-                                onPressed: () => _launch(Uri.parse('tel:${info.contactPhone}')),
+                                onPressed: () => _launch(
+                                  Uri.parse('tel:${info.contactPhone}'),
+                                ),
                                 icon: const Icon(Icons.call_outlined),
                                 label: Text('Call ${info.contactPhone}'),
                               ),
                             if (info.contactEmail != null)
                               OutlinedButton.icon(
-                                onPressed: () => _launch(Uri.parse('mailto:${info.contactEmail}')),
+                                onPressed: () => _launch(
+                                  Uri.parse('mailto:${info.contactEmail}'),
+                                ),
                                 icon: const Icon(Icons.email_outlined),
                                 label: Text('Email'),
                               ),
@@ -82,7 +93,9 @@ class SupportScreen extends ConsumerWidget {
                       else
                         Text(
                           'Your provider hasn\'t added a contact number or email yet.',
-                          style: TextStyle(color: Theme.of(context).colorScheme.error),
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
                         ),
                     ],
                   ),
@@ -95,26 +108,33 @@ class SupportScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Frequently asked questions', style: Theme.of(context).textTheme.titleMedium),
+                      Text(
+                        'Frequently asked questions',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                       const SizedBox(height: 12),
                       _FaqItem(
                         question: 'My subscription says "past due" and I can\'t log in. What do I do?',
-                        answer: 'Go to Billing and pay for the current cycle. Your customers\' hotspot access is '
+                        answer:
+                            'Go to Billing and pay for the current cycle. Your customers\' hotspot access is '
                             'never affected by this -- only your own dashboard login.',
                       ),
                       _FaqItem(
                         question: 'How do I change my Wi-Fi name?',
-                        answer: 'Open a router from the Routers tab -- if it has built-in Wi-Fi, you\'ll see a '
+                        answer:
+                            'Open a router from the Routers tab -- if it has built-in Wi-Fi, you\'ll see a '
                             '"Wi-Fi name" field you can edit directly.',
                       ),
                       _FaqItem(
                         question: 'Can I add a router myself?',
-                        answer: 'Yes -- tap "+" on the Routers tab and follow the steps on your phone. Removing a '
+                        answer:
+                            'Yes -- tap "+" on the Routers tab and follow the steps on your phone. Removing a '
                             'router still needs ${info.tenantName}.',
                       ),
                       _FaqItem(
                         question: 'Where do voucher sales show up?',
-                        answer: 'Mark a voucher "sold" when you hand it to a customer, and it appears in Reports '
+                        answer:
+                            'Mark a voucher "sold" when you hand it to a customer, and it appears in Reports '
                             'immediately.',
                         isLast: true,
                       ),
@@ -131,7 +151,11 @@ class SupportScreen extends ConsumerWidget {
 }
 
 class _FaqItem extends StatelessWidget {
-  const _FaqItem({required this.question, required this.answer, this.isLast = false});
+  const _FaqItem({
+    required this.question,
+    required this.answer,
+    this.isLast = false,
+  });
 
   final String question;
   final String answer;

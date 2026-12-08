@@ -23,7 +23,13 @@ class CustomerShell extends StatefulWidget {
 class _CustomerShellState extends State<CustomerShell> {
   int _index = 0;
 
-  static const _titles = ['Home', 'Packages', 'Vouchers', 'Notifications', 'Account'];
+  static const _titles = [
+    'Home',
+    'Packages',
+    'Vouchers',
+    'Notifications',
+    'Account',
+  ];
 
   static const _tabs = [
     CustomerHomeScreen(),
@@ -42,7 +48,11 @@ class _CustomerShellState extends State<CustomerShell> {
         selectedIndex: _index,
         onDestinationSelected: (index) => setState(() => _index = index),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: 'Home',
+          ),
           NavigationDestination(
             icon: Icon(Icons.inventory_2_outlined),
             selectedIcon: Icon(Icons.inventory_2),

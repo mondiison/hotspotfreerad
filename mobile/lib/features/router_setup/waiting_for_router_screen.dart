@@ -29,10 +29,12 @@ class WaitingForRouterScreen extends ConsumerStatefulWidget {
   final MikrotikRouter router;
 
   @override
-  ConsumerState<WaitingForRouterScreen> createState() => _WaitingForRouterScreenState();
+  ConsumerState<WaitingForRouterScreen> createState() =>
+      _WaitingForRouterScreenState();
 }
 
-class _WaitingForRouterScreenState extends ConsumerState<WaitingForRouterScreen> {
+class _WaitingForRouterScreenState
+    extends ConsumerState<WaitingForRouterScreen> {
   bool _confirmed = false;
   String? _confirmStatus;
 
@@ -53,7 +55,9 @@ class _WaitingForRouterScreenState extends ConsumerState<WaitingForRouterScreen>
         return;
       } catch (_) {
         if (!mounted) return;
-        setState(() => _confirmStatus = 'Still waiting for your phone to reconnect...');
+        setState(
+          () => _confirmStatus = 'Still waiting for your phone to reconnect...',
+        );
         await Future.delayed(const Duration(seconds: 4));
       }
     }
@@ -73,17 +77,22 @@ class _WaitingForRouterScreenState extends ConsumerState<WaitingForRouterScreen>
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
-            const Text('Switch your phone back to your normal Wi-Fi or mobile data now.'),
+            const Text(
+              'Switch your phone back to your normal Wi-Fi or mobile data now.',
+            ),
             const SizedBox(height: 8),
             OutlinedButton.icon(
-              onPressed: () => AppSettings.openAppSettings(type: AppSettingsType.wifi),
+              onPressed: () =>
+                  AppSettings.openAppSettings(type: AppSettingsType.wifi),
               icon: const Icon(Icons.wifi),
               label: const Text('Open Wi-Fi settings'),
             ),
             const SizedBox(height: 32),
             Expanded(
               child: Center(
-                child: _confirmed ? _StatusPoller(router: widget.router) : _ConfirmingPush(status: _confirmStatus),
+                child: _confirmed
+                    ? _StatusPoller(router: widget.router)
+                    : _ConfirmingPush(status: _confirmStatus),
               ),
             ),
           ],
@@ -105,7 +114,10 @@ class _ConfirmingPush extends StatelessWidget {
       children: [
         const CircularProgressIndicator(),
         const SizedBox(height: 16),
-        Text(status ?? 'Confirming setup with HotspotFreeRAD...', textAlign: TextAlign.center),
+        Text(
+          status ?? 'Confirming setup with HotspotFreeRAD...',
+          textAlign: TextAlign.center,
+        ),
       ],
     );
   }
@@ -122,7 +134,8 @@ class _StatusPoller extends ConsumerWidget {
 
     return statusAsync.when(
       loading: () => const CircularProgressIndicator(),
-      error: (error, _) => Text('Could not check status: $error', textAlign: TextAlign.center),
+      error: (error, _) =>
+          Text('Could not check status: $error', textAlign: TextAlign.center),
       data: (status) {
         if (status.autoProvisionedAt != null) {
           return Column(
@@ -130,10 +143,14 @@ class _StatusPoller extends ConsumerWidget {
             children: [
               const Icon(Icons.check_circle, color: Colors.green, size: 56),
               const SizedBox(height: 16),
-              Text('${router.name} is online and ready!', textAlign: TextAlign.center),
+              Text(
+                '${router.name} is online and ready!',
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 24),
               ElevatedButton(
-                onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst),
+                onPressed: () =>
+                    Navigator.of(context).popUntil((route) => route.isFirst),
                 child: const Text('Done'),
               ),
             ],

@@ -190,6 +190,40 @@ class TenantBrandTest extends TestCase
         }
     }
 
+    public function test_tenant_admin_can_configure_buy_voucher_prefix_and_length(): void
+    {
+        $tenant = Tenant::create(['company_name' => 'Mondi Internet', 'owner_email' => 'owner@example.com']);
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+
+        Livewire::actingAs($user)
+            ->test(TenantBrandEditor::class, ['tenant' => $tenant])
+            ->set('buy_voucher_prefix', 'go')
+            ->set('buy_voucher_code_length', '12')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $tenant->refresh();
+        $this->assertSame('GO', $tenant->buy_voucher_prefix);
+        $this->assertSame(12, $tenant->buy_voucher_code_length);
+    }
+
+    public function test_buy_voucher_settings_fall_back_to_their_previous_hardcoded_defaults_when_left_blank(): void
+    {
+        $tenant = Tenant::create(['company_name' => 'Mondi Internet', 'owner_email' => 'owner@example.com']);
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+
+        Livewire::actingAs($user)
+            ->test(TenantBrandEditor::class, ['tenant' => $tenant])
+            ->set('buy_voucher_prefix', '')
+            ->set('buy_voucher_code_length', '')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $tenant->refresh();
+        $this->assertSame('BUY', $tenant->buy_voucher_prefix);
+        $this->assertSame(10, $tenant->buy_voucher_code_length);
+    }
+
     public function test_super_admin_cannot_use_scoped_brand_page(): void
     {
         $user = User::factory()->create([

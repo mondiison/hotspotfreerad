@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/api_scope.dart';
 import '../../auth/auth_controller.dart';
+import '../../models/client_online_session.dart';
 import '../../models/mikrotik_router.dart';
 import '../../models/router_credentials.dart';
 
@@ -25,12 +26,16 @@ class RemoteAccessRepository {
     final client = _ref.read(apiClientProvider);
     final response = await client.get('${apiPathPrefix(_ref)}/routers');
     final data = response['data'] as List<dynamic>;
-    return data.map((row) => MikrotikRouter.fromJson(row as Map<String, dynamic>)).toList();
+    return data
+        .map((row) => MikrotikRouter.fromJson(row as Map<String, dynamic>))
+        .toList();
   }
 
   Future<RouterCredentials> fetchCredentials(int routerId) async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.get('${apiPathPrefix(_ref)}/routers/$routerId/credentials');
+    final response = await client.get(
+      '${apiPathPrefix(_ref)}/routers/$routerId/credentials',
+    );
     return RouterCredentials.fromJson(response);
   }
 
@@ -41,6 +46,18 @@ class RemoteAccessRepository {
   /// error worth throwing an ApiException over.
   Future<Map<String, dynamic>> updateSsid(int routerId, String ssid) async {
     final client = _ref.read(apiClientProvider);
-    return client.post('${apiPathPrefix(_ref)}/routers/$routerId/ssid', data: {'ssid': ssid});
+    return client.post(
+      '${apiPathPrefix(_ref)}/routers/$routerId/ssid',
+      data: {'ssid': ssid},
+    );
+  }
+
+  /// Client-only -- no operator equivalent exists on the backend yet (the
+  /// operator app's own Home screen has no "Users online" tile), so this
+  /// always goes to /client/... directly rather than through apiPathPrefix().
+  Future<OnlineSessionsSummary> fetchOnlineSessions() async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.get('/client/online-sessions');
+    return OnlineSessionsSummary.fromJson(response);
   }
 }

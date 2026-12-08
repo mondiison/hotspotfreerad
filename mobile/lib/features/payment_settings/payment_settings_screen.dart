@@ -11,13 +11,18 @@ import 'payment_settings_repository.dart';
 /// straight from PaymentGatewayCatalog::credentialFields(), with no
 /// gateway-specific widget code in this screen at all.
 class PaymentSettingsScreen extends ConsumerStatefulWidget {
-  const PaymentSettingsScreen({super.key, required this.shopId, required this.shopName});
+  const PaymentSettingsScreen({
+    super.key,
+    required this.shopId,
+    required this.shopName,
+  });
 
   final int shopId;
   final String shopName;
 
   @override
-  ConsumerState<PaymentSettingsScreen> createState() => _PaymentSettingsScreenState();
+  ConsumerState<PaymentSettingsScreen> createState() =>
+      _PaymentSettingsScreenState();
 }
 
 class _PaymentSettingsScreenState extends ConsumerState<PaymentSettingsScreen> {
@@ -82,7 +87,9 @@ class _PaymentSettingsScreenState extends ConsumerState<PaymentSettingsScreen> {
     values.addAll(_selectValues);
 
     try {
-      await ref.read(paymentSettingsRepositoryProvider).save(
+      await ref
+          .read(paymentSettingsRepositoryProvider)
+          .save(
             widget.shopId,
             paymentGateway: gateway,
             gatewaySettings: values,
@@ -121,7 +128,10 @@ class _PaymentSettingsScreenState extends ConsumerState<PaymentSettingsScreen> {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text('Could not load payment settings: ${snapshot.error}', textAlign: TextAlign.center),
+                child: Text(
+                  'Could not load payment settings: ${snapshot.error}',
+                  textAlign: TextAlign.center,
+                ),
               ),
             );
           }
@@ -139,9 +149,15 @@ class _PaymentSettingsScreenState extends ConsumerState<PaymentSettingsScreen> {
                     children: [
                       Row(
                         children: [
-                          Icon(Icons.account_balance_wallet_outlined, color: Theme.of(context).colorScheme.primary),
+                          Icon(
+                            Icons.account_balance_wallet_outlined,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
                           const SizedBox(width: 8),
-                          const Text('Wallet mode active', style: TextStyle(fontWeight: FontWeight.bold)),
+                          const Text(
+                            'Wallet mode active',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 8),
@@ -174,8 +190,16 @@ class _PaymentSettingsScreenState extends ConsumerState<PaymentSettingsScreen> {
               children: [
                 DropdownButtonFormField<String>(
                   initialValue: _selectedGateway,
-                  decoration: const InputDecoration(labelText: 'Payment gateway', border: OutlineInputBorder()),
-                  items: data.gateways.map((g) => DropdownMenuItem(value: g.key, child: Text(g.name))).toList(),
+                  decoration: const InputDecoration(
+                    labelText: 'Payment gateway',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: data.gateways
+                      .map(
+                        (g) =>
+                            DropdownMenuItem(value: g.key, child: Text(g.name)),
+                      )
+                      .toList(),
                   onChanged: (value) {
                     if (value == null) return;
                     setState(() {
@@ -189,16 +213,31 @@ class _PaymentSettingsScreenState extends ConsumerState<PaymentSettingsScreen> {
                   if (currentGatewayOption.selectFields.containsKey(entry.key))
                     DropdownButtonFormField<String>(
                       initialValue: _selectValues[entry.key],
-                      decoration: InputDecoration(labelText: entry.value, border: const OutlineInputBorder()),
-                      items: currentGatewayOption.selectFields[entry.key]!.entries
-                          .map((option) => DropdownMenuItem(value: option.key, child: Text(option.value)))
+                      decoration: InputDecoration(
+                        labelText: entry.value,
+                        border: const OutlineInputBorder(),
+                      ),
+                      items: currentGatewayOption
+                          .selectFields[entry.key]!
+                          .entries
+                          .map(
+                            (option) => DropdownMenuItem(
+                              value: option.key,
+                              child: Text(option.value),
+                            ),
+                          )
                           .toList(),
-                      onChanged: (value) => setState(() => _selectValues[entry.key] = value ?? _selectValues[entry.key]!),
+                      onChanged: (value) => setState(
+                        () => _selectValues[entry.key] =
+                            value ?? _selectValues[entry.key]!,
+                      ),
                     )
                   else
                     TextFormField(
                       controller: _controllers[entry.key],
-                      obscureText: currentGatewayOption.secretFields.contains(entry.key),
+                      obscureText: currentGatewayOption.secretFields.contains(
+                        entry.key,
+                      ),
                       decoration: InputDecoration(
                         labelText: entry.value,
                         helperText: data.readiness[entry.key]?.ready == true
@@ -214,24 +253,40 @@ class _PaymentSettingsScreenState extends ConsumerState<PaymentSettingsScreen> {
                     spacing: 8,
                     runSpacing: 8,
                     children: data.readiness.values
-                        .map((entry) => Chip(
-                              avatar: Icon(
-                                entry.ready ? Icons.check_circle : Icons.error_outline,
-                                size: 18,
-                                color: entry.ready ? Colors.green : Colors.orange,
-                              ),
-                              label: Text(entry.ready ? entry.readyBadge : entry.missingBadge),
-                            ))
+                        .map(
+                          (entry) => Chip(
+                            avatar: Icon(
+                              entry.ready
+                                  ? Icons.check_circle
+                                  : Icons.error_outline,
+                              size: 18,
+                              color: entry.ready ? Colors.green : Colors.orange,
+                            ),
+                            label: Text(
+                              entry.ready
+                                  ? entry.readyBadge
+                                  : entry.missingBadge,
+                            ),
+                          ),
+                        )
                         .toList(),
                   ),
                   const SizedBox(height: 16),
                 ],
                 if (_error != null) ...[
-                  Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  Text(
+                    _error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
                   const SizedBox(height: 16),
                 ],
                 if (_successMessage != null) ...[
-                  Text(_successMessage!, style: const TextStyle(color: Colors.green)),
+                  Text(
+                    _successMessage!,
+                    style: const TextStyle(color: Colors.green),
+                  ),
                   const SizedBox(height: 16),
                 ],
                 ElevatedButton(
@@ -240,7 +295,10 @@ class _PaymentSettingsScreenState extends ConsumerState<PaymentSettingsScreen> {
                       ? const SizedBox(
                           height: 20,
                           width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
                         )
                       : const Text('Save'),
                 ),

@@ -16,6 +16,12 @@ class TenantBrandService
             'contact_phone' => ['nullable', 'string', 'max:255'],
             'contact_email' => ['nullable', 'email', 'max:255'],
             'contact_address' => ['nullable', 'string', 'max:1000'],
+            // Governs the "buy a voucher for later" checkout's auto-generated
+            // code (see VoucherManagementService::createVoucherForPayment()'s
+            // 'BUY' caller) -- same bounds VoucherManagementService::rules()
+            // already uses for a manually-created batch's own code_length.
+            'buy_voucher_prefix' => ['nullable', 'string', 'max:10', 'regex:/^[A-Za-z0-9]*$/'],
+            'buy_voucher_code_length' => ['nullable', 'integer', 'min:6', 'max:16'],
             'logo_image' => ['nullable', 'image', 'max:2048'],
             'hero_image' => ['nullable', 'image', 'max:4096'],
             'flyer_image' => ['nullable', 'image', 'max:4096'],
@@ -89,6 +95,13 @@ class TenantBrandService
         }
 
         $updates['brand_color'] = $updates['brand_color'] ?: '#0f766e';
+        // Both fall back to the same values this app has always hardcoded
+        // for a "buy a voucher for later" checkout, not null -- a blank
+        // save here must keep generating the exact codes it always has,
+        // never leave the column empty for createVoucherForPayment() to
+        // trip over.
+        $updates['buy_voucher_prefix'] = strtoupper((string) ($data['buy_voucher_prefix'] ?? '')) ?: 'BUY';
+        $updates['buy_voucher_code_length'] = (int) ($data['buy_voucher_code_length'] ?? 0) ?: 10;
 
         return $updates;
     }

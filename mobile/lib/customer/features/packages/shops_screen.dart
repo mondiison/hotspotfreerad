@@ -17,7 +17,8 @@ class CustomerShopsScreen extends ConsumerStatefulWidget {
   const CustomerShopsScreen({super.key});
 
   @override
-  ConsumerState<CustomerShopsScreen> createState() => _CustomerShopsScreenState();
+  ConsumerState<CustomerShopsScreen> createState() =>
+      _CustomerShopsScreenState();
 }
 
 class _CustomerShopsScreenState extends ConsumerState<CustomerShopsScreen> {
@@ -60,7 +61,9 @@ class _CustomerShopsScreenState extends ConsumerState<CustomerShopsScreen> {
             child: shopsAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, _) => _ScrollableMessage(
-                message: error is ApiException ? error.displayMessage : 'Could not load shops: $error',
+                message: error is ApiException
+                    ? error.displayMessage
+                    : 'Could not load shops: $error',
               ),
               data: (shops) {
                 if (shops.isEmpty) {
@@ -74,12 +77,21 @@ class _CustomerShopsScreenState extends ConsumerState<CustomerShopsScreen> {
                   itemBuilder: (context, index) {
                     final shop = shops[index];
                     return ListTile(
-                      leading: const CircleAvatar(child: Icon(Icons.storefront_outlined)),
+                      leading: const CircleAvatar(
+                        child: Icon(Icons.storefront_outlined),
+                      ),
                       title: Text(shop.name),
-                      subtitle: Text([shop.tenantName, shop.locationCity].whereType<String>().join(' · ')),
+                      subtitle: Text(
+                        [
+                          shop.tenantName,
+                          shop.locationCity,
+                        ].whereType<String>().join(' · '),
+                      ),
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => CustomerPackagesScreen(shop: shop)),
+                        MaterialPageRoute(
+                          builder: (_) => CustomerPackagesScreen(shop: shop),
+                        ),
                       ),
                     );
                   },

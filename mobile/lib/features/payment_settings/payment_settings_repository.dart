@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/auth_controller.dart';
 import '../../models/client_payment_settings.dart';
 
-final paymentSettingsRepositoryProvider = Provider<PaymentSettingsRepository>((ref) {
+final paymentSettingsRepositoryProvider = Provider<PaymentSettingsRepository>((
+  ref,
+) {
   return PaymentSettingsRepository(ref);
 });
 
@@ -23,11 +25,18 @@ class PaymentSettingsRepository {
     return PaymentSettingsSnapshot.fromJson(response);
   }
 
-  Future<void> save(int shopId, {required String paymentGateway, required Map<String, String> gatewaySettings}) async {
+  Future<void> save(
+    int shopId, {
+    required String paymentGateway,
+    required Map<String, String> gatewaySettings,
+  }) async {
     final client = _ref.read(apiClientProvider);
-    await client.put('/client/shops/$shopId/payment-settings', data: {
-      'payment_gateway': paymentGateway,
-      'gateway_settings': gatewaySettings,
-    });
+    await client.put(
+      '/client/shops/$shopId/payment-settings',
+      data: {
+        'payment_gateway': paymentGateway,
+        'gateway_settings': gatewaySettings,
+      },
+    );
   }
 }

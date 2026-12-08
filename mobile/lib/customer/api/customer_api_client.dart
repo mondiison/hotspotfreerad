@@ -29,8 +29,8 @@ class CustomerApiClient {
   void Function()? onUnauthorized;
 
   CustomerApiClient({Dio? dio, FlutterSecureStorage? storage})
-      : _dio = dio ?? Dio(BaseOptions(baseUrl: baseUrl)),
-        _storage = storage ?? const FlutterSecureStorage() {
+    : _dio = dio ?? Dio(BaseOptions(baseUrl: baseUrl)),
+      _storage = storage ?? const FlutterSecureStorage() {
     // Same keep-alive workaround as ApiClient -- see its own docblock for
     // the full "Connection: close" / idleTimeout reasoning.
     if (_dio.httpClientAdapter is IOHttpClientAdapter) {
@@ -62,21 +62,33 @@ class CustomerApiClient {
 
   Future<String?> readToken() => _storage.read(key: _tokenKey);
 
-  Future<void> saveToken(String token) => _storage.write(key: _tokenKey, value: token);
+  Future<void> saveToken(String token) =>
+      _storage.write(key: _tokenKey, value: token);
 
   Future<void> clearToken() => _storage.delete(key: _tokenKey);
 
-  Future<Map<String, dynamic>> get(String path, {Map<String, dynamic>? query}) async {
-    final response = await _request(() => _dio.get(path, queryParameters: query));
+  Future<Map<String, dynamic>> get(
+    String path, {
+    Map<String, dynamic>? query,
+  }) async {
+    final response = await _request(
+      () => _dio.get(path, queryParameters: query),
+    );
     return response.data as Map<String, dynamic>;
   }
 
-  Future<Map<String, dynamic>> post(String path, {Map<String, dynamic>? data}) async {
+  Future<Map<String, dynamic>> post(
+    String path, {
+    Map<String, dynamic>? data,
+  }) async {
     final response = await _request(() => _dio.post(path, data: data));
     return response.data as Map<String, dynamic>;
   }
 
-  Future<Map<String, dynamic>> delete(String path, {Map<String, dynamic>? data}) async {
+  Future<Map<String, dynamic>> delete(
+    String path, {
+    Map<String, dynamic>? data,
+  }) async {
     final response = await _request(() => _dio.delete(path, data: data));
     return response.data as Map<String, dynamic>;
   }
@@ -91,11 +103,18 @@ class CustomerApiClient {
           : 'Something went wrong. Please check your connection and try again.';
       final errors = (data is Map && data['errors'] is Map)
           ? (data['errors'] as Map).map(
-              (key, value) => MapEntry(key.toString(), (value as List).map((v) => v.toString()).toList()),
+              (key, value) => MapEntry(
+                key.toString(),
+                (value as List).map((v) => v.toString()).toList(),
+              ),
             )
           : null;
 
-      throw ApiException(message, statusCode: e.response?.statusCode, errors: errors);
+      throw ApiException(
+        message,
+        statusCode: e.response?.statusCode,
+        errors: errors,
+      );
     }
   }
 }

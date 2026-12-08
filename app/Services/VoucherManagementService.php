@@ -162,15 +162,20 @@ class VoucherManagementService
      * voucher purchase never had one to begin with, so that part stays in
      * each caller rather than here.
      */
-    public function createVoucherForPayment(Payment $payment, string $batchName, string $codePrefix, ?string $notes = null): Voucher
-    {
-        return DB::transaction(function () use ($payment, $batchName, $codePrefix, $notes): Voucher {
+    public function createVoucherForPayment(
+        Payment $payment,
+        string $batchName,
+        string $codePrefix,
+        ?string $notes = null,
+        int $codeLength = 10,
+    ): Voucher {
+        return DB::transaction(function () use ($payment, $batchName, $codePrefix, $notes, $codeLength): Voucher {
             $batch = VoucherBatch::create([
                 'shop_id' => $payment->shop_id,
                 'package_id' => $payment->package_id,
                 'name' => $batchName,
                 'quantity' => 1,
-                'code_length' => 10,
+                'code_length' => $codeLength,
                 'prefix' => $codePrefix,
                 'status' => 'active',
                 'notes' => $notes,

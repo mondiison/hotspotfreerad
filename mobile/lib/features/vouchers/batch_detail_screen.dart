@@ -33,13 +33,15 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
     _future = _load();
   }
 
-  Future<VoucherBatch> _load() => ref.read(voucherRepositoryProvider).fetchBatch(widget.batchId);
+  Future<VoucherBatch> _load() =>
+      ref.read(voucherRepositoryProvider).fetchBatch(widget.batchId);
 
   void _reload() => setState(() => _future = _load());
 
   void _notify(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _copyAll(VoucherBatch batch) async {
@@ -71,8 +73,14 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
           'This cannot be undone.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton.tonal(onPressed: () => Navigator.pop(context, true), child: const Text('Void unused')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton.tonal(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Void unused'),
+          ),
         ],
       ),
     );
@@ -80,7 +88,9 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
 
     setState(() => _busy = true);
     try {
-      final voided = await ref.read(voucherRepositoryProvider).voidUnused(batch.id);
+      final voided = await ref
+          .read(voucherRepositoryProvider)
+          .voidUnused(batch.id);
       _reload();
       ref.invalidate(voucherBatchesProvider);
       _notify('$voided voucher(s) voided');
@@ -109,18 +119,29 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
                   (voucher) => pw.Container(
                     width: 160,
                     padding: const pw.EdgeInsets.all(8),
-                    decoration: pw.BoxDecoration(border: pw.Border.all(width: 0.5)),
+                    decoration: pw.BoxDecoration(
+                      border: pw.Border.all(width: 0.5),
+                    ),
                     child: pw.Column(
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
                       children: [
-                        pw.Text(batch.shop.name, style: const pw.TextStyle(fontSize: 8)),
+                        pw.Text(
+                          batch.shop.name,
+                          style: const pw.TextStyle(fontSize: 8),
+                        ),
                         pw.SizedBox(height: 4),
                         pw.Text(
                           voucher.code,
-                          style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold),
+                          style: pw.TextStyle(
+                            fontSize: 14,
+                            fontWeight: pw.FontWeight.bold,
+                          ),
                         ),
                         pw.SizedBox(height: 2),
-                        pw.Text(batch.package.name, style: const pw.TextStyle(fontSize: 8)),
+                        pw.Text(
+                          batch.package.name,
+                          style: const pw.TextStyle(fontSize: 8),
+                        ),
                         pw.Text(
                           '${batch.package.durationLabel} • ${batch.package.dataLabel}',
                           style: const pw.TextStyle(fontSize: 8),
@@ -135,10 +156,16 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
       ),
     );
 
-    await Printing.sharePdf(bytes: await doc.save(), filename: '${batch.name}.pdf');
+    await Printing.sharePdf(
+      bytes: await doc.save(),
+      filename: '${batch.name}.pdf',
+    );
   }
 
-  Future<void> _handleMenuAction(_BatchMenuAction action, VoucherBatch batch) async {
+  Future<void> _handleMenuAction(
+    _BatchMenuAction action,
+    VoucherBatch batch,
+  ) async {
     switch (action) {
       case _BatchMenuAction.copyAll:
         await _copyAll(batch);
@@ -165,7 +192,9 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
             builder: (context, snapshot) {
               final batch = snapshot.data;
               if (batch == null) return const SizedBox.shrink();
-              final unusedCount = batch.vouchers.where((v) => v.status == 'unused').length;
+              final unusedCount = batch.vouchers
+                  .where((v) => v.status == 'unused')
+                  .length;
 
               return PopupMenuButton<_BatchMenuAction>(
                 enabled: !_busy,
@@ -173,20 +202,32 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
                 itemBuilder: (context) => [
                   const PopupMenuItem(
                     value: _BatchMenuAction.copyAll,
-                    child: ListTile(leading: Icon(Icons.copy), title: Text('Copy all codes')),
+                    child: ListTile(
+                      leading: Icon(Icons.copy),
+                      title: Text('Copy all codes'),
+                    ),
                   ),
                   const PopupMenuItem(
                     value: _BatchMenuAction.sharePdf,
-                    child: ListTile(leading: Icon(Icons.picture_as_pdf), title: Text('Share as PDF')),
+                    child: ListTile(
+                      leading: Icon(Icons.picture_as_pdf),
+                      title: Text('Share as PDF'),
+                    ),
                   ),
                   const PopupMenuItem(
                     value: _BatchMenuAction.print,
-                    child: ListTile(leading: Icon(Icons.print), title: Text('Print')),
+                    child: ListTile(
+                      leading: Icon(Icons.print),
+                      title: Text('Print'),
+                    ),
                   ),
                   if (unusedCount > 0 && batch.status != 'void')
                     const PopupMenuItem(
                       value: _BatchMenuAction.voidUnused,
-                      child: ListTile(leading: Icon(Icons.block), title: Text('Void unused')),
+                      child: ListTile(
+                        leading: Icon(Icons.block),
+                        title: Text('Void unused'),
+                      ),
                     ),
                 ],
               );
@@ -201,7 +242,9 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return Center(child: Text('Could not load batch: ${snapshot.error}'));
+            return Center(
+              child: Text('Could not load batch: ${snapshot.error}'),
+            );
           }
 
           final batch = snapshot.data!;
@@ -213,7 +256,10 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(batch.name, style: Theme.of(context).textTheme.titleLarge),
+                    Text(
+                      batch.name,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
                     Text('${batch.shop.name} • ${batch.package.name}'),
                   ],
                 ),
@@ -228,7 +274,10 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
                     return ListTile(
                       title: Text(
                         voucher.code,
-                        style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1,
+                        ),
                       ),
                       subtitle: Text(_statusLabel(voucher.status)),
                       trailing: Row(
@@ -239,17 +288,25 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
                             tooltip: 'Print this one',
                             onPressed: () => Navigator.of(context).push(
                               MaterialPageRoute(
-                                builder: (_) => ThermalPrinterScreen(batch: batch, singleVoucher: voucher),
+                                builder: (_) => ThermalPrinterScreen(
+                                  batch: batch,
+                                  singleVoucher: voucher,
+                                ),
                               ),
                             ),
                           ),
                           if (voucher.status == 'unused')
                             TextButton(
-                              onPressed: _busy ? null : () => _markSold(voucher),
+                              onPressed: _busy
+                                  ? null
+                                  : () => _markSold(voucher),
                               child: const Text('Mark sold'),
                             )
                           else
-                            Icon(_statusIcon(voucher.status), color: Theme.of(context).colorScheme.outline),
+                            Icon(
+                              _statusIcon(voucher.status),
+                              color: Theme.of(context).colorScheme.outline,
+                            ),
                         ],
                       ),
                     );

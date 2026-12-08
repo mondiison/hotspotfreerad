@@ -7,12 +7,16 @@ use App\Models\Client;
 use App\Models\ClientBillingPlan;
 use App\Models\ClientBillingSubscription;
 use App\Models\Package;
+use App\Models\Payment;
+use App\Models\Router;
 use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\TenantBillingSubscription;
 use App\Models\User;
+use App\Models\Voucher;
 use App\Models\VoucherBatch;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
@@ -158,6 +162,146 @@ class ClientApiTest extends TestCase
         $this->withToken($token)->getJson('/api/client/reports/sales')
             ->assertOk()
             ->assertJsonStructure(['filters', 'presets', 'summary' => ['sales_count', 'revenue', 'average_sale'], 'shopRows', 'packageRows']);
+    }
+
+    public function test_client_can_filter_voucher_batches_by_voucher_status_via_the_api(): void
+    {
+        [, $shop, $clientUser, $package] = $this->tenantShopAndClientUser(withPackage: true);
+        $token = $this->loginAs($clientUser);
+
+        $unusedBatch = VoucherBatch::create(['shop_id' => $shop->id, 'package_id' => $package->id, 'name' => 'Unused batch', 'quantity' => 1, 'code_length' => 8, 'status' => 'active']);
+        Voucher::create(['voucher_batch_id' => $unusedBatch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'UNUSED-001', 'status' => 'unused']);
+
+        $usedBatch = VoucherBatch::create(['shop_id' => $shop->id, 'package_id' => $package->id, 'name' => 'Used batch', 'quantity' => 1, 'code_length' => 8, 'status' => 'active']);
+        Voucher::create(['voucher_batch_id' => $usedBatch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'USED-001', 'status' => 'used']);
+
+        $unusedResponse = $this->withToken($token)->getJson('/api/client/voucher-batches?status=unused')->assertOk();
+        $this->assertSame([$unusedBatch->name], collect($unusedResponse->json('data'))->pluck('name')->all());
+
+        $usedResponse = $this->withToken($token)->getJson('/api/client/voucher-batches?status=used')->assertOk();
+        $this->assertSame([$usedBatch->name], collect($usedResponse->json('data'))->pluck('name')->all());
+    }
+
+    public function test_client_can_see_only_vouchers_awaiting_redemption_via_the_api(): void
+    {
+        [, $shop, $clientUser, $package] = $this->tenantShopAndClientUser(withPackage: true);
+        $token = $this->loginAs($clientUser);
+
+        $batch = VoucherBatch::create(['shop_id' => $shop->id, 'package_id' => $package->id, 'name' => 'Online buys', 'quantity' => 3, 'code_length' => 8, 'status' => 'active']);
+
+        $awaitingVoucher = Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'AWAIT-001', 'status' => 'unused']);
+        Payment::create([
+            'shop_id' => $shop->id, 'package_id' => $package->id, 'voucher_id' => $awaitingVoucher->id,
+            'provider' => 'monnify', 'tx_ref' => 'AWAIT-TX-001', 'amount' => 500, 'currency' => 'NGN',
+            'status' => 'successful', 'paid_at' => now()->subDays(2),
+            'payload' => ['phone' => '08012345678', 'email' => 'buyer@example.com'],
+        ]);
+
+        // Already redeemed -- should NOT show up even though it has a linked successful payment.
+        $redeemedVoucher = Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'REDEEMED-001', 'status' => 'used']);
+        Payment::create([
+            'shop_id' => $shop->id, 'package_id' => $package->id, 'voucher_id' => $redeemedVoucher->id,
+            'provider' => 'monnify', 'tx_ref' => 'REDEEMED-TX-001', 'amount' => 500, 'currency' => 'NGN',
+            'status' => 'successful', 'paid_at' => now(),
+        ]);
+
+        // No linked payment at all (an ordinary pre-printed, unsold voucher) -- should NOT show up.
+        Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'PLAIN-001', 'status' => 'unused']);
+
+        $response = $this->withToken($token)->getJson('/api/client/vouchers/awaiting-redemption')->assertOk();
+
+        $codes = collect($response->json('data'))->pluck('code');
+        $this->assertSame(['AWAIT-001'], $codes->all());
+        $this->assertSame('08012345678', $response->json('data.0.phone'));
+        $this->assertSame('buyer@example.com', $response->json('data.0.email'));
+    }
+
+    public function test_client_can_list_its_own_payments_via_the_api(): void
+    {
+        [$tenant, $shop, $clientUser, $package] = $this->tenantShopAndClientUser(withPackage: true);
+        $otherShop = Shop::create(['tenant_id' => $tenant->id, 'name' => 'Not mine']);
+        $otherPackage = Package::create([
+            'shop_id' => $otherShop->id, 'name' => 'Other package', 'service_type' => 'hotspot',
+            'price' => 1000, 'currency' => 'NGN', 'limit_uptime_seconds' => 3600,
+            'speed_limit_profile' => '2M/2M', 'is_active' => true,
+        ]);
+        $token = $this->loginAs($clientUser);
+
+        Payment::create([
+            'shop_id' => $shop->id, 'package_id' => $package->id,
+            'provider' => 'monnify', 'tx_ref' => 'MINE-001', 'amount' => 500, 'currency' => 'NGN',
+            'status' => 'successful', 'paid_at' => now(),
+        ]);
+        Payment::create([
+            'shop_id' => $otherShop->id, 'package_id' => $otherPackage->id,
+            'provider' => 'manual_bank', 'tx_ref' => 'NOTMINE-001', 'amount' => 9999, 'currency' => 'NGN',
+            'status' => 'successful', 'paid_at' => now(),
+        ]);
+
+        $response = $this->withToken($token)->getJson('/api/client/payments')->assertOk();
+
+        $refs = collect($response->json('data'))->pluck('provider');
+        $this->assertSame(['monnify'], $refs->all());
+        $this->assertEquals(500, $response->json('data.0.amount'));
+    }
+
+    public function test_client_credentials_include_a_public_ssh_address_only_when_the_forward_feature_is_enabled(): void
+    {
+        [, $shop, $clientUser] = $this->tenantShopAndClientUser();
+        $token = $this->loginAs($clientUser);
+        $router = Router::create([
+            'shop_id' => $shop->id, 'name' => 'Demo Router', 'nas_identifier' => 'demo-router',
+            'wireguard_internal_ip' => '10.8.0.82', 'shared_secret' => 'radius-secret',
+        ]);
+
+        config(['services.wireguard.manage_ssh_forwards' => false]);
+        $disabled = $this->withToken($token)->getJson("/api/client/routers/{$router->id}/credentials")->assertOk();
+        $this->assertNull($disabled->json('public_ssh'));
+
+        config(['services.wireguard.manage_ssh_forwards' => true, 'services.wireguard.endpoint_host' => '203.0.113.21']);
+        $enabled = $this->withToken($token)->getJson("/api/client/routers/{$router->id}/credentials")->assertOk();
+        $this->assertSame(['host' => '203.0.113.21', 'port' => $router->refresh()->remote_ssh_port], $enabled->json('public_ssh'));
+    }
+
+    public function test_client_cannot_change_wifi_name_via_the_api_when_the_router_has_no_builtin_wifi(): void
+    {
+        [, $shop, $clientUser] = $this->tenantShopAndClientUser();
+        $token = $this->loginAs($clientUser);
+
+        $router = Router::create([
+            'shop_id' => $shop->id, 'name' => 'No Wifi Router', 'nas_identifier' => 'no-wifi-router',
+            'wireguard_internal_ip' => '10.8.0.14', 'shared_secret' => 'radius-secret',
+        ]);
+
+        $response = $this->withToken($token)->postJson("/api/client/routers/{$router->id}/ssid", ['ssid' => 'New Name']);
+
+        $response->assertOk()->assertJsonPath('success', false);
+        $this->assertNull($router->refresh()->provisioning_settings['hotspot_ssid'] ?? null);
+    }
+
+    public function test_client_can_see_online_user_counts_and_router_heartbeat_via_the_api(): void
+    {
+        [, $shop, $clientUser] = $this->tenantShopAndClientUser();
+        $token = $this->loginAs($clientUser);
+
+        $router = Router::create([
+            'shop_id' => $shop->id, 'name' => 'Main Router', 'nas_identifier' => 'demo-router',
+            'wireguard_internal_ip' => '10.8.0.20', 'shared_secret' => 'radius-secret',
+        ]);
+
+        DB::table('radacct')->insert([
+            'acctsessionid' => 'session-1', 'acctuniqueid' => 'uniq-1', 'username' => 'AA:BB:CC:DD:EE:FF',
+            'nasipaddress' => '10.8.0.20', 'acctstarttime' => now()->subMinutes(2), 'acctupdatetime' => now()->subMinute(),
+        ]);
+
+        $routersResponse = $this->withToken($token)->getJson('/api/client/routers')->assertOk();
+        $this->assertTrue($routersResponse->json('data.0.is_online'));
+        $this->assertSame('Online', $routersResponse->json('data.0.detected_status'));
+        $this->assertNotNull($routersResponse->json('data.0.last_seen_at'));
+
+        $sessionsResponse = $this->withToken($token)->getJson('/api/client/online-sessions')->assertOk();
+        $this->assertSame(1, $sessionsResponse->json('online_user_count'));
+        $this->assertSame($router->name, $sessionsResponse->json('sessions.0.router_name'));
     }
 
     public function test_client_with_a_lapsed_subscription_cannot_reach_the_api_at_all(): void

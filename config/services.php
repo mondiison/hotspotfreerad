@@ -70,6 +70,18 @@ return [
         'manage_routes' => (bool) env('WIREGUARD_MANAGE_ROUTES', false),
         // Same stdin-driven, no-CLI-args shape as set_peer_script, for the same sudoers reason.
         'set_route_script' => env('WIREGUARD_SET_ROUTE_SCRIPT', '/usr/local/sbin/hotspotfreerad-wg-set-route'),
+        // Direct live report (2026-12): a phone off the tunnel can't reach a router's
+        // internal IP at all. The VPS that terminates this WireGuard tunnel also has a
+        // real public IP -- reusing endpoint_host above, not a second config value --
+        // so it can DNAT-forward a per-router port (Router::remote_ssh_port) straight
+        // to that router's own :22. SSH only, deliberately: Winbox/WebFig both carry
+        // more historical RouterOS CVE exposure, and SSH is routinely run on
+        // non-standard ports in real deployments as accepted practice. See
+        // RemoteSshForwardService's own docblock and docs/remote-ssh-forwarding-setup.md.
+        'manage_ssh_forwards' => (bool) env('WIREGUARD_MANAGE_SSH_FORWARDS', false),
+        // Same stdin-driven ("add <port> <target_ip>\n" / "remove <port>\n"), no-CLI-args
+        // shape as set_peer_script/set_route_script above, for the same sudoers reason.
+        'set_ssh_forward_script' => env('WIREGUARD_SET_SSH_FORWARD_SCRIPT', '/usr/local/sbin/hotspotfreerad-ssh-forward'),
         // Custom protocol name every route this app manages is tagged with (registered
         // once in /etc/iproute2/rt_protos -- see docs/wireguard-server-setup.md), so
         // reconciliation can safely add/remove routes without ever touching anything

@@ -23,9 +23,13 @@ class ClientBillingPlanOption {
       id: json['id'] as int,
       name: json['name'] as String,
       price: (json['price'] as num).toDouble(),
-      annualPrice: json['annual_price'] != null ? (json['annual_price'] as num).toDouble() : null,
+      annualPrice: json['annual_price'] != null
+          ? (json['annual_price'] as num).toDouble()
+          : null,
       currency: json['currency'] as String,
-      features: (json['features'] as List<dynamic>? ?? []).map((e) => e.toString()).toList(),
+      features: (json['features'] as List<dynamic>? ?? [])
+          .map((e) => e.toString())
+          .toList(),
     );
   }
 
@@ -72,9 +76,13 @@ class ClientBillingStatus {
       plan: json['plan'] as String?,
       status: json['status'] as String?,
       billingCycle: json['billing_cycle'] as String?,
-      amount: json['amount'] != null ? (json['amount'] as num).toDouble() : null,
+      amount: json['amount'] != null
+          ? (json['amount'] as num).toDouble()
+          : null,
       currency: json['currency'] as String?,
-      trialEndsAt: json['trial_ends_at'] != null ? DateTime.tryParse(json['trial_ends_at'] as String) : null,
+      trialEndsAt: json['trial_ends_at'] != null
+          ? DateTime.tryParse(json['trial_ends_at'] as String)
+          : null,
       currentPeriodEndsAt: json['current_period_ends_at'] != null
           ? DateTime.tryParse(json['current_period_ends_at'] as String)
           : null,
@@ -110,8 +118,10 @@ class ClientCheckoutResult {
     return switch (unavailableReason) {
       'no_plan' => 'No billing plan is set up for your account yet. Contact your provider.',
       'annual_not_available' => 'Annual billing isn\'t available for your plan yet -- try monthly instead.',
-      'gateway_not_configured' => 'Online payment isn\'t set up yet. Contact your provider.',
-      'missing_credentials' => 'Online payment isn\'t set up yet. Contact your provider.',
+      'gateway_not_configured' =>
+        'Online payment isn\'t set up yet. Contact your provider.',
+      'missing_credentials' =>
+        'Online payment isn\'t set up yet. Contact your provider.',
       _ => 'Could not start checkout right now. Please try again shortly.',
     };
   }

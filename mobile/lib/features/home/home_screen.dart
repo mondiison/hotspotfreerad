@@ -1,15 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../auth/auth_controller.dart';
+import '../../models/client_sales_report.dart';
 import '../billing/billing_providers.dart';
 import '../billing/billing_status_screen.dart';
 import '../packages/package_form_screen.dart';
 import '../packages/package_providers.dart';
 import '../remote_access/remote_access_providers.dart';
+import '../reports/reports_repository.dart';
+import '../reports/reports_screen.dart';
 import '../router_setup/add_router_screen.dart';
 import '../vouchers/create_voucher_screen.dart';
 import '../vouchers/voucher_providers.dart';
+import 'online_sessions_screen.dart';
+
+/// Client-only (both the backend endpoint and this widget) -- a compact
+/// "this month" revenue snapshot, reusing ClientSalesReportService (the
+/// same data already powering the Reports tab) rather than any new
+/// expense-tracking infrastructure, confirmed as the intended scope
+/// directly (see the plan's own "Finance scope" question).
+final _financeSummaryProvider = FutureProvider.autoDispose<ClientSalesReport>((
+  ref,
+) {
+  return ref.read(reportsRepositoryProvider).fetchSales(preset: 'this_month');
+});
 
 /// Part C (2026-12-08): the operator app's missing "home" -- before this,
 /// the app opened directly onto the voucher batch list with every other
@@ -44,8 +60,15 @@ class HomeScreen extends ConsumerWidget {
     final canManageVouchers = user?.canManageVouchers ?? false;
     final canManagePackages = user?.canManagePackages ?? false;
     final canManageBilling = user?.canManageBilling ?? false;
-    final canSeeRouters = (user?.canProvisionRouters ?? false) || (user?.canManageRemoteAccess ?? false);
+    final canSeeRouters =
+        (user?.canProvisionRouters ?? false) ||
+        (user?.canManageRemoteAccess ?? false);
     final canProvisionRouters = user?.canProvisionRouters ?? false;
+    // "Users online" and the Finance card both read Client-only backend
+    // endpoints (see RemoteAccessRepository.fetchOnlineSessions()/
+    // ReportsRepository's own docblocks) -- gated the same way the rest
+    // of this screen's Client-only sections already are.
+    final isClient = user?.isClient ?? false;
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -54,6 +77,10 @@ class HomeScreen extends ConsumerWidget {
         ref.invalidate(remoteAccessRoutersProvider);
         if (canManageBilling) ref.invalidate(clientBillingStatusProvider);
         if (canManagePackages) ref.invalidate(clientPackagesProvider);
+        if (isClient) {
+          ref.invalidate(onlineSessionsProvider);
+          ref.invalidate(_financeSummaryProvider);
+        }
       },
       child: ListView(
         padding: const EdgeInsets.all(16),
@@ -68,24 +95,35 @@ class HomeScreen extends ConsumerWidget {
               child: Text(
                 user!.tenant!.companyName,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
           const SizedBox(height: 16),
           if (canManageBilling) const _BillingBanner(),
-          GridView.count(
-            crossAxisCount: 2,
+          if (isClient) const _FinanceCard(),
+          GridView(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 1.6,
+            // A fixed pixel height (mainAxisExtent), not an aspect ratio --
+            // an aspect-ratio cell grows/shrinks with the grid's own width,
+            // so it has no floor against a label wrapping to two lines on a
+            // narrow phone (confirmed live: "Routers online"/"Voucher
+            // batches" wrapped and overflowed the cell's bottom edge). A
+            // fixed extent plus _StatCard's own maxLines:1/ellipsis below
+            // guarantees this can never happen regardless of label length.
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              mainAxisExtent: 100,
+            ),
             children: [
               _ShopsStatCard(),
               if (canSeeRouters) _RoutersStatCard(onTap: onOpenRouters),
               if (canManageVouchers) _VoucherStatCard(onTap: onOpenVouchers),
               if (canManagePackages) _PackagesStatCard(onTap: onOpenPackages),
+              if (isClient) const _UsersOnlineStatCard(),
             ],
           ),
           const SizedBox(height: 24),
@@ -98,7 +136,9 @@ class HomeScreen extends ConsumerWidget {
               if (canManageVouchers)
                 FilledButton.tonalIcon(
                   onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const CreateVoucherScreen()),
+                    MaterialPageRoute(
+                      builder: (_) => const CreateVoucherScreen(),
+                    ),
                   ),
                   icon: const Icon(Icons.confirmation_number_outlined),
                   label: const Text('New voucher batch'),
@@ -106,7 +146,9 @@ class HomeScreen extends ConsumerWidget {
               if (canManagePackages)
                 FilledButton.tonalIcon(
                   onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const PackageFormScreen()),
+                    MaterialPageRoute(
+                      builder: (_) => const PackageFormScreen(),
+                    ),
                   ),
                   icon: const Icon(Icons.inventory_2_outlined),
                   label: const Text('New package'),
@@ -145,18 +187,29 @@ class _BillingBanner extends ConsumerWidget {
           child: Card(
             color: Theme.of(context).colorScheme.errorContainer,
             child: ListTile(
-              leading: Icon(Icons.warning_amber_outlined, color: Theme.of(context).colorScheme.onErrorContainer),
+              leading: Icon(
+                Icons.warning_amber_outlined,
+                color: Theme.of(context).colorScheme.onErrorContainer,
+              ),
               title: Text(
-                status.isTrialing ? 'Your free trial is ending' : 'Your subscription payment is due',
-                style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer),
+                status.isTrialing
+                    ? 'Your free trial is ending'
+                    : 'Your subscription payment is due',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onErrorContainer,
+                ),
               ),
               subtitle: Text(
                 'Pay now to keep selling vouchers and packages without interruption.',
-                style: TextStyle(color: Theme.of(context).colorScheme.onErrorContainer),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onErrorContainer,
+                ),
               ),
               trailing: FilledButton(
                 onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const BillingStatusScreen()),
+                  MaterialPageRoute(
+                    builder: (_) => const BillingStatusScreen(),
+                  ),
                 ),
                 child: const Text('Pay now'),
               ),
@@ -164,6 +217,81 @@ class _BillingBanner extends ConsumerWidget {
           ),
         );
       },
+    );
+  }
+}
+
+class _FinanceCard extends ConsumerWidget {
+  const _FinanceCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final reportAsync = ref.watch(_financeSummaryProvider);
+    final numberFormat = NumberFormat('#,##0');
+
+    return reportAsync.when(
+      loading: () => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
+      data: (report) => Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Card(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const ReportsScreen())),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'This month',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          numberFormat.format(report.revenue),
+                          style: Theme.of(context).textTheme.headlineSmall,
+                        ),
+                        Text(
+                          '${report.salesCount} sale${report.salesCount == 1 ? '' : 's'}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _UsersOnlineStatCard extends ConsumerWidget {
+  const _UsersOnlineStatCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final summaryAsync = ref.watch(onlineSessionsProvider);
+
+    return _StatCard(
+      icon: Icons.people_outline,
+      label: 'Users online',
+      onTap: () => Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => const OnlineSessionsScreen())),
+      value: summaryAsync.when(
+        data: (summary) => '${summary.onlineUserCount ?? 0}',
+        loading: () => '…',
+        error: (_, _) => '--',
+      ),
     );
   }
 }
@@ -199,7 +327,8 @@ class _RoutersStatCard extends ConsumerWidget {
       label: 'Routers online',
       onTap: onTap,
       value: routersAsync.when(
-        data: (routers) => '${routers.where((r) => r.isOnline).length}/${routers.length}',
+        data: (routers) =>
+            '${routers.where((r) => r.isOnline).length}/${routers.length}',
         loading: () => '…',
         error: (_, _) => '--',
       ),
@@ -252,7 +381,12 @@ class _PackagesStatCard extends ConsumerWidget {
 }
 
 class _StatCard extends StatelessWidget {
-  const _StatCard({required this.icon, required this.label, required this.value, this.onTap});
+  const _StatCard({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.onTap,
+  });
 
   final IconData icon;
   final String label;
@@ -262,19 +396,40 @@ class _StatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
+      // Card's own default margin (EdgeInsets.all(4) in Material 3) was
+      // silently eating into the fixed mainAxisExtent budget below --
+      // GridView's own crossAxisSpacing/mainAxisSpacing already provides
+      // spacing between cells, so this margin was redundant on top of
+      // that and is exactly what caused a real, test-caught 4px overflow
+      // even after the mainAxisExtent fix above.
+      margin: EdgeInsets.zero,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: Theme.of(context).colorScheme.primary),
-              const SizedBox(height: 8),
-              Text(value, style: Theme.of(context).textTheme.titleLarge),
-              Text(label, style: Theme.of(context).textTheme.bodySmall),
+              Icon(
+                icon,
+                color: Theme.of(context).colorScheme.primary,
+                size: 20,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                value,
+                style: Theme.of(context).textTheme.titleMedium,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              Text(
+                label,
+                style: Theme.of(context).textTheme.bodySmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ],
           ),
         ),

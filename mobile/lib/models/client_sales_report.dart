@@ -26,18 +26,30 @@ class ClientSalesReport {
 
     return ClientSalesReport(
       presetSelected: filters['preset'] as String,
-      presets: ((json['presets'] as Map<String, dynamic>?) ?? {})
-          .entries
-          .map((e) => ClientSalesReportPreset(key: e.key, label: e.value as String))
+      presets: ((json['presets'] as Map<String, dynamic>?) ?? {}).entries
+          .map(
+            (e) =>
+                ClientSalesReportPreset(key: e.key, label: e.value as String),
+          )
           .toList(),
       salesCount: summary['sales_count'] as int,
       revenue: (summary['revenue'] as num).toDouble(),
       averageSale: (summary['average_sale'] as num).toDouble(),
       shopRows: (json['shopRows'] as List<dynamic>? ?? [])
-          .map((e) => ClientSalesReportRow.fromJson(e as Map<String, dynamic>, key: 'shop'))
+          .map(
+            (e) => ClientSalesReportRow.fromJson(
+              e as Map<String, dynamic>,
+              key: 'shop',
+            ),
+          )
           .toList(),
       packageRows: (json['packageRows'] as List<dynamic>? ?? [])
-          .map((e) => ClientSalesReportRow.fromJson(e as Map<String, dynamic>, key: 'package'))
+          .map(
+            (e) => ClientSalesReportRow.fromJson(
+              e as Map<String, dynamic>,
+              key: 'package',
+            ),
+          )
           .toList(),
     );
   }
@@ -55,9 +67,16 @@ class ClientSalesReportRow {
   final int salesCount;
   final double revenue;
 
-  ClientSalesReportRow({required this.label, required this.salesCount, required this.revenue});
+  ClientSalesReportRow({
+    required this.label,
+    required this.salesCount,
+    required this.revenue,
+  });
 
-  factory ClientSalesReportRow.fromJson(Map<String, dynamic> json, {required String key}) {
+  factory ClientSalesReportRow.fromJson(
+    Map<String, dynamic> json, {
+    required String key,
+  }) {
     return ClientSalesReportRow(
       label: json[key] as String,
       salesCount: json['sales_count'] as int,

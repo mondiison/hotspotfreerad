@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\RouterResource;
 use App\Models\Router;
+use App\Services\RemoteSshForwardService;
 use App\Services\RouterOsConnectionService;
 use App\Services\SecurityActivityService;
 use App\Support\TenantAccess;
@@ -60,12 +61,13 @@ class RouterConsoleController extends Controller
      * RouterOS password over the network, hence the audit log entry --
      * every reveal is logged, not just the first.
      */
-    public function credentials(Request $request, Router $router): JsonResponse
+    public function credentials(Request $request, Router $router, RemoteSshForwardService $sshForwards): JsonResponse
     {
         $user = $request->user();
         TenantAccess::assertRouter($router, $user);
 
         $router->ensureViewerCredentials();
+        $router->ensureRemoteSshPort();
 
         app(SecurityActivityService::class)->log(
             $user,
@@ -80,6 +82,12 @@ class RouterConsoleController extends Controller
             'zerotier_ip' => $router->zerotier_ip,
             'winbox_port' => Router::VIEWER_WINBOX_PORT,
             'ssh_port' => Router::VIEWER_SSH_PORT,
+            // Direct live report, 2026-12: wireguard_ip/zerotier_ip above are
+            // internal-only, unreachable from a phone off that tunnel. Null
+            // unless WIREGUARD_MANAGE_SSH_FORWARDS is actually on and this
+            // router has a WireGuard tunnel IP to forward from -- see
+            // RemoteSshForwardService::publicAddressFor()'s own docblock.
+            'public_ssh' => $sshForwards->publicAddressFor($router),
             'username' => $router->viewer_username,
             'password' => $router->viewer_password,
             'note' => 'This login is read-only and cannot change the router. Your own device also needs network access to one of these IPs (e.g. your own WireGuard connection, or being on-site) -- this screen only supplies the login, not a connection.',
@@ -94,6 +102,20 @@ class RouterConsoleController extends Controller
         $validated = $request->validate([
             'ssid' => ['required', 'string', 'max:32'],
         ]);
+
+        // Mirrors the web admin's RouterNetworkSettingsCard/web Client
+        // router page, both of which already hide this field when the
+        // router has no built-in Wi-Fi radio enabled -- this is the same
+        // check enforced server-side, since applySsid() would otherwise
+        // just fail with a confusing raw RouterOS "object not found"
+        // error for a router that was never going to have this object at
+        // all (see RouterOsConnectionService::applySsid()'s own docblock).
+        if (! ($router->provisioning_settings['enable_builtin_wifi'] ?? false)) {
+            return response()->json([
+                'success' => false,
+                'error' => 'This router has no built-in Wi-Fi enabled, so there is no SSID to change.',
+            ]);
+        }
 
         $result = $routerOs->applySsid($router, $validated['ssid']);
 

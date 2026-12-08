@@ -27,7 +27,9 @@ class CheckoutResult {
       txRef: json['tx_ref'] as String,
       checkoutUrl: json['checkout_url'] as String?,
       manualBankTransfer: json['manual_bank_transfer'] != null
-          ? ManualBankTransferDetails.fromJson(json['manual_bank_transfer'] as Map<String, dynamic>)
+          ? ManualBankTransferDetails.fromJson(
+              json['manual_bank_transfer'] as Map<String, dynamic>,
+            )
           : null,
       unavailableReason: json['unavailable_reason'] as String?,
     );
@@ -40,7 +42,12 @@ class ManualBankTransferDetails {
   final String? accountNumber;
   final String? instructions;
 
-  ManualBankTransferDetails({this.bankName, this.accountName, this.accountNumber, this.instructions});
+  ManualBankTransferDetails({
+    this.bankName,
+    this.accountName,
+    this.accountNumber,
+    this.instructions,
+  });
 
   factory ManualBankTransferDetails.fromJson(Map<String, dynamic> json) {
     return ManualBankTransferDetails(

@@ -19,7 +19,8 @@ class CustomerSubscription {
 
   bool get isHotspot => type == 'hotspot';
 
-  DateTime? get expiresAtDate => expiresAt != null ? DateTime.tryParse(expiresAt!) : null;
+  DateTime? get expiresAtDate =>
+      expiresAt != null ? DateTime.tryParse(expiresAt!) : null;
 
   bool get isExpired {
     final expiry = expiresAtDate;
@@ -33,7 +34,9 @@ class CustomerSubscription {
       package: json['package'] as String?,
       expiresAt: json['expires_at'] as String?,
       balance: json['balance'] != null
-          ? CustomerSubscriptionBalance.fromJson(json['balance'] as Map<String, dynamic>)
+          ? CustomerSubscriptionBalance.fromJson(
+              json['balance'] as Map<String, dynamic>,
+            )
           : null,
     );
   }

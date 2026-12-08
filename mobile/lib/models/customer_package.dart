@@ -31,7 +31,8 @@ class CustomerPackage {
 
   String get formattedDuration {
     final hours = limitUptimeSeconds ~/ 3600;
-    if (hours >= 24 && hours % 24 == 0) return '${hours ~/ 24} day${hours ~/ 24 > 1 ? 's' : ''}';
+    if (hours >= 24 && hours % 24 == 0)
+      return '${hours ~/ 24} day${hours ~/ 24 > 1 ? 's' : ''}';
     if (hours >= 1) return '$hours hour${hours > 1 ? 's' : ''}';
     return '${limitUptimeSeconds ~/ 60} minutes';
   }

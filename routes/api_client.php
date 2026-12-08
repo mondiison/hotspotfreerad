@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\Client\BillingController;
 use App\Http\Controllers\Api\Client\BrandingController;
 use App\Http\Controllers\Api\Client\PackageController;
+use App\Http\Controllers\Api\Client\PaymentController;
 use App\Http\Controllers\Api\Client\PaymentSettingsController;
 use App\Http\Controllers\Api\Client\ReportController;
 use App\Http\Controllers\Api\Client\RouterController;
@@ -32,18 +33,22 @@ Route::middleware(['auth:sanctum', AuthorizeClientApi::class])->group(function (
 
     Route::get('/shops', [ShopController::class, 'index'])->name('api.client.shops.index');
 
+    Route::get('/payments', [PaymentController::class, 'index'])->name('api.client.payments.index');
+
     Route::get('/packages', [PackageController::class, 'index'])->name('api.client.packages.index');
     Route::post('/packages', [PackageController::class, 'store'])->name('api.client.packages.store');
     Route::put('/packages/{package}', [PackageController::class, 'update'])->name('api.client.packages.update');
     Route::delete('/packages/{package}', [PackageController::class, 'destroy'])->name('api.client.packages.destroy');
 
     Route::get('/voucher-batches', [VoucherBatchController::class, 'index'])->name('api.client.voucher-batches.index');
+    Route::get('/vouchers/awaiting-redemption', [VoucherBatchController::class, 'awaitingRedemption'])->name('api.client.vouchers.awaiting-redemption');
     Route::post('/voucher-batches', [VoucherBatchController::class, 'store'])->name('api.client.voucher-batches.store');
     Route::get('/voucher-batches/{voucherBatch}', [VoucherBatchController::class, 'show'])->name('api.client.voucher-batches.show');
     Route::post('/voucher-batches/{voucherBatch}/void-unused', [VoucherBatchController::class, 'voidUnused'])->name('api.client.voucher-batches.void-unused');
     Route::post('/vouchers/{voucher}/mark-sold', [VoucherBatchController::class, 'markVoucherSold'])->name('api.client.vouchers.mark-sold');
 
     Route::get('/routers', [RouterController::class, 'index'])->name('api.client.routers.index');
+    Route::get('/online-sessions', [RouterController::class, 'onlineSessions'])->name('api.client.online-sessions');
     Route::get('/routers/{router}/credentials', [RouterController::class, 'credentials'])->name('api.client.routers.credentials');
     Route::post('/routers/{router}/ssid', [RouterController::class, 'updateSsid'])->name('api.client.routers.ssid');
 

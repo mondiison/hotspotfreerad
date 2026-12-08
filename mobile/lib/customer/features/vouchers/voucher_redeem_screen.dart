@@ -16,10 +16,12 @@ class CustomerVoucherRedeemScreen extends ConsumerStatefulWidget {
   const CustomerVoucherRedeemScreen({super.key});
 
   @override
-  ConsumerState<CustomerVoucherRedeemScreen> createState() => _CustomerVoucherRedeemScreenState();
+  ConsumerState<CustomerVoucherRedeemScreen> createState() =>
+      _CustomerVoucherRedeemScreenState();
 }
 
-class _CustomerVoucherRedeemScreenState extends ConsumerState<CustomerVoucherRedeemScreen> {
+class _CustomerVoucherRedeemScreenState
+    extends ConsumerState<CustomerVoucherRedeemScreen> {
   final _formKey = GlobalKey<FormState>();
   final _codeController = TextEditingController();
   final _macController = TextEditingController();
@@ -43,7 +45,9 @@ class _CustomerVoucherRedeemScreenState extends ConsumerState<CustomerVoucherRed
     });
 
     try {
-      final result = await ref.read(voucherRedeemRepositoryProvider).redeem(
+      final result = await ref
+          .read(voucherRedeemRepositoryProvider)
+          .redeem(
             code: _codeController.text.trim(),
             macAddress: _macController.text.trim(),
           );
@@ -71,7 +75,9 @@ class _CustomerVoucherRedeemScreenState extends ConsumerState<CustomerVoucherRed
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
-      child: result != null ? _buildSuccess(context, result) : _buildForm(context),
+      child: result != null
+          ? _buildSuccess(context, result)
+          : _buildForm(context),
     );
   }
 
@@ -81,7 +87,11 @@ class _CustomerVoucherRedeemScreenState extends ConsumerState<CustomerVoucherRed
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(Icons.confirmation_number_outlined, size: 48, color: Theme.of(context).colorScheme.primary),
+          Icon(
+            Icons.confirmation_number_outlined,
+            size: 48,
+            color: Theme.of(context).colorScheme.primary,
+          ),
           const SizedBox(height: 12),
           Text(
             'Have a voucher code?',
@@ -98,8 +108,13 @@ class _CustomerVoucherRedeemScreenState extends ConsumerState<CustomerVoucherRed
           TextFormField(
             controller: _codeController,
             textCapitalization: TextCapitalization.characters,
-            decoration: const InputDecoration(labelText: 'Voucher code', border: OutlineInputBorder()),
-            validator: (value) => (value == null || value.trim().isEmpty) ? 'Enter the voucher code' : null,
+            decoration: const InputDecoration(
+              labelText: 'Voucher code',
+              border: OutlineInputBorder(),
+            ),
+            validator: (value) => (value == null || value.trim().isEmpty)
+                ? 'Enter the voucher code'
+                : null,
           ),
           const SizedBox(height: 16),
           TextFormField(
@@ -109,12 +124,17 @@ class _CustomerVoucherRedeemScreenState extends ConsumerState<CustomerVoucherRed
               hintText: 'AA:BB:CC:DD:EE:FF',
               border: OutlineInputBorder(),
             ),
-            validator: (value) => (value == null || value.trim().isEmpty) ? 'Enter the device MAC address' : null,
+            validator: (value) => (value == null || value.trim().isEmpty)
+                ? 'Enter the device MAC address'
+                : null,
             onFieldSubmitted: (_) => _submit(),
           ),
           if (_error != null) ...[
             const SizedBox(height: 16),
-            Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           ],
           const SizedBox(height: 24),
           FilledButton(
@@ -123,7 +143,10 @@ class _CustomerVoucherRedeemScreenState extends ConsumerState<CustomerVoucherRed
                 ? const SizedBox(
                     height: 20,
                     width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
                   )
                 : const Text('Redeem'),
           ),
@@ -133,14 +156,24 @@ class _CustomerVoucherRedeemScreenState extends ConsumerState<CustomerVoucherRed
   }
 
   Widget _buildSuccess(BuildContext context, VoucherRedeemResult result) {
-    final expiry = result.expiresAt != null ? DateTime.tryParse(result.expiresAt!) : null;
+    final expiry = result.expiresAt != null
+        ? DateTime.tryParse(result.expiresAt!)
+        : null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Icon(Icons.check_circle_outline, size: 56, color: Theme.of(context).colorScheme.primary),
+        Icon(
+          Icons.check_circle_outline,
+          size: 56,
+          color: Theme.of(context).colorScheme.primary,
+        ),
         const SizedBox(height: 12),
-        Text('Voucher redeemed!', textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
+        Text(
+          'Voucher redeemed!',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
         const SizedBox(height: 16),
         Card(
           child: Padding(
@@ -148,15 +181,24 @@ class _CustomerVoucherRedeemScreenState extends ConsumerState<CustomerVoucherRed
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (result.shop != null) _InfoRow(label: 'Shop', value: result.shop!),
-                if (result.package != null) _InfoRow(label: 'Package', value: result.package!),
-                if (expiry != null) _InfoRow(label: 'Expires', value: expiry.toLocal().toString().split('.').first),
+                if (result.shop != null)
+                  _InfoRow(label: 'Shop', value: result.shop!),
+                if (result.package != null)
+                  _InfoRow(label: 'Package', value: result.package!),
+                if (expiry != null)
+                  _InfoRow(
+                    label: 'Expires',
+                    value: expiry.toLocal().toString().split('.').first,
+                  ),
               ],
             ),
           ),
         ),
         const SizedBox(height: 24),
-        OutlinedButton(onPressed: _redeemAnother, child: const Text('Redeem another voucher')),
+        OutlinedButton(
+          onPressed: _redeemAnother,
+          child: const Text('Redeem another voucher'),
+        ),
       ],
     );
   }
@@ -175,8 +217,13 @@ class _InfoRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(width: 80, child: Text(label, style: Theme.of(context).textTheme.bodySmall)),
-          Expanded(child: Text(value, style: Theme.of(context).textTheme.bodyMedium)),
+          SizedBox(
+            width: 80,
+            child: Text(label, style: Theme.of(context).textTheme.bodySmall),
+          ),
+          Expanded(
+            child: Text(value, style: Theme.of(context).textTheme.bodyMedium),
+          ),
         ],
       ),
     );

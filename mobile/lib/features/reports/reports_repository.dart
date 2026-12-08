@@ -17,9 +17,10 @@ class ReportsRepository {
 
   Future<ClientSalesReport> fetchSales({String? preset}) async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.get('/client/reports/sales', query: {
-      if (preset != null) 'preset': preset,
-    });
+    final response = await client.get(
+      '/client/reports/sales',
+      query: {if (preset != null) 'preset': preset},
+    );
     return ClientSalesReport.fromJson(response);
   }
 }

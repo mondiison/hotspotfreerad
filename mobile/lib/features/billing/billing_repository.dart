@@ -20,7 +20,9 @@ class BillingRepository {
     final client = _ref.read(apiClientProvider);
     final response = await client.get('/client/billing/plans');
     final plans = response['plans'] as List<dynamic>;
-    return plans.map((e) => ClientBillingPlanOption.fromJson(e as Map<String, dynamic>)).toList();
+    return plans
+        .map((e) => ClientBillingPlanOption.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 
   Future<ClientBillingStatus> fetchStatus() async {
@@ -38,11 +40,16 @@ class BillingRepository {
   /// -- so the specific reason string is unreachable from here, same
   /// tradeoff the customer app already accepts; the caller shows one
   /// friendly message either way.
-  Future<ClientCheckoutResult> checkout({String billingCycle = 'monthly'}) async {
+  Future<ClientCheckoutResult> checkout({
+    String billingCycle = 'monthly',
+  }) async {
     final client = _ref.read(apiClientProvider);
 
     try {
-      final response = await client.post('/client/billing/checkout', data: {'billing_cycle': billingCycle});
+      final response = await client.post(
+        '/client/billing/checkout',
+        data: {'billing_cycle': billingCycle},
+      );
       return ClientCheckoutResult.fromJson(response);
     } on ApiException catch (e) {
       if (e.statusCode == 422) {

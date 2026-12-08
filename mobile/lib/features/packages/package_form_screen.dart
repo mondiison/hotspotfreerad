@@ -45,9 +45,15 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     super.initState();
     final existing = widget.existing;
     _nameController = TextEditingController(text: existing?.name ?? '');
-    _priceController = TextEditingController(text: existing != null ? existing.price.toStringAsFixed(0) : '');
-    _currencyController = TextEditingController(text: existing?.currency ?? 'NGN');
-    _speedController = TextEditingController(text: existing?.speedLimitProfile ?? '5M/5M');
+    _priceController = TextEditingController(
+      text: existing != null ? existing.price.toStringAsFixed(0) : '',
+    );
+    _currencyController = TextEditingController(
+      text: existing?.currency ?? 'NGN',
+    );
+    _speedController = TextEditingController(
+      text: existing?.speedLimitProfile ?? '5M/5M',
+    );
 
     if (existing != null) {
       _serviceType = existing.serviceType;
@@ -59,18 +65,26 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
       final seconds = existing.limitUptimeSeconds;
       if (seconds % 86400 == 0) {
         _durationUnit = 'days';
-        _durationValueController = TextEditingController(text: (seconds ~/ 86400).toString());
+        _durationValueController = TextEditingController(
+          text: (seconds ~/ 86400).toString(),
+        );
       } else if (seconds % 3600 == 0) {
         _durationUnit = 'hours';
-        _durationValueController = TextEditingController(text: (seconds ~/ 3600).toString());
+        _durationValueController = TextEditingController(
+          text: (seconds ~/ 3600).toString(),
+        );
       } else {
         _durationUnit = 'minutes';
-        _durationValueController = TextEditingController(text: (seconds ~/ 60).toString());
+        _durationValueController = TextEditingController(
+          text: (seconds ~/ 60).toString(),
+        );
       }
 
       final dataLimit = existing.dataLimitBytes;
       _dataLimitGbController = TextEditingController(
-        text: dataLimit != null ? (dataLimit / _gbInBytes).toStringAsFixed(1) : '',
+        text: dataLimit != null
+            ? (dataLimit / _gbInBytes).toStringAsFixed(1)
+            : '',
       );
     } else {
       _durationValueController = TextEditingController(text: '1');
@@ -102,9 +116,12 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     });
 
     final limitUptimeSeconds =
-        int.parse(_durationValueController.text) * (_durationUnitSeconds[_durationUnit] ?? 86400);
+        int.parse(_durationValueController.text) *
+        (_durationUnitSeconds[_durationUnit] ?? 86400);
     final dataLimitGb = double.tryParse(_dataLimitGbController.text);
-    final dataLimitBytes = (dataLimitGb == null || dataLimitGb <= 0) ? null : (dataLimitGb * _gbInBytes).round();
+    final dataLimitBytes = (dataLimitGb == null || dataLimitGb <= 0)
+        ? null
+        : (dataLimitGb * _gbInBytes).round();
 
     try {
       final repository = ref.read(packageRepositoryProvider);
@@ -163,14 +180,26 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
               children: [
                 if (!_isEditing)
                   shopsAsync.when(
-                    loading: () => const Center(child: CircularProgressIndicator()),
+                    loading: () =>
+                        const Center(child: CircularProgressIndicator()),
                     error: (error, _) => Text('Could not load shops: $error'),
                     data: (shops) => DropdownButtonFormField<Shop>(
                       initialValue: _selectedShop,
-                      decoration: const InputDecoration(labelText: 'Shop', border: OutlineInputBorder()),
-                      items: shops.map((shop) => DropdownMenuItem(value: shop, child: Text(shop.name))).toList(),
+                      decoration: const InputDecoration(
+                        labelText: 'Shop',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: shops
+                          .map(
+                            (shop) => DropdownMenuItem(
+                              value: shop,
+                              child: Text(shop.name),
+                            ),
+                          )
+                          .toList(),
                       onChanged: (shop) => setState(() => _selectedShop = shop),
-                      validator: (value) => value == null ? 'Pick a shop' : null,
+                      validator: (value) =>
+                          value == null ? 'Pick a shop' : null,
                     ),
                   )
                 else
@@ -189,18 +218,24 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                     helperText: 'E.g. "Daily 5GB" -- what customers will see',
                     border: OutlineInputBorder(),
                   ),
-                  validator: (value) => (value == null || value.trim().isEmpty) ? 'Required' : null,
+                  validator: (value) => (value == null || value.trim().isEmpty)
+                      ? 'Required'
+                      : null,
                 ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
                   initialValue: _serviceType,
-                  decoration: const InputDecoration(labelText: 'Service type', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(
+                    labelText: 'Service type',
+                    border: OutlineInputBorder(),
+                  ),
                   items: const [
                     DropdownMenuItem(value: 'hotspot', child: Text('Hotspot')),
                     DropdownMenuItem(value: 'pppoe', child: Text('PPPoE')),
                     DropdownMenuItem(value: 'both', child: Text('Both')),
                   ],
-                  onChanged: (value) => setState(() => _serviceType = value ?? 'hotspot'),
+                  onChanged: (value) =>
+                      setState(() => _serviceType = value ?? 'hotspot'),
                 ),
                 const SizedBox(height: 16),
                 Row(
@@ -209,8 +244,13 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                       flex: 2,
                       child: TextFormField(
                         controller: _priceController,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: const InputDecoration(labelText: 'Price', border: OutlineInputBorder()),
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: 'Price',
+                          border: OutlineInputBorder(),
+                        ),
                         validator: (value) {
                           final n = double.tryParse(value ?? '');
                           return (n == null || n < 1) ? 'Required' : null;
@@ -222,9 +262,14 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                       child: TextFormField(
                         controller: _currencyController,
                         textCapitalization: TextCapitalization.characters,
-                        decoration: const InputDecoration(labelText: 'Currency', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(
+                          labelText: 'Currency',
+                          border: OutlineInputBorder(),
+                        ),
                         validator: (value) =>
-                            (value == null || value.trim().length != 3) ? '3 letters' : null,
+                            (value == null || value.trim().length != 3)
+                            ? '3 letters'
+                            : null,
                       ),
                     ),
                   ],
@@ -236,7 +281,10 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                       child: TextFormField(
                         controller: _durationValueController,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Access length', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(
+                          labelText: 'Access length',
+                          border: OutlineInputBorder(),
+                        ),
                         validator: (value) {
                           final n = int.tryParse(value ?? '');
                           return (n == null || n < 1) ? 'Required' : null;
@@ -247,13 +295,22 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                     Expanded(
                       child: DropdownButtonFormField<String>(
                         initialValue: _durationUnit,
-                        decoration: const InputDecoration(border: OutlineInputBorder()),
+                        decoration: const InputDecoration(
+                          border: OutlineInputBorder(),
+                        ),
                         items: const [
-                          DropdownMenuItem(value: 'minutes', child: Text('Minutes')),
-                          DropdownMenuItem(value: 'hours', child: Text('Hours')),
+                          DropdownMenuItem(
+                            value: 'minutes',
+                            child: Text('Minutes'),
+                          ),
+                          DropdownMenuItem(
+                            value: 'hours',
+                            child: Text('Hours'),
+                          ),
                           DropdownMenuItem(value: 'days', child: Text('Days')),
                         ],
-                        onChanged: (value) => setState(() => _durationUnit = value ?? 'days'),
+                        onChanged: (value) =>
+                            setState(() => _durationUnit = value ?? 'days'),
                       ),
                     ),
                   ],
@@ -261,7 +318,9 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _dataLimitGbController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: const InputDecoration(
                     labelText: 'Data cap in GB (optional)',
                     helperText: 'Leave blank for unlimited data',
@@ -276,19 +335,28 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                     helperText: 'Download/upload, e.g. "5M/5M"',
                     border: OutlineInputBorder(),
                   ),
-                  validator: (value) => (value == null || value.trim().isEmpty) ? 'Required' : null,
+                  validator: (value) => (value == null || value.trim().isEmpty)
+                      ? 'Required'
+                      : null,
                 ),
                 const SizedBox(height: 8),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Active'),
-                  subtitle: const Text('Shown to customers on the hotspot portal'),
+                  subtitle: const Text(
+                    'Shown to customers on the hotspot portal',
+                  ),
                   value: _isActive,
                   onChanged: (value) => setState(() => _isActive = value),
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 16),
-                  Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  Text(
+                    _error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
                 ],
                 const SizedBox(height: 24),
                 ElevatedButton(
@@ -297,7 +365,10 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                       ? const SizedBox(
                           height: 20,
                           width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
                         )
                       : Text(_isEditing ? 'Save changes' : 'Create package'),
                 ),
