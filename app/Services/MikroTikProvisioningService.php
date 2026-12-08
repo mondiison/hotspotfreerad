@@ -919,22 +919,31 @@ SCRIPT;
         $builtinWifiLines = $enableBuiltinWifi ? [
             '',
             '# MikroTik L009 built-in Wi-Fi test SSID. RouterOS v7 WiFi package uses wifi1 on L009UiGS-2HaxD.',
-            '/interface wifi security add name=mms-open-hotspot-sec authentication-types=""',
-            '/interface wifi configuration add name=mms-open-hotspot-cfg mode=ap ssid="'.$this->quote($settings['hotspot_ssid']).'" security=mms-open-hotspot-sec country=Nigeria',
-            $settings['enable_staff'] ? '/interface wifi security add name=mms-staff-sec authentication-types=wpa2-psk,wpa3-psk passphrase="'.$this->quote($settings['staff_wifi_password']).'"' : '# Staff virtual Wi-Fi is disabled.',
-            $settings['enable_pos'] ? '/interface wifi security add name=mms-pos-sec authentication-types=wpa2-psk,wpa3-psk passphrase="'.$this->quote($settings['pos_wifi_password']).'"' : '# POS virtual Wi-Fi security disabled.',
-            $settings['enable_mgmt_wifi'] ? '/interface wifi security add name=mms-mgmt-sec authentication-types=wpa2-psk,wpa3-psk passphrase="'.$this->quote($settings['mgmt_wifi_password']).'"' : '# Management virtual Wi-Fi is disabled; wired Pi/management port remains active.',
-            $settings['enable_staff'] ? '/interface wifi configuration add name=mms-staff-cfg mode=ap ssid="MMS Staff" security=mms-staff-sec country=Nigeria' : '# Staff virtual Wi-Fi configuration disabled.',
-            $settings['enable_pos'] ? '/interface wifi configuration add name=mms-pos-cfg mode=ap ssid="'.$this->quote($settings['pos_ssid']).'" security=mms-pos-sec country=Nigeria' : '# POS virtual Wi-Fi configuration disabled.',
-            $settings['enable_mgmt_wifi'] ? '/interface wifi configuration add name=mms-mgmt-cfg mode=ap ssid="MMS Mgmt" security=mms-mgmt-sec country=Nigeria' : '# Management virtual Wi-Fi configuration disabled.',
+            // Every /add line in this block is guarded -- confirmed live
+            // 2026-12-08 that an unguarded /interface wifi add here collides
+            // with "failure: already have interface with such name" on a
+            // router that's had this section partially applied before
+            // (this app never attempts to create the builtin-wifi SSID over
+            // the live API, see provisionStaffWifi()'s own docblock, so the
+            // only way these objects exist already is an earlier partial
+            // run of this same script, or manual reset/retry troubleshooting
+            // -- exactly what happened on the test router this was found on).
+            $this->guardedAdd('/interface wifi security find name=mms-open-hotspot-sec', '/interface wifi security add name=mms-open-hotspot-sec authentication-types=""'),
+            $this->guardedAdd('/interface wifi configuration find name=mms-open-hotspot-cfg', '/interface wifi configuration add name=mms-open-hotspot-cfg mode=ap ssid="'.$this->quote($settings['hotspot_ssid']).'" security=mms-open-hotspot-sec country=Nigeria'),
+            $settings['enable_staff'] ? $this->guardedAdd('/interface wifi security find name=mms-staff-sec', '/interface wifi security add name=mms-staff-sec authentication-types=wpa2-psk,wpa3-psk passphrase="'.$this->quote($settings['staff_wifi_password']).'"') : '# Staff virtual Wi-Fi is disabled.',
+            $settings['enable_pos'] ? $this->guardedAdd('/interface wifi security find name=mms-pos-sec', '/interface wifi security add name=mms-pos-sec authentication-types=wpa2-psk,wpa3-psk passphrase="'.$this->quote($settings['pos_wifi_password']).'"') : '# POS virtual Wi-Fi security disabled.',
+            $settings['enable_mgmt_wifi'] ? $this->guardedAdd('/interface wifi security find name=mms-mgmt-sec', '/interface wifi security add name=mms-mgmt-sec authentication-types=wpa2-psk,wpa3-psk passphrase="'.$this->quote($settings['mgmt_wifi_password']).'"') : '# Management virtual Wi-Fi is disabled; wired Pi/management port remains active.',
+            $settings['enable_staff'] ? $this->guardedAdd('/interface wifi configuration find name=mms-staff-cfg', '/interface wifi configuration add name=mms-staff-cfg mode=ap ssid="MMS Staff" security=mms-staff-sec country=Nigeria') : '# Staff virtual Wi-Fi configuration disabled.',
+            $settings['enable_pos'] ? $this->guardedAdd('/interface wifi configuration find name=mms-pos-cfg', '/interface wifi configuration add name=mms-pos-cfg mode=ap ssid="'.$this->quote($settings['pos_ssid']).'" security=mms-pos-sec country=Nigeria') : '# POS virtual Wi-Fi configuration disabled.',
+            $settings['enable_mgmt_wifi'] ? $this->guardedAdd('/interface wifi configuration find name=mms-mgmt-cfg', '/interface wifi configuration add name=mms-mgmt-cfg mode=ap ssid="MMS Mgmt" security=mms-mgmt-sec country=Nigeria') : '# Management virtual Wi-Fi configuration disabled.',
             '/interface wifi set [find default-name=$builtinWifiInterface] configuration=mms-open-hotspot-cfg disabled=no',
-            $settings['enable_staff'] ? '/interface wifi add name=$staffWifiInterface master-interface=$builtinWifiInterface configuration=mms-staff-cfg disabled=no' : '# Staff virtual Wi-Fi interface disabled.',
-            $settings['enable_pos'] ? '/interface wifi add name=$posWifiInterface master-interface=$builtinWifiInterface configuration=mms-pos-cfg disabled=no' : '# POS virtual Wi-Fi is disabled because POS VLAN is disabled.',
-            $settings['enable_mgmt_wifi'] ? '/interface wifi add name=$mgmtWifiInterface master-interface=$builtinWifiInterface configuration=mms-mgmt-cfg disabled=no' : '# Management virtual Wi-Fi interface disabled.',
-            '/interface bridge port add bridge=$lanBridge interface=$builtinWifiInterface pvid=$hotspotVlan comment="L009 built-in open hotspot Wi-Fi"',
-            $settings['enable_staff'] ? '/interface bridge port add bridge=$lanBridge interface=$staffWifiInterface pvid=$staffVlan comment="Virtual staff/admin Wi-Fi"' : '# Staff virtual bridge port disabled.',
-            $settings['enable_pos'] ? '/interface bridge port add bridge=$lanBridge interface=$posWifiInterface pvid=$posVlan comment="Virtual POS Wi-Fi for terminal testing"' : '# POS virtual bridge port disabled.',
-            $settings['enable_mgmt_wifi'] ? '/interface bridge port add bridge=$lanBridge interface=$mgmtWifiInterface pvid=$mgmtVlan comment="Virtual management Wi-Fi for lab testing"' : '# Management virtual bridge port disabled.',
+            $settings['enable_staff'] ? $this->guardedAdd('/interface wifi find name=$staffWifiInterface', '/interface wifi add name=$staffWifiInterface master-interface=$builtinWifiInterface configuration=mms-staff-cfg disabled=no') : '# Staff virtual Wi-Fi interface disabled.',
+            $settings['enable_pos'] ? $this->guardedAdd('/interface wifi find name=$posWifiInterface', '/interface wifi add name=$posWifiInterface master-interface=$builtinWifiInterface configuration=mms-pos-cfg disabled=no') : '# POS virtual Wi-Fi is disabled because POS VLAN is disabled.',
+            $settings['enable_mgmt_wifi'] ? $this->guardedAdd('/interface wifi find name=$mgmtWifiInterface', '/interface wifi add name=$mgmtWifiInterface master-interface=$builtinWifiInterface configuration=mms-mgmt-cfg disabled=no') : '# Management virtual Wi-Fi interface disabled.',
+            $this->guardedAdd('/interface bridge port find interface=$builtinWifiInterface', '/interface bridge port add bridge=$lanBridge interface=$builtinWifiInterface pvid=$hotspotVlan comment="L009 built-in open hotspot Wi-Fi"'),
+            $settings['enable_staff'] ? $this->guardedAdd('/interface bridge port find interface=$staffWifiInterface', '/interface bridge port add bridge=$lanBridge interface=$staffWifiInterface pvid=$staffVlan comment="Virtual staff/admin Wi-Fi"') : '# Staff virtual bridge port disabled.',
+            $settings['enable_pos'] ? $this->guardedAdd('/interface bridge port find interface=$posWifiInterface', '/interface bridge port add bridge=$lanBridge interface=$posWifiInterface pvid=$posVlan comment="Virtual POS Wi-Fi for terminal testing"') : '# POS virtual bridge port disabled.',
+            $settings['enable_mgmt_wifi'] ? $this->guardedAdd('/interface bridge port find interface=$mgmtWifiInterface', '/interface bridge port add bridge=$lanBridge interface=$mgmtWifiInterface pvid=$mgmtVlan comment="Virtual management Wi-Fi for lab testing"') : '# Management virtual bridge port disabled.',
             ...($settings['enable_staff'] ? $this->wifiAccessListLines($router, '$staffWifiInterface', 'MMS Staff', TrustedWifiDevice::NETWORK_STAFF) : []),
             // Gated on enable_mgmt_mac_auth too (not just enable_mgmt_wifi) --
             // see generateStaffScript()'s own docblock for why Management's
@@ -1620,10 +1629,22 @@ HTML;
     private function wireguardInterfaceLine(Router $router): string
     {
         $privateKey = $router->wireguard_private_key;
-
-        return filled($privateKey)
+        $addCommand = filled($privateKey)
             ? '/interface wireguard add name=wg-saas listen-port=13231 mtu=1420 private-key="'.$this->quote($privateKey).'"'
             : '/interface wireguard add name=wg-saas listen-port=13231 mtu=1420';
+
+        // Guarded for the same confirmed-live reason as every other
+        // interface-creation line above -- generateBootstrapScript() already
+        // creates wg-saas via wireguardProvisioningLines() during the
+        // hand-pasted Bootstrap step, but generateFreshInfrastructureScript()
+        // builds its own separate inline copy of this block (calling this
+        // method directly, not through that shared helper) rather than
+        // reusing it -- so a router onboarded the normal documented way
+        // (Bootstrap pasted by hand first, Fresh Infrastructure Script
+        // pushed via API afterward) always already has wg-saas by the time
+        // this line runs, and an unguarded /add collided outright with
+        // "failure: already have interface with such name."
+        return $this->guardedAdd('/interface wireguard find name=wg-saas', $addCommand);
     }
 
     /**

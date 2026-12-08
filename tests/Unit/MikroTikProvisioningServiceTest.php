@@ -1455,7 +1455,7 @@ class MikroTikProvisioningServiceTest extends TestCase
 
         $script = app(MikroTikProvisioningService::class)->generateScript($router);
 
-        $this->assertStringContainsString('/interface wireguard add name=wg-saas listen-port=13231 mtu=1420'."\n", $script);
+        $this->assertStringContainsString('/interface wireguard add name=wg-saas listen-port=13231 mtu=1420', $script);
         $this->assertStringNotContainsString('private-key=', $script);
     }
 
