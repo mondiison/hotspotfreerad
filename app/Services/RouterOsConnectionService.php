@@ -1742,9 +1742,15 @@ class RouterOsConnectionService
                 ];
             }
 
+            // pluck('.id') would misparse the leading dot as dot-notation
+            // nesting and return nothing at all for every row -- confirmed
+            // live 2026-12-08 (see planFactoryBridgePortCollisions()'s own
+            // docblock for the twin discovery) -- meaning this "remove every
+            // existing entry" step has never actually removed anything since
+            // this method was written; the access list only ever grew.
             $existingIds = collect($client->query(new Query('/interface/wifi/access-list/print'))->read())
                 ->filter(fn ($row) => is_array($row) && ($row['interface'] ?? null) === $interfaceName)
-                ->pluck('.id')
+                ->map(fn (array $row) => $row['.id'] ?? null)
                 ->filter()
                 ->values();
 
@@ -2156,6 +2162,13 @@ class RouterOsConnectionService
         $scriptName = self::FRESH_INFRASTRUCTURE_SCRIPT_NAME;
 
         try {
+            $clearedPorts = $this->clearFactoryBridgePortCollisions($client, $router);
+            $steps[] = [
+                'label' => 'Clear factory bridge-port collisions',
+                'success' => true,
+                'error' => $clearedPorts === [] ? null : 'Removed '.implode(', ', $clearedPorts).' from the factory-default bridge first.',
+            ];
+
             $leftover = collect($client->query(new Query('/system/script/print'))->read())
                 ->first(fn ($row) => is_array($row) && ($row['name'] ?? null) === $scriptName);
 
@@ -2207,6 +2220,107 @@ class RouterOsConnectionService
 
             return ['success' => false, 'steps' => $steps];
         }
+    }
+
+    /**
+     * Confirmed live 2026-12-08, twice, on two separate freshly-reset
+     * routers: RouterOS ships every physical Ethernet port (and the
+     * built-in wifi radio, when the board has one) as a member of its
+     * own factory-default bridge out of the box -- literally named
+     * "bridge", every row tagged comment=defconf. generateFreshInfrastructureScript()'s
+     * own bridge-lan creation tries to claim exactly the ports this
+     * router's provisioning_settings actually need (the trunk/pi ports,
+     * any extra access ports, and the built-in wifi radio when enabled)
+     * -- RouterOS refuses to add a port to a second bridge while it's
+     * still a member of the first one ("failure: device already added
+     * as bridge port"), and /system/script/run aborts the ENTIRE rest
+     * of the script the first time that happens, leaving everything
+     * after that point (VLANs, the customer-facing hotspot server,
+     * wireless SSIDs) never created. Pasting the script by hand hits
+     * the exact same wall -- this isn't an API-only gap.
+     *
+     * Scoped deliberately narrow and safe: only ever removes a port
+     * from the LITERAL factory bridge (named "bridge", tagged defconf)
+     * when it's one of this router's OWN target ports -- never touches
+     * an admin's own unrelated bridge/port setup, and never touches a
+     * port that's already correctly in bridge-lan or any other bridge.
+     * Best-effort: a router with no factory bridge at all (already
+     * provisioned once, or hardware that never shipped with one) simply
+     * has nothing to clear, same as this file's other idempotent
+     * "ensure" helpers.
+     *
+     * @return list<string> the interface names actually cleared, for the step's own error/info message
+     */
+    private function clearFactoryBridgePortCollisions(Client $client, Router $router): array
+    {
+        $profile = (string) ($router->provisioning_settings['profile'] ?? 'starlink_plaza');
+        $settings = $this->provisioning->provisioningSettings($router, $profile);
+
+        $targetPorts = collect(array_merge(
+            [$settings['trunk_port'] ?? null, $settings['pi_port'] ?? null],
+            self::csvToInterfaceList($settings['extra_trunk_ports'] ?? ''),
+            self::csvToInterfaceList($settings['extra_mgmt_ports'] ?? ''),
+            self::csvToInterfaceList($settings['extra_hotspot_ports'] ?? ''),
+            self::csvToInterfaceList($settings['extra_staff_ports'] ?? ''),
+            self::csvToInterfaceList($settings['extra_pos_ports'] ?? ''),
+            self::csvToInterfaceList($settings['extra_pppoe_ports'] ?? ''),
+            self::csvToInterfaceList($settings['extra_lan_ports'] ?? ''),
+            ($settings['enable_builtin_wifi'] ?? false) ? [$settings['builtin_wifi_interface'] ?? null] : [],
+        ))->filter()->unique()->values()->all();
+
+        if ($targetPorts === []) {
+            return [];
+        }
+
+        $rows = $client->query(new Query('/interface/bridge/port/print'))->read();
+        $matches = self::planFactoryBridgePortCollisions($rows, $targetPorts);
+
+        if ($matches === []) {
+            return [];
+        }
+
+        $client->query((new Query('/interface/bridge/port/remove'))->equal('numbers', implode(',', array_keys($matches))))->read();
+
+        return array_values($matches);
+    }
+
+    /**
+     * Pure decision half of clearFactoryBridgePortCollisions() -- no live
+     * connection, so this is the part that's actually unit-testable (this
+     * file has no mocking infrastructure for a RouterOS API success
+     * response, matching every other live-API method's honest test-
+     * coverage limitation elsewhere in this codebase).
+     *
+     * @param  array<int,mixed>  $rows  raw /interface/bridge/port/print rows
+     * @param  list<string>  $targetPorts
+     * @return array<string,string> RouterOS .id => interface name, for every row to remove
+     */
+    public static function planFactoryBridgePortCollisions(array $rows, array $targetPorts): array
+    {
+        return collect($rows)
+            ->filter(fn ($row) => is_array($row)
+                && filled($row['.id'] ?? null)
+                && ($row['bridge'] ?? null) === 'bridge'
+                && ($row['comment'] ?? null) === 'defconf'
+                && in_array($row['interface'] ?? null, $targetPorts, true))
+            // pluck('interface', '.id') would misparse the leading dot as
+            // dot-notation nesting and collapse every row onto one key --
+            // confirmed live by this method's own test suite -- so this
+            // builds the map by hand instead.
+            ->mapWithKeys(fn (array $row): array => [$row['.id'] => $row['interface']])
+            ->all();
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function csvToInterfaceList(string $csv): array
+    {
+        return collect(explode(',', $csv))
+            ->map(fn (string $piece): string => trim($piece))
+            ->filter(fn (string $piece): bool => $piece !== '')
+            ->values()
+            ->all();
     }
 
     /**

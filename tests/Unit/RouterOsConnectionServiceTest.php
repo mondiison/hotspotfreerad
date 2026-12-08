@@ -653,4 +653,51 @@ class RouterOsConnectionServiceTest extends TestCase
         $this->assertSame([], $plan['add_bridge_ports']);
         $this->assertSame([], $plan['add_vlan_tags']);
     }
+
+    /**
+     * Confirmed live 2026-12-08, twice, on two separate freshly-reset
+     * routers: every physical port RouterOS ships pre-bridged into its
+     * own factory-default bridge ("bridge", comment=defconf) collides
+     * with generateFreshInfrastructureScript()'s own bridge-lan creation
+     * and aborts the whole script -- see clearFactoryBridgePortCollisions()'s
+     * own docblock.
+     */
+    public function test_plan_factory_bridge_port_collisions_matches_only_target_ports_on_the_literal_factory_bridge(): void
+    {
+        $matches = RouterOsConnectionService::planFactoryBridgePortCollisions(
+            rows: [
+                ['.id' => '*0', 'interface' => 'ether2', 'bridge' => 'bridge', 'comment' => 'defconf'],
+                ['.id' => '*1', 'interface' => 'ether3', 'bridge' => 'bridge', 'comment' => 'defconf'],
+                // Not one of this router's target ports -- must be left alone.
+                ['.id' => '*2', 'interface' => 'ether4', 'bridge' => 'bridge', 'comment' => 'defconf'],
+                // A target port, but already correctly in bridge-lan -- nothing to clear.
+                ['.id' => '*9', 'interface' => 'ether5', 'bridge' => 'bridge-lan', 'comment' => ''],
+            ],
+            targetPorts: ['ether2', 'ether3', 'ether5'],
+        );
+
+        $this->assertSame(['*0' => 'ether2', '*1' => 'ether3'], $matches);
+    }
+
+    public function test_plan_factory_bridge_port_collisions_never_touches_a_non_factory_bridge_even_if_named_the_same_port(): void
+    {
+        $matches = RouterOsConnectionService::planFactoryBridgePortCollisions(
+            rows: [
+                // An admin's own unrelated bridge happens to use the same
+                // interface name -- must never be touched, since it isn't
+                // the literal factory bridge with the defconf comment.
+                ['.id' => '*5', 'interface' => 'ether2', 'bridge' => 'bridge', 'comment' => 'manually configured'],
+            ],
+            targetPorts: ['ether2'],
+        );
+
+        $this->assertSame([], $matches);
+    }
+
+    public function test_plan_factory_bridge_port_collisions_returns_nothing_for_a_router_with_no_factory_bridge_at_all(): void
+    {
+        $matches = RouterOsConnectionService::planFactoryBridgePortCollisions(rows: [], targetPorts: ['ether2', 'ether3']);
+
+        $this->assertSame([], $matches);
+    }
 }
