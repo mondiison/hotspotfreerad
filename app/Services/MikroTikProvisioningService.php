@@ -793,9 +793,17 @@ SCRIPT;
 
         $posLines = $settings['enable_pos'] ? [
             '',
-            '/ip address add address=$posGateway interface=vlan-pos comment="POS SSID VLAN, registered devices, no shared customer password"',
-            '/ip pool add name=pool-pos ranges=$posPool',
-            '/ip dhcp-server add name=dhcp-pos interface=vlan-pos address-pool=pool-pos lease-time=12h disabled=no',
+            // Guarded the same way the VLAN-interface lines above are, for
+            // the identical confirmed-live reason: RouterAutoProvisioningService's
+            // unconditional provisionPos() call already creates this exact
+            // VLAN/address/pool/DHCP-server set over the live API via
+            // ensurePosInfrastructure() the moment this router has API
+            // credentials, regardless of whether this script has ever been
+            // pushed -- so an unguarded /add here collides outright the
+            // moment that scheduler has run even once first.
+            $this->guardedAdd('/ip address find interface=vlan-pos', '/ip address add address=$posGateway interface=vlan-pos comment="POS SSID VLAN, registered devices, no shared customer password"'),
+            $this->guardedAdd('/ip pool find name=pool-pos', '/ip pool add name=pool-pos ranges=$posPool'),
+            $this->guardedAdd('/ip dhcp-server find name=dhcp-pos', '/ip dhcp-server add name=dhcp-pos interface=vlan-pos address-pool=pool-pos lease-time=12h disabled=no'),
             '/ip dhcp-server network add address=$posNetwork gateway='.str($settings['pos_gateway'])->before('/').' dns-server='.str($settings['pos_gateway'])->before('/'),
             '# MAC-auth hotspot: only a MAC address registered as a POS device in MMS Radius',
             '# (and currently active/unexpired) is granted access past this VLAN, even though',
@@ -803,8 +811,13 @@ SCRIPT;
             '# mac-auth-password is explicit, not left blank -- RouterOS\'s own "defaults to',
             '# the client\'s MAC" blank behavior does not send a password matching the MAC',
             '# in radcheck (confirmed live), rejecting every MAC-auth attempt.',
-            '/ip hotspot profile add name=mms-pos-profile use-radius=yes login-by=mac mac-auth-password="'.$this->quote(RadiusProvisioningService::POS_MAC_AUTH_PASSWORD).'" html-directory=flash/pos radius-accounting=yes',
-            '/ip hotspot add name=mms-pos interface=vlan-pos address-pool=pool-pos profile=mms-pos-profile disabled=no',
+            // Guarded too -- provisionPos()'s own add-or-set of
+            // "mms-pos-profile" plus its applyPosHotspotServer() live-API
+            // step already create these same two objects independently of
+            // this script, confirmed live in the exact scheduler run that
+            // surfaced the VLAN/address/pool collisions above.
+            $this->guardedAdd('/ip hotspot profile find name=mms-pos-profile', '/ip hotspot profile add name=mms-pos-profile use-radius=yes login-by=mac mac-auth-password="'.$this->quote(RadiusProvisioningService::POS_MAC_AUTH_PASSWORD).'" html-directory=flash/pos radius-accounting=yes'),
+            $this->guardedAdd('/ip hotspot find name=mms-pos', '/ip hotspot add name=mms-pos interface=vlan-pos address-pool=pool-pos profile=mms-pos-profile disabled=no'),
         ] : [
             '',
             '# POS VLAN is disabled for this router profile. Enable it when POS terminals need password Wi-Fi and app-managed renewal.',
@@ -812,9 +825,13 @@ SCRIPT;
 
         $staffLines = $settings['enable_staff'] ? [
             '',
-            '/ip address add address=$staffGateway interface=vlan-staff comment="Password staff/admin SSID VLAN"',
-            '/ip pool add name=pool-staff ranges=$staffPool',
-            '/ip dhcp-server add name=dhcp-staff interface=vlan-staff address-pool=pool-staff lease-time=8h disabled=no',
+            // Guarded for the same confirmed-live reason as $posLines above
+            // -- provisionStaffWifi()'s own ensureStaffInfrastructure() call
+            // creates this same VLAN/address/pool/DHCP-server set over the
+            // live API independently of this script.
+            $this->guardedAdd('/ip address find interface=vlan-staff', '/ip address add address=$staffGateway interface=vlan-staff comment="Password staff/admin SSID VLAN"'),
+            $this->guardedAdd('/ip pool find name=pool-staff', '/ip pool add name=pool-staff ranges=$staffPool'),
+            $this->guardedAdd('/ip dhcp-server find name=dhcp-staff', '/ip dhcp-server add name=dhcp-staff interface=vlan-staff address-pool=pool-staff lease-time=8h disabled=no'),
             '/ip dhcp-server network add address=$staffNetwork gateway='.str($settings['staff_gateway'])->before('/').' dns-server='.str($settings['staff_gateway'])->before('/'),
         ] : [
             '',
@@ -823,16 +840,25 @@ SCRIPT;
 
         $pppoeLines = $settings['enable_pppoe'] ? [
             '',
-            '/ip address add address=$pppoeGateway interface=vlan-pppoe comment="Optional PPPoE/CPE VLAN"',
-            '/ip pool add name=pool-pppoe ranges=$pppoePool',
+            // Guarded for the same confirmed-live reason as $posLines/$staffLines
+            // above -- provisionPppoe()'s own ensurePppoeInfrastructure() call
+            // creates this same VLAN/address/pool set over the live API
+            // independently of this script.
+            $this->guardedAdd('/ip address find interface=vlan-pppoe', '/ip address add address=$pppoeGateway interface=vlan-pppoe comment="Optional PPPoE/CPE VLAN"'),
+            $this->guardedAdd('/ip pool find name=pool-pppoe', '/ip pool add name=pool-pppoe ranges=$pppoePool'),
             '/ppp aaa set use-radius=yes accounting=yes interim-update=5m',
             '# remote-address hands each PPP session an IP from pool-pppoe -- PPP assigns',
             '# addresses itself via IPCP, not DHCP, so this pool is the actual "DHCP',
             '# equivalent" for PPPoE clients. local-address is vlan-pppoe\'s own bare',
             '# gateway IP -- RouterOS\'s local-address property only accepts an IP',
             '# address or pool name, never an interface name (confirmed live 2026-09-26).',
-            '/ppp profile add name=mms-pppoe-profile only-one=yes change-tcp-mss=yes local-address='.str($settings['pppoe_gateway'])->before('/').' remote-address=pool-pppoe',
-            '/interface pppoe-server server add interface=vlan-pppoe service-name=mms-radius default-profile=mms-pppoe-profile authentication=pap,chap,mschap1,mschap2 disabled=no',
+            // Guarded too -- applyPppoeProfileAndServer() (the live-API side
+            // of the same provisionPppoe() call) already does an idempotent
+            // add-or-set of both of these objects, confirmed live creating
+            // them ("ppp profile <mms-pppoe-profile> added", "pppoe server
+            // added") before this script ever got the chance to.
+            $this->guardedAdd('/ppp profile find name=mms-pppoe-profile', '/ppp profile add name=mms-pppoe-profile only-one=yes change-tcp-mss=yes local-address='.str($settings['pppoe_gateway'])->before('/').' remote-address=pool-pppoe'),
+            $this->guardedAdd('/interface pppoe-server server find interface=vlan-pppoe', '/interface pppoe-server server add interface=vlan-pppoe service-name=mms-radius default-profile=mms-pppoe-profile authentication=pap,chap,mschap1,mschap2 disabled=no'),
             // Same guard as the main bridge-port block above, for the same
             // confirmed-live 2026-10-15 reason -- this one was missed since
             // it lives in this separate $pppoeLines array, not the main
@@ -850,13 +876,18 @@ SCRIPT;
         // device independently to lan_download_limit/lan_upload_limit.
         $lanLines = $settings['enable_lan'] ? [
             '',
-            '/ip address add address=$lanGateway interface=vlan-lan comment="Routed LAN -- other routers/devices plug in here for shared, throttled internet access"',
-            '/ip pool add name=pool-lan ranges=$lanPool',
-            '/ip dhcp-server add name=dhcp-lan interface=vlan-lan address-pool=pool-lan lease-time=12h disabled=no',
+            // Guarded for the same confirmed-live reason as $posLines/
+            // $staffLines/$pppoeLines above -- provisionLan()'s own
+            // ensureLanInfrastructure()/syncLanBandwidthQueue() calls create
+            // this entire VLAN/address/pool/DHCP-server/queue set over the
+            // live API independently of this script.
+            $this->guardedAdd('/ip address find interface=vlan-lan', '/ip address add address=$lanGateway interface=vlan-lan comment="Routed LAN -- other routers/devices plug in here for shared, throttled internet access"'),
+            $this->guardedAdd('/ip pool find name=pool-lan', '/ip pool add name=pool-lan ranges=$lanPool'),
+            $this->guardedAdd('/ip dhcp-server find name=dhcp-lan', '/ip dhcp-server add name=dhcp-lan interface=vlan-lan address-pool=pool-lan lease-time=12h disabled=no'),
             '/ip dhcp-server network add address=$lanNetwork gateway='.str($settings['lan_gateway'])->before('/').' dns-server='.str($settings['lan_gateway'])->before('/'),
-            '/queue type add name=lan-pcq-download kind=pcq pcq-rate=$lanDownloadLimit pcq-classifier=dst-address',
-            '/queue type add name=lan-pcq-upload kind=pcq pcq-rate=$lanUploadLimit pcq-classifier=src-address',
-            '/queue simple add name=mms-lan-throttle target=$lanNetwork queue=lan-pcq-upload/lan-pcq-download comment="Per-device bandwidth cap for the routed LAN port"',
+            $this->guardedAdd('/queue type find name=lan-pcq-download', '/queue type add name=lan-pcq-download kind=pcq pcq-rate=$lanDownloadLimit pcq-classifier=dst-address'),
+            $this->guardedAdd('/queue type find name=lan-pcq-upload', '/queue type add name=lan-pcq-upload kind=pcq pcq-rate=$lanUploadLimit pcq-classifier=src-address'),
+            $this->guardedAdd('/queue simple find name=mms-lan-throttle', '/queue simple add name=mms-lan-throttle target=$lanNetwork queue=lan-pcq-upload/lan-pcq-download comment="Per-device bandwidth cap for the routed LAN port"'),
         ] : [
             '',
             '# Pure LAN port is disabled for this router profile. Enable it to let other routers/devices plug in for shared, per-device-throttled internet access.',
@@ -1002,12 +1033,24 @@ SCRIPT;
             ...array_map(fn (string $p): string => $this->guardedAdd('/interface bridge port find interface='.$p, '/interface bridge port add bridge=$lanBridge interface='.$p.' pvid=$staffVlan comment="Extra staff access port"'), $extraStaffPorts),
             ...array_map(fn (string $p): string => $this->guardedAdd('/interface bridge port find interface='.$p, '/interface bridge port add bridge=$lanBridge interface='.$p.' pvid=$posVlan comment="Extra POS access port"'), $extraPosPorts),
             ...array_map(fn (string $p): string => $this->guardedAdd('/interface bridge port find interface='.$p, '/interface bridge port add bridge=$lanBridge interface='.$p.' pvid=$lanVlan comment="Extra LAN access port"'), $extraLanPorts),
-            '/interface vlan add interface=$lanBridge name=vlan-mgmt vlan-id=$mgmtVlan',
-            '/interface vlan add interface=$lanBridge name=vlan-hotspot vlan-id=$hotspotVlan',
-            $settings['enable_staff'] ? '/interface vlan add interface=$lanBridge name=vlan-staff vlan-id=$staffVlan' : '# Staff VLAN interface disabled',
-            $settings['enable_pppoe'] ? '/interface vlan add interface=$lanBridge name=vlan-pppoe vlan-id=$pppoeVlan' : '# PPPoE VLAN interface disabled',
-            $settings['enable_pos'] ? '/interface vlan add interface=$lanBridge name=vlan-pos vlan-id=$posVlan' : '# POS VLAN interface disabled',
-            $settings['enable_lan'] ? '/interface vlan add interface=$lanBridge name=vlan-lan vlan-id=$lanVlan' : '# Pure LAN VLAN interface disabled',
+            // Guarded for the same reason the bridge/bridge-port lines above
+            // are, and confirmed live via the exact same failure shape:
+            // RouterAutoProvisioningService's own 5-minute scheduled cycle
+            // calls provisionHotspot()/provisionPos()/provisionStaffWifi()/
+            // provisionPppoe() unconditionally, each of which idempotently
+            // creates its own VLAN interface over the live API the moment a
+            // router has credentials -- regardless of whether Fresh
+            // Infrastructure Script has ever been pushed. If that scheduler
+            // runs even once before (or between attempts of) this script,
+            // these unguarded /interface vlan add lines collide outright
+            // with "failure: already have interface with such name," exactly
+            // like the WAN-list/bridge-port collisions above.
+            $this->guardedAdd('/interface vlan find name=vlan-mgmt', '/interface vlan add interface=$lanBridge name=vlan-mgmt vlan-id=$mgmtVlan'),
+            $this->guardedAdd('/interface vlan find name=vlan-hotspot', '/interface vlan add interface=$lanBridge name=vlan-hotspot vlan-id=$hotspotVlan'),
+            $settings['enable_staff'] ? $this->guardedAdd('/interface vlan find name=vlan-staff', '/interface vlan add interface=$lanBridge name=vlan-staff vlan-id=$staffVlan') : '# Staff VLAN interface disabled',
+            $settings['enable_pppoe'] ? $this->guardedAdd('/interface vlan find name=vlan-pppoe', '/interface vlan add interface=$lanBridge name=vlan-pppoe vlan-id=$pppoeVlan') : '# PPPoE VLAN interface disabled',
+            $settings['enable_pos'] ? $this->guardedAdd('/interface vlan find name=vlan-pos', '/interface vlan add interface=$lanBridge name=vlan-pos vlan-id=$posVlan') : '# POS VLAN interface disabled',
+            $settings['enable_lan'] ? $this->guardedAdd('/interface vlan find name=vlan-lan', '/interface vlan add interface=$lanBridge name=vlan-lan vlan-id=$lanVlan') : '# Pure LAN VLAN interface disabled',
         ], $builtinWifiLines, $bridgeVlanLines, [
             '/interface bridge set $lanBridge vlan-filtering=yes',
             '',
@@ -1020,19 +1063,32 @@ SCRIPT;
             ...$this->apiUserProvisioningLines($router),
             ...$this->radiusClientLines($router, 'hotspot,ppp'),
             '',
-            '/ip address add address=$mgmtGateway interface=vlan-mgmt comment="Management VLAN for Pi, router, AP, and switch administration"',
-            '/ip pool add name=pool-mgmt ranges=$mgmtPool',
-            '/ip dhcp-server add name=dhcp-mgmt interface=vlan-mgmt address-pool=pool-mgmt lease-time=8h disabled=no',
+            // Guarded for the same confirmed-live reason as the per-network
+            // blocks above -- provisionHotspot()'s own ensureMgmtInfrastructure()/
+            // ensureHotspotInfrastructure() calls create this same
+            // VLAN/address/pool/DHCP-server set over the live API
+            // independently of this script, every 5-minute auto-provisioning
+            // cycle, regardless of whether this script has ever been pushed.
+            $this->guardedAdd('/ip address find interface=vlan-mgmt', '/ip address add address=$mgmtGateway interface=vlan-mgmt comment="Management VLAN for Pi, router, AP, and switch administration"'),
+            $this->guardedAdd('/ip pool find name=pool-mgmt', '/ip pool add name=pool-mgmt ranges=$mgmtPool'),
+            $this->guardedAdd('/ip dhcp-server find name=dhcp-mgmt', '/ip dhcp-server add name=dhcp-mgmt interface=vlan-mgmt address-pool=pool-mgmt lease-time=8h disabled=no'),
             '/ip dhcp-server network add address=$mgmtNetwork gateway='.str($settings['mgmt_gateway'])->before('/').' dns-server='.str($settings['mgmt_gateway'])->before('/'),
             '# Connect the Raspberry Pi to $piPort. It should receive an address from $mgmtPool.',
             '',
-            '/ip address add address=$hotspotGateway interface=vlan-hotspot comment="Open customer hotspot VLAN"',
-            '/ip pool add name=pool-hotspot ranges=$hotspotPool',
-            '/ip dhcp-server add name=dhcp-hotspot interface=vlan-hotspot address-pool=pool-hotspot lease-time=30m disabled=no',
+            $this->guardedAdd('/ip address find interface=vlan-hotspot', '/ip address add address=$hotspotGateway interface=vlan-hotspot comment="Open customer hotspot VLAN"'),
+            $this->guardedAdd('/ip pool find name=pool-hotspot', '/ip pool add name=pool-hotspot ranges=$hotspotPool'),
+            $this->guardedAdd('/ip dhcp-server find name=dhcp-hotspot', '/ip dhcp-server add name=dhcp-hotspot interface=vlan-hotspot address-pool=pool-hotspot lease-time=30m disabled=no'),
             '/ip dhcp-server network add address=$hotspotNetwork gateway='.str($settings['hotspot_gateway'])->before('/').' dns-server='.str($settings['hotspot_gateway'])->before('/'),
             '# DHCP for MMS Hotspot is served from vlan-hotspot. Do not attach hotspot DHCP directly to wifi1/ether ports because bridge member ports become slave interfaces.',
             '/ip hotspot profile add name=mms-hotspot-profile use-radius=yes login-by=http-pap,http-chap,cookie,mac-cookie html-directory='.$this->hotspotLoginDirectory($router).' dns-name='.$hotspotDnsName.' radius-accounting=yes',
-            '/ip hotspot add name=mms-hotspot interface=vlan-hotspot address-pool=pool-hotspot profile=mms-hotspot-profile disabled=no',
+            // Guarded specifically because provisionHotspot()'s own new
+            // applyHotspotServer() live-API step (added this same session)
+            // creates an object with this exact name ("mms-hotspot") bound
+            // to the Hotspot Script tab's own "saas-prof" profile the moment
+            // vlan-hotspot exists -- an unguarded /add here would then
+            // collide on the name alone, even though the profile reference
+            // differs (mms-hotspot-profile vs saas-prof).
+            $this->guardedAdd('/ip hotspot find name=mms-hotspot', '/ip hotspot add name=mms-hotspot interface=vlan-hotspot address-pool=pool-hotspot profile=mms-hotspot-profile disabled=no'),
             ...$this->walledGardenLines($router, $portalHost),
         ], $staffLines, $posLines, $pppoeLines, $lanLines, [
             '',
