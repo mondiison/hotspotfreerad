@@ -102,6 +102,64 @@ class ClientApiTest extends TestCase
         $this->assertSame(1, VoucherBatch::where('shop_id', $shop->id)->count());
     }
 
+    public function test_client_can_view_its_support_contact_details_via_the_api(): void
+    {
+        [$tenant, , $clientUser] = $this->tenantShopAndClientUser();
+        $tenant->update(['contact_phone' => '08011112222', 'contact_email' => 'help@example.com']);
+        $token = $this->loginAs($clientUser);
+
+        $response = $this->withToken($token)->getJson('/api/client/support')->assertOk();
+
+        $response->assertJson([
+            'tenant_name' => $tenant->company_name,
+            'contact_phone' => '08011112222',
+            'contact_email' => 'help@example.com',
+        ]);
+    }
+
+    public function test_client_can_view_and_update_its_own_shops_branding_via_the_api(): void
+    {
+        [, $shop, $clientUser] = $this->tenantShopAndClientUser();
+        $token = $this->loginAs($clientUser);
+
+        $this->withToken($token)->getJson("/api/client/shops/{$shop->id}/branding")
+            ->assertOk()
+            ->assertJson(['shop_id' => $shop->id, 'portal_welcome_message' => null]);
+
+        $this->withToken($token)->putJson("/api/client/shops/{$shop->id}/branding", [
+            'portal_welcome_message' => 'Welcome to Park Area Wi-Fi!',
+            'contact_phone' => '08033334444',
+        ])->assertOk()->assertJson([
+            'portal_welcome_message' => 'Welcome to Park Area Wi-Fi!',
+            'contact_phone' => '08033334444',
+        ]);
+
+        $this->assertDatabaseHas('shops', [
+            'id' => $shop->id,
+            'portal_welcome_message' => 'Welcome to Park Area Wi-Fi!',
+            'contact_phone' => '08033334444',
+        ]);
+    }
+
+    public function test_client_cannot_view_another_shops_branding_via_the_api(): void
+    {
+        [$tenant, , $clientUser] = $this->tenantShopAndClientUser();
+        $otherShop = Shop::create(['tenant_id' => $tenant->id, 'name' => 'Not mine']);
+        $token = $this->loginAs($clientUser);
+
+        $this->withToken($token)->getJson("/api/client/shops/{$otherShop->id}/branding")->assertForbidden();
+    }
+
+    public function test_client_can_view_its_sales_report_via_the_api(): void
+    {
+        [, $shop, $clientUser] = $this->tenantShopAndClientUser();
+        $token = $this->loginAs($clientUser);
+
+        $this->withToken($token)->getJson('/api/client/reports/sales')
+            ->assertOk()
+            ->assertJsonStructure(['filters', 'presets', 'summary' => ['sales_count', 'revenue', 'average_sale'], 'shopRows', 'packageRows']);
+    }
+
     public function test_client_with_a_lapsed_subscription_cannot_reach_the_api_at_all(): void
     {
         [, , $clientUser, , $subscription] = $this->tenantShopAndClientUser();

@@ -41,8 +41,8 @@
                 <p class="mt-1 text-zinc-600">Open a router from your dashboard -- if it has built-in Wi-Fi, you'll see a "Wi-Fi name" field you can edit directly.</p>
             </div>
             <div>
-                <p class="font-medium">Can I add or remove a router myself?</p>
-                <p class="mt-1 text-zinc-600">Not yet -- router setup is handled by {{ $tenant->company_name }}. Contact them above to add a new router.</p>
+                <p class="font-medium">Can I add a router myself?</p>
+                <p class="mt-1 text-zinc-600">Yes -- use "Set up a new router" from your dashboard and follow the steps on your phone. Removing a router still needs {{ $tenant->company_name }}.</p>
             </div>
             <div>
                 <p class="font-medium">Where do voucher sales show up?</p>

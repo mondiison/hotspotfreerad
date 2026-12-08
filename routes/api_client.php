@@ -2,11 +2,14 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\Client\BillingController;
+use App\Http\Controllers\Api\Client\BrandingController;
 use App\Http\Controllers\Api\Client\PackageController;
 use App\Http\Controllers\Api\Client\PaymentSettingsController;
+use App\Http\Controllers\Api\Client\ReportController;
 use App\Http\Controllers\Api\Client\RouterController;
 use App\Http\Controllers\Api\Client\RouterProvisioningController;
 use App\Http\Controllers\Api\Client\ShopController;
+use App\Http\Controllers\Api\Client\SupportController;
 use App\Http\Controllers\Api\Client\VoucherBatchController;
 use App\Http\Controllers\Api\MeController;
 use App\Http\Middleware\AuthorizeClientApi;
@@ -55,4 +58,11 @@ Route::middleware(['auth:sanctum', AuthorizeClientApi::class])->group(function (
 
     Route::get('/shops/{shop}/payment-settings', [PaymentSettingsController::class, 'show'])->name('api.client.payment-settings.show');
     Route::put('/shops/{shop}/payment-settings', [PaymentSettingsController::class, 'update'])->name('api.client.payment-settings.update');
+
+    Route::get('/shops/{shop}/branding', [BrandingController::class, 'show'])->name('api.client.branding.show');
+    Route::put('/shops/{shop}/branding', [BrandingController::class, 'update'])->name('api.client.branding.update');
+
+    Route::get('/reports/sales', [ReportController::class, 'sales'])->name('api.client.reports.sales');
+
+    Route::get('/support', [SupportController::class, 'index'])->name('api.client.support.show');
 });
