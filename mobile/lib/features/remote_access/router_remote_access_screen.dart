@@ -175,6 +175,18 @@ class _RouterRemoteAccessScreenState
                           onCopy: () =>
                               _copy('Port', '${credentials.publicSshPort}'),
                         ),
+                        // Confirmed live (2026-12-08): the ready-to-run
+                        // command, not just the separate host/port fields --
+                        // one tap/copy, paste straight into a terminal.
+                        _CredentialRow(
+                          label: 'Command',
+                          value:
+                              'ssh ${credentials.username}@${credentials.publicSshHost} -p ${credentials.publicSshPort}',
+                          onCopy: () => _copy(
+                            'Command',
+                            'ssh ${credentials.username}@${credentials.publicSshHost} -p ${credentials.publicSshPort}',
+                          ),
+                        ),
                       ],
                     ),
                   ),
