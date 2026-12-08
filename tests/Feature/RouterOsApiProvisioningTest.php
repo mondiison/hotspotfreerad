@@ -408,12 +408,13 @@ class RouterOsApiProvisioningTest extends TestCase
         // shop's active gateway's PaymentGatewayCatalog list (flutterwave by
         // default: *.flutterwave.com, *.ravepay.co, *.dev-flutterwave.com), the
         // Cloudflare walled-garden entry, the wa.me/*.wa.me walled-garden
-        // entries, the hotspot login page push, then the final "point hotspot
-        // server" step. POS is a sibling method (provisionPos(), its own "POS
-        // Script" tab/button) rather than bundled in here, so it contributes no
-        // steps to this result.
+        // entries, the hotspot login page push, the "create customer-facing
+        // hotspot server" step (applyHotspotServer()), then the final "point
+        // hotspot server" step. POS is a sibling method (provisionPos(), its
+        // own "POS Script" tab/button) rather than bundled in here, so it
+        // contributes no steps to this result.
         $this->assertFalse($result['success']);
-        $this->assertCount(15, $result['steps']);
+        $this->assertCount(16, $result['steps']);
         $this->assertFalse($result['steps'][0]['success']);
         $this->assertNotEmpty($result['steps'][0]['error']);
         $labels = array_column($result['steps'], 'label');
@@ -439,7 +440,7 @@ class RouterOsApiProvisioningTest extends TestCase
         $result = app(RouterOsConnectionService::class)->provisionHotspot($router);
 
         $this->assertFalse($result['success']);
-        $this->assertCount(15, $result['steps']);
+        $this->assertCount(16, $result['steps']);
         $labels = array_column($result['steps'], 'label');
         $this->assertContains('Push hotspot login page', $labels);
     }

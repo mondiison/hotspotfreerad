@@ -176,3 +176,17 @@ radtest testuser testpass 127.0.0.1 0 testing123
 ```
 
 This won't actually authenticate (there's no `testuser` row in `radcheck` yet), but a response of any kind -- even a clean reject -- confirms the service is listening and the SQL module loaded without error. Once a real router is pointed at this box, `php artisan tinker` querying `radacct`/`radpostauth` for real rows, or the admin panel's own Live/Insight tabs, are the real end-to-end check.
+
+## 9. Open the RADIUS ports on the firewall
+
+**Confirmed live 2026-12-08, the hard way**: FreeRADIUS listening on 1812/1813 is not the same as those ports actually being reachable. On a `ufw`-managed box (the KVM VPS this doc already targets), `ufw`'s own default policy is `deny (incoming)` -- SSH, HTTP/HTTPS, and the WireGuard port itself all need their own explicit allow rules (see `docs/wireguard-server-setup.md`), and RADIUS is no different, but it's easy to miss since nothing fails loudly: a router's login attempts just time out ("RADIUS server is not responding" in the router's own log) rather than being rejected, which looks identical to a router-side problem until you actually check the request/timeout counters with `/radius monitor 0` or run `freeradius -X` and watch nothing arrive at all. This exact gap caused a real, extended production outage once already -- see CLAUDE.md's "The real root cause of a long-standing captive-portal... loop" entry for the full story.
+
+```bash
+sudo ufw allow from 10.8.0.0/24 to any port 1812 proto udp
+sudo ufw allow from 10.8.0.0/24 to any port 1813 proto udp
+sudo ufw allow from 10.9.0.0/24 to any port 1812 proto udp
+sudo ufw allow from 10.9.0.0/24 to any port 1813 proto udp
+sudo ufw status verbose
+```
+
+Scoped to the WireGuard (`10.8.0.0/24`) and ZeroTier (`10.9.0.0/24`) tunnel subnets specifically, not "Anywhere" -- RADIUS is only ever meant to be reachable from a router already on one of these tunnels, never the raw public internet, and FreeRADIUS's own per-NAS shared secret is a separate, independent layer of protection on top of this network-level restriction. If this VPS's firewall is ever rebuilt from scratch, re-add these four rules before assuming RADIUS "isn't working" -- a plain `apt install -y ufw` only restores `ufw`'s own stock defaults, not these.

@@ -759,11 +759,13 @@ class RouterOsConnectionService
         // "Provision via API"/auto-provisioning push too, instead of this method silently
         // reverting to the wrong default every time.
         $loginPageResult = $this->pushHotspotLoginPage($router, $router->hotspot_login_directory);
+        $hotspotServerStep = $this->applyHotspotServer($router);
         $profileStep = $this->applyHotspotProfile($router);
 
         $result['steps'] = array_merge($result['steps'], $walledGardenResult['steps'], $loginPageResult['steps']);
+        $result['steps'][] = $hotspotServerStep;
         $result['steps'][] = $profileStep;
-        $result['success'] = $result['success'] && $walledGardenResult['success'] && $loginPageResult['success'] && $profileStep['success'];
+        $result['success'] = $result['success'] && $walledGardenResult['success'] && $loginPageResult['success'] && $hotspotServerStep['success'] && $profileStep['success'];
 
         return $result;
     }
@@ -1377,6 +1379,59 @@ class RouterOsConnectionService
      *
      * @return array{label: string, success: bool, error: ?string}
      */
+    /**
+     * Confirmed live 2026-12-08, twice, on two separate fresh routers:
+     * applyHotspotProfile() (below) only ever REASSIGNS an existing
+     * hotspot server's profile -- it deliberately never creates one,
+     * since a customer-facing hotspot server's interface/pool could
+     * legitimately come from a manual `/ip hotspot setup` wizard run
+     * instead of this app's own scripts. On a brand-new router whose
+     * Fresh Infrastructure Script run aborted before reaching its own
+     * "mms-hotspot" creation line (a real, confirmed failure mode --
+     * see CLAUDE.md), that assumption meant provisionHotspot() reported
+     * a clean "0 errors" result while the customer-facing hotspot
+     * server simply never existed at all, and devices joining the open
+     * SSID got a normal DHCP lease with nothing ever intercepting their
+     * traffic. Mirrors applyPosHotspotServer()'s exact create-or-update
+     * shape -- this app always owns "mms-hotspot" as a fixed name
+     * (both the script generators and the live API agree on it), so
+     * creating it here is safe the same way owning mms-pos/mms-staff
+     * already is; applyHotspotProfile()'s own reassign-loop then points
+     * it (and anything else already present) at the live "saas-prof"
+     * profile right after this runs.
+     */
+    private function applyHotspotServer(Router $router): array
+    {
+        $label = 'Create customer-facing hotspot server';
+
+        try {
+            $client = $this->client($router, 8);
+            $existing = collect($client->query(new Query('/ip/hotspot/print'))->read())
+                ->first(fn ($row) => is_array($row) && ($row['interface'] ?? null) === 'vlan-hotspot');
+
+            if ($existing !== null) {
+                return ['label' => $label, 'success' => true, 'error' => null];
+            }
+
+            $raw = $client->query(
+                (new Query('/ip/hotspot/add'))
+                    ->equal('name', 'mms-hotspot')
+                    ->equal('interface', 'vlan-hotspot')
+                    ->equal('address-pool', 'pool-hotspot')
+                    ->equal('profile', 'saas-prof')
+                    ->equal('disabled', 'no')
+            )->read(false);
+
+            if ($trapMessage = self::extractTrapMessage($raw)) {
+                throw new \RuntimeException($trapMessage);
+            }
+
+            return ['label' => $label, 'success' => true, 'error' => null];
+        } catch (\Throwable $e) {
+            return ['label' => $label, 'success' => false, 'error' => $e->getMessage()];
+        }
+    }
+
     private function applyPosHotspotServer(Router $router): array
     {
         $label = 'Point POS hotspot server at "mms-pos-profile"';
