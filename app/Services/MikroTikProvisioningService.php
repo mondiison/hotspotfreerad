@@ -726,14 +726,17 @@ SCRIPT;
 
         $bridgeVlanLines = $enableBuiltinWifi
             ? $this->builtinWifiBridgeVlanLines($settings, $lanBridgeName, $taggedPorts, $builtinWifiInterface, $staffWifiInterface, $posWifiInterface, $mgmtWifiInterface)
+            // Guarded via the same taggedVlanLine()/untaggedVlanLine()
+            // helpers the builtin-wifi branch above uses, for the identical
+            // confirmed-live "failure: vlan already added" reason.
             : array_filter([
-                '/interface bridge vlan add bridge='.$lanBridgeName.' tagged='.$taggedPorts.' untagged='.$mgmtUntagged.' vlan-ids='.$settings['mgmt_vlan'],
-                $taggedVlans !== '' ? '/interface bridge vlan add bridge='.$lanBridgeName.' tagged='.$taggedPorts.' vlan-ids='.$taggedVlans : null,
-                $extraHotspotPorts !== [] ? '/interface bridge vlan add bridge='.$lanBridgeName.' tagged='.$taggedPorts.' untagged='.implode(',', $extraHotspotPorts).' vlan-ids='.$settings['hotspot_vlan'] : null,
-                ($settings['enable_staff'] && $extraStaffPorts !== []) ? '/interface bridge vlan add bridge='.$lanBridgeName.' tagged='.$taggedPorts.' untagged='.implode(',', $extraStaffPorts).' vlan-ids='.$settings['staff_vlan'] : null,
-                ($settings['enable_pos'] && $extraPosPorts !== []) ? '/interface bridge vlan add bridge='.$lanBridgeName.' tagged='.$taggedPorts.' untagged='.implode(',', $extraPosPorts).' vlan-ids='.$settings['pos_vlan'] : null,
-                ($settings['enable_pppoe'] && $extraPppoePorts !== []) ? '/interface bridge vlan add bridge='.$lanBridgeName.' tagged='.$taggedPorts.' untagged='.implode(',', $extraPppoePorts).' vlan-ids='.$settings['pppoe_vlan'] : null,
-                ($settings['enable_lan'] && $extraLanPorts !== []) ? '/interface bridge vlan add bridge='.$lanBridgeName.' tagged='.$taggedPorts.' untagged='.implode(',', $extraLanPorts).' vlan-ids='.$settings['lan_vlan'] : null,
+                $this->untaggedVlanLine($lanBridgeName, $taggedPorts, $mgmtUntagged, $settings['mgmt_vlan']),
+                $taggedVlans !== '' ? $this->taggedVlanLine($lanBridgeName, $taggedPorts, $taggedVlans) : null,
+                $extraHotspotPorts !== [] ? $this->untaggedVlanLine($lanBridgeName, $taggedPorts, implode(',', $extraHotspotPorts), $settings['hotspot_vlan']) : null,
+                ($settings['enable_staff'] && $extraStaffPorts !== []) ? $this->untaggedVlanLine($lanBridgeName, $taggedPorts, implode(',', $extraStaffPorts), $settings['staff_vlan']) : null,
+                ($settings['enable_pos'] && $extraPosPorts !== []) ? $this->untaggedVlanLine($lanBridgeName, $taggedPorts, implode(',', $extraPosPorts), $settings['pos_vlan']) : null,
+                ($settings['enable_pppoe'] && $extraPppoePorts !== []) ? $this->untaggedVlanLine($lanBridgeName, $taggedPorts, implode(',', $extraPppoePorts), $settings['pppoe_vlan']) : null,
+                ($settings['enable_lan'] && $extraLanPorts !== []) ? $this->untaggedVlanLine($lanBridgeName, $taggedPorts, implode(',', $extraLanPorts), $settings['lan_vlan']) : null,
             ]);
 
         // Confirmed live 2026-10-15, in the exact same diagnostic session as
@@ -1496,7 +1499,7 @@ HTML;
         $pppoeUntagged = implode(',', $pppoeExtraPorts);
         $pppoeLine = $settings['enable_pppoe']
             ? ($pppoeUntagged !== ''
-                ? '/interface bridge vlan add bridge='.$lanBridgeName.' tagged='.$taggedPorts.' untagged='.$pppoeUntagged.' vlan-ids='.$settings['pppoe_vlan']
+                ? $this->untaggedVlanLine($lanBridgeName, $taggedPorts, $pppoeUntagged, $settings['pppoe_vlan'])
                 : $this->taggedVlanLine($lanBridgeName, $taggedPorts, $settings['pppoe_vlan']))
             : null;
 
@@ -1507,24 +1510,48 @@ HTML;
         $lanUntagged = implode(',', $lanExtraPorts);
         $lanLine = $settings['enable_lan']
             ? ($lanUntagged !== ''
-                ? '/interface bridge vlan add bridge='.$lanBridgeName.' tagged='.$taggedPorts.' untagged='.$lanUntagged.' vlan-ids='.$settings['lan_vlan']
+                ? $this->untaggedVlanLine($lanBridgeName, $taggedPorts, $lanUntagged, $settings['lan_vlan'])
                 : $this->taggedVlanLine($lanBridgeName, $taggedPorts, $settings['lan_vlan']))
             : null;
 
         return array_filter([
-            '/interface bridge vlan add bridge='.$lanBridgeName.' tagged='.$taggedPorts.' untagged='.$mgmtUntagged.' vlan-ids='.$settings['mgmt_vlan'],
-            '/interface bridge vlan add bridge='.$lanBridgeName.' tagged='.$taggedPorts.' untagged='.$hotspotUntagged.' vlan-ids='.$settings['hotspot_vlan'],
-            $settings['enable_staff'] ? '/interface bridge vlan add bridge='.$lanBridgeName.' tagged='.$taggedPorts.' untagged='.$staffUntagged.' vlan-ids='.$settings['staff_vlan'] : null,
-            $settings['enable_pos'] ? '/interface bridge vlan add bridge='.$lanBridgeName.' tagged='.$taggedPorts.' untagged='.$posUntagged.' vlan-ids='.$settings['pos_vlan'] : null,
+            $this->untaggedVlanLine($lanBridgeName, $taggedPorts, $mgmtUntagged, $settings['mgmt_vlan']),
+            $this->untaggedVlanLine($lanBridgeName, $taggedPorts, $hotspotUntagged, $settings['hotspot_vlan']),
+            $settings['enable_staff'] ? $this->untaggedVlanLine($lanBridgeName, $taggedPorts, $staffUntagged, $settings['staff_vlan']) : null,
+            $settings['enable_pos'] ? $this->untaggedVlanLine($lanBridgeName, $taggedPorts, $posUntagged, $settings['pos_vlan']) : null,
             $pppoeLine,
             $lanLine,
             '# If your AP/switch also needs tagged Staff/PPPoE/POS/LAN VLANs, keep the tagged ports above and use these virtual SSIDs only for MikroTik built-in Wi-Fi testing.',
         ]);
     }
 
+    /**
+     * Guarded sibling of taggedVlanLine() for the "untagged=..." shape --
+     * same confirmed-live "failure: vlan already added" collision, same fix.
+     */
+    private function untaggedVlanLine(string $lanBridgeName, string $taggedPorts, string $untagged, int|string $vlan): string
+    {
+        return $this->guardedAdd(
+            '/interface bridge vlan find bridge='.$lanBridgeName.' vlan-ids='.$vlan,
+            '/interface bridge vlan add bridge='.$lanBridgeName.' tagged='.$taggedPorts.' untagged='.$untagged.' vlan-ids='.$vlan
+        );
+    }
+
     private function taggedVlanLine(string $lanBridgeName, string $taggedPorts, int|string $vlan): string
     {
-        return '/interface bridge vlan add bridge='.$lanBridgeName.' tagged='.$taggedPorts.' vlan-ids='.$vlan;
+        // Guarded for the same confirmed-live reason as every other
+        // interface-creation line above, one trap message later: RouterOS's
+        // bridge-vlan table has no unique "name" to collide on, so a
+        // duplicate entry fails with its own distinct "failure: vlan
+        // already added" rather than "already have interface with such
+        // name" -- but it's the identical root cause (this script isn't
+        // idempotent, and an earlier attempt already got this far before
+        // failing on something further down, which this whole guard pass
+        // has been progressively fixing one trap message at a time).
+        return $this->guardedAdd(
+            '/interface bridge vlan find bridge='.$lanBridgeName.' vlan-ids='.$vlan,
+            '/interface bridge vlan add bridge='.$lanBridgeName.' tagged='.$taggedPorts.' vlan-ids='.$vlan
+        );
     }
 
     /**
