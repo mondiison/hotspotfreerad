@@ -1068,8 +1068,8 @@ SCRIPT;
             '',
             ...($this->includesWireguard($router) ? [
                 $this->wireguardInterfaceLine($router),
-                '/interface wireguard peers add interface=wg-saas public-key="'.$wgPublicKey.'" endpoint-address='.$wgEndpointHost.' endpoint-port='.$wgEndpointPort.' allowed-address=10.8.0.1/32 persistent-keepalive=25s',
-                '/ip address add address='.$router->wireguard_internal_ip.'/24 interface=wg-saas comment="MMS Radius WireGuard IP"',
+                $this->wireguardPeerLine($wgPublicKey, $wgEndpointHost, $wgEndpointPort),
+                $this->wireguardAddressLine($router, 'comment="MMS Radius WireGuard IP"'),
             ] : []),
             ...$this->zeroTierLines($router),
             ...$this->apiUserProvisioningLines($router),
@@ -1712,9 +1712,41 @@ HTML;
         return [
             '# WireGuard endpoint: '.$wgEndpoint['host'].':'.$wgEndpoint['port'].' ('.$wgEndpoint['source'].'). For a router on the same LAN as the Pi, this must be the Pi\'s current LAN IP.',
             $this->wireguardInterfaceLine($router),
-            '/interface wireguard peers add interface=wg-saas public-key="'.$wgPublicKey.'" endpoint-address='.$wgEndpoint['host'].' endpoint-port='.$wgEndpoint['port'].' allowed-address=10.8.0.1/32 persistent-keepalive=25s',
-            '/ip address add address='.$router->wireguard_internal_ip.'/24 interface=wg-saas',
+            $this->wireguardPeerLine($wgPublicKey, $wgEndpoint['host'], $wgEndpoint['port']),
+            $this->wireguardAddressLine($router),
         ];
+    }
+
+    /**
+     * Guarded for the same confirmed-live reason as wireguardInterfaceLine()
+     * itself -- generateFreshInfrastructureScript() pushed via the live API
+     * after Bootstrap Script has already created wg-saas (the normal
+     * onboarding order) hit RouterOS's generic "failure: entry already
+     * exists" on this exact line, since a peer with this public-key already
+     * exists on the interface. Guarding here also makes every other caller
+     * of wireguardProvisioningLines() (Bootstrap/Hotspot/PPPoE scripts)
+     * idempotent for free, for the same reason wireguardInterfaceLine()'s
+     * own guard does.
+     */
+    private function wireguardPeerLine(string $wgPublicKey, string $endpointHost, int|string $endpointPort): string
+    {
+        return $this->guardedAdd(
+            '/interface wireguard peers find interface=wg-saas public-key="'.$wgPublicKey.'"',
+            '/interface wireguard peers add interface=wg-saas public-key="'.$wgPublicKey.'" endpoint-address='.$endpointHost.' endpoint-port='.$endpointPort.' allowed-address=10.8.0.1/32 persistent-keepalive=25s'
+        );
+    }
+
+    /**
+     * Guarded sibling of wireguardPeerLine() -- Bootstrap Script already
+     * addresses wg-saas with this router's own wireguard_internal_ip, so an
+     * unguarded second /ip address add here would be the next confirmed
+     * collision in the same sequence.
+     */
+    private function wireguardAddressLine(Router $router, string $extra = ''): string
+    {
+        $addCommand = '/ip address add address='.$router->wireguard_internal_ip.'/24 interface=wg-saas'.($extra !== '' ? ' '.$extra : '');
+
+        return $this->guardedAdd('/ip address find interface=wg-saas', $addCommand);
     }
 
     /**
