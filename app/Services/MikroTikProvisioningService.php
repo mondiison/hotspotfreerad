@@ -807,7 +807,11 @@ SCRIPT;
             $this->guardedAdd('/ip address find interface=vlan-pos', '/ip address add address=$posGateway interface=vlan-pos comment="POS SSID VLAN, registered devices, no shared customer password"'),
             $this->guardedAdd('/ip pool find name=pool-pos', '/ip pool add name=pool-pos ranges=$posPool'),
             $this->guardedAdd('/ip dhcp-server find name=dhcp-pos', '/ip dhcp-server add name=dhcp-pos interface=vlan-pos address-pool=pool-pos lease-time=12h disabled=no'),
-            '/ip dhcp-server network add address=$posNetwork gateway='.str($settings['pos_gateway'])->before('/').' dns-server='.str($settings['pos_gateway'])->before('/'),
+            // Guarded for the same confirmed-live reason as every other line
+            // in this block -- an earlier partial run of this same script
+            // (not idempotent, see the whole guard pass above) already
+            // created this exact network entry before failing further down.
+            $this->guardedAdd('/ip dhcp-server network find address=$posNetwork', '/ip dhcp-server network add address=$posNetwork gateway='.str($settings['pos_gateway'])->before('/').' dns-server='.str($settings['pos_gateway'])->before('/')),
             '# MAC-auth hotspot: only a MAC address registered as a POS device in MMS Radius',
             '# (and currently active/unexpired) is granted access past this VLAN, even though',
             '# every device on this SSID shares the same WPA2/WPA3 password to associate.',
@@ -835,7 +839,7 @@ SCRIPT;
             $this->guardedAdd('/ip address find interface=vlan-staff', '/ip address add address=$staffGateway interface=vlan-staff comment="Password staff/admin SSID VLAN"'),
             $this->guardedAdd('/ip pool find name=pool-staff', '/ip pool add name=pool-staff ranges=$staffPool'),
             $this->guardedAdd('/ip dhcp-server find name=dhcp-staff', '/ip dhcp-server add name=dhcp-staff interface=vlan-staff address-pool=pool-staff lease-time=8h disabled=no'),
-            '/ip dhcp-server network add address=$staffNetwork gateway='.str($settings['staff_gateway'])->before('/').' dns-server='.str($settings['staff_gateway'])->before('/'),
+            $this->guardedAdd('/ip dhcp-server network find address=$staffNetwork', '/ip dhcp-server network add address=$staffNetwork gateway='.str($settings['staff_gateway'])->before('/').' dns-server='.str($settings['staff_gateway'])->before('/')),
         ] : [
             '',
             '# Staff VLAN/SSID is disabled for this router profile.',
@@ -887,7 +891,7 @@ SCRIPT;
             $this->guardedAdd('/ip address find interface=vlan-lan', '/ip address add address=$lanGateway interface=vlan-lan comment="Routed LAN -- other routers/devices plug in here for shared, throttled internet access"'),
             $this->guardedAdd('/ip pool find name=pool-lan', '/ip pool add name=pool-lan ranges=$lanPool'),
             $this->guardedAdd('/ip dhcp-server find name=dhcp-lan', '/ip dhcp-server add name=dhcp-lan interface=vlan-lan address-pool=pool-lan lease-time=12h disabled=no'),
-            '/ip dhcp-server network add address=$lanNetwork gateway='.str($settings['lan_gateway'])->before('/').' dns-server='.str($settings['lan_gateway'])->before('/'),
+            $this->guardedAdd('/ip dhcp-server network find address=$lanNetwork', '/ip dhcp-server network add address=$lanNetwork gateway='.str($settings['lan_gateway'])->before('/').' dns-server='.str($settings['lan_gateway'])->before('/')),
             $this->guardedAdd('/queue type find name=lan-pcq-download', '/queue type add name=lan-pcq-download kind=pcq pcq-rate=$lanDownloadLimit pcq-classifier=dst-address'),
             $this->guardedAdd('/queue type find name=lan-pcq-upload', '/queue type add name=lan-pcq-upload kind=pcq pcq-rate=$lanUploadLimit pcq-classifier=src-address'),
             $this->guardedAdd('/queue simple find name=mms-lan-throttle', '/queue simple add name=mms-lan-throttle target=$lanNetwork queue=lan-pcq-upload/lan-pcq-download comment="Per-device bandwidth cap for the routed LAN port"'),
@@ -898,22 +902,26 @@ SCRIPT;
 
         $qosLines = $settings['enable_realtime_qos'] ? [
             '',
-            '/queue type add name=pcq-hotspot-down kind=pcq pcq-classifier=dst-address pcq-rate=0 pcq-limit=50KiB pcq-total-limit=4000KiB',
-            '/queue type add name=pcq-hotspot-up kind=pcq pcq-classifier=src-address pcq-rate=0 pcq-limit=50KiB pcq-total-limit=4000KiB',
+            // Guarded for the same confirmed-live reason as every other
+            // unique-named object in this script -- an earlier partial run
+            // of this same script already created these queue types/trees/
+            // script/scheduler objects before failing further down.
+            $this->guardedAdd('/queue type find name=pcq-hotspot-down', '/queue type add name=pcq-hotspot-down kind=pcq pcq-classifier=dst-address pcq-rate=0 pcq-limit=50KiB pcq-total-limit=4000KiB'),
+            $this->guardedAdd('/queue type find name=pcq-hotspot-up', '/queue type add name=pcq-hotspot-up kind=pcq pcq-classifier=src-address pcq-rate=0 pcq-limit=50KiB pcq-total-limit=4000KiB'),
             '/ip firewall mangle add chain=prerouting src-address=$hotspotNetwork protocol=udp packet-size=0-600 action=mark-packet new-packet-mark=realtime-up passthrough=yes comment="Realtime voice/video small UDP upload"',
             '/ip firewall mangle add chain=postrouting dst-address=$hotspotNetwork protocol=udp packet-size=0-600 action=mark-packet new-packet-mark=realtime-down passthrough=yes comment="Realtime voice/video small UDP download"',
             '/ip firewall mangle add chain=prerouting src-address=$hotspotNetwork packet-mark=no-mark action=mark-packet new-packet-mark=hotspot-up passthrough=yes',
             '/ip firewall mangle add chain=postrouting dst-address=$hotspotNetwork packet-mark=no-mark action=mark-packet new-packet-mark=hotspot-down passthrough=yes',
-            '/queue tree add name=mms-upload parent=$wan1 max-limit=$uploadLimit',
-            '/queue tree add name=mms-download parent=vlan-hotspot max-limit=$downloadLimit',
-            '/queue tree add name=realtime-upload parent=mms-upload packet-mark=realtime-up priority=1 limit-at=2M max-limit=$uploadLimit',
-            '/queue tree add name=realtime-download parent=mms-download packet-mark=realtime-down priority=1 limit-at=5M max-limit=$downloadLimit',
-            '/queue tree add name=hotspot-upload parent=mms-upload packet-mark=hotspot-up queue=pcq-hotspot-up priority=5 max-limit=$uploadLimit',
-            '/queue tree add name=hotspot-download parent=mms-download packet-mark=hotspot-down queue=pcq-hotspot-down priority=5 max-limit=$downloadLimit',
+            $this->guardedAdd('/queue tree find name=mms-upload', '/queue tree add name=mms-upload parent=$wan1 max-limit=$uploadLimit'),
+            $this->guardedAdd('/queue tree find name=mms-download', '/queue tree add name=mms-download parent=vlan-hotspot max-limit=$downloadLimit'),
+            $this->guardedAdd('/queue tree find name=realtime-upload', '/queue tree add name=realtime-upload parent=mms-upload packet-mark=realtime-up priority=1 limit-at=2M max-limit=$uploadLimit'),
+            $this->guardedAdd('/queue tree find name=realtime-download', '/queue tree add name=realtime-download parent=mms-download packet-mark=realtime-down priority=1 limit-at=5M max-limit=$downloadLimit'),
+            $this->guardedAdd('/queue tree find name=hotspot-upload', '/queue tree add name=hotspot-upload parent=mms-upload packet-mark=hotspot-up queue=pcq-hotspot-up priority=5 max-limit=$uploadLimit'),
+            $this->guardedAdd('/queue tree find name=hotspot-download', '/queue tree add name=hotspot-download parent=mms-download packet-mark=hotspot-down queue=pcq-hotspot-down priority=5 max-limit=$downloadLimit'),
             '# Disable FastTrack for hotspot traffic if a default firewall later adds it; FastTrack can bypass queues.',
             '',
-            '/system script add name=mms-starlink-bandwidth-policy source=":local downNormal \"'.$settings['download_limit'].'\"; :local upNormal \"'.$settings['upload_limit'].'\"; /queue tree set [find name=mms-download] max-limit=\\$downNormal; /queue tree set [find name=mms-upload] max-limit=\\$upNormal;"',
-            '/system scheduler add name=mms-refresh-bandwidth interval=10m on-event=mms-starlink-bandwidth-policy comment="Adjust parent PCQ limits here as Starlink capacity changes"',
+            $this->guardedAdd('/system script find name=mms-starlink-bandwidth-policy', '/system script add name=mms-starlink-bandwidth-policy source=":local downNormal \"'.$settings['download_limit'].'\"; :local upNormal \"'.$settings['upload_limit'].'\"; /queue tree set [find name=mms-download] max-limit=\\$downNormal; /queue tree set [find name=mms-upload] max-limit=\\$upNormal;"'),
+            $this->guardedAdd('/system scheduler find name=mms-refresh-bandwidth', '/system scheduler add name=mms-refresh-bandwidth interval=10m on-event=mms-starlink-bandwidth-policy comment="Adjust parent PCQ limits here as Starlink capacity changes"'),
         ] : [
             '',
             '# Realtime QoS and PCQ are disabled for this router profile.',
@@ -1084,13 +1092,13 @@ SCRIPT;
             $this->guardedAdd('/ip address find interface=vlan-mgmt', '/ip address add address=$mgmtGateway interface=vlan-mgmt comment="Management VLAN for Pi, router, AP, and switch administration"'),
             $this->guardedAdd('/ip pool find name=pool-mgmt', '/ip pool add name=pool-mgmt ranges=$mgmtPool'),
             $this->guardedAdd('/ip dhcp-server find name=dhcp-mgmt', '/ip dhcp-server add name=dhcp-mgmt interface=vlan-mgmt address-pool=pool-mgmt lease-time=8h disabled=no'),
-            '/ip dhcp-server network add address=$mgmtNetwork gateway='.str($settings['mgmt_gateway'])->before('/').' dns-server='.str($settings['mgmt_gateway'])->before('/'),
+            $this->guardedAdd('/ip dhcp-server network find address=$mgmtNetwork', '/ip dhcp-server network add address=$mgmtNetwork gateway='.str($settings['mgmt_gateway'])->before('/').' dns-server='.str($settings['mgmt_gateway'])->before('/')),
             '# Connect the Raspberry Pi to $piPort. It should receive an address from $mgmtPool.',
             '',
             $this->guardedAdd('/ip address find interface=vlan-hotspot', '/ip address add address=$hotspotGateway interface=vlan-hotspot comment="Open customer hotspot VLAN"'),
             $this->guardedAdd('/ip pool find name=pool-hotspot', '/ip pool add name=pool-hotspot ranges=$hotspotPool'),
             $this->guardedAdd('/ip dhcp-server find name=dhcp-hotspot', '/ip dhcp-server add name=dhcp-hotspot interface=vlan-hotspot address-pool=pool-hotspot lease-time=30m disabled=no'),
-            '/ip dhcp-server network add address=$hotspotNetwork gateway='.str($settings['hotspot_gateway'])->before('/').' dns-server='.str($settings['hotspot_gateway'])->before('/'),
+            $this->guardedAdd('/ip dhcp-server network find address=$hotspotNetwork', '/ip dhcp-server network add address=$hotspotNetwork gateway='.str($settings['hotspot_gateway'])->before('/').' dns-server='.str($settings['hotspot_gateway'])->before('/')),
             '# DHCP for MMS Hotspot is served from vlan-hotspot. Do not attach hotspot DHCP directly to wifi1/ether ports because bridge member ports become slave interfaces.',
             '/ip hotspot profile add name=mms-hotspot-profile use-radius=yes login-by=http-pap,http-chap,cookie,mac-cookie html-directory='.$this->hotspotLoginDirectory($router).' dns-name='.$hotspotDnsName.' radius-accounting=yes',
             // Guarded specifically because provisionHotspot()'s own new
@@ -1111,9 +1119,13 @@ SCRIPT;
             '# port could still reach this router over Winbox via MAC address, regardless of',
             '# any /ip firewall filter rule below. Restrict it to the same physical ports',
             '# actually carrying management traffic.',
-            '/interface list add name=MGMT-ACCESS comment="Physical ports allowed to MAC-Winbox/MAC-Telnet into this router"',
-            '/interface list member add list=MGMT-ACCESS interface=$piPort',
-            ...array_map(fn (string $p): string => '/interface list member add list=MGMT-ACCESS interface='.$p, $extraMgmtPorts),
+            // Guarded for the same confirmed-live reason as every other
+            // unique-named object in this script -- an earlier partial run
+            // of this same script already created this interface list and
+            // its member(s) before failing further down.
+            $this->guardedAdd('/interface list find name=MGMT-ACCESS', '/interface list add name=MGMT-ACCESS comment="Physical ports allowed to MAC-Winbox/MAC-Telnet into this router"'),
+            $this->guardedAdd('/interface list member find list=MGMT-ACCESS interface=$piPort', '/interface list member add list=MGMT-ACCESS interface=$piPort'),
+            ...array_map(fn (string $p): string => $this->guardedAdd('/interface list member find list=MGMT-ACCESS interface='.$p, '/interface list member add list=MGMT-ACCESS interface='.$p), $extraMgmtPorts),
             '/tool mac-server set allowed-interface-list=MGMT-ACCESS',
             '/tool mac-server mac-winbox set allowed-interface-list=MGMT-ACCESS',
             '',
