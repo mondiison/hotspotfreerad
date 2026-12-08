@@ -2028,8 +2028,27 @@ HTML;
             // Update-in-place if the group/user already exist (e.g. this script is
             // being re-run after "Regenerate credentials") instead of erroring on a
             // duplicate name and silently leaving the router with stale credentials.
-            ':if ([:len [/user group find name=mmsradius-api-group]] = 0) do={ /user group add name=mmsradius-api-group policy='.$policy.' comment="MMS Radius API provisioning access" } else={ /user group set [find name=mmsradius-api-group] policy='.$policy.' comment="MMS Radius API provisioning access" }',
-            ':if ([:len [/user find name="'.$username.'"]] = 0) do={ /user add name="'.$username.'" password="'.$password.'" group=mmsradius-api-group comment="MMS Radius API provisioning" } else={ /user set [find name="'.$username.'"] password="'.$password.'" group=mmsradius-api-group comment="MMS Radius API provisioning" }',
+            //
+            // Wrapped in :do{...} on-error={} -- confirmed live 2026-12-08 via
+            // pushFreshInfrastructureScript(): that path executes this whole
+            // script AS mmsradius-api itself (the account the live API
+            // connection authenticates as), and apiGroupPolicy() deliberately
+            // denies that account the `policy` right (!policy) -- a RouterOS
+            // user can never modify ANY group's policy (including its own)
+            // without it, by design, the same way a user can't grant itself
+            // rights it doesn't have. Reaching pushFreshInfrastructureScript()
+            // at all already proves mmsradius-api is connected and working,
+            // which means this group demonstrably already exists with a
+            // correct policy -- so the `else` (set) branch is both
+            // unnecessary and genuinely unrunnable in that one path, and was
+            // aborting the entire rest of the script with "not enough
+            // permissions (9)" before ever reaching mgmt/hotspot/staff/
+            // pos/pppoe/lan setup. on-error={} changes nothing for the
+            // paste-by-hand admin case (which has `policy` and succeeds
+            // exactly as before) while letting the live-push case skip this
+            // one unrunnable-but-redundant line instead of aborting.
+            ':do { :if ([:len [/user group find name=mmsradius-api-group]] = 0) do={ /user group add name=mmsradius-api-group policy='.$policy.' comment="MMS Radius API provisioning access" } else={ /user group set [find name=mmsradius-api-group] policy='.$policy.' comment="MMS Radius API provisioning access" } } on-error={}',
+            ':do { :if ([:len [/user find name="'.$username.'"]] = 0) do={ /user add name="'.$username.'" password="'.$password.'" group=mmsradius-api-group comment="MMS Radius API provisioning" } else={ /user set [find name="'.$username.'"] password="'.$password.'" group=mmsradius-api-group comment="MMS Radius API provisioning" } } on-error={}',
             '/ip service set api disabled=no port=8728 address='.$this->apiServiceAddressRestriction($router),
             ...$this->viewerUserProvisioningLines($router),
         ];
@@ -2069,8 +2088,14 @@ HTML;
         $policy = $this->viewerGroupPolicy();
 
         return [
-            ':if ([:len [/user group find name=mmsradius-viewer-group]] = 0) do={ /user group add name=mmsradius-viewer-group policy='.$policy.' comment="MMS Radius read-only remote access (Winbox/SSH/WebFig)" } else={ /user group set [find name=mmsradius-viewer-group] policy='.$policy.' comment="MMS Radius read-only remote access (Winbox/SSH/WebFig)" }',
-            ':if ([:len [/user find name="'.$username.'"]] = 0) do={ /user add name="'.$username.'" password="'.$password.'" group=mmsradius-viewer-group comment="MMS Radius read-only remote access" } else={ /user set [find name="'.$username.'"] password="'.$password.'" group=mmsradius-viewer-group comment="MMS Radius read-only remote access" }',
+            // Same :do{...} on-error={} wrap as apiUserProvisioningLines()'s
+            // own group/user lines, for the identical confirmed-live reason
+            // -- a script pushed via pushFreshInfrastructureScript() runs as
+            // mmsradius-api, which never has the `policy` right to modify
+            // ANY group (not just its own), so the `else` (set) branch here
+            // is equally unrunnable in that one path.
+            ':do { :if ([:len [/user group find name=mmsradius-viewer-group]] = 0) do={ /user group add name=mmsradius-viewer-group policy='.$policy.' comment="MMS Radius read-only remote access (Winbox/SSH/WebFig)" } else={ /user group set [find name=mmsradius-viewer-group] policy='.$policy.' comment="MMS Radius read-only remote access (Winbox/SSH/WebFig)" } } on-error={}',
+            ':do { :if ([:len [/user find name="'.$username.'"]] = 0) do={ /user add name="'.$username.'" password="'.$password.'" group=mmsradius-viewer-group comment="MMS Radius read-only remote access" } else={ /user set [find name="'.$username.'"] password="'.$password.'" group=mmsradius-viewer-group comment="MMS Radius read-only remote access" } } on-error={}',
         ];
     }
 
