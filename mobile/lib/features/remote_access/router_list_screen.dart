@@ -2,22 +2,37 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/api_client.dart';
+import '../../auth/auth_controller.dart';
+import '../router_setup/add_router_screen.dart';
 import 'remote_access_providers.dart';
 import 'router_remote_access_screen.dart';
 
-/// The remote-access feature's entry point -- pick which router to view.
-/// Reuses GET /api/routers (RouterResource), which deliberately omits
-/// every technical/secret field -- this list is safe to show in full
-/// regardless of what happens on the next screen.
+/// Part C (2026-12-08): this app's "Routers" tab -- the list this screen
+/// already showed (reusing GET /api/routers / RouterResource, which
+/// deliberately omits every technical/secret field) plus, now, the "+ Add
+/// router" entry point that used to live as its own separate toolbar icon
+/// on the voucher batch list. Onboarding a router and viewing/managing an
+/// already-onboarded one are the same mental task ("my routers"), so they
+/// belong on one tab, not two unrelated icons -- see OperatorShell.
 class RouterListScreen extends ConsumerWidget {
   const RouterListScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final routersAsync = ref.watch(remoteAccessRoutersProvider);
+    final canProvisionRouters = ref.watch(authControllerProvider).user?.canProvisionRouters ?? false;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Remote access')),
+      appBar: AppBar(title: const Text('Routers')),
+      floatingActionButton: canProvisionRouters
+          ? FloatingActionButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const AddRouterScreen()),
+              ),
+              tooltip: 'Set up a new router',
+              child: const Icon(Icons.add),
+            )
+          : null,
       body: RefreshIndicator(
         onRefresh: () async => ref.invalidate(remoteAccessRoutersProvider),
         child: routersAsync.when(
@@ -33,10 +48,13 @@ class RouterListScreen extends ConsumerWidget {
           ),
           data: (routers) {
             if (routers.isEmpty) {
-              return const Center(
+              return Center(
                 child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text('No routers yet.', textAlign: TextAlign.center),
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    canProvisionRouters ? 'No routers yet.\nTap + to set up your first one.' : 'No routers yet.',
+                    textAlign: TextAlign.center,
+                  ),
                 ),
               );
             }

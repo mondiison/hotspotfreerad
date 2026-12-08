@@ -1,0 +1,175 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../auth/auth_controller.dart';
+import '../billing/billing_status_screen.dart';
+import '../branding/branding_shop_list_screen.dart';
+import '../payment_settings/payment_settings_shop_list_screen.dart';
+import '../reports/reports_screen.dart';
+import '../support/support_screen.dart';
+
+/// Part C (2026-12-08): this app's "More" tab -- replaces the popup menu
+/// that used to live on the voucher batch list (packages/billing/payment
+/// settings, each one extra tap away and easy to miss) with a plain,
+/// always-visible list, plus genuinely new entries (Branding, Reports,
+/// Support) that had no mobile screen of any kind before this pass. Sign
+/// out lives here too instead of its own permanent app-bar icon, since
+/// it's not a thing anyone needs reachable from every single screen.
+class AccountScreen extends ConsumerWidget {
+  const AccountScreen({super.key});
+
+  String _roleLabel(String role) {
+    return switch (role) {
+      'super_admin' => 'Super admin',
+      'tenant_admin' => 'Tenant admin',
+      'tenant_staff' => 'Staff',
+      'client' => 'Client',
+      _ => role,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final auth = ref.watch(authControllerProvider);
+    final user = auth.user;
+    final canManageBilling = user?.canManageBilling ?? false;
+    final canManagePaymentSettings = user?.canManagePaymentSettings ?? false;
+    // Branding/Reports/Support are Client-only too, same as Billing/Payment
+    // settings -- there's no web equivalent for tenant_admin/tenant_staff
+    // either, so all five share one gate.
+    final isClient = user?.isClient ?? false;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('More')),
+      body: ListView(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 28,
+                  child: Text(
+                    (user?.name.isNotEmpty ?? false)
+                        ? user!.name[0].toUpperCase()
+                        : '?',
+                    style: const TextStyle(fontSize: 20),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        user?.name ?? '',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      Text(
+                        user?.email ?? '',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      if (user != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Chip(
+                            label: Text(_roleLabel(user.role)),
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (user?.tenant?.companyName != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 16, bottom: 8),
+              child: Text(
+                user!.tenant!.companyName,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          if (isClient) ...[
+            const Divider(height: 1),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+              child: Text(
+                'Business',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            if (canManageBilling)
+              ListTile(
+                leading: const Icon(Icons.receipt_long_outlined),
+                title: const Text('Billing'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const BillingStatusScreen(),
+                  ),
+                ),
+              ),
+            if (canManagePaymentSettings)
+              ListTile(
+                leading: const Icon(Icons.payments_outlined),
+                title: const Text('Payment settings'),
+                subtitle: const Text('How customers pay for your packages'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const PaymentSettingsShopListScreen(),
+                  ),
+                ),
+              ),
+            ListTile(
+              leading: const Icon(Icons.palette_outlined),
+              title: const Text('Branding'),
+              subtitle: const Text('Welcome message and support number'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const BrandingShopListScreen(),
+                ),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.bar_chart_outlined),
+              title: const Text('Reports'),
+              subtitle: const Text('Sales by shop and package'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const ReportsScreen())),
+            ),
+            ListTile(
+              leading: const Icon(Icons.help_outline),
+              title: const Text('Support'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const SupportScreen())),
+            ),
+          ],
+          const Divider(height: 1),
+          ListTile(
+            leading: Icon(
+              Icons.logout,
+              color: Theme.of(context).colorScheme.error,
+            ),
+            title: Text(
+              'Sign out',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+            onTap: () => ref.read(authControllerProvider.notifier).logout(),
+          ),
+        ],
+      ),
+    );
+  }
+}
