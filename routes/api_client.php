@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\Client\PackageController;
 use App\Http\Controllers\Api\Client\PaymentSettingsController;
 use App\Http\Controllers\Api\Client\RouterController;
 use App\Http\Controllers\Api\Client\RouterProvisioningController;
+use App\Http\Controllers\Api\Client\ShopController;
 use App\Http\Controllers\Api\Client\VoucherBatchController;
 use App\Http\Controllers\Api\MeController;
 use App\Http\Middleware\AuthorizeClientApi;
@@ -25,6 +26,8 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth:sanctum', AuthorizeClientApi::class])->group(function (): void {
     Route::post('/logout', [AuthController::class, 'logout'])->name('api.client.logout');
     Route::get('/me', [MeController::class, 'show'])->name('api.client.me');
+
+    Route::get('/shops', [ShopController::class, 'index'])->name('api.client.shops.index');
 
     Route::get('/packages', [PackageController::class, 'index'])->name('api.client.packages.index');
     Route::post('/packages', [PackageController::class, 'store'])->name('api.client.packages.store');

@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../api/api_client.dart';
 import '../../models/shop.dart';
+import 'hardware_setup_screen.dart';
 import 'router_provisioning_providers.dart';
-import 'router_provisioning_repository.dart';
-import 'wifi_connect_screen.dart';
 
-/// Step 1 of 4 in the zero-touch router setup flow -- just enough identity
-/// (shop + a name) to create a real Router row on the backend, which
-/// auto-generates its WireGuard keypair and RouterOS API credentials the
-/// same way the web wizard's own Router::creating() hook already does.
-/// Nothing here is shown again after this screen -- the next three screens
-/// never render the router's own secrets, only progress/status text.
+/// Step 1 of 5 in the zero-touch router setup flow -- just enough identity
+/// (shop + a name + connection type) to move on to the Hardware step. The
+/// actual Router row isn't created yet -- that only happens once the
+/// Hardware step's own fields (RouterOS version, built-in Wi-Fi) are known
+/// too, since they all go into the one POST /router-provisioning call
+/// together (see HardwareSetupScreen).
 class AddRouterScreen extends ConsumerStatefulWidget {
   const AddRouterScreen({super.key});
 
@@ -25,7 +23,6 @@ class _AddRouterScreenState extends ConsumerState<AddRouterScreen> {
   final _nameController = TextEditingController();
 
   Shop? _selectedShop;
-  bool _submitting = false;
   String? _error;
 
   // Mirrors the web wizard's own three tunnel_mode options. WireGuard
@@ -41,33 +38,23 @@ class _AddRouterScreenState extends ConsumerState<AddRouterScreen> {
     super.dispose();
   }
 
-  Future<void> _submit() async {
+  void _continue() {
     if (!_formKey.currentState!.validate() || _selectedShop == null) {
       setState(() => _error = _selectedShop == null ? 'Pick a shop first.' : null);
       return;
     }
 
-    setState(() {
-      _submitting = true;
-      _error = null;
-    });
+    setState(() => _error = null);
 
-    try {
-      final result = await ref.read(routerProvisioningRepositoryProvider).createRouter(
-            shopId: _selectedShop!.id,
-            name: _nameController.text.trim(),
-            tunnelMode: _tunnelMode,
-          );
-
-      if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => WifiConnectScreen(provisioningResult: result)),
-      );
-    } on ApiException catch (e) {
-      setState(() => _error = e.displayMessage);
-    } finally {
-      if (mounted) setState(() => _submitting = false);
-    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => HardwareSetupScreen(
+          shopId: _selectedShop!.id,
+          name: _nameController.text.trim(),
+          tunnelMode: _tunnelMode,
+        ),
+      ),
+    );
   }
 
   @override
@@ -100,7 +87,7 @@ class _AddRouterScreenState extends ConsumerState<AddRouterScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const Text(
-                    'Step 1 of 4 -- what is this router for?',
+                    'Step 1 of 5 -- what is this router for?',
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 16),
@@ -144,16 +131,7 @@ class _AddRouterScreenState extends ConsumerState<AddRouterScreen> {
                     Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   ],
                   const SizedBox(height: 24),
-                  ElevatedButton(
-                    onPressed: _submitting ? null : _submit,
-                    child: _submitting
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                          )
-                        : const Text('Continue'),
-                  ),
+                  ElevatedButton(onPressed: _continue, child: const Text('Continue')),
                 ],
               ),
             ),

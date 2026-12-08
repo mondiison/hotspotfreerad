@@ -38,6 +38,19 @@ class ClientApiTest extends TestCase
         $this->withToken($token)->getJson('/api/shops')->assertForbidden();
     }
 
+    public function test_client_can_list_its_own_shops_with_active_packages_via_the_api(): void
+    {
+        [$tenant, $shop, $clientUser] = $this->tenantShopAndClientUser(withPackage: true);
+        $otherShop = Shop::create(['tenant_id' => $tenant->id, 'name' => 'Not mine']);
+        $token = $this->loginAs($clientUser);
+
+        $response = $this->withToken($token)->getJson('/api/client/shops')->assertOk();
+
+        $names = collect($response->json('data'))->pluck('name');
+        $this->assertTrue($names->contains($shop->name));
+        $this->assertFalse($names->contains($otherShop->name));
+    }
+
     public function test_client_can_create_a_package_for_its_own_shop_via_the_api(): void
     {
         [, $shop, $clientUser] = $this->tenantShopAndClientUser();

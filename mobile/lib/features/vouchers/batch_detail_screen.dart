@@ -231,12 +231,27 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
                         style: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1),
                       ),
                       subtitle: Text(_statusLabel(voucher.status)),
-                      trailing: voucher.status == 'unused'
-                          ? TextButton(
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.print_outlined),
+                            tooltip: 'Print this one',
+                            onPressed: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => ThermalPrinterScreen(batch: batch, singleVoucher: voucher),
+                              ),
+                            ),
+                          ),
+                          if (voucher.status == 'unused')
+                            TextButton(
                               onPressed: _busy ? null : () => _markSold(voucher),
                               child: const Text('Mark sold'),
                             )
-                          : Icon(_statusIcon(voucher.status), color: Theme.of(context).colorScheme.outline),
+                          else
+                            Icon(_statusIcon(voucher.status), color: Theme.of(context).colorScheme.outline),
+                        ],
+                      ),
                     );
                   },
                 ),

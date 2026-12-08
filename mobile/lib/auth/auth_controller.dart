@@ -35,7 +35,18 @@ class AuthController extends Notifier<AuthState> {
         return;
       }
 
-      final response = await client.get('/me');
+      // A Client's token 403s against the operator /me (User::canAccessRoute()
+      // blanket-denies isClient() regardless of route name) -- there's no
+      // way to know the role in advance of this very call, so try the
+      // operator path first (the common case) and fall back to the
+      // Client-scoped mirror only on that specific rejection.
+      Map<String, dynamic> response;
+      try {
+        response = await client.get('/me');
+      } on ApiException catch (e) {
+        if (e.statusCode != 403) rethrow;
+        response = await client.get('/client/me');
+      }
       state = AuthState.authenticated(AppUser.fromJson(response['data'] as Map<String, dynamic>));
     } catch (_) {
       // Covers both a rejected/expired token (ApiException from /me) and a
@@ -69,8 +80,13 @@ class AuthController extends Notifier<AuthState> {
 
   Future<void> logout() async {
     final client = ref.read(apiClientProvider);
+    // Unlike _bootstrap()'s /me call, the current role is already known
+    // here (state.user is set the whole time a screen could call this) --
+    // no need for the try-then-fall-back dance, just the same prefix every
+    // other shared repository call uses.
+    final path = (state.user?.isClient ?? false) ? '/client/logout' : '/logout';
     try {
-      await client.post('/logout');
+      await client.post(path);
     } on ApiException {
       // Already logged out server-side (token expired/revoked elsewhere) --
       // still clear local state below either way.

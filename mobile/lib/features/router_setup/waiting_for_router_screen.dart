@@ -6,7 +6,7 @@ import '../../models/mikrotik_router.dart';
 import 'router_provisioning_providers.dart';
 import 'router_provisioning_repository.dart';
 
-/// Step 4 of 4 -- switch back to normal Wi-Fi/data, then wait.
+/// Step 5 of 5 -- switch back to normal Wi-Fi/data, then wait.
 ///
 /// This screen owns the markBootstrapPushed() call deliberately, not
 /// provisioning_screen.dart -- when that screen's push just succeeded, the
@@ -69,7 +69,7 @@ class _WaitingForRouterScreenState extends ConsumerState<WaitingForRouterScreen>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text(
-              'Step 4 of 4 -- switch back and wait',
+              'Step 5 of 5 -- switch back and wait',
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),

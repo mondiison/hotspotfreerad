@@ -132,6 +132,16 @@ class ApiClient {
     return response.data as Map<String, dynamic>;
   }
 
+  Future<Map<String, dynamic>> put(String path, {Map<String, dynamic>? data}) async {
+    final response = await _request(() => _dio.put(path, data: data));
+    return response.data as Map<String, dynamic>;
+  }
+
+  Future<Map<String, dynamic>> delete(String path) async {
+    final response = await _request(() => _dio.delete(path));
+    return response.data as Map<String, dynamic>;
+  }
+
   Future<Response> _request(Future<Response> Function() call) async {
     try {
       return await call();

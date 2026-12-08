@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../api/api_scope.dart';
 import '../../auth/auth_controller.dart';
 import '../../models/mikrotik_router.dart';
 
@@ -44,28 +45,46 @@ class RouterProvisioningRepository {
   /// specifically for a router behind CGNAT, where raw WireGuard can
   /// never form a tunnel at all and ZeroTier's own NAT traversal is the
   /// only way the router will ever actually come online.
+  ///
+  /// [rosVersion]/[enableBuiltinWifi]/[builtinWifiInterface]/[hotspotSsid]
+  /// (Part C, 2026-12-08) mirror the web wizard's own Hardware step fields --
+  /// see Api\RouterProvisioningController::provisioningRules()/
+  /// validateWirelessCompatibility() on the backend for the full validation.
+  /// There is no wireless-driver choice here (unlike the unrelated,
+  /// standalone script-generator tool) -- the real script generator for a
+  /// real Router only ever emits RouterOS 7's /interface wifi syntax, so
+  /// built-in Wi-Fi is RouterOS-7-only and the backend rejects a
+  /// RouterOS-6 + built-in-Wi-Fi combination outright.
   Future<RouterProvisioningResult> createRouter({
     required int shopId,
     required String name,
     String tunnelMode = 'wireguard',
+    String rosVersion = '7',
+    bool enableBuiltinWifi = false,
+    String? builtinWifiInterface,
+    String? hotspotSsid,
   }) async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.post('/router-provisioning', data: {
+    final response = await client.post('${apiPathPrefix(_ref)}/router-provisioning', data: {
       'shop_id': shopId,
       'name': name,
       'tunnel_mode': tunnelMode,
+      'ros_version': rosVersion,
+      'enable_builtin_wifi': enableBuiltinWifi,
+      if (enableBuiltinWifi && builtinWifiInterface != null) 'builtin_wifi_interface': builtinWifiInterface,
+      if (hotspotSsid != null && hotspotSsid.isNotEmpty) 'hotspot_ssid': hotspotSsid,
     });
     return RouterProvisioningResult.fromJson(response);
   }
 
   Future<void> markBootstrapPushed(int routerId) async {
     final client = _ref.read(apiClientProvider);
-    await client.post('/router-provisioning/$routerId/mark-pushed');
+    await client.post('${apiPathPrefix(_ref)}/router-provisioning/$routerId/mark-pushed');
   }
 
   Future<RouterProvisioningStatus> fetchStatus(int routerId) async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.get('/router-provisioning/$routerId/status');
+    final response = await client.get('${apiPathPrefix(_ref)}/router-provisioning/$routerId/status');
     return RouterProvisioningStatus.fromJson(response);
   }
 
@@ -157,7 +176,10 @@ class RouterProvisioningRepository {
   /// [addZeroTierAddress] for why the phone has to do this instead.
   Future<String?> registerZeroTierNodeId(int routerId, String nodeId) async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.post('/router-provisioning/$routerId/zerotier-node-id', data: {'node_id': nodeId});
+    final response = await client.post(
+      '${apiPathPrefix(_ref)}/router-provisioning/$routerId/zerotier-node-id',
+      data: {'node_id': nodeId},
+    );
     return response['zerotier_ip'] as String?;
   }
 

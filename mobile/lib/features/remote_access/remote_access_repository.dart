@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../api/api_scope.dart';
 import '../../auth/auth_controller.dart';
 import '../../models/mikrotik_router.dart';
 import '../../models/router_credentials.dart';
@@ -11,7 +12,10 @@ final remoteAccessRepositoryProvider = Provider<RemoteAccessRepository>((ref) {
 /// Talks to the real HotspotFreeRAD backend (the normal ApiClient, NOT the
 /// router_setup feature's separate local-router Dio instance) -- every call
 /// here goes to mmsradius.com, never directly to a router. See
-/// Api\RouterConsoleController for the server side.
+/// Api\RouterConsoleController for the server side. Shared between
+/// tenant_admin/tenant_staff and Client (Part C) via apiPathPrefix() --
+/// a Client only ever reaches its own routers' credentials/SSID either
+/// way, via ClientAccess scoping server-side.
 class RemoteAccessRepository {
   final Ref _ref;
 
@@ -19,14 +23,14 @@ class RemoteAccessRepository {
 
   Future<List<MikrotikRouter>> fetchRouters() async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.get('/routers');
+    final response = await client.get('${apiPathPrefix(_ref)}/routers');
     final data = response['data'] as List<dynamic>;
     return data.map((row) => MikrotikRouter.fromJson(row as Map<String, dynamic>)).toList();
   }
 
   Future<RouterCredentials> fetchCredentials(int routerId) async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.get('/routers/$routerId/credentials');
+    final response = await client.get('${apiPathPrefix(_ref)}/routers/$routerId/credentials');
     return RouterCredentials.fromJson(response);
   }
 
@@ -37,6 +41,6 @@ class RemoteAccessRepository {
   /// error worth throwing an ApiException over.
   Future<Map<String, dynamic>> updateSsid(int routerId, String ssid) async {
     final client = _ref.read(apiClientProvider);
-    return client.post('/routers/$routerId/ssid', data: {'ssid': ssid});
+    return client.post('${apiPathPrefix(_ref)}/routers/$routerId/ssid', data: {'ssid': ssid});
   }
 }

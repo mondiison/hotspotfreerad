@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../api/api_scope.dart';
 import '../../auth/auth_controller.dart';
 import '../../models/shop.dart';
 import '../../models/voucher_batch.dart';
@@ -8,6 +9,10 @@ final voucherRepositoryProvider = Provider<VoucherRepository>((ref) {
   return VoucherRepository(ref);
 });
 
+/// Shared between tenant_admin/tenant_staff and Client (Part C,
+/// 2026-12-08) -- every path is built through apiPathPrefix() so this one
+/// repository/screen set works for both roles, each scoped server-side to
+/// what it's actually allowed to see (TenantAccess vs ClientAccess).
 class VoucherRepository {
   final Ref _ref;
 
@@ -15,14 +20,14 @@ class VoucherRepository {
 
   Future<List<Shop>> fetchShops() async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.get('/shops');
+    final response = await client.get('${apiPathPrefix(_ref)}/shops');
     final data = response['data'] as List<dynamic>;
     return data.map((e) => Shop.fromJson(e as Map<String, dynamic>)).toList();
   }
 
   Future<List<VoucherBatch>> fetchBatches({int? shopId}) async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.get('/voucher-batches', query: {
+    final response = await client.get('${apiPathPrefix(_ref)}/voucher-batches', query: {
       if (shopId != null) 'shop_id': shopId,
     });
     final data = response['data'] as List<dynamic>;
@@ -31,7 +36,7 @@ class VoucherRepository {
 
   Future<VoucherBatch> fetchBatch(int id) async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.get('/voucher-batches/$id');
+    final response = await client.get('${apiPathPrefix(_ref)}/voucher-batches/$id');
     return VoucherBatch.fromJson(response['data'] as Map<String, dynamic>);
   }
 
@@ -45,7 +50,7 @@ class VoucherRepository {
     String? notes,
   }) async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.post('/voucher-batches', data: {
+    final response = await client.post('${apiPathPrefix(_ref)}/voucher-batches', data: {
       'shop_id': shopId,
       'package_id': packageId,
       'name': name,
@@ -59,12 +64,12 @@ class VoucherRepository {
 
   Future<int> voidUnused(int batchId) async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.post('/voucher-batches/$batchId/void-unused');
+    final response = await client.post('${apiPathPrefix(_ref)}/voucher-batches/$batchId/void-unused');
     return response['voided'] as int;
   }
 
   Future<void> markSold(int voucherId) async {
     final client = _ref.read(apiClientProvider);
-    await client.post('/vouchers/$voucherId/mark-sold');
+    await client.post('${apiPathPrefix(_ref)}/vouchers/$voucherId/mark-sold');
   }
 }

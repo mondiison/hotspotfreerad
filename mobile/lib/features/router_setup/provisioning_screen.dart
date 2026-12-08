@@ -7,7 +7,7 @@ import 'waiting_for_router_screen.dart';
 
 enum _Stage { detecting, pushing, registeringZeroTier, done, failed }
 
-/// Step 3 of 4 -- the actual bootstrap push. Everything here happens over
+/// Step 4 of 5 -- the actual bootstrap push. Everything here happens over
 /// the phone's own connection to the router's local network; the
 /// HotspotFreeRAD backend is not involved in this screen at all (it
 /// already did its part back in add_router_screen.dart). Deliberately
@@ -114,7 +114,7 @@ class _ProvisioningScreenState extends ConsumerState<ProvisioningScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             const Text(
-              'Step 3 of 4 -- sending setup instructions',
+              'Step 4 of 5 -- sending setup instructions',
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 24),

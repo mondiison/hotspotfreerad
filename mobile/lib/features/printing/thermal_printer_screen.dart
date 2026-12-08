@@ -2,6 +2,7 @@ import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart' show PaperSize;
 import 'package:flutter/material.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 
+import '../../models/voucher.dart';
 import '../../models/voucher_batch.dart';
 import 'thermal_printer_service.dart';
 import 'voucher_receipt_builder.dart';
@@ -11,10 +12,16 @@ import 'voucher_receipt_builder.dart';
 /// the whole batch's ESC/POS receipt to it. See ThermalPrinterService's own
 /// docblock for the licensing and classic-SPP-hardware caveats this screen
 /// inherits.
+///
+/// [singleVoucher], when set, prints just that one code (VoucherReceiptBuilder.buildSample())
+/// instead of the whole batch -- backs batch_detail_screen.dart's own
+/// per-row "Print this one" action, closing a real, previously-unused gap
+/// (buildSample() existed with zero callers before this).
 class ThermalPrinterScreen extends StatefulWidget {
-  const ThermalPrinterScreen({super.key, required this.batch});
+  const ThermalPrinterScreen({super.key, required this.batch, this.singleVoucher});
 
   final VoucherBatch batch;
+  final Voucher? singleVoucher;
 
   @override
   State<ThermalPrinterScreen> createState() => _ThermalPrinterScreenState();
@@ -47,8 +54,11 @@ class _ThermalPrinterScreenState extends State<ThermalPrinterScreen> {
     try {
       final characteristic = await _printerService.connectAndFindWritable(device);
 
-      setState(() => _statusMessage = 'Printing ${widget.batch.vouchers.length} voucher(s)...');
-      final bytes = await VoucherReceiptBuilder.build(widget.batch, paperSize: _paperSize);
+      final singleVoucher = widget.singleVoucher;
+      setState(() => _statusMessage = singleVoucher != null ? 'Printing 1 voucher...' : 'Printing ${widget.batch.vouchers.length} voucher(s)...');
+      final bytes = singleVoucher != null
+          ? await VoucherReceiptBuilder.buildSample(widget.batch, singleVoucher, paperSize: _paperSize)
+          : await VoucherReceiptBuilder.build(widget.batch, paperSize: _paperSize);
       await _printerService.printBytes(characteristic, bytes);
       await _printerService.disconnect(device);
 
@@ -80,7 +90,9 @@ class _ThermalPrinterScreenState extends State<ThermalPrinterScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${widget.batch.vouchers.length} code(s) from "${widget.batch.name}"',
+                  widget.singleVoucher != null
+                      ? 'Code ${widget.singleVoucher!.code} from "${widget.batch.name}"'
+                      : '${widget.batch.vouchers.length} code(s) from "${widget.batch.name}"',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 12),

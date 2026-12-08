@@ -25,26 +25,47 @@ class AppUser {
 
   bool get isTenantStaff => role == 'tenant_staff';
 
+  /// Part C (2026-12-08): a Client is a fully authenticated third role,
+  /// parallel to tenant_admin/tenant_staff -- its own login, its own
+  /// mobile API surface (routes/api_client.php), never the operator one.
+  bool get isClient => role == 'client';
+
   /// Mirrors User::canAccessRoute() on the backend for the one permission
   /// area Phase 1 cares about -- admins always pass, staff need the key
   /// explicitly in their permissions list. Kept narrow on purpose: a second,
   /// more general client-side permission mirror isn't worth building until
   /// a second permission area (PPPoE/POS/reports) actually needs gating too.
+  /// A Client always passes too -- vouchers are core to their self-service
+  /// reseller role, not something a web ClientAccess-scoped route ever
+  /// gates behind a permission key the way tenant_staff's is.
   bool get canManageVouchers =>
-      isSuperAdmin || isTenantAdmin || (permissions?.contains('vouchers') ?? false);
+      isSuperAdmin || isTenantAdmin || isClient || (permissions?.contains('vouchers') ?? false);
 
-  /// Mirrors the backend's own gate exactly -- the Phase 3 zero-touch
-  /// router-provisioning routes are deliberately never added to
-  /// StaffPermissions::ROUTE_PERMISSIONS, so tenant_staff is denied
-  /// outright no matter what permissions they hold (unlike vouchers
-  /// above, there's no permission key to check here at all).
-  bool get canProvisionRouters => isSuperAdmin || isTenantAdmin;
+  /// Mirrors the backend's own gate exactly -- a Client can self-onboard a
+  /// router via the same zero-touch phone flow tenant_admin already has (a
+  /// deliberate, scoped widening of Client's otherwise-zero RouterOS
+  /// visibility, confirmed acceptable specifically for this one phone-driven
+  /// flow). The Phase 3 zero-touch router-provisioning routes are
+  /// deliberately never added to StaffPermissions::ROUTE_PERMISSIONS, so
+  /// tenant_staff is denied outright no matter what permissions they hold.
+  bool get canProvisionRouters => isSuperAdmin || isTenantAdmin || isClient;
 
   /// Mirrors the backend's own gate exactly, the same way canProvisionRouters
   /// does -- the remote-access routes are deliberately never added to
   /// StaffPermissions::ROUTE_PERMISSIONS either (see RouterConsoleController's
-  /// own docblock), so tenant_staff is denied outright.
-  bool get canManageRemoteAccess => isSuperAdmin || isTenantAdmin;
+  /// own docblock), so tenant_staff is denied outright. A Client reaches only
+  /// its own routers' credentials/SSID either way, via ClientAccess scoping
+  /// server-side -- this flag just controls whether the nav entry shows.
+  bool get canManageRemoteAccess => isSuperAdmin || isTenantAdmin || isClient;
+
+  /// Client-only -- mirrors the web Client\PackagesController/
+  /// Client\BillingController scope exactly. tenant_admin/tenant_staff have
+  /// no equivalent screen on web either, so this is never widened to them.
+  bool get canManagePackages => isClient;
+
+  bool get canManageBilling => isClient;
+
+  bool get canManagePaymentSettings => isClient;
 
   factory AppUser.fromJson(Map<String, dynamic> json) {
     return AppUser(

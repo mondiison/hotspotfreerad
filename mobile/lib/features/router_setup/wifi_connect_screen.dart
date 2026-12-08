@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../../models/mikrotik_router.dart';
 import 'provisioning_screen.dart';
 
-/// Step 2 of 4 -- the one deliberately manual step in this whole flow (see
+/// Step 3 of 5 -- the one deliberately manual step in this whole flow (see
 /// CLAUDE.md's "zero-touch phone-to-router provisioning" entry for why: a
 /// fully automated native Wi-Fi join/leave was considered and rejected as
 /// the single biggest engineering risk in this feature). The admin joins
@@ -54,7 +54,7 @@ class _WifiConnectScreenState extends State<WifiConnectScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                'Step 2 of 4 -- join the router\'s own Wi-Fi',
+                'Step 3 of 5 -- join the router\'s own Wi-Fi',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 16),
