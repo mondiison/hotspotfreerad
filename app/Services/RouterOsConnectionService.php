@@ -3547,17 +3547,24 @@ class RouterOsConnectionService
 
         try {
             $client = $this->client($router, 8);
-            // Excludes the POS MAC-auth hotspot server (bound to interface=vlan-pos,
-            // see provisionPos()/applyPosHotspotServer() below) -- before that exclusion
-            // was added, a router with both hotspot servers present would have this loop
-            // blindly reassign the POS one back to $profile (the customer-facing
-            // "saas-prof"/http-pap profile) every single "Provision via API" run, silently
-            // undoing POS's MAC-auth enforcement. Not yet confirmed live that RouterOS's
+            // Excludes every MAC-auth-only hotspot server (POS on vlan-pos,
+            // Staff on vlan-staff, Management on vlan-mgmt -- see
+            // provisionPos()/applyPosHotspotServer() and applyMacAuthHotspotServer()
+            // below) -- before the POS exclusion was added, a router with both
+            // hotspot servers present would have this loop blindly reassign the
+            // POS one back to $profile (the customer-facing "saas-prof"/http-pap
+            // profile) every single "Provision via API" run, silently undoing
+            // POS's MAC-auth enforcement. Confirmed live (2026-12-08) the exact
+            // same regression also hit Staff: this exclusion originally only
+            // covered vlan-pos, so every auto-provisioning cycle kept silently
+            // reassigning mms-staff's profile from mms-staff-profile back to
+            // saas-prof, undoing applyMacAuthHotspotServer()'s own correct
+            // assignment every single run. Not yet confirmed live that RouterOS's
             // /ip/hotspot/print actually surfaces "interface" the same way this API
             // wrapper already relies on ".id" -- if it doesn't, this filter is a no-op and
             // the pre-existing "reassign everything" behavior is unchanged, not made worse.
             $hotspots = collect($client->query(new Query('/ip/hotspot/print'))->read())
-                ->filter(fn ($row) => is_array($row) && filled($row['.id'] ?? null) && ($row['interface'] ?? null) !== 'vlan-pos');
+                ->filter(fn ($row) => is_array($row) && filled($row['.id'] ?? null) && ! in_array($row['interface'] ?? null, ['vlan-pos', 'vlan-staff', 'vlan-mgmt'], true));
 
             if ($hotspots->isEmpty()) {
                 return [
