@@ -3108,6 +3108,12 @@ class RouterOsConnectionService
             $steps[$label] = (new Query('/radius/remove'))->equal('numbers', $id);
         }
 
+        if ($plan['move'] !== null) {
+            $steps['Reorder RADIUS clients (WireGuard before ZeroTier)'] = (new Query('/radius/move'))
+                ->equal('numbers', $plan['move']['numbers'])
+                ->equal('destination', $plan['move']['destination']);
+        }
+
         $result = $steps === [] ? ['success' => true, 'steps' => []] : $this->runSteps($router, $steps);
 
         foreach ($plan['unchanged'] as $label) {
@@ -3174,7 +3180,7 @@ class RouterOsConnectionService
      * @param  array<string, array{address: string, secret: string, service: string, authentication-port: string, accounting-port: string, timeout: string}>  $desired
      * @param  list<array<string,mixed>>  $existing  raw "/radius print" rows
      * @param  list<string>  $managedAddresses  every address this app could ever desire (WireGuard + ZeroTier Pi IPs) -- an existing entry is only ever a remove candidate if its address is in this list, so a RADIUS client an admin added by hand for something unrelated is never touched
-     * @return array{add: array<string, array>, remove: array<string, string>, unchanged: list<string>}
+     * @return array{add: array<string, array>, remove: array<string, string>, unchanged: list<string>, move: ?array{numbers: string, destination: string}}
      */
     public static function planRadiusClientChanges(array $desired, array $existing, array $managedAddresses): array
     {
@@ -3194,6 +3200,42 @@ class RouterOsConnectionService
             }
 
             $add['Add RADIUS client ('.$name.')'] = $fields;
+        }
+
+        // Confirmed live 2026-12-09: the add/unchanged logic above only ever
+        // checks "does an entry exist for this address," never where in the
+        // list it sits -- a router whose ZeroTier entry was added months
+        // before its WireGuard one (e.g. switched to dual-mode later, which
+        // is exactly what happened to RB5009) keeps the dead tunnel's entry
+        // first forever, since this sync only ever appends a missing entry
+        // at the end. RouterOS tries /radius clients strictly in list order,
+        // so every single login paid the full ~1s timeout against the dead
+        // entry before ever reaching the one that works -- slow enough to
+        // break the captive-portal browser's own auto-submit/redirect flow,
+        // producing the exact "Access provisioned <-> Opening internet
+        // access" loop this app has chased several times before, even
+        // though the login was technically succeeding (eventually) the
+        // whole time. Detect wireguard listed after zerotier (both must
+        // exist in $desired for this to ever apply, i.e. dual-mode only)
+        // and move wireguard in front of it -- mirrors the exact live fix
+        // (`/radius move 1 destination=0`) that resolved this on RB5009.
+        $move = null;
+
+        if (isset($desired['wireguard'], $desired['zerotier'])) {
+            $wireguardRow = collect($existing)->first(fn ($row) => (string) ($row['address'] ?? '') === $desired['wireguard']['address']);
+            $zerotierRow = collect($existing)->first(fn ($row) => (string) ($row['address'] ?? '') === $desired['zerotier']['address']);
+
+            if ($wireguardRow !== null && $zerotierRow !== null) {
+                $wireguardIndex = collect($existing)->search($wireguardRow);
+                $zerotierIndex = collect($existing)->search($zerotierRow);
+
+                if ($wireguardIndex !== false && $zerotierIndex !== false && $wireguardIndex > $zerotierIndex) {
+                    $move = [
+                        'numbers' => (string) ($wireguardRow['.id'] ?? ''),
+                        'destination' => (string) ($zerotierRow['.id'] ?? ''),
+                    ];
+                }
+            }
         }
 
         $desiredAddresses = collect($desired)->pluck('address')->all();
@@ -3234,7 +3276,7 @@ class RouterOsConnectionService
             $remove['Remove stale RADIUS client ('.$address.')'] = (string) ($row['.id'] ?? '');
         }
 
-        return ['add' => $add, 'remove' => $remove, 'unchanged' => $unchanged];
+        return ['add' => $add, 'remove' => $remove, 'unchanged' => $unchanged, 'move' => $move];
     }
 
     /**

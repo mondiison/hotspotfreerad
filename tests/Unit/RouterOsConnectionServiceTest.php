@@ -425,6 +425,57 @@ class RouterOsConnectionServiceTest extends TestCase
         $this->assertSame([], $plan['remove']);
     }
 
+    public function test_plan_radius_client_changes_reorders_wireguard_in_front_of_zerotier(): void
+    {
+        // Confirmed live 2026-12-09 on RB5009: the ZeroTier entry had been
+        // on the router for months (its original tunnel_mode), WireGuard
+        // only got added later when switched to dual-mode -- this sync's
+        // own add-if-missing logic appended it at the end instead of
+        // reordering, leaving the dead tunnel first forever. RouterOS
+        // tries /radius clients strictly in list order, so every login
+        // paid the full timeout against the dead entry first.
+        $desired = [
+            'wireguard' => ['address' => '10.8.0.1'],
+            'zerotier' => ['address' => '10.9.0.1'],
+        ];
+        $existing = [
+            ['.id' => '*0', 'address' => '10.9.0.1'],
+            ['.id' => '*1', 'address' => '10.8.0.1'],
+        ];
+
+        $plan = RouterOsConnectionService::planRadiusClientChanges($desired, $existing, ['10.8.0.1', '10.9.0.1']);
+
+        $this->assertSame(['numbers' => '*1', 'destination' => '*0'], $plan['move']);
+        $this->assertSame([], $plan['add']);
+        $this->assertSame([], $plan['remove']);
+    }
+
+    public function test_plan_radius_client_changes_does_not_reorder_when_already_correct(): void
+    {
+        $desired = [
+            'wireguard' => ['address' => '10.8.0.1'],
+            'zerotier' => ['address' => '10.9.0.1'],
+        ];
+        $existing = [
+            ['.id' => '*0', 'address' => '10.8.0.1'],
+            ['.id' => '*1', 'address' => '10.9.0.1'],
+        ];
+
+        $plan = RouterOsConnectionService::planRadiusClientChanges($desired, $existing, ['10.8.0.1', '10.9.0.1']);
+
+        $this->assertNull($plan['move']);
+    }
+
+    public function test_plan_radius_client_changes_never_reorders_a_single_tunnel_router(): void
+    {
+        $desired = ['wireguard' => ['address' => '10.8.0.1']];
+        $existing = [['.id' => '*0', 'address' => '10.8.0.1']];
+
+        $plan = RouterOsConnectionService::planRadiusClientChanges($desired, $existing, ['10.8.0.1', '10.9.0.1']);
+
+        $this->assertNull($plan['move']);
+    }
+
     #[DataProvider('zeroTierActionsProvider')]
     public function test_zerotier_actions_needed(array $state, array $expected): void
     {

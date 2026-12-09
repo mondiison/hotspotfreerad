@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\ClientController;
 use App\Http\Controllers\Admin\CustomerContactController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DocsController;
+use App\Http\Controllers\Admin\DowntimeCompensationController;
 use App\Http\Controllers\Admin\ExpenseCategoryController;
 use App\Http\Controllers\Admin\ExpenseController;
 use App\Http\Controllers\Admin\PackageController;
@@ -213,6 +214,7 @@ Route::middleware(['auth', AuthorizeTenantStaff::class])->prefix('admin')->name(
     Route::put('payment-settings/{shop}', [PaymentSettingsController::class, 'update'])->name('payment-settings.update');
     Route::get('wallet', [WalletController::class, 'index'])->name('wallet.index');
     Route::get('wallet-withdrawals', [WalletWithdrawalController::class, 'index'])->name('wallet-withdrawals.index');
+    Route::get('downtime-compensation', [DowntimeCompensationController::class, 'index'])->name('downtime-compensation.index');
 });
 
 Route::get('/{tenant:slug}', TenantPublicSiteController::class)->name('tenant.public-site');

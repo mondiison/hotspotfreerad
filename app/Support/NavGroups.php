@@ -101,6 +101,7 @@ class NavGroups
                     ['label' => 'Billing', 'route' => 'admin.billing.index', 'icon' => 'credit-card'],
                     ['label' => 'Payment Setup', 'route' => 'admin.payment-settings.index', 'icon' => 'building-library', 'tenant_admin' => true],
                     ['label' => 'Wallet Withdrawals', 'route' => 'admin.wallet-withdrawals.index', 'icon' => 'arrow-down-tray', 'super_admin' => true],
+                    ['label' => 'Downtime Compensation', 'route' => 'admin.downtime-compensation.index', 'icon' => 'clock'],
                     ['label' => 'Expenses', 'route' => 'admin.expenses.index', 'icon' => 'receipt-percent'],
                 ],
             ],
