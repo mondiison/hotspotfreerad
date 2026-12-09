@@ -1100,7 +1100,14 @@ SCRIPT;
             $this->guardedAdd('/ip dhcp-server find name=dhcp-hotspot', '/ip dhcp-server add name=dhcp-hotspot interface=vlan-hotspot address-pool=pool-hotspot lease-time=30m disabled=no'),
             $this->guardedAdd('/ip dhcp-server network find address=$hotspotNetwork', '/ip dhcp-server network add address=$hotspotNetwork gateway='.str($settings['hotspot_gateway'])->before('/').' dns-server='.str($settings['hotspot_gateway'])->before('/')),
             '# DHCP for MMS Hotspot is served from vlan-hotspot. Do not attach hotspot DHCP directly to wifi1/ether ports because bridge member ports become slave interfaces.',
-            '/ip hotspot profile add name=mms-hotspot-profile use-radius=yes login-by=http-pap,http-chap,cookie,mac-cookie html-directory='.$this->hotspotLoginDirectory($router).' dns-name='.$hotspotDnsName.' radius-accounting=yes',
+            // Guarded for the same confirmed-live reason as the DHCP-network
+            // entries above -- the original "no live-API method creates
+            // mms-hotspot-profile" reasoning was true but incomplete: an
+            // earlier partial run of this same non-idempotent script already
+            // created it before failing further down, confirmed live via
+            // "failure: server profile with such name already exists" on a
+            // retry.
+            $this->guardedAdd('/ip hotspot profile find name=mms-hotspot-profile', '/ip hotspot profile add name=mms-hotspot-profile use-radius=yes login-by=http-pap,http-chap,cookie,mac-cookie html-directory='.$this->hotspotLoginDirectory($router).' dns-name='.$hotspotDnsName.' radius-accounting=yes'),
             // Guarded specifically because provisionHotspot()'s own new
             // applyHotspotServer() live-API step (added this same session)
             // creates an object with this exact name ("mms-hotspot") bound
