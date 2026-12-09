@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Customer;
 use App\Models\Shop;
 use App\Models\Subscription;
 use App\Models\User;
@@ -75,9 +76,10 @@ class DowntimeCompensationService
     /**
      * A preview row per affected subscription -- what the UI shows before
      * anything is actually changed. Deliberately read-only; computing this
-     * never touches the database beyond the initial query.
+     * never touches the database beyond the initial query (plus one Customer
+     * lookup per row, for the phone number -- see customerPhone() below).
      *
-     * @return Collection<int, array{subscription: Subscription, lost_seconds: int, already_expired: bool}>
+     * @return Collection<int, array{subscription: Subscription, lost_seconds: int, already_expired: bool, phone: ?string}>
      */
     public function preview(User $user, Carbon $downtimeStart, Carbon $downtimeEnd, ?int $shopId = null): Collection
     {
@@ -86,9 +88,29 @@ class DowntimeCompensationService
                 'subscription' => $subscription,
                 'lost_seconds' => self::overlapSeconds($subscription->starts_at, $subscription->expires_at, $downtimeStart, $downtimeEnd),
                 'already_expired' => $subscription->expires_at->isPast(),
+                'phone' => $this->customerPhone($subscription),
             ])
             ->filter(fn (array $row) => $row['lost_seconds'] > 0)
             ->values();
+    }
+
+    /**
+     * A subscription has no direct customer relation of its own -- the
+     * customer's phone (collected at checkout when the shop has
+     * collect_customer_phone on) lives on the Customer row keyed by the
+     * same [shop_id, mac_address] pair the Subscription itself uses. One
+     * query per row is accepted here the same way this codebase already
+     * accepts a per-row live lookup for other small-N admin tools -- an
+     * outage-affected subscriber list is never large enough for this to
+     * matter, and batching it risks mismatching shop/mac pairs across
+     * rows for no real benefit at this scale.
+     */
+    private function customerPhone(Subscription $subscription): ?string
+    {
+        return Customer::query()
+            ->where('shop_id', $subscription->shop_id)
+            ->where('mac_address', $subscription->mac_address)
+            ->value('phone');
     }
 
     /**

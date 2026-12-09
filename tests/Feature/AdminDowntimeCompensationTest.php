@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\Admin\DowntimeCompensation;
+use App\Models\Customer;
 use App\Models\Package;
 use App\Models\Payment;
 use App\Models\Shop;
@@ -120,6 +121,49 @@ class AdminDowntimeCompensationTest extends TestCase
             ->assertDontSee($subscription->mac_address);
     }
 
+    public function test_preview_shows_the_customers_phone_with_call_and_whatsapp_links_when_collected(): void
+    {
+        [$subscription, $tenant, $shop] = $this->subscriptionFixture(
+            'AA:BB:CC:DD:EE:06',
+            Carbon::parse('2026-12-08 06:00:00'),
+            Carbon::parse('2026-12-08 18:00:00'),
+        );
+        Customer::create([
+            'shop_id' => $shop->id,
+            'mac_address' => $subscription->mac_address,
+            'phone' => '08012345678',
+        ]);
+        $user = $this->tenantAdmin($tenant);
+
+        Livewire::actingAs($user)
+            ->test(DowntimeCompensation::class)
+            ->set('downtimeStart', '2026-12-08 08:00:00')
+            ->set('downtimeEnd', '2026-12-08 20:00:00')
+            ->call('runPreview')
+            ->assertSee('08012345678')
+            ->assertSee('tel:08012345678', false)
+            ->assertSee('https://wa.me/2348012345678', false)
+            ->assertSee($subscription->starts_at->format('Y-m-d H:i'));
+    }
+
+    public function test_preview_shows_not_collected_when_no_phone_was_recorded(): void
+    {
+        [$subscription, $tenant] = $this->subscriptionFixture(
+            'AA:BB:CC:DD:EE:07',
+            Carbon::parse('2026-12-08 06:00:00'),
+            Carbon::parse('2026-12-08 18:00:00'),
+        );
+        $user = $this->tenantAdmin($tenant);
+
+        Livewire::actingAs($user)
+            ->test(DowntimeCompensation::class)
+            ->set('downtimeStart', '2026-12-08 08:00:00')
+            ->set('downtimeEnd', '2026-12-08 20:00:00')
+            ->call('runPreview')
+            ->assertSee($subscription->mac_address)
+            ->assertSee('Not collected');
+    }
+
     private function tenantAdmin(Tenant $tenant): User
     {
         return User::factory()->create([
@@ -130,7 +174,7 @@ class AdminDowntimeCompensationTest extends TestCase
     }
 
     /**
-     * @return array{0: Subscription, 1: Tenant}
+     * @return array{0: Subscription, 1: Tenant, 2: Shop}
      */
     private function subscriptionFixture(string $macAddress, Carbon $startsAt, Carbon $expiresAt): array
     {
@@ -173,6 +217,6 @@ class AdminDowntimeCompensationTest extends TestCase
             'is_throttled' => false,
         ]);
 
-        return [$subscription, $tenant];
+        return [$subscription, $tenant, $shop];
     }
 }

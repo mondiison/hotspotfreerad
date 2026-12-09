@@ -72,7 +72,9 @@
                         <thead class="bg-zinc-50 dark:bg-zinc-800 text-left text-xs font-medium uppercase text-zinc-500 dark:text-zinc-400">
                             <tr>
                                 <th class="px-6 py-3">Device / Shop</th>
+                                <th class="px-6 py-3">Phone</th>
                                 <th class="px-6 py-3">Package</th>
+                                <th class="px-6 py-3">Subscribed at</th>
                                 <th class="px-6 py-3">Current expiry</th>
                                 <th class="px-6 py-3">Lost time</th>
                                 <th class="px-6 py-3">Status</th>
@@ -85,7 +87,22 @@
                                         <div class="font-medium">{{ $row['subscription']->mac_address }}</div>
                                         <div class="text-xs text-zinc-500 dark:text-zinc-400">{{ $row['subscription']->shop?->name ?? '-' }}</div>
                                     </td>
+                                    <td class="px-6 py-3">
+                                        @if (filled($row['phone']))
+                                            <div class="flex items-center gap-2">
+                                                <a href="tel:{{ $row['phone'] }}" class="text-xs font-medium text-zinc-600 underline decoration-zinc-300 underline-offset-2 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white" title="Call {{ $row['phone'] }}">
+                                                    {{ $row['phone'] }}
+                                                </a>
+                                                <a href="https://wa.me/234{{ substr($row['phone'], 1) }}" target="_blank" class="rounded-md bg-emerald-600 px-2 py-1 text-xs font-medium text-white hover:bg-emerald-700" title="Message on WhatsApp">
+                                                    WhatsApp
+                                                </a>
+                                            </div>
+                                        @else
+                                            <span class="text-xs text-zinc-400 dark:text-zinc-500">Not collected</span>
+                                        @endif
+                                    </td>
                                     <td class="px-6 py-3">{{ $row['subscription']->package?->name ?? '-' }}</td>
+                                    <td class="px-6 py-3">{{ $row['subscription']->starts_at->format('Y-m-d H:i') }}</td>
                                     <td class="px-6 py-3">{{ $row['subscription']->expires_at->format('Y-m-d H:i') }}</td>
                                     <td class="px-6 py-3">{{ gmdate('H\h i\m', $row['lost_seconds']) }}</td>
                                     <td class="px-6 py-3">
