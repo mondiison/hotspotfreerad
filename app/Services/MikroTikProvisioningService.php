@@ -1044,37 +1044,29 @@ SCRIPT;
             '',
             '/system identity set name="'.$routerIdentity.'"',
             '/ip dns set allow-remote-requests=yes servers=1.1.1.1,8.8.8.8',
-            // Guarded the same way generateBootstrapScript()'s identical lines
-            // already are -- confirmed live 2026-10-15: a router onboarded
-            // through this app's own normal flow (paste Bootstrap Script by
-            // hand first, since no tunnel exists yet to push anything via API,
-            // then push Fresh Infrastructure Script via API once it does)
-            // already has the "WAN" interface list and $wan1's membership in
-            // it from Bootstrap Script by the time this runs -- an unguarded
-            // /interface list add here failed outright with "failure: already
-            // have interface list with such name", the exact "assumes a truly
-            // blank router" gap this app's own normal onboarding sequence
-            // doesn't actually produce. This is a narrow, low-risk guard on
-            // the one object genuinely shared between both scripts -- not the
-            // broader "make the whole script idempotent" effort this file
-            // elsewhere documents as deliberately deferred.
-            ':if ([:len [/interface list find name=WAN]] = 0) do={ /interface list add name=WAN comment="Internet uplinks such as Starlink" }',
-            ':if ([:len [/interface list member find list=WAN interface=$wan1]] = 0) do={ /interface list member add list=WAN interface=$wan1 }',
-            $secondWanMember,
-            '/ip dhcp-client remove [find interface=$wan1]',
-            '/ip dhcp-client add interface=$wan1 add-default-route=yes use-peer-dns=no disabled=no comment="Get WAN IP/default route from Starlink or ISP router"',
-            $secondWanDhcp,
-            // Guarded for the same reason the WAN interface list lines above
-            // are: confirmed live 2026-10-15, a router that's already had
-            // Fresh Infrastructure Script partially applied (it's
-            // deliberately not idempotent end-to-end -- this doesn't change
-            // that for the rest of the script) already has the bridge and
-            // some/all of its port memberships from that earlier attempt,
-            // and an unguarded /add failed outright with "failure: device
-            // already added as bridge port" on the very next push. Narrow
-            // guard scoped to just these genuinely-reusable-across-attempts
-            // objects via guardedAdd(), not a broader idempotency rewrite of
-            // the rest of the method.
+            '',
+            // Bridge/bridge-port restoration deliberately runs BEFORE WAN
+            // setup -- confirmed live 2026-12-09 this ordering is what
+            // actually matters for keeping access to the router, not just
+            // which lines are guarded. clearFactoryBridgePortCollisions()
+            // (run just before this script, over the live API) already
+            // pulled the trunk/management/wifi ports OUT of the factory-
+            // default bridge specifically so they can be re-added here --
+            // if WAN setup ran first and then aborted the rest of the script
+            // (RouterOS's /system/script/run aborts everything after the
+            // first unguarded trap), those ports stayed orphaned from any
+            // bridge at all, with no Winbox/LAN path back into the router at
+            // all until someone noticed and fixed it by hand. Confirmed live:
+            // this is exactly what happened when $wan1 turned out not to
+            // match a specific board's real port naming. Guarded for a
+            // second, independent reason too: confirmed live 2026-10-15, a
+            // router that's already had Fresh Infrastructure Script
+            // partially applied (it's deliberately not idempotent end-to-end
+            // -- this doesn't change that for the rest of the method)
+            // already has the bridge and some/all of its port memberships
+            // from that earlier attempt, and an unguarded /add failed
+            // outright with "failure: device already added as bridge port"
+            // on the very next push.
             $this->guardedAdd('/interface bridge find name=$lanBridge', '/interface bridge add name=$lanBridge protocol-mode=rstp vlan-filtering=no comment="MMS Radius LAN bridge"'),
             $this->guardedAdd('/interface bridge port find interface=$trunkPort', '/interface bridge port add bridge=$lanBridge interface=$trunkPort frame-types=admit-only-vlan-tagged comment="AP/switch trunk carrying MMS Radius VLANs -- tagged only, untagged frames dropped"'),
             ...array_map(fn (string $p): string => $this->guardedAdd('/interface bridge port find interface='.$p, '/interface bridge port add bridge=$lanBridge interface='.$p.' frame-types=admit-only-vlan-tagged comment="Extra AP/switch trunk carrying MMS Radius VLANs -- tagged only, untagged frames dropped"'), $extraTrunkPorts),
@@ -1102,6 +1094,30 @@ SCRIPT;
             $settings['enable_pppoe'] ? $this->guardedAdd('/interface vlan find name=vlan-pppoe', '/interface vlan add interface=$lanBridge name=vlan-pppoe vlan-id=$pppoeVlan') : '# PPPoE VLAN interface disabled',
             $settings['enable_pos'] ? $this->guardedAdd('/interface vlan find name=vlan-pos', '/interface vlan add interface=$lanBridge name=vlan-pos vlan-id=$posVlan') : '# POS VLAN interface disabled',
             $settings['enable_lan'] ? $this->guardedAdd('/interface vlan find name=vlan-lan', '/interface vlan add interface=$lanBridge name=vlan-lan vlan-id=$lanVlan') : '# Pure LAN VLAN interface disabled',
+            '',
+            // WAN setup runs AFTER the bridge/VLAN restoration above (see
+            // that block's own comment for why) and is wrapped in
+            // wrapNonCritical() -- confirmed live 2026-12-09, a $wan1/$wan2
+            // port name that doesn't match this specific board's real
+            // hardware throws here, and without this wrap that failure used
+            // to abort everything else in the script too. Also guarded the
+            // same way generateBootstrapScript()'s identical lines already
+            // are: a router onboarded through this app's own normal flow
+            // (paste Bootstrap Script by hand first, since no tunnel exists
+            // yet to push anything via API, then push Fresh Infrastructure
+            // Script via API once it does) already has the "WAN" interface
+            // list and $wan1's membership in it from Bootstrap Script by the
+            // time this runs -- an unguarded /interface list add here failed
+            // outright with "failure: already have interface list with such
+            // name" otherwise.
+            $this->wrapNonCritical([
+                ':if ([:len [/interface list find name=WAN]] = 0) do={ /interface list add name=WAN comment="Internet uplinks such as Starlink" }',
+                ':if ([:len [/interface list member find list=WAN interface=$wan1]] = 0) do={ /interface list member add list=WAN interface=$wan1 }',
+                $secondWanMember,
+                '/ip dhcp-client remove [find interface=$wan1]',
+                '/ip dhcp-client add interface=$wan1 add-default-route=yes use-peer-dns=no disabled=no comment="Get WAN IP/default route from Starlink or ISP router"',
+                $secondWanDhcp,
+            ], 'MMS Radius: WAN setup failed -- check wan1/wan2 port names against this router\'s real hardware'),
         ], $builtinWifiLines, $bridgeVlanLines, [
             '/interface bridge set $lanBridge vlan-filtering=yes',
             '',
@@ -1686,6 +1702,33 @@ HTML;
     private function guardedRemove(string $existenceCheck, string $removeCommand): string
     {
         return ':if ([:len ['.$existenceCheck.']] > 0) do={ '.$removeCommand.' }';
+    }
+
+    /**
+     * Wraps an otherwise-independent block of commands in RouterOS's
+     * `:do {} on-error={}` exception handling, so a failure inside never
+     * aborts the rest of the overall script -- confirmed live 2026-12-09 that
+     * this is a real, not theoretical, risk: `/system/script/run` aborts
+     * everything after the first unguarded trap, and a WAN setup line
+     * referencing a `$wan1` port name that didn't exist on a specific board
+     * took out the entire rest of `generateFreshInfrastructureScript()` with
+     * it -- including the bridge-port re-attachment that used to come AFTER
+     * WAN setup, leaving every port `clearFactoryBridgePortCollisions()` had
+     * just pulled out of the factory bridge orphaned from any bridge at all,
+     * with no path back into the router short of a physical reset. Fixed two
+     * ways together: the bridge/VLAN restoration itself was reordered to run
+     * BEFORE WAN setup (see the comment at that block), and WAN setup itself
+     * is wrapped here -- scoped to WAN specifically, since it's genuinely
+     * non-critical to the admin's own access to the router, unlike bridge/
+     * VLAN/firewall setup. A blanket on-error wrap around the whole script
+     * would also hide real errors in those other sections, which is why this
+     * stays a narrow, deliberately-scoped helper rather than the default.
+     *
+     * @param  list<string>  $lines
+     */
+    private function wrapNonCritical(array $lines, string $logMessage): string
+    {
+        return ":do {\n    ".implode("\n    ", $lines)."\n} on-error={ :log warning \"".$logMessage.'" }';
     }
 
     private function quote(?string $value): string

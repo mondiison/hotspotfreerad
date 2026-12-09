@@ -729,6 +729,54 @@ class MikroTikProvisioningServiceTest extends TestCase
         $this->assertStringNotContainsString('in-interface=zerotier1 action=accept', $script);
     }
 
+    /**
+     * Confirmed live 2026-12-09: a $wan1 port name that doesn't match a
+     * specific board's real hardware threw mid-script and aborted everything
+     * after it -- including the bridge-port re-attachment that used to come
+     * AFTER WAN setup, leaving the trunk/management/wifi ports (already
+     * pulled out of the factory bridge by clearFactoryBridgePortCollisions())
+     * orphaned from any bridge at all, with no Winbox/LAN path back into the
+     * router. Fixed by reordering so bridge/VLAN restoration runs BEFORE WAN
+     * setup, and wrapping WAN setup itself in a :do{}on-error={} block so a
+     * failure there can never cascade into aborting anything else either.
+     */
+    public function test_bridge_and_vlan_restoration_runs_before_wan_setup_and_wan_setup_is_wrapped_in_on_error(): void
+    {
+        config([
+            'app.url' => 'https://mmsradius.com',
+            'services.radius.server_ip' => '10.8.0.1',
+            'services.radius.auth_port' => 1812,
+            'services.radius.acct_port' => 1813,
+            'services.wireguard.endpoint_host' => 'vpn.example.com',
+            'services.wireguard.endpoint_port' => 13231,
+            'services.wireguard.public_key' => 'server-public-key',
+        ]);
+
+        $router = new Router([
+            'nas_identifier' => 'plaza-core-01',
+            'wireguard_internal_ip' => '10.8.0.10',
+            'shared_secret' => 'radius-secret',
+        ]);
+
+        $script = app(MikroTikProvisioningService::class)->generateFreshInfrastructureScript($router);
+
+        $bridgePortPosition = strpos($script, 'interface bridge port add bridge=$lanBridge interface=$piPort pvid=$mgmtVlan');
+        $vlanPosition = strpos($script, 'interface vlan add interface=$lanBridge name=vlan-mgmt vlan-id=$mgmtVlan');
+        $wanWrapPosition = strpos($script, ':do {');
+        $wanAddPosition = strpos($script, 'interface list member add list=WAN interface=$wan1');
+
+        $this->assertNotFalse($bridgePortPosition);
+        $this->assertNotFalse($vlanPosition);
+        $this->assertNotFalse($wanWrapPosition);
+        $this->assertNotFalse($wanAddPosition);
+
+        $this->assertLessThan($wanWrapPosition, $bridgePortPosition, 'Bridge-port restoration must run before WAN setup.');
+        $this->assertLessThan($wanWrapPosition, $vlanPosition, 'VLAN restoration must run before WAN setup.');
+        $this->assertGreaterThan($wanWrapPosition, $wanAddPosition, 'The WAN interface-list line must sit inside the on-error wrap.');
+
+        $this->assertStringContainsString('} on-error={ :log warning "MMS Radius: WAN setup failed', $script);
+    }
+
     public function test_fresh_infrastructure_firewall_accepts_zerotier_instead_of_wireguard_for_a_zerotier_only_router(): void
     {
         config([
