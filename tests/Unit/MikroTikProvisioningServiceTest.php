@@ -777,6 +777,53 @@ class MikroTikProvisioningServiceTest extends TestCase
         $this->assertStringContainsString('} on-error={ :log warning "MMS Radius: WAN setup failed', $script);
     }
 
+    /**
+     * Confirmed live 2026-12-10 by pasting this exact script directly on a
+     * router whose ports were still on RouterOS's own factory-default
+     * bridge (clearFactoryBridgePortCollisions() -- the step that removes a
+     * port from the factory bridge -- is a separate live-API call the
+     * "Push via API" button performs before this script ever runs, so it
+     * never fires at all when the script is pasted by hand): a plain,
+     * interface-only existence check matched the port's EXISTING row on the
+     * factory bridge and silently skipped adding it to bridge-lan entirely
+     * -- every port stayed on the factory bridge with its factory pvid=1.
+     * Fixed by scoping every bridge-port existence check to the specific
+     * bridge, and removing any existing row for that interface first when
+     * it's on the wrong bridge (RouterOS won't let an interface join a
+     * second bridge while still a member of another).
+     */
+    public function test_bridge_port_adds_are_scoped_to_the_specific_bridge_and_remove_a_stale_row_first(): void
+    {
+        config([
+            'app.url' => 'https://mmsradius.com',
+            'services.radius.server_ip' => '10.8.0.1',
+            'services.radius.auth_port' => 1812,
+            'services.radius.acct_port' => 1813,
+            'services.wireguard.endpoint_host' => 'vpn.example.com',
+            'services.wireguard.endpoint_port' => 13231,
+            'services.wireguard.public_key' => 'server-public-key',
+        ]);
+
+        $router = new Router([
+            'nas_identifier' => 'plaza-core-02',
+            'wireguard_internal_ip' => '10.8.0.11',
+            'shared_secret' => 'radius-secret',
+        ]);
+
+        $script = app(MikroTikProvisioningService::class)->generateFreshInfrastructureScript($router);
+
+        $this->assertStringContainsString(
+            ':if ([:len [/interface bridge port find interface=$piPort bridge=$lanBridge]] = 0) do={ '
+                .':if ([:len [/interface bridge port find interface=$piPort]] > 0) do={ /interface bridge port remove [find interface=$piPort] }; '
+                .'/interface bridge port add bridge=$lanBridge interface=$piPort pvid=$mgmtVlan comment="Pi/management access port, untagged VLAN 10 by default" }',
+            $script
+        );
+        // The old, confirmed-broken shape (an existence check with no bridge
+        // scoping at all) must never come back for any bridge-port line.
+        $this->assertStringNotContainsString(':if ([:len [/interface bridge port find interface=$piPort]] = 0)', $script);
+        $this->assertStringNotContainsString(':if ([:len [/interface bridge port find interface=$trunkPort]] = 0)', $script);
+    }
+
     public function test_fresh_infrastructure_firewall_accepts_zerotier_instead_of_wireguard_for_a_zerotier_only_router(): void
     {
         config([

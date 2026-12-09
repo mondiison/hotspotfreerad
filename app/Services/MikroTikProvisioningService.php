@@ -870,7 +870,7 @@ SCRIPT;
             // confirmed-live 2026-10-15 reason -- this one was missed since
             // it lives in this separate $pppoeLines array, not the main
             // bridge-port block.
-            ...array_map(fn (string $p): string => $this->guardedAdd('/interface bridge port find interface='.$p, '/interface bridge port add bridge=$lanBridge interface='.$p.' pvid=$pppoeVlan comment="Extra PPPoE access port"'), $extraPppoePorts),
+            ...array_map(fn (string $p): string => $this->guardedBridgePortAdd('$lanBridge', $p, '/interface bridge port add bridge=$lanBridge interface='.$p.' pvid=$pppoeVlan comment="Extra PPPoE access port"'), $extraPppoePorts),
         ] : [
             '',
             '# PPPoE is disabled for this router profile. Enable it for CPE/subscriber deployments.',
@@ -977,10 +977,10 @@ SCRIPT;
             $settings['enable_staff'] ? $this->guardedAdd('/interface wifi find name=$staffWifiInterface', '/interface wifi add name=$staffWifiInterface master-interface=$builtinWifiInterface configuration=mms-staff-cfg disabled=no') : '# Staff virtual Wi-Fi interface disabled.',
             $settings['enable_pos'] ? $this->guardedAdd('/interface wifi find name=$posWifiInterface', '/interface wifi add name=$posWifiInterface master-interface=$builtinWifiInterface configuration=mms-pos-cfg disabled=no') : '# POS virtual Wi-Fi is disabled because POS VLAN is disabled.',
             $settings['enable_mgmt_wifi'] ? $this->guardedAdd('/interface wifi find name=$mgmtWifiInterface', '/interface wifi add name=$mgmtWifiInterface master-interface=$builtinWifiInterface configuration=mms-mgmt-cfg disabled=no') : '# Management virtual Wi-Fi interface disabled.',
-            $this->guardedAdd('/interface bridge port find interface=$builtinWifiInterface', '/interface bridge port add bridge=$lanBridge interface=$builtinWifiInterface pvid=$hotspotVlan comment="L009 built-in open hotspot Wi-Fi"'),
-            $settings['enable_staff'] ? $this->guardedAdd('/interface bridge port find interface=$staffWifiInterface', '/interface bridge port add bridge=$lanBridge interface=$staffWifiInterface pvid=$staffVlan comment="Virtual staff/admin Wi-Fi"') : '# Staff virtual bridge port disabled.',
-            $settings['enable_pos'] ? $this->guardedAdd('/interface bridge port find interface=$posWifiInterface', '/interface bridge port add bridge=$lanBridge interface=$posWifiInterface pvid=$posVlan comment="Virtual POS Wi-Fi for terminal testing"') : '# POS virtual bridge port disabled.',
-            $settings['enable_mgmt_wifi'] ? $this->guardedAdd('/interface bridge port find interface=$mgmtWifiInterface', '/interface bridge port add bridge=$lanBridge interface=$mgmtWifiInterface pvid=$mgmtVlan comment="Virtual management Wi-Fi for lab testing"') : '# Management virtual bridge port disabled.',
+            $this->guardedBridgePortAdd('$lanBridge', '$builtinWifiInterface', '/interface bridge port add bridge=$lanBridge interface=$builtinWifiInterface pvid=$hotspotVlan comment="L009 built-in open hotspot Wi-Fi"'),
+            $settings['enable_staff'] ? $this->guardedBridgePortAdd('$lanBridge', '$staffWifiInterface', '/interface bridge port add bridge=$lanBridge interface=$staffWifiInterface pvid=$staffVlan comment="Virtual staff/admin Wi-Fi"') : '# Staff virtual bridge port disabled.',
+            $settings['enable_pos'] ? $this->guardedBridgePortAdd('$lanBridge', '$posWifiInterface', '/interface bridge port add bridge=$lanBridge interface=$posWifiInterface pvid=$posVlan comment="Virtual POS Wi-Fi for terminal testing"') : '# POS virtual bridge port disabled.',
+            $settings['enable_mgmt_wifi'] ? $this->guardedBridgePortAdd('$lanBridge', '$mgmtWifiInterface', '/interface bridge port add bridge=$lanBridge interface=$mgmtWifiInterface pvid=$mgmtVlan comment="Virtual management Wi-Fi for lab testing"') : '# Management virtual bridge port disabled.',
             ...($settings['enable_staff'] ? $this->wifiAccessListLines($router, '$staffWifiInterface', 'MMS Staff', TrustedWifiDevice::NETWORK_STAFF) : []),
             // Gated on enable_mgmt_mac_auth too (not just enable_mgmt_wifi) --
             // see generateStaffScript()'s own docblock for why Management's
@@ -1063,14 +1063,14 @@ SCRIPT;
             // outright with "failure: device already added as bridge port"
             // on the very next push.
             $this->guardedAdd('/interface bridge find name=$lanBridge', '/interface bridge add name=$lanBridge protocol-mode=rstp vlan-filtering=no comment="MMS Radius LAN bridge"'),
-            $this->guardedAdd('/interface bridge port find interface=$trunkPort', '/interface bridge port add bridge=$lanBridge interface=$trunkPort frame-types=admit-only-vlan-tagged comment="AP/switch trunk carrying MMS Radius VLANs -- tagged only, untagged frames dropped"'),
-            ...array_map(fn (string $p): string => $this->guardedAdd('/interface bridge port find interface='.$p, '/interface bridge port add bridge=$lanBridge interface='.$p.' frame-types=admit-only-vlan-tagged comment="Extra AP/switch trunk carrying MMS Radius VLANs -- tagged only, untagged frames dropped"'), $extraTrunkPorts),
-            $this->guardedAdd('/interface bridge port find interface=$piPort', '/interface bridge port add bridge=$lanBridge interface=$piPort pvid=$mgmtVlan comment="Pi/management access port, untagged VLAN 10 by default"'),
-            ...array_map(fn (string $p): string => $this->guardedAdd('/interface bridge port find interface='.$p, '/interface bridge port add bridge=$lanBridge interface='.$p.' pvid=$mgmtVlan comment="Extra management access port"'), $extraMgmtPorts),
-            ...array_map(fn (string $p): string => $this->guardedAdd('/interface bridge port find interface='.$p, '/interface bridge port add bridge=$lanBridge interface='.$p.' pvid=$hotspotVlan comment="Extra hotspot access port"'), $extraHotspotPorts),
-            ...array_map(fn (string $p): string => $this->guardedAdd('/interface bridge port find interface='.$p, '/interface bridge port add bridge=$lanBridge interface='.$p.' pvid=$staffVlan comment="Extra staff access port"'), $extraStaffPorts),
-            ...array_map(fn (string $p): string => $this->guardedAdd('/interface bridge port find interface='.$p, '/interface bridge port add bridge=$lanBridge interface='.$p.' pvid=$posVlan comment="Extra POS access port"'), $extraPosPorts),
-            ...array_map(fn (string $p): string => $this->guardedAdd('/interface bridge port find interface='.$p, '/interface bridge port add bridge=$lanBridge interface='.$p.' pvid=$lanVlan comment="Extra LAN access port"'), $extraLanPorts),
+            $this->guardedBridgePortAdd('$lanBridge', '$trunkPort', '/interface bridge port add bridge=$lanBridge interface=$trunkPort frame-types=admit-only-vlan-tagged comment="AP/switch trunk carrying MMS Radius VLANs -- tagged only, untagged frames dropped"'),
+            ...array_map(fn (string $p): string => $this->guardedBridgePortAdd('$lanBridge', $p, '/interface bridge port add bridge=$lanBridge interface='.$p.' frame-types=admit-only-vlan-tagged comment="Extra AP/switch trunk carrying MMS Radius VLANs -- tagged only, untagged frames dropped"'), $extraTrunkPorts),
+            $this->guardedBridgePortAdd('$lanBridge', '$piPort', '/interface bridge port add bridge=$lanBridge interface=$piPort pvid=$mgmtVlan comment="Pi/management access port, untagged VLAN 10 by default"'),
+            ...array_map(fn (string $p): string => $this->guardedBridgePortAdd('$lanBridge', $p, '/interface bridge port add bridge=$lanBridge interface='.$p.' pvid=$mgmtVlan comment="Extra management access port"'), $extraMgmtPorts),
+            ...array_map(fn (string $p): string => $this->guardedBridgePortAdd('$lanBridge', $p, '/interface bridge port add bridge=$lanBridge interface='.$p.' pvid=$hotspotVlan comment="Extra hotspot access port"'), $extraHotspotPorts),
+            ...array_map(fn (string $p): string => $this->guardedBridgePortAdd('$lanBridge', $p, '/interface bridge port add bridge=$lanBridge interface='.$p.' pvid=$staffVlan comment="Extra staff access port"'), $extraStaffPorts),
+            ...array_map(fn (string $p): string => $this->guardedBridgePortAdd('$lanBridge', $p, '/interface bridge port add bridge=$lanBridge interface='.$p.' pvid=$posVlan comment="Extra POS access port"'), $extraPosPorts),
+            ...array_map(fn (string $p): string => $this->guardedBridgePortAdd('$lanBridge', $p, '/interface bridge port add bridge=$lanBridge interface='.$p.' pvid=$lanVlan comment="Extra LAN access port"'), $extraLanPorts),
             // Guarded for the same reason the bridge/bridge-port lines above
             // are, and confirmed live via the exact same failure shape:
             // RouterAutoProvisioningService's own 5-minute scheduled cycle
@@ -1724,6 +1724,38 @@ HTML;
     private function wrapNonCritical(array $lines, string $logMessage): string
     {
         return ":do {\n    ".implode("\n    ", $lines)."\n} on-error={ :log warning \"".$logMessage.'" }';
+    }
+
+    /**
+     * Like guardedAdd(), but specifically for `/interface bridge port add` --
+     * confirmed live 2026-12-10 that a plain interface-only existence check
+     * (guardedAdd's usual shape) is not safe here. A physical interface can
+     * only ever be a bridge-port member of ONE bridge at a time in RouterOS,
+     * but `clearFactoryBridgePortCollisions()` (the step that removes a port
+     * from RouterOS's own factory-default bridge) is a SEPARATE live-API
+     * call the "Push via API" button performs before uploading/running this
+     * script -- it is not part of the script's own text. Pasting this script
+     * directly on a router whose ports are still on the factory bridge (the
+     * only path available when WireGuard isn't up yet, or simply pasting by
+     * hand) never runs that step at all, so every port still has an existing
+     * bridge-port row -- just on the WRONG bridge. guardedAdd()'s plain
+     * `/interface bridge port find interface=$x` existence check matched
+     * that stale factory-bridge row and concluded "already a member,
+     * nothing to do," silently skipping the add to bridge-lan entirely --
+     * confirmed directly: every port stayed on `bridge=bridge` with its
+     * factory `pvid=1`, which is the actual explanation for "the management
+     * port only works when VLAN 10 is explicitly tagged" and related
+     * symptoms. Scopes the existence check to the specific bridge, and
+     * removes any existing bridge-port row for that interface first when
+     * it's on the wrong bridge (or missing entirely) -- RouterOS won't let
+     * an interface join a second bridge while still a member of another, so
+     * fixing the existence check alone isn't enough on its own.
+     */
+    private function guardedBridgePortAdd(string $bridge, string $interface, string $addCommand): string
+    {
+        return ':if ([:len [/interface bridge port find interface='.$interface.' bridge='.$bridge.']] = 0) do={ '
+            .':if ([:len [/interface bridge port find interface='.$interface.']] > 0) do={ /interface bridge port remove [find interface='.$interface.'] }; '
+            .$addCommand.' }';
     }
 
     private function quote(?string $value): string
