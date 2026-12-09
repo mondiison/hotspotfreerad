@@ -126,6 +126,20 @@ class ZeroTierControllerService
 
         if ($authorized && filled($ip)) {
             $payload['ipAssignments'] = [$ip];
+        } elseif (! $authorized) {
+            // Confirmed live 2026-12-09: a plain {authorized: false} with no
+            // ipAssignments left the member's previous IP claim in place on
+            // the controller -- a router whose zerotier_node_id changes
+            // (every factory reset regenerates a new node identity) kept
+            // leaving its old, now-deauthorized node still claiming the
+            // same IP forever. Over RB5009's history this accumulated to
+            // 13 different node IDs all claiming the identical
+            // ipAssignments, which broke the VPS's own address resolution
+            // for that IP entirely (no deterministic "who owns this"
+            // answer), even though the real, currently-connected node
+            // among them worked perfectly on its own. Deauthorizing a
+            // member must always also release whatever IP it was holding.
+            $payload['ipAssignments'] = [];
         }
 
         try {

@@ -432,11 +432,18 @@ class RouterManagementService
             'lan_download_limit' => '10M',
             'lan_upload_limit' => '10M',
             'enable_builtin_wifi' => false,
-            'enable_staff' => true,
+            // Default a new router to just hotspot + management -- direct
+            // request to reduce how much has to be checked/debugged during
+            // initial onboarding. Staff/POS/PPPoE each add their own VLAN,
+            // addressing, and (if enable_builtin_wifi is also on) virtual
+            // wifi SSID/hotspot-profile objects for the admin to verify;
+            // none of that is needed until a tenant actually wants that
+            // network, and it's a one-checkbox opt-in later via the wizard.
+            'enable_staff' => false,
             'enable_mgmt_wifi' => false,
             'enable_mgmt_mac_auth' => false,
-            'enable_pos' => true,
-            'enable_pppoe' => $profile !== 'small_hotspot',
+            'enable_pos' => false,
+            'enable_pppoe' => false,
             'enable_lan' => false,
             'enable_realtime_qos' => true,
             'enable_second_wan' => false,

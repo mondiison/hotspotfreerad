@@ -172,6 +172,7 @@ class RouterProvisioningPageTest extends TestCase
                     'hotspot_gateway' => '10.20.0.1/22',
                     'hotspot_network' => '10.20.0.0/22',
                     'hotspot_pool' => '10.20.0.10-10.20.3.250',
+                    'enable_staff' => true,
                     'enable_pos' => false,
                     'enable_pppoe' => false,
                     'enable_realtime_qos' => false,
