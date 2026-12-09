@@ -947,7 +947,26 @@ SCRIPT;
             $settings['enable_staff'] ? $this->guardedAdd('/interface wifi configuration find name=mms-staff-cfg', '/interface wifi configuration add name=mms-staff-cfg mode=ap ssid="MMS Staff" security=mms-staff-sec country=Nigeria') : '# Staff virtual Wi-Fi configuration disabled.',
             $settings['enable_pos'] ? $this->guardedAdd('/interface wifi configuration find name=mms-pos-cfg', '/interface wifi configuration add name=mms-pos-cfg mode=ap ssid="'.$this->quote($settings['pos_ssid']).'" security=mms-pos-sec country=Nigeria') : '# POS virtual Wi-Fi configuration disabled.',
             $settings['enable_mgmt_wifi'] ? $this->guardedAdd('/interface wifi configuration find name=mms-mgmt-cfg', '/interface wifi configuration add name=mms-mgmt-cfg mode=ap ssid="MMS Mgmt" security=mms-mgmt-sec country=Nigeria') : '# Management virtual Wi-Fi configuration disabled.',
+            // A factory-default wireless radio stays administratively
+            // disabled, and RouterOS rejects a configuration= change on a
+            // still-disabled interface even when disabled=no is in the SAME
+            // set command -- confirmed live and already fixed once in
+            // StandaloneHotspotScriptGenerator::wirelessLines() (the
+            // unrelated standalone script-generator tool), but that fix was
+            // never ported to this method, the one that actually generates
+            // the real tenant router's script. Confirmed live 2026-12-09:
+            // a freshly-reset router's wifi1 kept broadcasting its factory
+            // SSID even after a fully clean Fresh Infrastructure Script
+            // push, while the virtual slave interfaces created right after
+            // it (MMS Staff/MMS POS) correctly broadcast their own
+            // configured SSIDs -- exactly what this gap predicts, since
+            // virtual interfaces are newly created objects, not a
+            // pre-existing disabled factory one. :delay 3s mirrors the same
+            // registration-race defensive wait used everywhere else this
+            // app enables a wifi interface before immediately touching it.
+            '/interface wifi enable [find default-name=$builtinWifiInterface]',
             '/interface wifi set [find default-name=$builtinWifiInterface] configuration=mms-open-hotspot-cfg disabled=no',
+            ':delay 3s',
             $settings['enable_staff'] ? $this->guardedAdd('/interface wifi find name=$staffWifiInterface', '/interface wifi add name=$staffWifiInterface master-interface=$builtinWifiInterface configuration=mms-staff-cfg disabled=no') : '# Staff virtual Wi-Fi interface disabled.',
             $settings['enable_pos'] ? $this->guardedAdd('/interface wifi find name=$posWifiInterface', '/interface wifi add name=$posWifiInterface master-interface=$builtinWifiInterface configuration=mms-pos-cfg disabled=no') : '# POS virtual Wi-Fi is disabled because POS VLAN is disabled.',
             $settings['enable_mgmt_wifi'] ? $this->guardedAdd('/interface wifi find name=$mgmtWifiInterface', '/interface wifi add name=$mgmtWifiInterface master-interface=$builtinWifiInterface configuration=mms-mgmt-cfg disabled=no') : '# Management virtual Wi-Fi interface disabled.',
