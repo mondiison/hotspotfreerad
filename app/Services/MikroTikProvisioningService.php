@@ -947,35 +947,34 @@ SCRIPT;
             $settings['enable_staff'] ? $this->guardedAdd('/interface wifi configuration find name=mms-staff-cfg', '/interface wifi configuration add name=mms-staff-cfg mode=ap ssid="MMS Staff" security=mms-staff-sec country=Nigeria') : '# Staff virtual Wi-Fi configuration disabled.',
             $settings['enable_pos'] ? $this->guardedAdd('/interface wifi configuration find name=mms-pos-cfg', '/interface wifi configuration add name=mms-pos-cfg mode=ap ssid="'.$this->quote($settings['pos_ssid']).'" security=mms-pos-sec country=Nigeria') : '# POS virtual Wi-Fi configuration disabled.',
             $settings['enable_mgmt_wifi'] ? $this->guardedAdd('/interface wifi configuration find name=mms-mgmt-cfg', '/interface wifi configuration add name=mms-mgmt-cfg mode=ap ssid="MMS Mgmt" security=mms-mgmt-sec country=Nigeria') : '# Management virtual Wi-Fi configuration disabled.',
-            // A factory-default wireless radio stays administratively
-            // disabled, and RouterOS rejects a configuration= change on a
-            // still-disabled interface even when disabled=no is in the SAME
-            // set command -- confirmed live and already fixed once in
-            // StandaloneHotspotScriptGenerator::wirelessLines() (the
-            // unrelated standalone script-generator tool), but that fix was
-            // never ported to this method, the one that actually generates
-            // the real tenant router's script. Confirmed live 2026-12-09:
-            // a freshly-reset router's wifi1 kept broadcasting its factory
-            // SSID even after a fully clean Fresh Infrastructure Script
-            // push, while the virtual slave interfaces created right after
-            // it (MMS Staff/MMS POS) correctly broadcast their own
-            // configured SSIDs -- exactly what this gap predicts, since
-            // virtual interfaces are newly created objects, not a
-            // pre-existing disabled factory one. :delay 3s mirrors the same
-            // registration-race defensive wait used everywhere else this
-            // app enables a wifi interface before immediately touching it.
-            // That enable-before-set alone did NOT fix it, confirmed live
-            // 2026-12-09 on a second retry: configuration=mms-open-hotspot-cfg
-            // was still correctly referenced, but configuration.ssid/
-            // security.* stayed on the factory default regardless. The
-            // likely real cause: RouterOS 7's wifi driver only re-reads and
-            // applies a referenced configuration object at an actual
-            // enable *transition*, not on every configuration= property
-            // change while the interface stays continuously enabled --
-            // wifi1 had already been enabled/active across prior pushes by
-            // this point, unlike a genuinely untouched factory interface.
-            // Forcing an explicit disable-then-enable cycle AFTER the new
-            // reference is set, rather than only enabling before it.
+            // The master radio's own configuration= change kept getting
+            // accepted by RouterOS (confirmed via /log print -- the command
+            // ran with no error, every time) but never actually took effect
+            // on the broadcast itself, confirmed by two different devices
+            // doing a genuine fresh Wi-Fi rescan (ruling out client-side
+            // caching) -- while the virtual slave interfaces created right
+            // after it (MMS Staff/MMS POS) always correctly broadcast their
+            // own configured SSID immediately. Two targeted fixes already
+            // tried and confirmed NOT to work (an enable before the set;
+            // then an explicit disable-then-enable cycle after it) --
+            // ruled out "still administratively disabled" and "needs a
+            // genuine enable transition" as the cause. The remaining
+            // likely explanation: RouterOS's wifiwave2 driver won't
+            // actually re-apply a master radio's own core configuration
+            // while slave/virtual interfaces are still bound to it via
+            // master-interface= -- which, on any router that's had this
+            // script run successfully before (every retry in this
+            // debugging session), is always the case, since wifi-staff/
+            // wifi-pos already exist from the prior run by the time this
+            // section runs again. Removing them first, reconfiguring the
+            // master while it has zero bound slaves, then letting the
+            // existing guarded /interface wifi add lines below recreate
+            // them fresh (their own existence check now correctly finds
+            // nothing, since they were just removed).
+            $settings['enable_staff'] ? $this->guardedRemove('/interface wifi find name=$staffWifiInterface', '/interface wifi remove [find name=$staffWifiInterface]') : '# Staff virtual Wi-Fi interface not present to remove.',
+            $settings['enable_pos'] ? $this->guardedRemove('/interface wifi find name=$posWifiInterface', '/interface wifi remove [find name=$posWifiInterface]') : '# POS virtual Wi-Fi interface not present to remove.',
+            $settings['enable_mgmt_wifi'] ? $this->guardedRemove('/interface wifi find name=$mgmtWifiInterface', '/interface wifi remove [find name=$mgmtWifiInterface]') : '# Management virtual Wi-Fi interface not present to remove.',
+            ':delay 1s',
             '/interface wifi set [find default-name=$builtinWifiInterface] configuration=mms-open-hotspot-cfg disabled=yes',
             ':delay 1s',
             '/interface wifi enable [find default-name=$builtinWifiInterface]',
@@ -1676,6 +1675,17 @@ HTML;
     private function guardedAdd(string $existenceCheck, string $command): string
     {
         return ':if ([:len ['.$existenceCheck.']] = 0) do={ '.$command.' }';
+    }
+
+    /**
+     * Inverse of guardedAdd() -- only runs when the existence check DOES
+     * find something, for the "remove this if it's already there" shape
+     * (e.g. removing a slave wifi interface so a master radio's own
+     * reconfiguration isn't blocked by it, see builtinWifiLines() above).
+     */
+    private function guardedRemove(string $existenceCheck, string $removeCommand): string
+    {
+        return ':if ([:len ['.$existenceCheck.']] > 0) do={ '.$removeCommand.' }';
     }
 
     private function quote(?string $value): string
