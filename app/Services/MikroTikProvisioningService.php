@@ -964,8 +964,21 @@ SCRIPT;
             // pre-existing disabled factory one. :delay 3s mirrors the same
             // registration-race defensive wait used everywhere else this
             // app enables a wifi interface before immediately touching it.
+            // That enable-before-set alone did NOT fix it, confirmed live
+            // 2026-12-09 on a second retry: configuration=mms-open-hotspot-cfg
+            // was still correctly referenced, but configuration.ssid/
+            // security.* stayed on the factory default regardless. The
+            // likely real cause: RouterOS 7's wifi driver only re-reads and
+            // applies a referenced configuration object at an actual
+            // enable *transition*, not on every configuration= property
+            // change while the interface stays continuously enabled --
+            // wifi1 had already been enabled/active across prior pushes by
+            // this point, unlike a genuinely untouched factory interface.
+            // Forcing an explicit disable-then-enable cycle AFTER the new
+            // reference is set, rather than only enabling before it.
+            '/interface wifi set [find default-name=$builtinWifiInterface] configuration=mms-open-hotspot-cfg disabled=yes',
+            ':delay 1s',
             '/interface wifi enable [find default-name=$builtinWifiInterface]',
-            '/interface wifi set [find default-name=$builtinWifiInterface] configuration=mms-open-hotspot-cfg disabled=no',
             ':delay 3s',
             $settings['enable_staff'] ? $this->guardedAdd('/interface wifi find name=$staffWifiInterface', '/interface wifi add name=$staffWifiInterface master-interface=$builtinWifiInterface configuration=mms-staff-cfg disabled=no') : '# Staff virtual Wi-Fi interface disabled.',
             $settings['enable_pos'] ? $this->guardedAdd('/interface wifi find name=$posWifiInterface', '/interface wifi add name=$posWifiInterface master-interface=$builtinWifiInterface configuration=mms-pos-cfg disabled=no') : '# POS virtual Wi-Fi is disabled because POS VLAN is disabled.',
