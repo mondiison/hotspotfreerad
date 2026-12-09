@@ -1169,9 +1169,17 @@ SCRIPT;
             '/ip service set www-ssl disabled=no address='.$this->managementServiceAddressRestriction($router, $settings),
             '/ip service set ssh disabled=no address='.$this->managementServiceAddressRestriction($router, $settings),
             '',
-            '/ip firewall address-list add list=mms-hotspot-subnets address=$hotspotNetwork',
-            $settings['enable_pos'] ? '/ip firewall address-list add list=mms-pos-subnets address=$posNetwork' : '# POS firewall list disabled',
-            $settings['enable_lan'] ? '/ip firewall address-list add list=mms-lan-subnets address=$lanNetwork' : '# LAN firewall list disabled',
+            // Guarded for the same confirmed-live reason as every other
+            // line in this script -- confirmed live 2026-12-09 that
+            // RouterOS's /ip firewall address-list does reject an exact
+            // duplicate (list, address) pair with "failure: already have
+            // such entry," contrary to this file's own earlier assumption
+            // that address-lists tolerate duplicates silently. An earlier
+            // partial run of this same non-idempotent script already
+            // created these entries before failing further down.
+            $this->guardedAdd('/ip firewall address-list find list=mms-hotspot-subnets address=$hotspotNetwork', '/ip firewall address-list add list=mms-hotspot-subnets address=$hotspotNetwork'),
+            $settings['enable_pos'] ? $this->guardedAdd('/ip firewall address-list find list=mms-pos-subnets address=$posNetwork', '/ip firewall address-list add list=mms-pos-subnets address=$posNetwork') : '# POS firewall list disabled',
+            $settings['enable_lan'] ? $this->guardedAdd('/ip firewall address-list find list=mms-lan-subnets address=$lanNetwork', '/ip firewall address-list add list=mms-lan-subnets address=$lanNetwork') : '# LAN firewall list disabled',
             // Confirmed live 2026-09-21: this always accepted "wg-saas" but never had a
             // ZeroTier equivalent, so a ZeroTier-only router applying this script cut off
             // its own RouterOS API access -- the catch-all "drop everything not WAN" rule
