@@ -989,7 +989,7 @@ SCRIPT;
             '# Profile: '.$this->infrastructureProfiles()[$profile]['name'],
             '# Use on a fresh/no-default-config router, or review each section before pasting on an existing router.',
             $this->includesWireguard($router)
-                ? '# WireGuard endpoint: '.$wgEndpointHost.':'.$wgEndpointPort.' ('.$wgEndpointSource.'). If this router is on the same LAN as the Pi, this must be the Pi LAN IP from hostname -I.'
+                ? '# WireGuard endpoint: '.$wgEndpointHost.':'.$wgEndpointPort.' ('.$wgEndpointSource.'). If this router is on the same LAN as the backend server, this must be that server\'s LAN IP from hostname -I.'
                 : '# ZeroTier-only tunnel mode -- no WireGuard endpoint for this router.',
             '# Edit these global values first to match the tenant hardware and cabling.',
             '# Global variables are used so this works when pasted directly into RouterOS terminal.',
@@ -1108,11 +1108,15 @@ SCRIPT;
             // VLAN/address/pool/DHCP-server set over the live API
             // independently of this script, every 5-minute auto-provisioning
             // cycle, regardless of whether this script has ever been pushed.
-            $this->guardedAdd('/ip address find interface=vlan-mgmt', '/ip address add address=$mgmtGateway interface=vlan-mgmt comment="Management VLAN for Pi, router, AP, and switch administration"'),
+            $this->guardedAdd('/ip address find interface=vlan-mgmt', '/ip address add address=$mgmtGateway interface=vlan-mgmt comment="Management VLAN for admin, router, AP, and switch administration"'),
             $this->guardedAdd('/ip pool find name=pool-mgmt', '/ip pool add name=pool-mgmt ranges=$mgmtPool'),
             $this->guardedAdd('/ip dhcp-server find name=dhcp-mgmt', '/ip dhcp-server add name=dhcp-mgmt interface=vlan-mgmt address-pool=pool-mgmt lease-time=8h disabled=no'),
             $this->guardedAdd('/ip dhcp-server network find address=$mgmtNetwork', '/ip dhcp-server network add address=$mgmtNetwork gateway='.str($settings['mgmt_gateway'])->before('/').' dns-server='.str($settings['mgmt_gateway'])->before('/')),
-            '# Connect the Raspberry Pi to $piPort. It should receive an address from $mgmtPool.',
+            // Backend runs on a VPS reached over WireGuard/ZeroTier, not a
+            // physical Raspberry Pi on this VLAN -- $piPort is this
+            // router's own general management access port (plug in a
+            // laptop/admin AP here), not a device-specific connection.
+            '# $piPort is the management access port -- plug in a laptop or admin device here to reach the router directly. It should receive an address from $mgmtPool.',
             '',
             $this->guardedAdd('/ip address find interface=vlan-hotspot', '/ip address add address=$hotspotGateway interface=vlan-hotspot comment="Open customer hotspot VLAN"'),
             $this->guardedAdd('/ip pool find name=pool-hotspot', '/ip pool add name=pool-hotspot ranges=$hotspotPool'),
@@ -1197,7 +1201,7 @@ SCRIPT;
             '# '.$settings['hotspot_ssid'].' = open SSID tagged VLAN '.$settings['hotspot_vlan'].', captive portal',
             $settings['enable_staff'] ? '# MMS Staff = WPA2/WPA3 SSID tagged VLAN '.$settings['staff_vlan'] : '# MMS Staff disabled',
             $settings['enable_pos'] ? '# '.$settings['pos_ssid'].' = WPA2/WPA3 SSID tagged VLAN '.$settings['pos_vlan'].', hidden optional, registered devices' : '# MMS POS disabled',
-            $settings['enable_mgmt_wifi'] ? '# MMS Mgmt = restricted SSID tagged VLAN '.$settings['mgmt_vlan'] : '# MMS Mgmt Wi-Fi disabled; wired management VLAN remains on the Pi port',
+            $settings['enable_mgmt_wifi'] ? '# MMS Mgmt = restricted SSID tagged VLAN '.$settings['mgmt_vlan'] : '# MMS Mgmt Wi-Fi disabled; wired management VLAN remains on the management access port',
         ]));
     }
 
@@ -1748,7 +1752,7 @@ HTML;
         $wgPublicKey = config('services.wireguard.public_key');
 
         return [
-            '# WireGuard endpoint: '.$wgEndpoint['host'].':'.$wgEndpoint['port'].' ('.$wgEndpoint['source'].'). For a router on the same LAN as the Pi, this must be the Pi\'s current LAN IP.',
+            '# WireGuard endpoint: '.$wgEndpoint['host'].':'.$wgEndpoint['port'].' ('.$wgEndpoint['source'].'). For a router on the same LAN as the backend server, this must be that server\'s current LAN IP.',
             $this->wireguardInterfaceLine($router),
             $this->wireguardPeerLine($wgPublicKey, $wgEndpoint['host'], $wgEndpoint['port']),
             $this->wireguardAddressLine($router),
