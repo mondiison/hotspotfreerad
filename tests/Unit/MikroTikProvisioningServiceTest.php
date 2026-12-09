@@ -1392,6 +1392,56 @@ class MikroTikProvisioningServiceTest extends TestCase
         $this->assertStringNotContainsString('/interface wifi access-list add', $script);
     }
 
+    /**
+     * Confirmed live 2026-12-09 on a real L009 board, via /interface wifi
+     * print detail: setting configuration=mms-open-hotspot-cfg on wifi1
+     * only ever stored the name reference -- it never copied that object's
+     * own ssid/security values into the interface's own live inline
+     * configuration/security fields, which is what a connecting client
+     * actually sees. The fix: set those inline fields explicitly, in the
+     * SAME command as enabling (disabled=no), not split across a separate
+     * disable then a bare enable. Confirmed live immediately afterward --
+     * configuration.ssid/security.authentication-types both updated to the
+     * real configured values on the very next print.
+     */
+    public function test_builtin_wifi_master_radio_set_command_includes_the_inline_ssid_and_security_overrides(): void
+    {
+        config([
+            'app.url' => 'https://mmsradius.com',
+            'services.radius.server_ip' => '10.8.0.1',
+            'services.wireguard.endpoint_host' => 'vpn.example.com',
+            'services.wireguard.endpoint_port' => 13231,
+            'services.wireguard.public_key' => 'server-public-key',
+            'services.mikrotik.hotspot_dns_name' => 'hotspot.local',
+        ]);
+
+        $router = new Router([
+            'nas_identifier' => 'l009-wifi-fix-router',
+            'wireguard_internal_ip' => '10.8.0.31',
+            'shared_secret' => 'radius-secret',
+            'provisioning_settings' => [
+                'profile' => 'small_hotspot',
+                'enable_builtin_wifi' => true,
+                'hotspot_ssid' => 'testing',
+            ],
+        ]);
+
+        $script = app(MikroTikProvisioningService::class)->generateFreshInfrastructureScript($router);
+
+        $this->assertStringContainsString(
+            '/interface wifi set [find default-name=$builtinWifiInterface] configuration=mms-open-hotspot-cfg configuration.ssid="testing" security.authentication-types="" disabled=no',
+            $script
+        );
+        // The old, confirmed-broken shape must never come back: a bare set
+        // that only disables, followed by a separate bare enable with no
+        // inline overrides at all.
+        $this->assertStringNotContainsString(
+            '/interface wifi set [find default-name=$builtinWifiInterface] configuration=mms-open-hotspot-cfg disabled=yes',
+            $script
+        );
+        $this->assertStringNotContainsString('/interface wifi enable [find default-name=$builtinWifiInterface]', $script);
+    }
+
     public function test_builtin_wifi_script_restricts_staff_and_mgmt_wifi_to_registered_devices(): void
     {
         config([

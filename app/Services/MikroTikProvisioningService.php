@@ -947,37 +947,32 @@ SCRIPT;
             $settings['enable_staff'] ? $this->guardedAdd('/interface wifi configuration find name=mms-staff-cfg', '/interface wifi configuration add name=mms-staff-cfg mode=ap ssid="MMS Staff" security=mms-staff-sec country=Nigeria') : '# Staff virtual Wi-Fi configuration disabled.',
             $settings['enable_pos'] ? $this->guardedAdd('/interface wifi configuration find name=mms-pos-cfg', '/interface wifi configuration add name=mms-pos-cfg mode=ap ssid="'.$this->quote($settings['pos_ssid']).'" security=mms-pos-sec country=Nigeria') : '# POS virtual Wi-Fi configuration disabled.',
             $settings['enable_mgmt_wifi'] ? $this->guardedAdd('/interface wifi configuration find name=mms-mgmt-cfg', '/interface wifi configuration add name=mms-mgmt-cfg mode=ap ssid="MMS Mgmt" security=mms-mgmt-sec country=Nigeria') : '# Management virtual Wi-Fi configuration disabled.',
-            // The master radio's own configuration= change kept getting
-            // accepted by RouterOS (confirmed via /log print -- the command
-            // ran with no error, every time) but never actually took effect
-            // on the broadcast itself, confirmed by two different devices
-            // doing a genuine fresh Wi-Fi rescan (ruling out client-side
-            // caching) -- while the virtual slave interfaces created right
-            // after it (MMS Staff/MMS POS) always correctly broadcast their
-            // own configured SSID immediately. Two targeted fixes already
-            // tried and confirmed NOT to work (an enable before the set;
-            // then an explicit disable-then-enable cycle after it) --
-            // ruled out "still administratively disabled" and "needs a
-            // genuine enable transition" as the cause. The remaining
-            // likely explanation: RouterOS's wifiwave2 driver won't
-            // actually re-apply a master radio's own core configuration
-            // while slave/virtual interfaces are still bound to it via
-            // master-interface= -- which, on any router that's had this
-            // script run successfully before (every retry in this
-            // debugging session), is always the case, since wifi-staff/
-            // wifi-pos already exist from the prior run by the time this
-            // section runs again. Removing them first, reconfiguring the
-            // master while it has zero bound slaves, then letting the
-            // existing guarded /interface wifi add lines below recreate
-            // them fresh (their own existence check now correctly finds
-            // nothing, since they were just removed).
+            // CONFIRMED LIVE 2026-12-09, the actual root cause after three
+            // prior fix attempts all failed (enable-before-set; disable-
+            // then-enable; remove-slaves-first, kept here below since it's
+            // still correct defensive practice, just not what fixes this):
+            // setting configuration=mms-open-hotspot-cfg on the interface
+            // only ever stores the NAME reference -- it does not copy that
+            // named object's own ssid/security properties into the
+            // interface's own live configuration.*/security.* fields.
+            // `/interface wifi print detail` on a real router showed exactly
+            // this: `configuration=mms-open-hotspot-cfg` correctly set, but
+            // `configuration.ssid`/`security.authentication-types` still
+            // showing the untouched factory values (e.g. "MikroTik-C136AF",
+            // wpa2-psk/wpa3-psk) -- the broadcast SSID/security a client
+            // actually sees comes from those inline fields, not from the
+            // named object itself, and nothing in the old disable/enable
+            // cycle ever caused them to be copied over. Fixed by setting
+            // the inline fields explicitly, in the SAME command as enabling
+            // (disabled=no) rather than split across a separate disable
+            // then a bare enable -- confirmed live immediately afterward:
+            // `configuration.ssid`/`security.authentication-types` both
+            // updated to the real configured values.
             $settings['enable_staff'] ? $this->guardedRemove('/interface wifi find name=$staffWifiInterface', '/interface wifi remove [find name=$staffWifiInterface]') : '# Staff virtual Wi-Fi interface not present to remove.',
             $settings['enable_pos'] ? $this->guardedRemove('/interface wifi find name=$posWifiInterface', '/interface wifi remove [find name=$posWifiInterface]') : '# POS virtual Wi-Fi interface not present to remove.',
             $settings['enable_mgmt_wifi'] ? $this->guardedRemove('/interface wifi find name=$mgmtWifiInterface', '/interface wifi remove [find name=$mgmtWifiInterface]') : '# Management virtual Wi-Fi interface not present to remove.',
             ':delay 1s',
-            '/interface wifi set [find default-name=$builtinWifiInterface] configuration=mms-open-hotspot-cfg disabled=yes',
-            ':delay 1s',
-            '/interface wifi enable [find default-name=$builtinWifiInterface]',
+            '/interface wifi set [find default-name=$builtinWifiInterface] configuration=mms-open-hotspot-cfg configuration.ssid="'.$this->quote($settings['hotspot_ssid']).'" security.authentication-types="" disabled=no',
             ':delay 3s',
             $settings['enable_staff'] ? $this->guardedAdd('/interface wifi find name=$staffWifiInterface', '/interface wifi add name=$staffWifiInterface master-interface=$builtinWifiInterface configuration=mms-staff-cfg disabled=no') : '# Staff virtual Wi-Fi interface disabled.',
             $settings['enable_pos'] ? $this->guardedAdd('/interface wifi find name=$posWifiInterface', '/interface wifi add name=$posWifiInterface master-interface=$builtinWifiInterface configuration=mms-pos-cfg disabled=no') : '# POS virtual Wi-Fi is disabled because POS VLAN is disabled.',
