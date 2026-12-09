@@ -9,6 +9,7 @@ use App\Services\MikroTikProvisioningService;
 use App\Services\RouterManagementService;
 use App\Services\RouterOsConnectionService;
 use App\Services\SecurityActivityService;
+use App\Services\ZeroTierControllerService;
 use App\Services\ZeroTierMembershipSyncService;
 use App\Support\TenantAccess;
 use Illuminate\Http\JsonResponse;
@@ -122,6 +123,7 @@ class RouterProvisioningController extends Controller
         RouterManagementService $routers,
         ZeroTierMembershipSyncService $zeroTierMembers,
         RouterOsConnectionService $routerOs,
+        ZeroTierControllerService $zeroTierController,
     ): JsonResponse {
         TenantAccess::assertRouter($router, $request->user());
 
@@ -132,6 +134,19 @@ class RouterProvisioningController extends Controller
         $validated = $request->validate([
             'node_id' => ['required', 'string', 'max:16', Rule::unique('routers', 'zerotier_node_id')->ignore($router->id)],
         ]);
+
+        $oldNodeId = $router->zerotier_node_id;
+        $changed = $validated['node_id'] !== $oldNodeId;
+
+        // Same confirmed-live 2026-12-09 fix as RouterCredentialsCard::
+        // saveZeroTierNodeId()'s identical change -- a factory reset always
+        // regenerates a new node identity, and this previously left the
+        // old one still claiming this router's zerotier_ip on the
+        // controller forever. Best-effort, a controller that's
+        // unreachable right now shouldn't block saving the new ID.
+        if ($changed && filled($oldNodeId)) {
+            $zeroTierController->deauthorizeMember($oldNodeId);
+        }
 
         $router->zerotier_node_id = $validated['node_id'];
 

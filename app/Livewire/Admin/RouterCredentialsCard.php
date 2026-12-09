@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use App\Models\Router;
 use App\Services\RouterManagementService;
 use App\Services\RouterOsConnectionService;
+use App\Services\ZeroTierControllerService;
 use App\Services\ZeroTierMembershipSyncService;
 use Flux\Flux;
 use Illuminate\Validation\Rule;
@@ -115,7 +116,7 @@ class RouterCredentialsCard extends Component
      * fix -- allocate one here too, the one other place a node ID can be
      * saved for a router that might not have one yet.
      */
-    public function saveZeroTierNodeId(RouterManagementService $routers): void
+    public function saveZeroTierNodeId(RouterManagementService $routers, ZeroTierControllerService $zeroTierController): void
     {
         $router = Router::find($this->routerId);
 
@@ -130,6 +131,23 @@ class RouterCredentialsCard extends Component
 
         $newNodeId = filled($validated['zerotier_node_id']) ? trim($validated['zerotier_node_id']) : null;
         $changed = $newNodeId !== $router->zerotier_node_id;
+        $oldNodeId = $router->zerotier_node_id;
+
+        // Confirmed live 2026-12-09: a router's factory reset always
+        // regenerates a brand-new ZeroTier node identity, and saving that
+        // new ID here previously left the OLD node still authorized and
+        // still claiming this router's zerotier_ip on the controller
+        // forever (the DB row just started pointing at the new ID; nothing
+        // ever told the controller the old one no longer applies). Over
+        // one router's history across many resets this accumulated into
+        // 13 different node IDs all claiming the identical IP, which broke
+        // the backend's own address resolution for that IP entirely. Best-
+        // effort, same as RouterManagementService::delete()'s equivalent
+        // cleanup -- a controller that's unreachable right now shouldn't
+        // block saving the new ID.
+        if ($changed && filled($oldNodeId)) {
+            $zeroTierController->deauthorizeMember($oldNodeId);
+        }
 
         $router->forceFill([
             'zerotier_node_id' => $newNodeId,
