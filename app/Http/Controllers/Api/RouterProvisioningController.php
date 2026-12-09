@@ -242,6 +242,15 @@ class RouterProvisioningController extends Controller
             'enable_builtin_wifi' => (bool) ($validated['enable_builtin_wifi'] ?? false),
             'builtin_wifi_interface' => $validated['builtin_wifi_interface'] ?? null,
             'hotspot_ssid' => $validated['hotspot_ssid'] ?? null,
+            // Port 4 defaults to a wired hotspot access port for every
+            // genuinely new router -- see RoutersIndex::NEW_ROUTER_PORT_DEFAULTS
+            // for why this is set explicitly here rather than baked into
+            // RouterManagementService::defaultProvisioningSettings() itself
+            // (that method also backs the merge-with-defaults step on every
+            // SAVE of an existing router, which this call site never is --
+            // this method only ever feeds a brand-new Router::create()).
+            'extra_hotspot_port_numbers' => '4',
+            'extra_hotspot_ports' => 'ether4',
         ], fn ($value) => $value !== null);
     }
 }

@@ -44,6 +44,12 @@ class RouterProvisioningTest extends TestCase
         $this->assertNotNull($router->wireguard_private_key);
         $this->assertNotNull($router->api_username);
         $this->assertNotNull($router->api_password);
+        // A genuinely new router defaults to port 4 as a wired hotspot access
+        // port (2026-12-09) -- the zero-touch flow never asks about port
+        // assignment at all, so this has to come from provisioningSettingsFrom()
+        // itself, not something the mobile app submits.
+        $this->assertSame('4', $router->provisioning_settings['extra_hotspot_port_numbers']);
+        $this->assertSame('ether4', $router->provisioning_settings['extra_hotspot_ports']);
 
         $script = $response->json('bootstrap_script');
         $this->assertStringContainsString($router->wireguard_private_key, $script);

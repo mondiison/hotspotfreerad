@@ -61,6 +61,83 @@ class RoutersWizardTest extends TestCase
         $this->assertTrue($router->provisioning_settings['enable_builtin_wifi']);
     }
 
+    /**
+     * Direct request 2026-12-09: a genuinely new router should default to a
+     * wired hotspot access port on port 4, so there's a known, predictable
+     * way onto the customer hotspot VLAN out of the box.
+     */
+    public function test_a_new_router_defaults_to_port_4_as_a_wired_hotspot_access_port(): void
+    {
+        $shop = $this->shop();
+
+        Livewire::actingAs($this->superAdmin())
+            ->test(RoutersIndex::class)
+            ->call('create')
+            ->assertSet('provisioning_settings.extra_hotspot_port_numbers', '4')
+            ->assertSet('provisioning_settings.extra_hotspot_ports', 'ether4')
+            ->set('shop_id', (string) $shop->id)
+            ->set('name', 'Fresh Router')
+            ->set('nas_identifier', 'fresh-router')
+            ->set('wireguard_internal_ip', '10.8.0.81')
+            ->set('shared_secret', 'radius-secret')
+            ->call('nextStep')
+            ->call('nextStep')
+            ->call('nextStep')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $router = Router::where('nas_identifier', 'fresh-router')->firstOrFail();
+
+        $this->assertSame('4', $router->provisioning_settings['extra_hotspot_port_numbers']);
+        $this->assertSame('ether4', $router->provisioning_settings['extra_hotspot_ports']);
+    }
+
+    /**
+     * The regression this is guarding against is real, not hypothetical --
+     * the first attempt at the port-4 default baked it straight into
+     * RouterManagementService::defaultProvisioningSettings() itself, which
+     * is also what normalizeProvisioningSettings() merges against on every
+     * save. Since a router's own blank extra_hotspot_port_numbers gets
+     * filtered out before that merge (array_filter strips blank strings),
+     * that version silently injected port 4 into every PRE-EXISTING
+     * router's settings the next time it was saved, confirmed live by this
+     * exact test failing against that version. The fix scopes the new
+     * default to genuinely-new-router creation only (resetForm()/
+     * RouterProvisioningController::provisioningSettingsFrom()), never the
+     * shared defaults-merge used by updates.
+     */
+    public function test_editing_an_existing_router_with_no_extra_hotspot_port_does_not_gain_port_4(): void
+    {
+        $shop = $this->shop();
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Pre-existing Router',
+            'nas_identifier' => 'pre-existing-router',
+            'wireguard_internal_ip' => '10.8.0.82',
+            'shared_secret' => 'radius-secret',
+            'provisioning_settings' => [
+                'profile' => 'starlink_plaza',
+                'wan1' => 'ether1',
+                'wan2' => 'ether8',
+                'trunk_port' => 'ether2',
+                'pi_port' => 'ether3',
+                'extra_hotspot_port_numbers' => '',
+                'extra_hotspot_ports' => '',
+            ],
+        ]);
+
+        Livewire::actingAs($this->superAdmin())
+            ->test(RoutersIndex::class)
+            ->call('edit', $router->id)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $after = $router->fresh()->provisioning_settings;
+
+        $this->assertSame('', $after['extra_hotspot_port_numbers']);
+        $this->assertSame('', $after['extra_hotspot_ports']);
+    }
+
     public function test_wireless_only_fields_are_hidden_until_built_in_wifi_is_enabled(): void
     {
         $shop = $this->shop();

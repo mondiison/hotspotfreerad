@@ -88,8 +88,9 @@ class RouterPortMapperTest extends TestCase
             ->set('shop_id', (string) $shop->id)
             ->set('provisioning_settings.port_count', 5);
 
-        // Defaults: wan1=1, trunk=2, pi=3 -- ports 4 and 5 are free.
-        $this->assertSame([4, 5], $component->instance()->unassignedPorts());
+        // Defaults: wan1=1, trunk=2, pi=3, extra_hotspot=4 (a new router's
+        // default wired hotspot access port, 2026-12-09) -- only port 5 is free.
+        $this->assertSame([5], $component->instance()->unassignedPorts());
     }
 
     public function test_assigning_a_port_to_a_single_capacity_bucket_bumps_the_previous_occupant(): void
@@ -140,7 +141,10 @@ class RouterPortMapperTest extends TestCase
             ->assertSet('provisioning_settings.extra_mgmt_port_numbers', '5')
             ->call('assignPortToBucket', 'extra_hotspot', 5)
             ->assertSet('provisioning_settings.extra_mgmt_port_numbers', '')
-            ->assertSet('provisioning_settings.extra_hotspot_port_numbers', '5');
+            // extra_hotspot is multi-capacity and a new router already
+            // defaults port 4 into it (2026-12-09) -- moving port 5 here
+            // keeps 4 and adds 5 alongside it, it doesn't replace it.
+            ->assertSet('provisioning_settings.extra_hotspot_port_numbers', '4,5');
     }
 
     public function test_unassigning_a_port_removes_it_from_its_current_bucket(): void

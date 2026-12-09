@@ -334,6 +334,30 @@ class RoutersIndex extends Component
     private const SINGLE_CAPACITY_PORT_BUCKETS = ['wan1', 'wan2', 'pi'];
 
     /**
+     * A genuinely NEW router defaults to port 4 as a wired hotspot access
+     * port -- direct request 2026-12-09, so a fresh router has a known,
+     * predictable wired path onto the customer hotspot VLAN out of the box
+     * (a wired AP, a direct-wired customer, or just testing) without an
+     * admin having to configure one by hand first. Deliberately NOT baked
+     * into RouterManagementService::defaultProvisioningSettings() itself --
+     * that method is also what normalizeProvisioningSettings() merges
+     * against on every SAVE, including an edit of an already-existing
+     * router, and a blank submitted value for this field gets filtered out
+     * before that merge (the same "blank vs never-submitted become
+     * indistinguishable" shape this codebase has hit before) -- baking the
+     * new default in there would have silently injected port 4 into every
+     * pre-existing router's settings the next time it's saved, not just new
+     * ones. Applied only here, in resetForm() (reached only via create()),
+     * and in RouterProvisioningController::provisioningSettingsFrom() for
+     * the mobile zero-touch flow -- the two places a router is genuinely
+     * being created, never edited.
+     */
+    private const NEW_ROUTER_PORT_DEFAULTS = [
+        'extra_hotspot_port_numbers' => '4',
+        'extra_hotspot_ports' => 'ether4',
+    ];
+
+    /**
      * @return array<string, list<int>>
      */
     public function portBucketAssignments(): array
@@ -630,7 +654,10 @@ class RoutersIndex extends Component
         $this->tunnel_mode = 'wireguard';
         $this->is_online = false;
         $this->step = 1;
-        $this->provisioning_settings = app(RouterManagementService::class)->defaultProvisioningSettings();
+        $this->provisioning_settings = array_merge(
+            app(RouterManagementService::class)->defaultProvisioningSettings(),
+            self::NEW_ROUTER_PORT_DEFAULTS
+        );
 
         $routers = app(RouterManagementService::class);
         $this->wireguard_internal_ip = $routers->suggestedWireguardInternalIp();
