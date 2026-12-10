@@ -129,6 +129,28 @@ SCRIPT;
      * no other legitimate inbound traffic to worry about restricting
      * further here.
      *
+     * A FOURTH issue, confirmed live 2026-12-10 on a real L009 board:
+     * `:local` on the variable below is the bug -- every other variable in
+     * this app's generated scripts uses `:global`, and this was the one
+     * place that didn't. Bootstrap Script is delivered by pasting it
+     * directly into Winbox's interactive terminal (unlike Fresh
+     * Infrastructure Script, normally pushed as one atomic
+     * `/system script run` object via "Push via API"), and a `:local`
+     * variable does not reliably survive from one pasted line to the next
+     * in that interactive-console context -- confirmed directly with a
+     * two-line live test (`:local testVar "hello"` then, as a separate
+     * line, `:put $testVar`), which printed nothing. By the time the
+     * `:if ([:len $mmsZeroTouchLanDrop] > 0)` line ran, the variable had
+     * already gone empty, silently taking the `else` branch (a plain
+     * append, no `place-before` at all) every single time -- which is
+     * exactly why the accept rule kept landing at the END of the filter
+     * list, after the defconf drop, rather than before it: every inbound
+     * connection over the tunnel (including this app's own RouterOS API
+     * dial) was silently dropped by that earlier catch-all rule, producing
+     * a connection timeout even though `wg show` confirmed the WireGuard
+     * tunnel itself was healthy and ping worked fine (ICMP has its own
+     * earlier defconf accept rule, ahead of the catch-all drop).
+     *
      * @return list<string>
      */
     private function bootstrapFirewallLines(Router $router): array
@@ -143,7 +165,7 @@ SCRIPT;
         }
 
         $lines = [
-            ':local mmsZeroTouchLanDrop [/ip firewall filter find comment="defconf: drop all not coming from LAN"]',
+            ':global mmsZeroTouchLanDrop [/ip firewall filter find comment="defconf: drop all not coming from LAN"]',
         ];
 
         foreach ($tunnelInterfaces as [$interface, $shortName]) {

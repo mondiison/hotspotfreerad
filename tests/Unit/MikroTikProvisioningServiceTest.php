@@ -186,8 +186,14 @@ class MikroTikProvisioningServiceTest extends TestCase
 
         $script = app(MikroTikProvisioningService::class)->generateBootstrapScript($router);
 
+        // :global, not :local -- confirmed live 2026-12-10 that a :local
+        // variable does not reliably survive from one pasted line to the
+        // next when Bootstrap Script is pasted into Winbox's interactive
+        // terminal, silently taking the else branch (plain append, no
+        // place-before) every time and landing the accept rule AFTER the
+        // defconf drop instead of before it.
         $this->assertStringContainsString(
-            ':local mmsZeroTouchLanDrop [/ip firewall filter find comment="defconf: drop all not coming from LAN"]',
+            ':global mmsZeroTouchLanDrop [/ip firewall filter find comment="defconf: drop all not coming from LAN"]',
             $script
         );
         $this->assertStringContainsString(
