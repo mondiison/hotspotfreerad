@@ -1025,6 +1025,65 @@ class RouterOsApiProvisioningTest extends TestCase
         $this->assertStringContainsString('No RouterOS API credentials', $result['steps'][0]['error']);
     }
 
+    /**
+     * The super-admin-only "write" console action (2026-12-11) -- mirrors
+     * pushFreshInfrastructureScript()'s own upload-run-remove mechanism, so
+     * its error-reporting shape is tested the same way: a clearly-reported
+     * failure against an unreachable router / missing credentials, since
+     * mocking a genuine live-API *success* response has no existing
+     * infrastructure anywhere in this test suite (the same honest
+     * limitation every other live-API method here already has).
+     */
+    public function test_run_ad_hoc_script_reports_a_clear_error_when_router_is_unreachable(): void
+    {
+        $router = Router::create([
+            'shop_id' => $this->makeShop()->id,
+            'name' => 'Unreachable Console Router',
+            'nas_identifier' => 'unreachable-console-router',
+            'wireguard_internal_ip' => '192.0.2.16',
+            'shared_secret' => 'radius-secret',
+        ]);
+
+        $result = app(RouterOsConnectionService::class)->runAdHocScript($router, '/system identity set name="test"');
+
+        $this->assertFalse($result['success']);
+        $this->assertNotEmpty($result['error']);
+    }
+
+    public function test_run_ad_hoc_script_without_api_credentials_reports_a_clear_error(): void
+    {
+        $router = Router::create([
+            'shop_id' => $this->makeShop()->id,
+            'name' => 'No Credentials Console Router',
+            'nas_identifier' => 'no-credentials-console-router',
+            'wireguard_internal_ip' => '192.0.2.17',
+            'shared_secret' => 'radius-secret',
+        ]);
+
+        $router->forceFill(['api_username' => null, 'api_password' => null])->save();
+
+        $result = app(RouterOsConnectionService::class)->runAdHocScript($router, '/system identity set name="test"');
+
+        $this->assertFalse($result['success']);
+        $this->assertStringContainsString('credentials not generated', $result['error']);
+    }
+
+    public function test_run_ad_hoc_script_rejects_blank_input(): void
+    {
+        $router = Router::create([
+            'shop_id' => $this->makeShop()->id,
+            'name' => 'Blank Script Router',
+            'nas_identifier' => 'blank-script-router',
+            'wireguard_internal_ip' => '192.0.2.18',
+            'shared_secret' => 'radius-secret',
+        ]);
+
+        $result = app(RouterOsConnectionService::class)->runAdHocScript($router, '   ');
+
+        $this->assertFalse($result['success']);
+        $this->assertSame('Nothing to run.', $result['error']);
+    }
+
     public function test_push_fresh_infrastructure_route_redirects_with_a_status_message(): void
     {
         $shop = $this->makeShop();

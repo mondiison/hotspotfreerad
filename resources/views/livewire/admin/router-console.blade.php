@@ -22,7 +22,7 @@
         @endforeach
     </div>
 
-    <p class="mt-3 text-xs text-zinc-500 dark:text-zinc-400">Read-only console: only <code>print</code> commands are accepted, and the underlying API user has no write access on the router either way. Add filters with <code>where field=value</code>.</p>
+    <p class="mt-3 text-xs text-zinc-500 dark:text-zinc-400">Read-only here: only <code>print</code> commands are accepted by this box specifically. Add filters with <code>where field=value</code>. For write commands (add/set/remove), use "Run a write script" below.</p>
 
     @if ($error)
         <div class="mt-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -52,4 +52,53 @@
             </table>
         </div>
     @endif
+
+    <details class="mt-6 group rounded-md border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800">
+        <summary class="cursor-pointer select-none px-3 py-2 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100">
+            Run a write script (add/set/remove) -- super admin only
+        </summary>
+        <div class="border-t border-zinc-200 dark:border-zinc-700 px-3 py-3">
+            <p class="text-xs text-zinc-500 dark:text-zinc-400">
+                Runs the text below exactly as pasted on the router's own terminal -- not limited to <code>print</code>, so this can add/set/remove real configuration. Uses the same temporary-script upload-run-remove mechanism the "Push Fresh Infrastructure Script" button already uses, over this router's own API connection.
+            </p>
+            <textarea
+                wire:model="writeScript"
+                rows="4"
+                placeholder="/interface bridge port set [find interface=ether3] hw=no"
+                class="mt-3 w-full rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 font-mono text-xs"
+            ></textarea>
+            <div class="mt-3">
+                <flux:button type="button" wire:click="confirmRunWriteScript" variant="danger" size="sm">
+                    Run write script
+                </flux:button>
+            </div>
+
+            @if ($writeScriptError)
+                <div class="mt-3 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                    {{ $writeScriptError }}
+                </div>
+            @elseif ($writeScriptSuccessMessage)
+                <div class="mt-3 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                    {{ $writeScriptSuccessMessage }}
+                </div>
+            @endif
+        </div>
+    </details>
+
+    <flux:modal wire:model.self="showRunWriteScriptModal" class="md:w-lg" :dismissible="false">
+        <div class="space-y-5">
+            <div>
+                <flux:heading size="lg">Run this write script on the live router?</flux:heading>
+                <flux:text class="mt-2">This runs immediately and directly changes the router's configuration. There is no undo beyond re-running another script.</flux:text>
+                <pre class="mt-3 max-h-48 overflow-auto rounded-md border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 py-2 font-mono text-xs">{{ $writeScript }}</pre>
+            </div>
+            <div class="flex justify-end gap-3">
+                <flux:button type="button" variant="ghost" wire:click="$set('showRunWriteScriptModal', false)">Cancel</flux:button>
+                <flux:button type="button" variant="danger" wire:click="runWriteScript" wire:loading.attr="disabled" wire:target="runWriteScript">
+                    <span wire:loading.remove wire:target="runWriteScript">Yes, run it</span>
+                    <span wire:loading wire:target="runWriteScript">Running...</span>
+                </flux:button>
+            </div>
+        </div>
+    </flux:modal>
 </div>

@@ -2134,6 +2134,8 @@ class RouterOsConnectionService
 
     private const FRESH_INFRASTRUCTURE_SCRIPT_NAME = 'mms-radius-fresh-infra';
 
+    private const ADHOC_CONSOLE_SCRIPT_NAME = 'mms-radius-adhoc-console';
+
     /**
      * Pushes MikroTikProvisioningService::generateFreshInfrastructureScript()'s
      * output (VLANs, bridge, management/hotspot/POS/staff networks, QoS,
@@ -2274,6 +2276,92 @@ class RouterOsConnectionService
             $steps[] = ['label' => 'Push Fresh Infrastructure Script', 'success' => false, 'error' => $e->getMessage()];
 
             return ['success' => false, 'steps' => $steps];
+        }
+    }
+
+    /**
+     * Super-admin-only "write" console action (2026-12-11), the sibling of
+     * runReadOnlyCommand() above -- that one is deliberately restricted to
+     * plain `print` commands, with no way to add/set/remove anything, which
+     * covers routine inspection but leaves genuine ad hoc fixes/diagnostics
+     * (confirmed needed repeatedly this same debugging session -- forcing
+     * hw=no on a bridge port, moving a misordered firewall rule) with no
+     * path except SSH-ing into the VPS and hand-writing a Tinker script
+     * against RouterOsConnectionService directly. Reuses the exact same
+     * upload-run-remove temporary `/system/script` mechanism
+     * pushFreshInfrastructureScript() already uses (and the same, already
+     * live-confirmed scriptObjectPolicy()) rather than writing a second
+     * CLI-to-API parser capable of handling add/set/remove's own syntax --
+     * this runs the admin's own RouterOS script text exactly as the
+     * terminal would, with no per-command allow-list to maintain or get
+     * wrong. Deliberately offers no read-back of `print` output here (the
+     * router's own response to `/system/script/run` is just success/trap,
+     * never the printed rows a script's own `print` commands would show on
+     * an interactive terminal) -- this is for WRITE actions specifically;
+     * runReadOnlyCommand() already covers reading data back. Safe to expose
+     * this broadly within this app's own trust model: RouterConsole (the
+     * only caller) is already gated to super_admin via
+     * RouterController::show() itself, and the API user's own RouterOS
+     * policy already grants write/sensitive/etc, so this adds no new
+     * RouterOS-level privilege -- only a UI path to something the app's own
+     * API user could already do.
+     */
+    public function runAdHocScript(Router $router, string $scriptText): array
+    {
+        if (! $this->isConfigured($router)) {
+            return ['success' => false, 'error' => 'RouterOS API credentials not generated yet.'];
+        }
+
+        if (trim($scriptText) === '') {
+            return ['success' => false, 'error' => 'Nothing to run.'];
+        }
+
+        try {
+            $client = $this->client($router, 15);
+        } catch (\Throwable $e) {
+            return ['success' => false, 'error' => $e->getMessage()];
+        }
+
+        $scriptName = self::ADHOC_CONSOLE_SCRIPT_NAME;
+
+        try {
+            $leftover = collect($client->query(new Query('/system/script/print'))->read())
+                ->first(fn ($row) => is_array($row) && ($row['name'] ?? null) === $scriptName);
+
+            if ($leftover !== null) {
+                $client->query((new Query('/system/script/remove'))->equal('numbers', $leftover['.id']))->read(false);
+            }
+
+            $addRaw = $client->query(
+                (new Query('/system/script/add'))
+                    ->equal('name', $scriptName)
+                    ->equal('policy', $this->provisioning->scriptObjectPolicy())
+                    ->equal('source', $scriptText)
+            )->read(false);
+
+            if ($trapMessage = self::extractTrapMessage($addRaw)) {
+                return ['success' => false, 'error' => 'Could not upload the script: '.$trapMessage];
+            }
+
+            $uploaded = collect($client->query(new Query('/system/script/print'))->read())
+                ->first(fn ($row) => is_array($row) && ($row['name'] ?? null) === $scriptName);
+
+            if ($uploaded === null) {
+                return ['success' => false, 'error' => 'Script was uploaded but could not be found afterward to run it.'];
+            }
+
+            $runRaw = $client->query((new Query('/system/script/run'))->equal('number', $uploaded['.id']))->read(false);
+            $trapMessage = self::extractTrapMessage($runRaw);
+
+            $client->query((new Query('/system/script/remove'))->equal('numbers', $uploaded['.id']))->read(false);
+
+            if ($trapMessage) {
+                return ['success' => false, 'error' => 'The script ran but reported an error: '.$trapMessage];
+            }
+
+            return ['success' => true, 'error' => null];
+        } catch (\Throwable $e) {
+            return ['success' => false, 'error' => $e->getMessage()];
         }
     }
 
