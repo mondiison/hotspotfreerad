@@ -149,4 +149,39 @@ class RouterCredentialsCardTest extends TestCase
 
         $this->assertNull($router->fresh()->zerotier_ip);
     }
+
+    /**
+     * Added 2026-12-10, the quick-access sibling of saveZeroTierNodeId()
+     * for the management Wi-Fi fallback password -- generating a real,
+     * working password right here on the router's page, without the full
+     * edit wizard.
+     */
+    public function test_regenerating_the_mgmt_wifi_password_enables_it_and_saves_a_real_password(): void
+    {
+        $router = $this->makeRouter(['provisioning_settings' => ['enable_mgmt_wifi' => false]]);
+
+        Livewire::test(RouterCredentialsCard::class, ['router' => $router])
+            ->assertSet('mgmtWifiEnabled', false)
+            ->call('regenerateMgmtWifiPassword');
+
+        $fresh = $router->fresh();
+        $this->assertTrue($fresh->provisioning_settings['enable_mgmt_wifi']);
+        $this->assertNotEmpty($fresh->provisioning_settings['mgmt_wifi_password']);
+    }
+
+    public function test_regenerating_the_mgmt_wifi_password_replaces_an_existing_one(): void
+    {
+        $router = $this->makeRouter(['provisioning_settings' => [
+            'enable_mgmt_wifi' => true,
+            'mgmt_wifi_password' => 'old-password',
+        ]]);
+
+        Livewire::test(RouterCredentialsCard::class, ['router' => $router])
+            ->assertSet('mgmtWifiPassword', 'old-password')
+            ->call('regenerateMgmtWifiPassword');
+
+        $newPassword = $router->fresh()->provisioning_settings['mgmt_wifi_password'];
+        $this->assertNotEmpty($newPassword);
+        $this->assertNotSame('old-password', $newPassword);
+    }
 }

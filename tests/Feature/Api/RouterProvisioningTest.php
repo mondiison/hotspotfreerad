@@ -50,6 +50,11 @@ class RouterProvisioningTest extends TestCase
         // itself, not something the mobile app submits.
         $this->assertSame('4', $router->provisioning_settings['extra_hotspot_port_numbers']);
         $this->assertSame('ether4', $router->provisioning_settings['extra_hotspot_ports']);
+        // Same reasoning, same scoping, for the management Wi-Fi fallback
+        // default (2026-12-10) -- a real generated password, not just the
+        // bare toggle, since the whole point is "ready to use immediately."
+        $this->assertTrue($router->provisioning_settings['enable_mgmt_wifi']);
+        $this->assertNotEmpty($router->provisioning_settings['mgmt_wifi_password']);
 
         $script = $response->json('bootstrap_script');
         $this->assertStringContainsString($router->wireguard_private_key, $script);

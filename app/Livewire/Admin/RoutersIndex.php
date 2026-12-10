@@ -656,7 +656,29 @@ class RoutersIndex extends Component
         $this->step = 1;
         $this->provisioning_settings = array_merge(
             app(RouterManagementService::class)->defaultProvisioningSettings(),
-            self::NEW_ROUTER_PORT_DEFAULTS
+            self::NEW_ROUTER_PORT_DEFAULTS,
+            // enable_mgmt_wifi defaults to true (with a freshly-generated
+            // password) for a genuinely new router -- direct request
+            // 2026-12-10, after a real wired-management-port connectivity
+            // issue on an L009 board (still unresolved: a confirmed
+            // switch-chip hardware-offload quirk, hw=no did not fix it)
+            // made clear a wireless fallback path to the management VLAN
+            // is worth having by default, not something an admin has to
+            // turn on by hand first. Harmless when enable_builtin_wifi
+            // ends up off -- builtinWifiLines() gates its ENTIRE output on
+            // that one toggle, so enable_mgmt_wifi/mgmt_wifi_password just
+            // sit unused in that case, never generating any script output.
+            // Password generated fresh here (can't be a class constant,
+            // unlike NEW_ROUTER_PORT_DEFAULTS above) -- same Str::random()
+            // convention RouterManagementService::suggestedSharedSecret()
+            // already uses for other auto-generated secrets, shortened to
+            // 16 characters since this one may need to be typed by hand on
+            // a connecting device, unlike a shared secret that's only ever
+            // copy-pasted into a script.
+            [
+                'enable_mgmt_wifi' => true,
+                'mgmt_wifi_password' => Str::random(16),
+            ]
         );
 
         $routers = app(RouterManagementService::class);

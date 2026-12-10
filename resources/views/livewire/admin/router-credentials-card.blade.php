@@ -71,6 +71,40 @@
         </div>
     </flux:modal>
 
+    <div class="mt-4" x-data="{ copied: false }">
+        <dt class="text-zinc-500 dark:text-zinc-400">Management Wi-Fi password (fallback access)</dt>
+        @if ($mgmtWifiEnabled && filled($mgmtWifiPassword))
+            <dd class="mt-1 flex flex-wrap items-center gap-2">
+                <span class="font-mono text-xs">{{ $mgmtWifiPassword }}</span>
+                <button
+                    type="button"
+                    @click="copied = await window.copyText(@js($mgmtWifiPassword)); setTimeout(() => copied = false, 1800)"
+                    class="text-xs font-medium text-blue-600 hover:underline"
+                >
+                    <span x-show="! copied">Copy</span>
+                    <span x-show="copied" x-cloak>Copied!</span>
+                </button>
+            </dd>
+            <dd class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                Connects to the "MMS Mgmt" SSID when built-in Wi-Fi is enabled &mdash; an independent wireless fallback onto the management VLAN, in case the wired management port's own connectivity is ever in question on a given board.
+            </dd>
+        @else
+            <dd class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Not generated yet &mdash; gives you a wireless fallback path to this router's management VLAN, independent of the wired management port.</dd>
+        @endif
+        <dd class="mt-2">
+            <button
+                type="button"
+                wire:click="regenerateMgmtWifiPassword"
+                wire:loading.attr="disabled"
+                wire:target="regenerateMgmtWifiPassword"
+                class="text-xs font-medium text-blue-600 hover:underline disabled:cursor-wait disabled:opacity-60"
+            >
+                <span wire:loading.remove wire:target="regenerateMgmtWifiPassword">{{ $mgmtWifiEnabled ? 'Regenerate password' : 'Generate password' }}</span>
+                <span wire:loading wire:target="regenerateMgmtWifiPassword">Generating...</span>
+            </button>
+        </dd>
+    </div>
+
     @if (in_array($router->tunnel_mode, ['wireguard_zerotier', 'zerotier'], true))
         <div class="mt-4">
             <dt class="text-zinc-500 dark:text-zinc-400">ZeroTier node ID</dt>

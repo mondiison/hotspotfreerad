@@ -93,6 +93,48 @@ class RoutersWizardTest extends TestCase
     }
 
     /**
+     * Direct request 2026-12-10, after a real wired-management-port
+     * connectivity issue on an L009 board (a confirmed switch-chip
+     * hardware-offload quirk, still unresolved even after forcing hw=no):
+     * a genuinely new router should default to a wireless fallback path to
+     * the management VLAN, with a real generated password ready to use --
+     * not something an admin has to turn on and type a password for by
+     * hand first. Scoped the same way the port-4 default is (new-router
+     * creation only, never the shared update-merge defaults) -- see that
+     * test's own docblock for why.
+     */
+    public function test_a_new_router_defaults_to_management_wifi_enabled_with_a_generated_password(): void
+    {
+        $shop = $this->shop();
+
+        $component = Livewire::actingAs($this->superAdmin())
+            ->test(RoutersIndex::class)
+            ->call('create')
+            ->assertSet('provisioning_settings.enable_mgmt_wifi', true);
+
+        $password = $component->get('provisioning_settings.mgmt_wifi_password');
+        $this->assertNotEmpty($password);
+
+        $component
+            ->set('shop_id', (string) $shop->id)
+            ->set('name', 'Mgmt Wifi Router')
+            ->set('nas_identifier', 'mgmt-wifi-router')
+            ->set('wireguard_internal_ip', '10.8.0.82')
+            ->set('shared_secret', 'radius-secret')
+            ->set('provisioning_settings.enable_builtin_wifi', true)
+            ->call('nextStep')
+            ->call('nextStep')
+            ->call('nextStep')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $router = Router::where('nas_identifier', 'mgmt-wifi-router')->firstOrFail();
+
+        $this->assertTrue($router->provisioning_settings['enable_mgmt_wifi']);
+        $this->assertSame($password, $router->provisioning_settings['mgmt_wifi_password']);
+    }
+
+    /**
      * The regression this is guarding against is real, not hypothetical --
      * the first attempt at the port-4 default baked it straight into
      * RouterManagementService::defaultProvisioningSettings() itself, which
@@ -161,6 +203,12 @@ class RoutersWizardTest extends TestCase
         $component
             ->call('previousStep')
             ->set('provisioning_settings.enable_builtin_wifi', true)
+            // enable_mgmt_wifi now defaults to true for a brand-new router
+            // (2026-12-10, a wireless fallback path to the management VLAN)
+            // -- explicitly turned off here first so this test can keep
+            // verifying ITS OWN toggle's field-visibility behavior in
+            // isolation from that new default.
+            ->set('provisioning_settings.enable_mgmt_wifi', false)
             ->call('nextStep')
             ->assertSee('Built-in Wi-Fi credentials')
             ->assertDontSee('Management Wi-Fi password')

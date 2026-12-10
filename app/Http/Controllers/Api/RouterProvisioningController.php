@@ -14,6 +14,7 @@ use App\Services\ZeroTierMembershipSyncService;
 use App\Support\TenantAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -251,6 +252,16 @@ class RouterProvisioningController extends Controller
             // this method only ever feeds a brand-new Router::create()).
             'extra_hotspot_port_numbers' => '4',
             'extra_hotspot_ports' => 'ether4',
+            // enable_mgmt_wifi defaults to true (fresh generated password)
+            // for the same reason and via the same "new-router-only, never
+            // the shared update-merge defaults" scoping as the port default
+            // above -- see RoutersIndex::resetForm()'s own docblock for the
+            // full reasoning (a wireless fallback path to the management
+            // VLAN, worth having by default). Harmless when the mobile
+            // Hardware step's own enable_builtin_wifi toggle ends up off --
+            // builtinWifiLines() gates its entire output on that toggle.
+            'enable_mgmt_wifi' => true,
+            'mgmt_wifi_password' => Str::random(16),
         ], fn ($value) => $value !== null);
     }
 }

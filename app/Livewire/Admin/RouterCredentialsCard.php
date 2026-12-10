@@ -8,6 +8,7 @@ use App\Services\RouterOsConnectionService;
 use App\Services\ZeroTierControllerService;
 use App\Services\ZeroTierMembershipSyncService;
 use Flux\Flux;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -23,10 +24,17 @@ class RouterCredentialsCard extends Component
 
     public ?string $zerotierNodeId = null;
 
+    public bool $mgmtWifiEnabled = false;
+
+    public ?string $mgmtWifiPassword = null;
+
     public function mount(Router $router): void
     {
         $this->routerId = $router->id;
         $this->zerotierNodeId = $router->zerotier_node_id;
+        $settings = (array) $router->provisioning_settings;
+        $this->mgmtWifiEnabled = (bool) ($settings['enable_mgmt_wifi'] ?? false);
+        $this->mgmtWifiPassword = (string) ($settings['mgmt_wifi_password'] ?? '');
     }
 
     public function confirmRegenerateWireguardKey(): void
@@ -164,6 +172,44 @@ class RouterCredentialsCard extends Component
             text: $changed && $newNodeId !== null
                 ? 'Cleared the previous authorization timestamp since the ID changed -- click "Authorize & connect now" below.'
                 : 'Saved.',
+            variant: 'success',
+        );
+    }
+
+    /**
+     * Turns on (or regenerates, if already on) the management Wi-Fi SSID's
+     * password right here on the router's own page -- previously this
+     * needed the full 4-step edit wizard (Features step) just like
+     * saveZeroTierNodeId() did before it got this same treatment. Added
+     * 2026-12-10 after a real wired-management-port connectivity issue on
+     * an L009 board (a confirmed switch-chip hardware-offload quirk, still
+     * unresolved -- hw=no did not fix it) made a wireless fallback path to
+     * the management VLAN worth having readily available, not buried in
+     * the wizard. Deliberately a single "generate" action rather than a
+     * free-text field -- the full wizard already covers typing a custom
+     * password; this one's whole purpose is "give me a working password
+     * right now, so I can copy it onto a connecting device."
+     */
+    public function regenerateMgmtWifiPassword(): void
+    {
+        $router = Router::find($this->routerId);
+
+        if (! $router) {
+            return;
+        }
+
+        $settings = (array) $router->provisioning_settings;
+        $settings['enable_mgmt_wifi'] = true;
+        $settings['mgmt_wifi_password'] = Str::random(16);
+
+        $router->forceFill(['provisioning_settings' => $settings])->save();
+
+        $this->mgmtWifiEnabled = true;
+        $this->mgmtWifiPassword = $settings['mgmt_wifi_password'];
+
+        Flux::toast(
+            heading: 'Management Wi-Fi password generated',
+            text: 'Re-run the Staff Script tab\'s "Provision via API" (or paste it) to apply the new password on the router.',
             variant: 'success',
         );
     }
