@@ -828,7 +828,7 @@ Artisan::command('hotspot:auto-provision-routers {--dry-run}', function (RouterA
 })->purpose('Auto-complete provisioning for routers whose bootstrap script has been applied and are now reachable');
 
 Schedule::command('hotspot:auto-provision-routers')
-    ->everyFiveMinutes()
+    ->everyMinute()
     ->withoutOverlapping();
 
 Artisan::command('hotspot:sync-radius-clients {--dry-run} {--reload}', function (FreeRadiusClientSyncService $clients): int {
@@ -888,7 +888,7 @@ Artisan::command('hotspot:sample-router-metrics', function (RouterMetricSampling
 })->purpose('Record a CPU/RAM/disk/latency snapshot for every router (latency always attempted; RouterOS metrics only if API credentials are configured)');
 
 Schedule::command('hotspot:sample-router-metrics')
-    ->everyFiveMinutes()
+    ->everyMinute()
     ->withoutOverlapping();
 
 Artisan::command('hotspot:resync-walled-garden {router? : Router ID to resync} {--all : Resync every router with RouterOS API credentials configured}', function (RouterOsConnectionService $routerOs, ?string $router = null): int {
