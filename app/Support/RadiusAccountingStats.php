@@ -78,30 +78,54 @@ class RadiusAccountingStats
         }
 
         $accountingReady = $this->hasAccounting();
-        $sampleGroups = RouterMetricSample::query()
-            ->whereIn('router_id', $routers->pluck('id'))
-            ->orderByDesc('sampled_at')
-            ->get()
-            ->groupBy('router_id');
+        $routerIds = $routers->pluck('id');
 
-        $routers->each(function (Router $router) use ($accountingReady, $sampleGroups): void {
-            $samples = $sampleGroups->get($router->id);
-            $sample = $samples?->first();
+        // Confirmed live 2026-12-10: the previous version of this method
+        // pulled EVERY historical sample row for these routers into memory
+        // (whereIn()->get()->groupBy(), no limit at all) just to read off
+        // the single latest row and the single latest reachable row per
+        // router -- unbounded by design, and it exhausted PHP's memory
+        // limit outright on admin/routers once router_metric_samples grew
+        // large enough, made meaningfully worse the same day by tightening
+        // hotspot:sample-router-metrics from every 5 minutes to every
+        // minute (5x faster accumulation). Fixed by only ever fetching the
+        // one latest row and the one latest reachable row per router --
+        // both queries below are bounded by the number of routers being
+        // refreshed (one row per router at most), never by how much
+        // history the table holds, regardless of table size.
+        $latestSampleIds = RouterMetricSample::query()
+            ->whereIn('router_id', $routerIds)
+            ->selectRaw('MAX(id) as id')
+            ->groupBy('router_id')
+            ->pluck('id');
+        $latestSamples = RouterMetricSample::query()->whereIn('id', $latestSampleIds)->get()->keyBy('router_id');
+
+        // 2026-10-05, confirmed live: a router offline for two full days
+        // still showed "Recently seen ... 3 minutes ago" -- the single
+        // latest sample's own sampled_at was being used as a last-seen
+        // signal unconditionally, but sample() writes a row every cycle
+        // regardless of whether the ping actually succeeded (latency_ms is
+        // just null on failure). sampled_at means "last time we checked,"
+        // not "last time it actually responded," so a dead router being
+        // faithfully re-checked on schedule looked perpetually "recently
+        // seen." The real last-seen-via-heartbeat timestamp is the most
+        // recent sample that was actually reachable, which can be an older
+        // row than the latest overall sample once a router's gone dark --
+        // hence this second, separately-filtered "latest reachable" query.
+        $latestReachableSampleIds = RouterMetricSample::query()
+            ->whereIn('router_id', $routerIds)
+            ->whereNotNull('latency_ms')
+            ->selectRaw('MAX(id) as id')
+            ->groupBy('router_id')
+            ->pluck('id');
+        $latestReachableSamples = RouterMetricSample::query()->whereIn('id', $latestReachableSampleIds)->get()->keyBy('router_id');
+
+        $routers->each(function (Router $router) use ($accountingReady, $latestSamples, $latestReachableSamples): void {
+            $sample = $latestSamples->get($router->id);
             $heartbeatIsFresh = $sample && $sample->sampled_at->greaterThan(now()->subMinutes(self::HEARTBEAT_FRESHNESS_MINUTES));
             $heartbeatIsReachable = $heartbeatIsFresh && $sample->latency_ms !== null;
 
-            // 2026-10-05, confirmed live: a router offline for two full days
-            // still showed "Recently seen ... 3 minutes ago" -- $sample's own
-            // sampled_at was being used as a last-seen signal unconditionally,
-            // but sample() writes a row every 5 minutes regardless of whether
-            // the ping actually succeeded (latency_ms is just null on
-            // failure). sampled_at means "last time we checked," not "last
-            // time it actually responded," so a dead router being faithfully
-            // re-checked on schedule looked perpetually "recently seen." The
-            // real last-seen-via-heartbeat timestamp is the most recent
-            // sample that was actually reachable, which can be an older row
-            // than $sample itself once a router's gone dark.
-            $lastReachableSample = $samples?->first(fn (RouterMetricSample $candidate): bool => $candidate->latency_ms !== null);
+            $lastReachableSample = $latestReachableSamples->get($router->id);
 
             $hasActiveSession = false;
             $accountingLastSeenAt = null;
