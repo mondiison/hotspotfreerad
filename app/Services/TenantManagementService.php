@@ -2,11 +2,14 @@
 
 namespace App\Services;
 
+use App\Models\BillingPlan;
 use App\Models\Tenant;
+use App\Models\TenantBillingSubscription;
 use App\Models\User;
 use App\Notifications\TenantAdminTemporaryPassword;
 use App\Services\Payments\GatewayCredentials;
 use App\Services\Payments\Gateways\PaystackGateway;
+use App\Support\BillingPlanLimits;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -148,6 +151,81 @@ class TenantManagementService
      * picking one with no actual subaccount code path would silently do
      * nothing at charge time.
      */
+    /**
+     * 2026-12-11, direct request after a live report that the Tenants
+     * page's own "Subscription plan" field (a plain free-text input,
+     * `subscription_plan` -- only ever used for a cosmetic badge on the
+     * tenant's own public site, see public-site.blade.php) was being
+     * mistaken for the tenant's REAL platform billing plan, which until
+     * now only ever lived on admin/billing's own separate manual-
+     * assignment form (BillingController::storeSubscription()). This is
+     * the sibling of that form, reachable directly from the Tenants edit
+     * page -- same "create a new TenantBillingSubscription row, which
+     * `currentBillingSubscription()`'s `latestOfMany()` immediately makes
+     * current" mechanism, just a single plan picker rather than the full
+     * status/date form (trialing/past_due/custom dates still need
+     * admin/billing's own, more deliberate form).
+     *
+     * $billingPlanId === null is a deliberate no-op, never a cancellation
+     * -- a quick-edit dropdown is the wrong place to retire a tenant's
+     * subscription; that stays an explicit action on admin/billing. Re-
+     * picking the SAME plan the tenant is already usably on is also a
+     * no-op (via BillingPlanLimits::tenantHasUsableBillingAccess(), the
+     * same check voucher creation/redemption now gate on) -- but picking
+     * the same plan while LAPSED (past_due/expired period/expired trial)
+     * creates a fresh, active subscription, which is exactly "renew."
+     */
+    public function setBillingPlan(Tenant $tenant, ?int $billingPlanId, User $actor): Tenant
+    {
+        $this->assertSuperAdmin($actor);
+
+        if ($billingPlanId === null) {
+            return $tenant;
+        }
+
+        $tenant->loadMissing('currentBillingSubscription');
+        $currentSubscription = $tenant->currentBillingSubscription;
+
+        $alreadyOnThisPlanAndUsable = $currentSubscription
+            && (int) $currentSubscription->billing_plan_id === $billingPlanId
+            && BillingPlanLimits::tenantHasUsableBillingAccess($tenant);
+
+        if ($alreadyOnThisPlanAndUsable) {
+            return $tenant;
+        }
+
+        $plan = BillingPlan::findOrFail($billingPlanId);
+
+        TenantBillingSubscription::create([
+            'tenant_id' => $tenant->id,
+            'billing_plan_id' => $plan->id,
+            'status' => 'active',
+            'amount' => $plan->monthly_price,
+            'currency' => $plan->currency,
+            'current_period_starts_at' => now(),
+            'current_period_ends_at' => now()->addMonth(),
+            'payload' => [
+                'created_by' => $actor->email,
+                'note' => 'Assigned from the Tenants edit page.',
+            ],
+        ]);
+
+        app(SecurityActivityService::class)->log(
+            $actor,
+            'tenant_billing_plan_assigned',
+            'Tenant platform billing plan assigned.',
+            [
+                'tenant_id' => $tenant->id,
+                'tenant' => $tenant->company_name,
+                'previous_billing_plan_id' => $currentSubscription?->billing_plan_id,
+                'billing_plan_id' => $plan->id,
+                'billing_plan' => $plan->name,
+            ]
+        );
+
+        return $tenant->refresh();
+    }
+
     public function setSubaccountGateway(Tenant $tenant, ?string $gateway, User $actor): Tenant
     {
         $this->assertSuperAdmin($actor);

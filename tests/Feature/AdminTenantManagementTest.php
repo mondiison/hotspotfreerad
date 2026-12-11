@@ -3,14 +3,18 @@
 namespace Tests\Feature;
 
 use App\Livewire\Admin\TenantsIndex;
+use App\Models\BillingPlan;
 use App\Models\SecurityActivity;
 use App\Models\Tenant;
+use App\Models\TenantBillingSubscription;
 use App\Models\User;
 use App\Notifications\TenantAdminTemporaryPassword;
+use App\Services\TenantManagementService;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 class AdminTenantManagementTest extends TestCase
@@ -371,6 +375,128 @@ class AdminTenantManagementTest extends TestCase
         $this->assertTrue($tenant->require_two_factor);
         $this->assertSame('#7c3aed', $tenant->brand_color);
         $this->assertSame('updated-modal@example.com', $tenantAdmin->fresh()->email);
+    }
+
+    /**
+     * 2026-12-11, direct live report: the free-text "Subscription plan"
+     * field was mistaken for the tenant's REAL platform billing plan --
+     * it never was one, it only ever fed a cosmetic public-site badge.
+     * This is the new, real mechanism: picking a BillingPlan here creates
+     * a genuine TenantBillingSubscription row, the same one admin/billing's
+     * own manual-assignment form creates.
+     */
+    public function test_super_admin_can_assign_a_real_platform_billing_plan_from_the_tenants_edit_modal(): void
+    {
+        $superAdmin = User::factory()->create(['role' => 'super_admin', 'tenant_id' => null, 'is_active' => true]);
+        $tenant = Tenant::create(['company_name' => 'Plan Assignment ISP', 'owner_email' => 'plan-assign@example.com']);
+        $plan = BillingPlan::create([
+            'name' => 'Growth',
+            'slug' => 'growth-assign',
+            'monthly_price' => 10000,
+            'currency' => 'NGN',
+            'is_active' => true,
+        ]);
+
+        Livewire::actingAs($superAdmin)
+            ->test(TenantsIndex::class)
+            ->call('edit', $tenant->id)
+            ->assertSee('Platform billing plan')
+            ->assertSee('No platform billing subscription yet.')
+            ->set('billing_plan_id', (string) $plan->id)
+            ->call('saveBillingPlan')
+            ->assertSee('Platform billing plan updated.');
+
+        $tenant->refresh();
+        $subscription = $tenant->currentBillingSubscription;
+
+        $this->assertNotNull($subscription);
+        $this->assertSame($plan->id, $subscription->billing_plan_id);
+        $this->assertSame('active', $subscription->status);
+        $this->assertDatabaseHas('security_activities', [
+            'user_id' => $superAdmin->id,
+            'action' => 'tenant_billing_plan_assigned',
+        ]);
+    }
+
+    public function test_leaving_the_billing_plan_dropdown_unchanged_does_not_touch_the_tenants_subscription(): void
+    {
+        $superAdmin = User::factory()->create(['role' => 'super_admin', 'tenant_id' => null, 'is_active' => true]);
+        $tenant = Tenant::create(['company_name' => 'Untouched ISP', 'owner_email' => 'untouched@example.com']);
+        $plan = BillingPlan::create([
+            'name' => 'Growth',
+            'slug' => 'growth-untouched',
+            'monthly_price' => 10000,
+            'currency' => 'NGN',
+            'is_active' => true,
+        ]);
+        $existing = TenantBillingSubscription::create([
+            'tenant_id' => $tenant->id,
+            'billing_plan_id' => $plan->id,
+            'status' => 'active',
+            'amount' => $plan->monthly_price,
+            'currency' => $plan->currency,
+            'current_period_starts_at' => now(),
+            'current_period_ends_at' => now()->addMonth(),
+        ]);
+
+        Livewire::actingAs($superAdmin)
+            ->test(TenantsIndex::class)
+            ->call('edit', $tenant->id)
+            ->assertSet('billing_plan_id', (string) $plan->id)
+            ->call('saveBillingPlan');
+
+        $this->assertSame(1, TenantBillingSubscription::where('tenant_id', $tenant->id)->count());
+        $this->assertSame($existing->id, $tenant->currentBillingSubscription->id);
+    }
+
+    public function test_re_picking_the_same_plan_while_lapsed_renews_it(): void
+    {
+        $superAdmin = User::factory()->create(['role' => 'super_admin', 'tenant_id' => null, 'is_active' => true]);
+        $tenant = Tenant::create(['company_name' => 'Renew ISP', 'owner_email' => 'renew@example.com']);
+        $plan = BillingPlan::create([
+            'name' => 'Growth',
+            'slug' => 'growth-renew',
+            'monthly_price' => 10000,
+            'currency' => 'NGN',
+            'is_active' => true,
+        ]);
+        $lapsed = TenantBillingSubscription::create([
+            'tenant_id' => $tenant->id,
+            'billing_plan_id' => $plan->id,
+            'status' => 'past_due',
+            'amount' => $plan->monthly_price,
+            'currency' => $plan->currency,
+            'current_period_starts_at' => now()->subMonth(),
+            'current_period_ends_at' => now()->subDay(),
+        ]);
+
+        Livewire::actingAs($superAdmin)
+            ->test(TenantsIndex::class)
+            ->call('edit', $tenant->id)
+            ->set('billing_plan_id', (string) $plan->id)
+            ->call('saveBillingPlan');
+
+        $tenant->refresh();
+        $this->assertSame(2, TenantBillingSubscription::where('tenant_id', $tenant->id)->count());
+        $this->assertNotSame($lapsed->id, $tenant->currentBillingSubscription->id);
+        $this->assertSame('active', $tenant->currentBillingSubscription->status);
+    }
+
+    public function test_tenant_admin_cannot_assign_a_platform_billing_plan(): void
+    {
+        $tenant = Tenant::create(['company_name' => 'Not Yours ISP', 'owner_email' => 'notyours@example.com']);
+        $tenantAdmin = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $plan = BillingPlan::create([
+            'name' => 'Growth',
+            'slug' => 'growth-forbidden',
+            'monthly_price' => 10000,
+            'currency' => 'NGN',
+            'is_active' => true,
+        ]);
+
+        $this->expectException(HttpException::class);
+
+        app(TenantManagementService::class)->setBillingPlan($tenant, $plan->id, $tenantAdmin);
     }
 
     public function test_livewire_tenant_index_filters_without_page_reload(): void

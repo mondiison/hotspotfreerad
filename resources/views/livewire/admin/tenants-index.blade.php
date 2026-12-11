@@ -142,7 +142,19 @@
                             </div>
                         </td>
                         <td class="px-4 py-3">
-                            <p class="font-medium">{{ ucfirst($tenant->subscription_plan) }}</p>
+                            {{-- 2026-12-11: this used to show the free-text,
+                                 cosmetic subscription_plan field (only ever
+                                 used for the tenant's own public-site badge),
+                                 which is exactly what got mistaken for the
+                                 tenant's real platform billing plan -- see
+                                 TenantManagementService::setBillingPlan()'s
+                                 own docblock. Shows the REAL plan now. --}}
+                            @if ($tenant->currentBillingSubscription)
+                                <p class="font-medium">{{ $tenant->currentBillingSubscription->billingPlan?->name ?? 'Unknown plan' }}</p>
+                                <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ str($tenant->currentBillingSubscription->status)->replace('_', ' ')->title() }}</p>
+                            @else
+                                <p class="font-medium text-zinc-400 dark:text-zinc-500">No plan</p>
+                            @endif
                             @if (($tenant->billing_model ?? 'subscription') === 'commission')
                                 <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ number_format((float) $tenant->commission_rate, 2) }}% commission</p>
                             @else
@@ -204,11 +216,61 @@
                         </flux:field>
 
                         <flux:field>
-                            <flux:label>Subscription plan</flux:label>
+                            <flux:label>Public site plan label</flux:label>
                             <flux:input wire:model.blur="subscription_plan" icon="credit-card" required />
-                            <flux:description>Example: free, basic, growth, pro, enterprise.</flux:description>
+                            <flux:description>Cosmetic only -- shows on this tenant's own public site hero badge (e.g. "Basic hotspot network"). Not the tenant's real platform billing plan -- see "Platform billing plan" below for that.</flux:description>
                             <flux:error name="subscription_plan" />
                         </flux:field>
+
+                        @if ($editingTenantId)
+                            {{--
+                                2026-12-11, direct report: this field used to be
+                                labeled "Subscription plan" and was mistaken for
+                                the tenant's real platform billing plan -- it
+                                never was one, it only ever fed the cosmetic
+                                public-site badge above. This card is the real
+                                thing: picking a plan here creates/renews a real
+                                TenantBillingSubscription row, the same one
+                                admin/billing's own manual-assignment form
+                                creates (see TenantManagementService::
+                                setBillingPlan()). Deliberately its own save
+                                action, same "save vs. provision" shape as the
+                                subaccount cards below -- trialing/past_due/
+                                custom dates still need admin/billing's own,
+                                more deliberate form.
+                            --}}
+                            <section class="md:col-span-2 rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/30 p-4">
+                                <h2 class="text-sm font-semibold text-zinc-950 dark:text-zinc-100">Platform billing plan</h2>
+                                <p class="mt-1 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+                                    @if ($editingTenant?->currentBillingSubscription)
+                                        Currently on <strong>{{ $editingTenant->currentBillingSubscription->billingPlan?->name ?? 'an unknown plan' }}</strong>, status <strong>{{ str($editingTenant->currentBillingSubscription->status)->replace('_', ' ')->title() }}</strong>.
+                                    @else
+                                        No platform billing subscription yet.
+                                    @endif
+                                    Picking a plan and saving assigns/renews it as an active, one-month subscription -- for a trial period or custom dates, use the full form on <a href="{{ route('admin.billing.index') }}" class="underline" wire:navigate>Platform Billing</a> instead.
+                                </p>
+
+                                @if ($billingPlanError)
+                                    <p class="mt-3 text-sm text-red-600 dark:text-red-400">{{ $billingPlanError }}</p>
+                                @endif
+
+                                <div class="mt-4 flex flex-wrap items-end gap-3">
+                                    <flux:field class="w-56">
+                                        <flux:label>Plan</flux:label>
+                                        <flux:select wire:model="billing_plan_id">
+                                            <flux:select.option value="">Leave unchanged</flux:select.option>
+                                            @foreach ($billingPlans as $plan)
+                                                <flux:select.option value="{{ $plan->id }}">{{ $plan->name }}</flux:select.option>
+                                            @endforeach
+                                        </flux:select>
+                                    </flux:field>
+                                    <flux:button type="button" variant="outline" wire:click="saveBillingPlan" wire:loading.attr="disabled" wire:target="saveBillingPlan">
+                                        <span wire:loading.remove wire:target="saveBillingPlan">Save plan</span>
+                                        <span wire:loading wire:target="saveBillingPlan">Saving...</span>
+                                    </flux:button>
+                                </div>
+                            </section>
+                        @endif
 
                         <flux:field>
                             <flux:label>Tenant billing model</flux:label>

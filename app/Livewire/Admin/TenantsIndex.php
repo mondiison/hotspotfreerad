@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin;
 
 use App\Livewire\Concerns\SortsTable;
+use App\Models\BillingPlan;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\TenantManagementService;
@@ -83,6 +84,16 @@ class TenantsIndex extends Component
     public string $contact_address = '';
 
     public ?string $savedMessage = null;
+
+    // 2026-12-11, direct request after the free-text "Subscription plan"
+    // field below was confirmed to be a cosmetic public-site label, not
+    // the tenant's real platform billing plan (see
+    // TenantManagementService::setBillingPlan()'s own docblock) -- its
+    // own separate "save vs. provision" pair, same shape as the
+    // subaccount cards right below.
+    public string $billing_plan_id = '';
+
+    public ?string $billingPlanError = null;
 
     // 2026-10-10: automated subaccount settlement pilot (Paystack only) --
     // deliberately separate from the main tenant form's properties/save()
@@ -166,8 +177,36 @@ class TenantsIndex extends Component
         $this->subaccount_settlement_gateway = (string) ($tenant->subaccount_settlement_gateway ?? '');
         $this->subaccountError = null;
         $this->commissionSubaccountError = null;
+        $this->billing_plan_id = (string) ($tenant->currentBillingSubscription?->billing_plan_id ?? '');
+        $this->billingPlanError = null;
         $this->savedMessage = null;
         $this->showFormModal = true;
+    }
+
+    /**
+     * See TenantManagementService::setBillingPlan()'s own docblock.
+     * Mirrors saveSubaccountGateway()'s exact shape -- its own action,
+     * its own error property, no Livewire-side validation beyond the
+     * dropdown itself only ever offering real, active plan ids.
+     */
+    public function saveBillingPlan(TenantManagementService $tenants): void
+    {
+        if (! $this->editingTenantId) {
+            return;
+        }
+
+        $this->billingPlanError = null;
+
+        try {
+            $tenants->setBillingPlan(
+                Tenant::findOrFail($this->editingTenantId),
+                $this->billing_plan_id !== '' ? (int) $this->billing_plan_id : null,
+                auth()->user()
+            );
+            $this->savedMessage = 'Platform billing plan updated.';
+        } catch (ValidationException $exception) {
+            $this->billingPlanError = $exception->errors()['billing'][0] ?? 'Unable to update the billing plan.';
+        }
     }
 
     public function createCommissionSubaccount(TenantManagementService $tenants): void
@@ -309,6 +348,7 @@ class TenantsIndex extends Component
         $this->validateOnlyFilters();
 
         $tenants = Tenant::query()
+            ->with('currentBillingSubscription.billingPlan')
             ->when($this->search, function ($query): void {
                 $query->where(function ($query): void {
                     $query
@@ -337,6 +377,7 @@ class TenantsIndex extends Component
             'editingTenant' => $this->editingTenantId ? Tenant::find($this->editingTenantId) : null,
             'deletingTenant' => $this->deletingTenantId ? Tenant::find($this->deletingTenantId) : null,
             'securitySummary' => $this->securitySummary(),
+            'billingPlans' => BillingPlan::where('is_active', true)->orderBy('monthly_price')->get(),
         ]);
     }
 
@@ -417,6 +458,8 @@ class TenantsIndex extends Component
         $this->subaccount_settlement_gateway = '';
         $this->subaccountError = null;
         $this->commissionSubaccountError = null;
+        $this->billing_plan_id = '';
+        $this->billingPlanError = null;
         $this->resetValidation();
     }
 
