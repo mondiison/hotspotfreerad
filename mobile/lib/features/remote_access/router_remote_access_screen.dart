@@ -51,6 +51,13 @@ class _RouterRemoteAccessScreenState
           .read(remoteAccessRepositoryProvider)
           .fetchCredentials(widget.router.id);
     }
+    // Direct live report: "the text field should display the current
+    // name of the wireless interface, currently is blank" -- these are
+    // RouterResource's own hotspot_ssid/mgmt_wifi_ssid fields (see that
+    // resource's own docblock), already included in the router list
+    // response this screen was built from, just never read here before.
+    _ssidController.text = widget.router.hotspotSsid ?? '';
+    _mgmtSsidController.text = widget.router.mgmtWifiSsid ?? '';
   }
 
   @override
@@ -187,27 +194,11 @@ class _RouterRemoteAccessScreenState
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   const SizedBox(height: 12),
-                  TextField(
+                  _SsidField(
                     controller: _ssidController,
-                    maxLength: 32,
-                    decoration: const InputDecoration(
-                      labelText: 'New Wi-Fi name',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: _savingSsid ? null : _saveSsid,
-                      child: _savingSsid
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text('Save'),
-                    ),
+                    label: 'Wi-Fi name',
+                    saving: _savingSsid,
+                    onSave: _saveSsid,
                   ),
                 ] else
                   Text(
@@ -237,50 +228,21 @@ class _RouterRemoteAccessScreenState
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   const SizedBox(height: 12),
-                  TextField(
+                  _SsidField(
                     controller: _mgmtSsidController,
-                    maxLength: 32,
-                    decoration: const InputDecoration(
-                      labelText: 'New management Wi-Fi name',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: _savingMgmtSsid ? null : _saveMgmtSsid,
-                      child: _savingMgmtSsid
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text('Save name'),
-                    ),
+                    label: 'Management Wi-Fi name',
+                    saving: _savingMgmtSsid,
+                    onSave: _saveMgmtSsid,
                   ),
                   const Divider(height: 24),
-                  TextField(
+                  _SsidField(
                     controller: _mgmtPasswordController,
-                    decoration: const InputDecoration(
-                      labelText: 'New management Wi-Fi password',
-                      helperText: 'At least 8 characters.',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: _savingMgmtPassword ? null : _saveMgmtPassword,
-                      child: _savingMgmtPassword
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text('Save password'),
-                    ),
+                    label: 'New management Wi-Fi password',
+                    helperText: 'At least 8 characters.',
+                    obscureText: true,
+                    maxLength: null,
+                    saving: _savingMgmtPassword,
+                    onSave: _saveMgmtPassword,
                   ),
                 ],
               ),
@@ -288,6 +250,61 @@ class _RouterRemoteAccessScreenState
           ),
         ],
       ],
+    );
+  }
+}
+
+/// "the 3 save button does not look nice" (2026-12-11, direct report) --
+/// replaces three stacked full-width FilledButtons (one per field) with
+/// one consistent shape: the save action lives inline as the field's own
+/// trailing icon, so each setting is a single compact row instead of a
+/// field-plus-a-whole-separate-button-below-it pair. A saving field shows
+/// a small spinner in exactly the icon's own spot rather than disabling
+/// the whole card.
+class _SsidField extends StatelessWidget {
+  const _SsidField({
+    required this.controller,
+    required this.label,
+    required this.saving,
+    required this.onSave,
+    this.helperText,
+    this.obscureText = false,
+    this.maxLength = 32,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final bool saving;
+  final VoidCallback onSave;
+  final String? helperText;
+  final bool obscureText;
+  final int? maxLength;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      maxLength: maxLength,
+      obscureText: obscureText,
+      decoration: InputDecoration(
+        labelText: label,
+        helperText: helperText,
+        border: const OutlineInputBorder(),
+        suffixIcon: saving
+            ? const Padding(
+                padding: EdgeInsets.all(12),
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              )
+            : IconButton(
+                icon: const Icon(Icons.check_circle_outline),
+                tooltip: 'Save',
+                onPressed: onSave,
+              ),
+      ),
     );
   }
 }

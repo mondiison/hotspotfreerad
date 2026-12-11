@@ -10,6 +10,7 @@ use App\Services\RouterOsConnectionService;
 use App\Services\SecurityActivityService;
 use App\Support\RadiusAccountingStats;
 use App\Support\TenantAccess;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -63,6 +64,54 @@ class RouterConsoleController extends Controller
         app(RadiusAccountingStats::class)->refreshRouterHealth($routers);
 
         return RouterResource::collection($routers);
+    }
+
+    /**
+     * "if a router is clicked, the first tab should [be] details of the
+     * router, resources, uptime ... heart beat graphics, model, version
+     * etc." (2026-12-11) -- the Overview tab's one data source. Mirrors
+     * RouterInsight::refreshLive() on web exactly: a live
+     * systemResource() call (cpu/ram/disk/uptime/board_name/version),
+     * with the same opportunistic detected_board_name persistence (so a
+     * phone that happens to reach a router before the web Insight tab
+     * ever did still gets the model recorded), plus the cheap, DB-only
+     * heartbeat/last-seen read every other router-list caller already
+     * makes. A router that's genuinely unreachable still returns 200 --
+     * the heartbeat/shop/model fields are always real, only `resource`
+     * is null with `resource_error` explaining why, the same "don't fail
+     * the whole screen over one unreachable live call" shape
+     * RouterInsight's own error state already uses.
+     */
+    public function overview(Request $request, Router $router, RouterOsConnectionService $routerOs, RadiusAccountingStats $radiusStats): JsonResponse
+    {
+        TenantAccess::assertRouter($router, $request->user());
+
+        $radiusStats->refreshRouterHealth(new Collection([$router]));
+
+        $resource = $routerOs->systemResource($router);
+
+        if ($resource['success'] && filled($resource['board_name'] ?? null) && $resource['board_name'] !== $router->detected_board_name) {
+            $router->forceFill(['detected_board_name' => $resource['board_name']])->save();
+        }
+
+        return response()->json([
+            'is_online' => (bool) $router->is_online,
+            'detected_status' => $router->detected_status,
+            'last_seen_at' => $router->last_seen_at?->toIso8601String(),
+            'shop_name' => $router->shop?->name,
+            'tunnel_mode' => $router->tunnel_mode,
+            'board_name' => $router->detected_board_name,
+            'resource' => $resource['success'] ? [
+                'cpu_percent' => $resource['cpu_percent'],
+                'ram_used_bytes' => $resource['ram_used_bytes'],
+                'ram_total_bytes' => $resource['ram_total_bytes'],
+                'disk_used_bytes' => $resource['disk_used_bytes'],
+                'disk_total_bytes' => $resource['disk_total_bytes'],
+                'uptime_seconds' => $resource['uptime_seconds'],
+                'version' => $resource['version'],
+            ] : null,
+            'resource_error' => $resource['success'] ? null : ($resource['error'] ?? 'Could not reach this router.'),
+        ]);
     }
 
     /**

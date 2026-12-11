@@ -43,6 +43,18 @@ class RouterResource extends JsonResource
             // RouterConsoleController::mgmtWifiEnabled()'s own check.
             'has_mgmt_wifi' => (bool) ($this->provisioning_settings['enable_builtin_wifi'] ?? false)
                 && (bool) ($this->provisioning_settings['enable_mgmt_wifi'] ?? false),
+            // 2026-12-11, direct report ("the text field should display the
+            // current name of the wireless interface, currently is blank"):
+            // the SSID-change forms had nothing to prefill from at all --
+            // these are the router's own saved values (same provisioning_
+            // settings keys the web wizard/MikroTikProvisioningService
+            // already read), not a live RouterOS call, so this is free.
+            'hotspot_ssid' => $this->provisioning_settings['hotspot_ssid'] ?? null,
+            'mgmt_wifi_ssid' => $this->provisioning_settings['mgmt_wifi_ssid'] ?? null,
+            // The router's own detected model (see RouterInsight/
+            // RoutersIndex::detectHardware() on web, which already persist
+            // this opportunistically) -- shown on the new Overview tab.
+            'detected_board_name' => $this->detected_board_name,
         ];
     }
 }

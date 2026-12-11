@@ -5,6 +5,7 @@ import '../../auth/auth_controller.dart';
 import '../../models/client_online_session.dart';
 import '../../models/mikrotik_router.dart';
 import '../../models/router_credentials.dart';
+import '../../models/router_overview.dart';
 
 final remoteAccessRepositoryProvider = Provider<RemoteAccessRepository>((ref) {
   return RemoteAccessRepository(ref);
@@ -29,6 +30,21 @@ class RemoteAccessRepository {
     return data
         .map((row) => MikrotikRouter.fromJson(row as Map<String, dynamic>))
         .toList();
+  }
+
+  /// Operator-only (no Client API equivalent exists -- see the
+  /// 2026-12-11 "no router details expose to clients or tenants" entry
+  /// this app's own docblocks already reference; resource/model/version
+  /// is more technical detail than what Client gets elsewhere). Still
+  /// routed through apiPathPrefix() for consistency with every other
+  /// method here -- RouterDetailScreen simply never shows the Overview
+  /// tab, and therefore never calls this, for a Client viewer.
+  Future<RouterOverview> fetchOverview(int routerId) async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.get(
+      '${apiPathPrefix(_ref)}/routers/$routerId/overview',
+    );
+    return RouterOverview.fromJson(response);
   }
 
   Future<RouterCredentials> fetchCredentials(int routerId) async {

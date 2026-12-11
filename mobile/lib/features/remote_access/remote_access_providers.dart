@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/client_online_session.dart';
 import '../../models/mikrotik_router.dart';
+import '../../models/router_overview.dart';
 import 'remote_access_repository.dart';
 
 final remoteAccessRoutersProvider =
@@ -22,6 +23,14 @@ final onlineSessionsProvider =
 final operatorOnlineSessionsProvider =
     FutureProvider.autoDispose<OnlineSessionsSummary>((ref) {
       return ref.read(remoteAccessRepositoryProvider).fetchOnlineSessions();
+    });
+
+/// The Overview tab's own data (2026-12-11) -- a `.family` provider keyed
+/// on routerId, same "lazy, independent per router" shape as
+/// routerOnlineSessionsProvider below.
+final routerOverviewProvider =
+    FutureProvider.autoDispose.family<RouterOverview, int>((ref, routerId) {
+      return ref.read(remoteAccessRepositoryProvider).fetchOverview(routerId);
     });
 
 /// Per-router "Connected now" tab (2026-12-11) -- a `.family` provider

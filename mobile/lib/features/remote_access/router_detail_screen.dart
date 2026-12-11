@@ -3,45 +3,56 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../api/api_client.dart';
+import '../../auth/auth_controller.dart';
 import '../../models/mikrotik_router.dart';
 import 'remote_access_providers.dart';
+import 'router_overview_tab.dart';
 import 'router_remote_access_screen.dart';
 
 /// 2026-12-11, direct request: "why not put it as a tab when someone click
-/// on the router" -- a router's own page now has two tabs, "Remote access"
-/// (SSID/credentials management, the whole of what used to be
-/// RouterRemoteAccessScreen's own standalone page) and "Connected now"
-/// (live devices on just this router). Lazy by design, not just by
-/// accident: `TabBarView`'s own children are plain widgets, and
-/// `routerOnlineSessionsProvider` is `.autoDispose`, so nothing is fetched
-/// for the "Connected now" tab until its widget actually builds and
-/// `ref.watch()`es it -- opening straight onto "Remote access" (the
-/// default tab) never triggers the sessions request at all.
-class RouterDetailScreen extends StatelessWidget {
+/// on the router" -- a router's own page is a tabbed screen rather than a
+/// single scrolled page. "the first tab should [be] details of the
+/// router, resources, uptime, topology, heart beat graphics, model,
+/// version etc." (same day, direct follow-up) added "Overview" as the
+/// new first/default tab, ahead of "Remote access" (SSID/credentials
+/// management) and "Connected now" (live devices on just this router).
+/// Overview is operator-only (no Client API equivalent exists, matching
+/// the already-established "no router details expose to clients or
+/// tenants" restriction) -- a Client viewer gets the original two tabs
+/// unchanged, Overview included only for everyone else. Every tab is
+/// lazy by design, not just by accident: `TabBarView`'s own children are
+/// plain widgets, and each tab's own provider is `.autoDispose`, so
+/// nothing is fetched for a tab until its widget actually builds and
+/// `ref.watch()`es it -- opening onto the default tab never triggers the
+/// other two tabs' requests at all.
+class RouterDetailScreen extends ConsumerWidget {
   const RouterDetailScreen({super.key, required this.router});
 
   final MikrotikRouter router;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isClient = ref.watch(authControllerProvider).user?.isClient ?? false;
+
+    final tabs = <Tab>[
+      if (!isClient) const Tab(text: 'Overview'),
+      const Tab(text: 'Remote access'),
+      const Tab(text: 'Connected now'),
+    ];
+    final panels = <Widget>[
+      if (!isClient) RouterOverviewTab(router: router),
+      RouterRemoteAccessScreen(router: router),
+      _ConnectedNowTab(router: router),
+    ];
+
     return DefaultTabController(
-      length: 2,
+      length: tabs.length,
       child: Scaffold(
         appBar: AppBar(
           title: Text(router.name),
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'Remote access'),
-              Tab(text: 'Connected now'),
-            ],
-          ),
+          bottom: TabBar(tabs: tabs),
         ),
-        body: TabBarView(
-          children: [
-            RouterRemoteAccessScreen(router: router),
-            _ConnectedNowTab(router: router),
-          ],
-        ),
+        body: TabBarView(children: panels),
       ),
     );
   }

@@ -152,6 +152,92 @@ class RouterConsoleTest extends TestCase
         $this->assertNotNull($data['detected_status']);
     }
 
+    /**
+     * "the text field should display the current name of the wireless
+     * interface, currently is blank" (2026-12-11) -- RouterResource's own
+     * hotspot_ssid/mgmt_wifi_ssid/detected_board_name are plain DB reads,
+     * fully testable without a live router.
+     */
+    public function test_router_list_includes_ssid_and_model_fields(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'SSID Router',
+            'nas_identifier' => 'ssid-router',
+            'wireguard_internal_ip' => '10.8.0.55',
+            'shared_secret' => 'radius-secret',
+            'detected_board_name' => 'hAP ax3',
+            'provisioning_settings' => [
+                'hotspot_ssid' => 'My Hotspot',
+                'mgmt_wifi_ssid' => 'My Mgmt Wifi',
+            ],
+        ]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson('/api/routers');
+
+        $response->assertOk();
+        $data = collect($response->json('data'))->firstWhere('id', $router->id);
+        $this->assertSame('My Hotspot', $data['hotspot_ssid']);
+        $this->assertSame('My Mgmt Wifi', $data['mgmt_wifi_ssid']);
+        $this->assertSame('hAP ax3', $data['detected_board_name']);
+    }
+
+    /**
+     * "the first tab should [be] details of the router, resources, uptime
+     * ... heart beat graphics, model, version" (2026-12-11) -- the Overview
+     * tab's one data source. Only the unreachable-router path is testable
+     * without a live router (matching this file's own stated limitation
+     * for every other live-API method), but that's exactly the path that
+     * must degrade gracefully rather than 500 or leave the screen blank.
+     */
+    public function test_overview_endpoint_reports_a_clear_error_for_an_unreachable_router(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Overview Router',
+            'nas_identifier' => 'overview-router',
+            // Reserved documentation-only address, guaranteed unreachable.
+            'wireguard_internal_ip' => '192.0.2.40',
+            'shared_secret' => 'radius-secret',
+            'detected_board_name' => 'hAP ax3',
+        ]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/routers/{$router->id}/overview");
+
+        $response->assertOk()
+            ->assertJsonPath('board_name', 'hAP ax3')
+            ->assertJsonPath('shop_name', $shop->name)
+            ->assertJsonPath('resource', null);
+        $this->assertNotNull($response->json('resource_error'));
+    }
+
+    public function test_a_tenant_admin_cannot_view_another_tenants_router_overview(): void
+    {
+        [$tenantOne] = $this->fixture();
+        [$tenantTwo, $shopTwo] = $this->fixture();
+        $otherRouter = Router::create([
+            'shop_id' => $shopTwo->id,
+            'name' => 'Not mine',
+            'nas_identifier' => 'other-overview-router',
+            'wireguard_internal_ip' => '192.0.2.41',
+            'shared_secret' => 'radius-secret',
+        ]);
+        $user = $this->tenantAdmin($tenantOne);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/routers/{$otherRouter->id}/overview")
+            ->assertForbidden();
+    }
+
     public function test_online_sessions_endpoint_returns_summary_shape(): void
     {
         [$tenant, $shop] = $this->fixture();
