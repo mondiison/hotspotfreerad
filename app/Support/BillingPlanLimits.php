@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\BillingPlan;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Validation\ValidationException;
@@ -89,6 +90,69 @@ class BillingPlanLimits
                 'billing' => "Your {$plan->name} plan does not include client reselling. Upgrade your platform billing plan to enable it.",
             ]);
         }
+    }
+
+    /**
+     * 2026-12-11, direct request: "the feature hotspot, lan, staff, pos,
+     * pppoe, can be based on plan, so not every tenant could be able to
+     * check the options when provisioning a router." Scoped to just these
+     * four (hotspot has no enable toggle anywhere in this codebase at all
+     * -- it's always on -- so there's nothing to gate there without a much
+     * bigger change than this request asked for). A boolean check, not an
+     * assertion, since the router wizard needs to know whether to even
+     * *show* a toggle, not just whether to block saving one -- super_admin
+     * always sees every feature regardless of any tenant's own plan.
+     */
+    public static function planSupportsFeature(User $user, string $feature): bool
+    {
+        if ($user->isSuperAdmin()) {
+            return true;
+        }
+
+        $plan = self::activePlanFor($user);
+
+        if (! $plan) {
+            return false;
+        }
+
+        return (bool) ($plan->{"supports_{$feature}"} ?? true);
+    }
+
+    /**
+     * The server-side enforcement sibling of planSupportsFeature() above --
+     * RouterManagementService::rules()/normalize() calls this before
+     * saving a router with one of these four networks enabled, so a
+     * direct POST can't bypass a hidden-but-not-actually-blocked UI toggle.
+     */
+    public static function assertCanEnableFeature(User $user, string $feature, string $label): void
+    {
+        if (self::planSupportsFeature($user, $feature)) {
+            return;
+        }
+
+        throw ValidationException::withMessages([
+            'billing' => "Your current platform billing plan does not include {$label}. Upgrade your plan to enable it.",
+        ]);
+    }
+
+    private static function activePlanFor(User $user): ?BillingPlan
+    {
+        $tenant = Tenant::query()->with('currentBillingSubscription.billingPlan')->find($user->tenant_id);
+        $subscription = $tenant?->currentBillingSubscription;
+        $plan = $subscription?->billingPlan;
+
+        if (! $subscription || ! $plan || ! in_array($subscription->status, ['active', 'trialing'], true)) {
+            return null;
+        }
+
+        $periodEnded = $subscription->current_period_ends_at && $subscription->current_period_ends_at->isPast();
+        $trialEnded = $subscription->status === 'trialing' && $subscription->trial_ends_at && $subscription->trial_ends_at->isPast();
+
+        if ($periodEnded || $trialEnded) {
+            return null;
+        }
+
+        return $plan;
     }
 
     public static function usageSummary(User $user, string $resource): ?array

@@ -177,6 +177,7 @@ class RouterManagementService
     public function create(array $data, User $user): Router
     {
         BillingPlanLimits::assertCanCreateRouter($user);
+        $this->assertFeaturesAllowedByPlan($data, $user);
 
         $router = Router::create($this->normalize($data));
 
@@ -213,6 +214,7 @@ class RouterManagementService
     public function update(Router $router, array $data, User $user): Router
     {
         TenantAccess::assertRouter($router, $user);
+        $this->assertFeaturesAllowedByPlan($data, $user, $router);
 
         $router->update($this->normalize($data, $router));
         $this->radius->syncRouter($router);
@@ -221,6 +223,44 @@ class RouterManagementService
         $this->syncZeroTierMembership();
 
         return $router;
+    }
+
+    /**
+     * 2026-12-11, direct request: "the feature hotspot, lan, staff, pos,
+     * pppoe, can be based on plan, so not every tenant could be able to
+     * check the options when provisioning a router." The wizard itself
+     * already hides a disallowed toggle (RoutersIndex reads
+     * BillingPlanLimits::planSupportsFeature() to decide what to render),
+     * but that alone doesn't stop a direct form POST -- this is the
+     * server-side enforcement sibling, checked on every create()/update()
+     * regardless of which path submitted the data.
+     *
+     * Only the off-to-on transition is blocked, not every re-save of an
+     * already-enabled feature -- a tenant whose plan is downgraded after
+     * they'd already turned POS/Staff/LAN/PPPoE on must still be able to
+     * save unrelated changes to that same router (a new IP, a renamed
+     * identity, etc.) without being locked out by a toggle they never
+     * touched this time. $router is null on create(), where there's no
+     * "already on" state to compare against -- any true value there is
+     * always a genuine new enable.
+     */
+    private function assertFeaturesAllowedByPlan(array $data, User $user, ?Router $router = null): void
+    {
+        $toggles = [
+            'enable_lan' => ['lan', 'the LAN network'],
+            'enable_staff' => ['staff_wifi', 'the Staff/Management Wi-Fi network'],
+            'enable_pos' => ['pos', 'the POS network'],
+            'enable_pppoe' => ['pppoe', 'PPPoE'],
+        ];
+
+        foreach ($toggles as $settingKey => [$feature, $label]) {
+            $requestedOn = (bool) data_get($data, "provisioning_settings.{$settingKey}", false);
+            $alreadyOn = $router && (bool) data_get($router->provisioning_settings, $settingKey, false);
+
+            if ($requestedOn && ! $alreadyOn) {
+                BillingPlanLimits::assertCanEnableFeature($user, $feature, $label);
+            }
+        }
     }
 
     public function delete(Router $router, User $user): void

@@ -221,6 +221,119 @@ class BillingPlanLimitTest extends TestCase
         $this->assertTrue(true);
     }
 
+    public function test_plan_supports_feature_is_true_by_default(): void
+    {
+        $tenant = $this->tenant();
+        $this->subscribeTenant($tenant);
+        $user = $this->tenantAdmin($tenant);
+
+        $this->assertTrue(BillingPlanLimits::planSupportsFeature($user, 'pos'));
+        $this->assertTrue(BillingPlanLimits::planSupportsFeature($user, 'lan'));
+        $this->assertTrue(BillingPlanLimits::planSupportsFeature($user, 'staff_wifi'));
+        $this->assertTrue(BillingPlanLimits::planSupportsFeature($user, 'pppoe'));
+    }
+
+    public function test_plan_supports_feature_is_false_when_the_plan_restricts_it(): void
+    {
+        $tenant = $this->tenant();
+        $this->subscribeTenant($tenant, ['supports_pos' => false]);
+        $user = $this->tenantAdmin($tenant);
+
+        $this->assertFalse(BillingPlanLimits::planSupportsFeature($user, 'pos'));
+        $this->assertTrue(BillingPlanLimits::planSupportsFeature($user, 'lan'));
+    }
+
+    public function test_plan_supports_feature_is_false_with_no_active_subscription(): void
+    {
+        $tenant = $this->tenant();
+        $user = $this->tenantAdmin($tenant);
+
+        $this->assertFalse(BillingPlanLimits::planSupportsFeature($user, 'pos'));
+    }
+
+    public function test_plan_supports_feature_is_always_true_for_super_admin(): void
+    {
+        $user = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+
+        $this->assertTrue(BillingPlanLimits::planSupportsFeature($user, 'pos'));
+    }
+
+    public function test_assert_can_enable_feature_throws_when_the_plan_restricts_it(): void
+    {
+        $tenant = $this->tenant();
+        $this->subscribeTenant($tenant, ['supports_staff_wifi' => false]);
+        $user = $this->tenantAdmin($tenant);
+
+        $this->expectException(ValidationException::class);
+
+        BillingPlanLimits::assertCanEnableFeature($user, 'staff_wifi', 'the Staff/Management Wi-Fi network');
+    }
+
+    public function test_assert_can_enable_feature_passes_when_the_plan_allows_it(): void
+    {
+        $tenant = $this->tenant();
+        $this->subscribeTenant($tenant, ['supports_staff_wifi' => true]);
+        $user = $this->tenantAdmin($tenant);
+
+        BillingPlanLimits::assertCanEnableFeature($user, 'staff_wifi', 'the Staff/Management Wi-Fi network');
+
+        $this->assertTrue(true);
+    }
+
+    public function test_router_wizard_blocks_enabling_a_plan_restricted_feature_on_create(): void
+    {
+        $tenant = $this->tenant();
+        $this->subscribeTenant($tenant, ['supports_pos' => false]);
+        $shop = Shop::create(['tenant_id' => $tenant->id, 'name' => 'Main Shop']);
+        $user = $this->tenantAdmin($tenant);
+
+        $this->actingAs($user)
+            ->post(route('admin.routers.store'), [
+                'shop_id' => $shop->id,
+                'name' => 'New Router',
+                'nas_identifier' => 'router-1',
+                'wireguard_internal_ip' => '10.8.0.50',
+                'shared_secret' => 'testsecret123',
+                'provisioning_settings' => ['enable_pos' => '1'],
+            ])
+            ->assertSessionHasErrors('billing');
+
+        $this->assertDatabaseMissing('routers', ['name' => 'New Router']);
+    }
+
+    public function test_router_update_allows_resaving_an_already_enabled_feature_after_plan_downgrade(): void
+    {
+        $tenant = $this->tenant();
+        $this->subscribeTenant($tenant, ['supports_pos' => true]);
+        $shop = Shop::create(['tenant_id' => $tenant->id, 'name' => 'Main Shop']);
+        $user = $this->tenantAdmin($tenant);
+
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Existing Router',
+            'nas_identifier' => 'router-2',
+            'wireguard_internal_ip' => '10.8.0.51',
+            'shared_secret' => 'testsecret123',
+            'provisioning_settings' => ['enable_pos' => true],
+        ]);
+
+        // Plan downgraded after the router already had POS enabled.
+        $router->shop->tenant->currentBillingSubscription->billingPlan->update(['supports_pos' => false]);
+
+        $this->actingAs($user)
+            ->put(route('admin.routers.update', $router), [
+                'shop_id' => $shop->id,
+                'name' => 'Existing Router Renamed',
+                'nas_identifier' => 'router-2',
+                'wireguard_internal_ip' => '10.8.0.51',
+                'shared_secret' => 'testsecret123',
+                'provisioning_settings' => ['enable_pos' => '1'],
+            ])
+            ->assertSessionDoesntHaveErrors('billing');
+
+        $this->assertDatabaseHas('routers', ['id' => $router->id, 'name' => 'Existing Router Renamed']);
+    }
+
     private function tenant(): Tenant
     {
         return Tenant::create([
@@ -250,6 +363,10 @@ class BillingPlanLimitTest extends TestCase
             'package_limit' => $limits['package_limit'] ?? null,
             'supports_wallet' => $limits['supports_wallet'] ?? false,
             'wallet_commission_rate' => $limits['wallet_commission_rate'] ?? null,
+            'supports_lan' => $limits['supports_lan'] ?? true,
+            'supports_staff_wifi' => $limits['supports_staff_wifi'] ?? true,
+            'supports_pos' => $limits['supports_pos'] ?? true,
+            'supports_pppoe' => $limits['supports_pppoe'] ?? true,
             'is_active' => true,
         ]);
 

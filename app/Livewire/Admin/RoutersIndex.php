@@ -618,6 +618,12 @@ class RoutersIndex extends Component
             'shops' => $this->shops(),
             'infrastructureProfiles' => $mikroTik->infrastructureProfiles(),
             'billingUsage' => $this->editingRouterId ? null : BillingPlanLimits::usageSummary($user, 'routers'),
+            'planFeatures' => [
+                'lan' => BillingPlanLimits::planSupportsFeature($user, 'lan'),
+                'staff_wifi' => BillingPlanLimits::planSupportsFeature($user, 'staff_wifi'),
+                'pos' => BillingPlanLimits::planSupportsFeature($user, 'pos'),
+                'pppoe' => BillingPlanLimits::planSupportsFeature($user, 'pppoe'),
+            ],
             'deletingRouter' => $this->deletingRouterId ? Router::find($this->deletingRouterId) : null,
             'localWireguardEndpointHost' => config('services.wireguard.local_endpoint_host'),
             'defaultWireguardEndpointHost' => config('services.wireguard.endpoint_host'),

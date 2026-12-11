@@ -46,6 +46,22 @@ class BillingPlansManager extends Component
 
     public string $default_client_trial_days = '14';
 
+    /**
+     * 2026-12-11, direct request: router-provisioning features that can be
+     * restricted per plan -- hotspot itself has no equivalent toggle
+     * anywhere in this codebase (it's always on), so it's not gateable the
+     * same way. All four default true, matching the DB columns' own
+     * default, so a newly-created plan allows everything unless a
+     * super_admin explicitly restricts it.
+     */
+    public bool $supports_lan = true;
+
+    public bool $supports_staff_wifi = true;
+
+    public bool $supports_pos = true;
+
+    public bool $supports_pppoe = true;
+
     public ?string $savedMessage = null;
 
     public function mount(BillingPlanManagementService $plans): void
@@ -80,6 +96,10 @@ class BillingPlansManager extends Component
         $this->supports_client_reselling = (bool) $plan->supports_client_reselling;
         $this->default_client_commission_rate = $plan->default_client_commission_rate !== null ? (string) $plan->default_client_commission_rate : '';
         $this->default_client_trial_days = (string) ($plan->default_client_trial_days ?? 14);
+        $this->supports_lan = (bool) $plan->supports_lan;
+        $this->supports_staff_wifi = (bool) $plan->supports_staff_wifi;
+        $this->supports_pos = (bool) $plan->supports_pos;
+        $this->supports_pppoe = (bool) $plan->supports_pppoe;
         $this->savedMessage = null;
         $this->showFormModal = true;
     }
@@ -102,6 +122,10 @@ class BillingPlansManager extends Component
             'supports_client_reselling' => $this->supports_client_reselling,
             'default_client_commission_rate' => $this->default_client_commission_rate,
             'default_client_trial_days' => $this->default_client_trial_days,
+            'supports_lan' => $this->supports_lan,
+            'supports_staff_wifi' => $this->supports_staff_wifi,
+            'supports_pos' => $this->supports_pos,
+            'supports_pppoe' => $this->supports_pppoe,
         ], $plans->rules($plan))->validate();
 
         if ($plan) {
@@ -166,6 +190,10 @@ class BillingPlansManager extends Component
             'wallet_commission_rate',
             'supports_client_reselling',
             'default_client_commission_rate',
+            'supports_lan',
+            'supports_staff_wifi',
+            'supports_pos',
+            'supports_pppoe',
         ]);
         $this->monthly_price = '0';
         $this->currency = 'NGN';

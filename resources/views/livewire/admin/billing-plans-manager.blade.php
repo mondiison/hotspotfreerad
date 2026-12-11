@@ -50,6 +50,17 @@
                 @if ($plan->supports_client_reselling)
                     <flux:badge color="purple" size="sm" class="mt-3">Client reselling{{ $plan->default_client_commission_rate !== null ? ' · '.number_format((float) $plan->default_client_commission_rate, 2).'%' : '' }}</flux:badge>
                 @endif
+                @php
+                    $restrictedFeatures = collect([
+                        'LAN' => $plan->supports_lan,
+                        'Staff/Mgmt Wi-Fi' => $plan->supports_staff_wifi,
+                        'POS' => $plan->supports_pos,
+                        'PPPoE' => $plan->supports_pppoe,
+                    ])->filter(fn ($supported) => ! $supported)->keys();
+                @endphp
+                @if ($restrictedFeatures->isNotEmpty())
+                    <flux:badge color="amber" size="sm" class="mt-3">No {{ $restrictedFeatures->implode(', ') }}</flux:badge>
+                @endif
                 @if ($plan->features)
                     <ul class="mt-4 space-y-1 text-sm text-zinc-600 dark:text-zinc-400">
                         @foreach ($plan->features as $feature)
@@ -171,6 +182,18 @@
                                 <flux:description>How long a new Client's free trial lasts before they must pay to keep going.</flux:description>
                                 <flux:error name="default_client_trial_days" />
                             </flux:field>
+                        </div>
+                    </section>
+
+                    <section class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 p-4 md:col-span-2">
+                        <h2 class="text-sm font-semibold text-zinc-950 dark:text-zinc-100">Router provisioning features</h2>
+                        <p class="mt-1 text-sm leading-6 text-zinc-600 dark:text-zinc-400">Which router networks a tenant on this plan can turn on in the router wizard. Hotspot is always available -- it has no toggle anywhere in this app, since every tenant's routers need it.</p>
+
+                        <div class="mt-4 grid gap-3 md:grid-cols-2">
+                            <flux:checkbox wire:model.live="supports_lan" label="LAN (pure wired throughput port)" />
+                            <flux:checkbox wire:model.live="supports_staff_wifi" label="Staff / Management Wi-Fi" />
+                            <flux:checkbox wire:model.live="supports_pos" label="POS network" />
+                            <flux:checkbox wire:model.live="supports_pppoe" label="PPPoE" />
                         </div>
                     </section>
 

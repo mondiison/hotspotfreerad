@@ -240,6 +240,87 @@ class PlatformBillingTest extends TestCase
             ->assertSet('wallet_commission_rate', '4.25');
     }
 
+    /**
+     * 2026-12-11, direct request: router-provisioning features (LAN,
+     * Staff/Mgmt Wi-Fi, POS, PPPoE) can be restricted per plan. Mirrors
+     * the wallet toggle test above exactly.
+     */
+    public function test_livewire_billing_plan_manager_can_restrict_router_features(): void
+    {
+        $user = User::factory()->create([
+            'role' => 'super_admin',
+            'is_active' => true,
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(BillingPlansManager::class)
+            ->call('create')
+            ->set('name', 'Lite Plan')
+            ->set('monthly_price', '20000')
+            ->set('supports_lan', false)
+            ->set('supports_staff_wifi', false)
+            ->set('supports_pos', true)
+            ->set('supports_pppoe', true)
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertSee('Billing plan created.');
+
+        $plan = BillingPlan::where('slug', 'lite-plan')->firstOrFail();
+
+        $this->assertFalse($plan->supports_lan);
+        $this->assertFalse($plan->supports_staff_wifi);
+        $this->assertTrue($plan->supports_pos);
+        $this->assertTrue($plan->supports_pppoe);
+    }
+
+    public function test_livewire_billing_plan_manager_edit_prefills_router_feature_toggles(): void
+    {
+        $user = User::factory()->create([
+            'role' => 'super_admin',
+            'is_active' => true,
+        ]);
+        $plan = BillingPlan::create([
+            'name' => 'Restricted Existing',
+            'slug' => 'restricted-existing',
+            'monthly_price' => 30000,
+            'currency' => 'NGN',
+            'supports_lan' => false,
+            'supports_pos' => false,
+            'is_active' => true,
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(BillingPlansManager::class)
+            ->call('edit', $plan->id)
+            ->assertSet('supports_lan', false)
+            ->assertSet('supports_pos', false)
+            ->assertSet('supports_staff_wifi', true)
+            ->assertSet('supports_pppoe', true);
+    }
+
+    public function test_livewire_billing_plan_manager_resets_router_feature_toggles_between_create_sessions(): void
+    {
+        $user = User::factory()->create([
+            'role' => 'super_admin',
+            'is_active' => true,
+        ]);
+        $plan = BillingPlan::create([
+            'name' => 'Restricted For Reset',
+            'slug' => 'restricted-for-reset',
+            'monthly_price' => 30000,
+            'currency' => 'NGN',
+            'supports_lan' => false,
+            'is_active' => true,
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(BillingPlansManager::class)
+            ->call('edit', $plan->id)
+            ->assertSet('supports_lan', false)
+            ->call('create')
+            ->assertSet('supports_lan', true);
+    }
+
     public function test_livewire_billing_plan_manager_edits_plan_from_modal(): void
     {
         $user = User::factory()->create([

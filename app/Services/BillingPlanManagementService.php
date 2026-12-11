@@ -34,6 +34,10 @@ class BillingPlanManagementService
             'supports_client_reselling' => ['nullable', 'boolean'],
             'default_client_commission_rate' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'default_client_trial_days' => ['nullable', 'integer', 'min:0', 'max:365'],
+            'supports_lan' => ['nullable', 'boolean'],
+            'supports_staff_wifi' => ['nullable', 'boolean'],
+            'supports_pos' => ['nullable', 'boolean'],
+            'supports_pppoe' => ['nullable', 'boolean'],
         ];
     }
 
@@ -43,6 +47,10 @@ class BillingPlanManagementService
             'is_active' => false,
             'supports_wallet' => false,
             'supports_client_reselling' => false,
+            'supports_lan' => false,
+            'supports_staff_wifi' => false,
+            'supports_pos' => false,
+            'supports_pppoe' => false,
         ]);
     }
 
@@ -85,6 +93,10 @@ class BillingPlanManagementService
         $data['supports_client_reselling'] = (bool) ($data['supports_client_reselling'] ?? false);
         $data['default_client_commission_rate'] = filled($data['default_client_commission_rate'] ?? null) ? (float) $data['default_client_commission_rate'] : 0;
         $data['default_client_trial_days'] = filled($data['default_client_trial_days'] ?? null) ? (int) $data['default_client_trial_days'] : 14;
+        $data['supports_lan'] = (bool) ($data['supports_lan'] ?? false);
+        $data['supports_staff_wifi'] = (bool) ($data['supports_staff_wifi'] ?? false);
+        $data['supports_pos'] = (bool) ($data['supports_pos'] ?? false);
+        $data['supports_pppoe'] = (bool) ($data['supports_pppoe'] ?? false);
         $features = is_array($data['features'] ?? null)
             ? $data['features']
             : preg_split('/\r\n|\r|\n/', (string) ($data['features'] ?? ''));

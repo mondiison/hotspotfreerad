@@ -17,6 +17,12 @@ class BillingPlan extends Model
             'is_active' => 'boolean',
             'supports_wallet' => 'boolean',
             'wallet_commission_rate' => 'decimal:2',
+            'supports_client_reselling' => 'boolean',
+            'default_client_commission_rate' => 'decimal:2',
+            'supports_lan' => 'boolean',
+            'supports_staff_wifi' => 'boolean',
+            'supports_pos' => 'boolean',
+            'supports_pppoe' => 'boolean',
         ];
     }
 

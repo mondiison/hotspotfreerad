@@ -593,14 +593,28 @@
                 @if ($step === 3)
                     <div class="space-y-5">
                         <div class="grid gap-3 rounded-md border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 p-3 text-sm md:grid-cols-3">
-                            <flux:checkbox wire:model.live="provisioning_settings.enable_staff" label="Staff VLAN/SSID" />
-                            <flux:checkbox wire:model.live="provisioning_settings.enable_pos" label="POS VLAN/SSID" />
+                            @if ($planFeatures['staff_wifi'] || ($provisioning_settings['enable_staff'] ?? false))
+                                <flux:checkbox wire:model.live="provisioning_settings.enable_staff" label="Staff VLAN/SSID" />
+                            @endif
+                            @if ($planFeatures['pos'] || ($provisioning_settings['enable_pos'] ?? false))
+                                <flux:checkbox wire:model.live="provisioning_settings.enable_pos" label="POS VLAN/SSID" />
+                            @endif
                             <flux:checkbox wire:model.live="provisioning_settings.enable_mgmt_wifi" label="Management Wi-Fi" />
-                            <flux:checkbox wire:model.live="provisioning_settings.enable_pppoe" label="PPPoE/CPE VLAN" />
+                            @if ($planFeatures['pppoe'] || ($provisioning_settings['enable_pppoe'] ?? false))
+                                <flux:checkbox wire:model.live="provisioning_settings.enable_pppoe" label="PPPoE/CPE VLAN" />
+                            @endif
                             <flux:checkbox wire:model.live="provisioning_settings.enable_realtime_qos" label="Realtime voice/video QoS" />
                             <flux:checkbox wire:model.live="provisioning_settings.enable_mgmt_mac_auth" label="Require Trusted Wi-Fi Device on management VLAN" />
-                            <flux:checkbox wire:model.live="provisioning_settings.enable_lan" label="Pure LAN port (other routers/devices)" />
+                            @if ($planFeatures['lan'] || ($provisioning_settings['enable_lan'] ?? false))
+                                <flux:checkbox wire:model.live="provisioning_settings.enable_lan" label="Pure LAN port (other routers/devices)" />
+                            @endif
                         </div>
+
+                        @if (! $planFeatures['staff_wifi'] || ! $planFeatures['pos'] || ! $planFeatures['pppoe'] || ! $planFeatures['lan'])
+                            <p class="text-xs text-zinc-500 dark:text-zinc-400">
+                                Some router features aren't included in your current platform billing plan and are hidden above. Upgrade your plan to unlock them.
+                            </p>
+                        @endif
 
                         @if ($provisioning_settings['enable_lan'] ?? false)
                             <div class="space-y-4 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 p-4">
