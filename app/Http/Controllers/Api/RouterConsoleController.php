@@ -81,18 +81,34 @@ class RouterConsoleController extends Controller
      * is null with `resource_error` explaining why, the same "don't fail
      * the whole screen over one unreachable live call" shape
      * RouterInsight's own error state already uses.
+     *
+     * Confirmed live 2026-12-12, a real "Overview tab just spins forever"
+     * report: refreshRouterHealth() below sets detected_status/
+     * heartbeat_latency_ms via setAttribute() -- deliberately transient,
+     * never persisted, since neither is a real `routers` column (see that
+     * method's own docblock). Calling forceFill(...)->save() for
+     * detected_board_name on the SAME $router instance AFTER that ran
+     * flushed those transient attributes too -- Eloquent's save() persists
+     * every currently-dirty attribute, not just the ones in its own
+     * forceFill() call -- producing a genuine
+     * "Unknown column 'detected_status'" SQL error that the mobile app
+     * correctly displayed as a request failure, just one that looked like
+     * an endless spinner because the error only surfaced after the live
+     * RouterOS round trip completed. refreshRouterHealth() now runs LAST,
+     * after the one save() this method itself performs, so nothing ever
+     * calls save() on this instance again afterward.
      */
     public function overview(Request $request, Router $router, RouterOsConnectionService $routerOs, RadiusAccountingStats $radiusStats): JsonResponse
     {
         TenantAccess::assertRouter($router, $request->user());
-
-        $radiusStats->refreshRouterHealth(new Collection([$router]));
 
         $resource = $routerOs->systemResource($router);
 
         if ($resource['success'] && filled($resource['board_name'] ?? null) && $resource['board_name'] !== $router->detected_board_name) {
             $router->forceFill(['detected_board_name' => $resource['board_name']])->save();
         }
+
+        $radiusStats->refreshRouterHealth(new Collection([$router]));
 
         return response()->json([
             'is_online' => (bool) $router->is_online,

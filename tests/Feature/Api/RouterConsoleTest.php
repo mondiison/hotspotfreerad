@@ -219,6 +219,58 @@ class RouterConsoleTest extends TestCase
         $this->assertNotNull($response->json('resource_error'));
     }
 
+    /**
+     * Confirmed live 2026-12-12, a real "Overview tab just spins forever"
+     * report: this is the one path the unreachable-router test above never
+     * exercises, and it's exactly where the real bug lived --
+     * refreshRouterHealth() sets detected_status/heartbeat_latency_ms via
+     * setAttribute() on $router (deliberately transient, no matching
+     * column), and calling forceFill(['detected_board_name' => ...])
+     * ->save() on that SAME instance afterward flushed those transient
+     * attributes too, throwing a genuine "Unknown column 'detected_status'"
+     * SQL error the mobile app correctly surfaced as a failed request.
+     * Mocking a successful systemResource() (the same $this->mock()
+     * technique RouterMetricSamplingTest's own equivalent test already
+     * uses) is what actually reaches the forceFill()->save() line at all.
+     */
+    public function test_overview_endpoint_persists_the_detected_board_name_without_a_column_error(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Live Overview Router',
+            'nas_identifier' => 'live-overview-router',
+            'wireguard_internal_ip' => '10.8.0.56',
+            'shared_secret' => 'radius-secret',
+        ]);
+
+        $this->mock(RouterOsConnectionService::class, function ($mock): void {
+            $mock->shouldReceive('systemResource')->andReturn([
+                'success' => true,
+                'cpu_percent' => 5,
+                'ram_used_bytes' => 10,
+                'ram_total_bytes' => 100,
+                'disk_used_bytes' => 10,
+                'disk_total_bytes' => 100,
+                'uptime_seconds' => 3600,
+                'board_name' => 'hAP ax3',
+                'version' => '7.18.2 (stable)',
+            ]);
+        });
+
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/routers/{$router->id}/overview");
+
+        $response->assertOk()
+            ->assertJsonPath('board_name', 'hAP ax3')
+            ->assertJsonPath('resource.cpu_percent', 5)
+            ->assertJsonPath('resource.version', '7.18.2 (stable)');
+        $this->assertSame('hAP ax3', $router->fresh()->detected_board_name);
+    }
+
     public function test_a_tenant_admin_cannot_view_another_tenants_router_overview(): void
     {
         [$tenantOne] = $this->fixture();
