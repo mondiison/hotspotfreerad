@@ -119,6 +119,29 @@ class ExpenseManagementService
         });
     }
 
+    /**
+     * "We should be able to cancel recurring payment" (2026-12-11, direct
+     * request) -- stopping a recurring expense used to only be possible by
+     * opening the full edit form, unchecking "Recurring," and saving
+     * (normalize()'s own `if (! $data['is_recurring'])` branch already
+     * resets `recurring_frequency`/`next_due_on` to null on that path).
+     * This is the same reset, exposed as a one-tap action instead, since
+     * "stop this from recurring" doesn't need the whole edit form's worth
+     * of fields re-submitted just to flip one toggle.
+     */
+    public function cancelRecurring(Expense $expense, User $user): Expense
+    {
+        TenantAccess::assertExpense($expense, $user);
+
+        $expense->update([
+            'is_recurring' => false,
+            'recurring_frequency' => null,
+            'next_due_on' => null,
+        ]);
+
+        return $expense;
+    }
+
     public function normalize(array $data, User $user, ?int $tenantId = null): array
     {
         $data['tenant_id'] = $this->tenantId($user, $tenantId);

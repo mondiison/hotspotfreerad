@@ -255,6 +255,14 @@ class ExpensesIndex extends Component
         $this->resetPage();
     }
 
+    public function cancelRecurring(int $expenseId, ExpenseManagementService $expenses): void
+    {
+        $expenses->cancelRecurring(Expense::findOrFail($expenseId), auth()->user());
+
+        $this->savedMessage = 'Recurring schedule cancelled.';
+        $this->resetPage();
+    }
+
     public function render()
     {
         $this->validateOnlyFilters();

@@ -711,4 +711,75 @@ class AdminExpenseTest extends TestCase
             'recurring_source_expense_id' => $expense->id,
         ]);
     }
+
+    /**
+     * "We should be able to cancel recurring payment" (2026-12-11, direct
+     * request) -- mirrors test_tenant_admin_can_record_recurring_expense_
+     * occurrence()'s exact shape above for the new sibling action.
+     */
+    public function test_tenant_admin_can_cancel_a_recurring_expenses_schedule(): void
+    {
+        $tenant = Tenant::create([
+            'company_name' => 'Mondi Tenant',
+            'owner_email' => 'owner@example.com',
+        ]);
+        $expense = Expense::create([
+            'tenant_id' => $tenant->id,
+            'title' => 'Monthly upstream internet',
+            'amount' => 25000,
+            'currency' => 'NGN',
+            'incurred_on' => '2026-07-01',
+            'is_recurring' => true,
+            'recurring_frequency' => 'monthly',
+            'next_due_on' => '2026-08-01',
+        ]);
+        $user = User::factory()->create([
+            'tenant_id' => $tenant->id,
+            'role' => 'tenant_admin',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('admin.expenses.cancel-recurring', $expense))
+            ->assertSessionHas('status');
+
+        $expense->refresh();
+        $this->assertFalse($expense->is_recurring);
+        $this->assertNull($expense->recurring_frequency);
+        $this->assertNull($expense->next_due_on);
+    }
+
+    public function test_tenant_admin_cannot_cancel_another_tenants_recurring_expense(): void
+    {
+        $ownTenant = Tenant::create([
+            'company_name' => 'Own Tenant Two',
+            'owner_email' => 'own-two@example.com',
+        ]);
+        $otherTenant = Tenant::create([
+            'company_name' => 'Other Tenant Two',
+            'owner_email' => 'other-two@example.com',
+        ]);
+        $expense = Expense::create([
+            'tenant_id' => $otherTenant->id,
+            'title' => 'Other recurring cost',
+            'amount' => 15000,
+            'currency' => 'NGN',
+            'incurred_on' => '2026-07-01',
+            'is_recurring' => true,
+            'recurring_frequency' => 'monthly',
+            'next_due_on' => '2026-08-01',
+        ]);
+        $user = User::factory()->create([
+            'tenant_id' => $ownTenant->id,
+            'role' => 'tenant_admin',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('admin.expenses.cancel-recurring', $expense))
+            ->assertForbidden();
+
+        $expense->refresh();
+        $this->assertTrue($expense->is_recurring);
+    }
 }

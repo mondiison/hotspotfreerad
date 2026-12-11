@@ -122,6 +122,17 @@ class ExpenseController extends Controller
     }
 
     /**
+     * "We should be able to cancel recurring payment" (2026-12-11) -- the
+     * mobile sibling of ExpensesIndex::cancelRecurring() on the web.
+     */
+    public function cancelRecurring(Request $request, Expense $expense, ExpenseManagementService $expenses): JsonResponse
+    {
+        $expense = $expenses->cancelRecurring($expense, $request->user());
+
+        return (new ExpenseResource($expense->load('category')))->response();
+    }
+
+    /**
      * @return array{0: array<string, mixed>, 1: Carbon, 2: Carbon, 3: Builder}
      */
     private function filteredQuery(Request $request): array

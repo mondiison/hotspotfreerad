@@ -153,6 +153,9 @@
                                         <flux:dropdown>
                                             <flux:button type="button" variant="outline" size="sm" icon="ellipsis-vertical" aria-label="More actions" />
                                             <flux:menu>
+                                                @if ($expense->is_recurring)
+                                                    <flux:menu.item wire:click="cancelRecurring({{ $expense->id }})" icon="x-circle">Cancel recurring</flux:menu.item>
+                                                @endif
                                                 <flux:menu.item wire:click="confirmDelete({{ $expense->id }})" icon="trash" variant="danger">Delete</flux:menu.item>
                                             </flux:menu>
                                         </flux:dropdown>

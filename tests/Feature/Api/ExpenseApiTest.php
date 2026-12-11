@@ -152,6 +152,54 @@ class ExpenseApiTest extends TestCase
         $this->assertNotContains('Other Tenant Category', $names);
     }
 
+    public function test_tenant_admin_can_cancel_a_recurring_expenses_schedule(): void
+    {
+        $tenant = $this->tenant();
+        $expense = Expense::create([
+            'tenant_id' => $tenant->id,
+            'title' => 'Monthly upstream internet',
+            'amount' => 25000,
+            'currency' => 'NGN',
+            'incurred_on' => '2026-07-01',
+            'is_recurring' => true,
+            'recurring_frequency' => 'monthly',
+            'next_due_on' => '2026-08-01',
+        ]);
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/expenses/{$expense->id}/cancel-recurring")
+            ->assertOk()
+            ->assertJsonPath('data.is_recurring', false);
+
+        $expense->refresh();
+        $this->assertFalse($expense->is_recurring);
+        $this->assertNull($expense->recurring_frequency);
+    }
+
+    public function test_tenant_admin_cannot_cancel_another_tenants_recurring_expense_via_api(): void
+    {
+        $ownTenant = $this->tenant('Own Tenant');
+        $otherTenant = $this->tenant('Other Tenant');
+        $expense = Expense::create([
+            'tenant_id' => $otherTenant->id,
+            'title' => 'Other recurring cost',
+            'amount' => 15000,
+            'currency' => 'NGN',
+            'incurred_on' => '2026-07-01',
+            'is_recurring' => true,
+            'recurring_frequency' => 'monthly',
+            'next_due_on' => '2026-08-01',
+        ]);
+        $user = User::factory()->create(['tenant_id' => $ownTenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/expenses/{$expense->id}/cancel-recurring")
+            ->assertForbidden();
+    }
+
     private function tenant(string $name = 'Demo Tenant'): Tenant
     {
         return Tenant::create(['company_name' => $name, 'owner_email' => fake()->unique()->safeEmail()]);

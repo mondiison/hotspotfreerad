@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ExpenseController;
 use App\Http\Controllers\Api\MeController;
+use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\RouterConsoleController;
 use App\Http\Controllers\Api\RouterProvisioningController;
 use App\Http\Controllers\Api\ShopController;
@@ -29,6 +30,8 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     Route::post('/voucher-batches', [VoucherBatchController::class, 'store'])->name('api.voucher-batches.store');
     Route::get('/voucher-batches/{voucherBatch}', [VoucherBatchController::class, 'show'])->name('api.voucher-batches.show');
     Route::post('/voucher-batches/{voucherBatch}/void-unused', [VoucherBatchController::class, 'voidUnused'])->name('api.voucher-batches.void-unused');
+    Route::post('/voucher-batches/{voucherBatch}/archive', [VoucherBatchController::class, 'archiveBatch'])->name('api.voucher-batches.archive');
+    Route::post('/voucher-batches/{voucherBatch}/restore', [VoucherBatchController::class, 'restoreBatch'])->name('api.voucher-batches.restore');
     Route::post('/vouchers/{voucher}/mark-sold', [VoucherBatchController::class, 'markVoucherSold'])->name('api.vouchers.mark-sold');
 
     // Reseller model Phase 3 (2026-11-14): zero-touch router provisioning.
@@ -61,4 +64,12 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     Route::post('/expenses', [ExpenseController::class, 'store'])->name('api.expenses.store');
     Route::get('/expenses/summary', [ExpenseController::class, 'summary'])->name('api.expenses.summary');
     Route::get('/expense-categories', [ExpenseController::class, 'categories'])->name('api.expenses.categories');
+    Route::post('/expenses/{expense}/cancel-recurring', [ExpenseController::class, 'cancelRecurring'])->name('api.expenses.cancel-recurring');
+
+    // "Transactions is missing in the features" (2026-12-11) -- mapped to
+    // StaffPermissions::PAYMENTS above, same permission key admin.payments
+    // already uses.
+    Route::get('/payments', [PaymentController::class, 'index'])->name('api.payments.index');
+    Route::post('/payments/{paymentId}/reprovision', [PaymentController::class, 'reprovision'])->name('api.payments.reprovision');
+    Route::post('/payments/{paymentId}/recover-access', [PaymentController::class, 'recoverAccess'])->name('api.payments.recover-access');
 });

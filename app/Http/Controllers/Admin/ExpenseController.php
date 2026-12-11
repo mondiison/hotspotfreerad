@@ -157,6 +157,20 @@ class ExpenseController extends Controller
         return back()->with('status', 'Recurring expense recorded and next due date advanced.');
     }
 
+    /**
+     * "We should be able to cancel recurring payment" (2026-12-11) -- the
+     * plain-controller sibling of ExpensesIndex::cancelRecurring() above,
+     * mirroring recordRecurring()'s own pre-existing dual-path shape
+     * (a Livewire action the blade's own button actually calls, plus this
+     * route for direct testability/non-Livewire callers).
+     */
+    public function cancelRecurring(Request $request, Expense $expense, ExpenseManagementService $expenses): RedirectResponse
+    {
+        $expenses->cancelRecurring($expense, $request->user());
+
+        return back()->with('status', 'Recurring schedule cancelled.');
+    }
+
     public function destroy(Request $request, Expense $expense, ExpenseManagementService $expenses): RedirectResponse
     {
         $expenses->delete($expense, $request->user());
