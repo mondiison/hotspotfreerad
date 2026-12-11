@@ -1,6 +1,19 @@
 <div>
-    <div class="mb-4 flex justify-end">
-        <flux:button href="{{ route('admin.reports.sales.export', $exportQuery) }}" variant="outline" icon="arrow-down-tray">Export CSV</flux:button>
+    <div class="mb-4 flex items-center justify-between gap-3">
+        @if ($filters['preset'] !== 'this_month' || $shop_id)
+            <flux:button type="button" variant="ghost" size="sm" icon="arrow-path" wire:click="clearFilters">Reset to this month</flux:button>
+        @else
+            <span></span>
+        @endif
+
+        <flux:dropdown>
+            <flux:button variant="outline" icon="arrow-down-tray" icon-trailing="chevron-down">Export</flux:button>
+            <flux:menu>
+                <flux:menu.item icon="document-text" href="{{ route('admin.reports.sales.export', $exportQuery) }}">CSV</flux:menu.item>
+                <flux:menu.item icon="table-cells" href="{{ route('admin.reports.sales.export-excel', $exportQuery) }}">Excel (.xlsx)</flux:menu.item>
+                <flux:menu.item icon="printer" href="{{ route('admin.reports.sales.export-pdf', $exportQuery) }}">PDF</flux:menu.item>
+            </flux:menu>
+        </flux:dropdown>
     </div>
 
     <section class="mb-4 flex flex-wrap gap-2">
@@ -48,34 +61,68 @@
                 <flux:select.option value="year">Year</flux:select.option>
             </flux:select>
         </flux:field>
+
+        <flux:field>
+            <flux:label>
+                Shop
+                @if ($shop_id)
+                    <flux:button type="button" variant="ghost" size="xs" class="ml-1 -my-1" wire:click="$set('shop_id', '')">Clear</flux:button>
+                @endif
+            </flux:label>
+            <flux:select wire:model.live="shop_id">
+                <flux:select.option value="">All shops</flux:select.option>
+                @foreach ($shops as $shop)
+                    <flux:select.option value="{{ $shop->id }}">{{ $shop->name }}</flux:select.option>
+                @endforeach
+            </flux:select>
+            <flux:description>Narrows income below. Expenses stay tenant-wide -- they aren't recorded per shop.</flux:description>
+        </flux:field>
     </section>
 
-    <div wire:loading.flex wire:target="from,to,group,setPreset,useCustomRange" class="mt-4 hidden rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
+    <div wire:loading.flex wire:target="from,to,group,shop_id,setPreset,useCustomRange" class="mt-4 hidden rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
         Updating sales report...
     </div>
 
     <section class="mt-6 grid gap-4 md:grid-cols-3 xl:grid-cols-4">
         @foreach ([
-            ['label' => 'Sales', 'value' => number_format($summary['sales_count']), 'hint' => 'Successful payments in range', 'href' => route('admin.payments.index', ['status' => 'successful', 'from' => $from, 'to' => $to])],
-            ['label' => 'Gross Sales', 'value' => 'NGN '.number_format($summary['revenue'], 2), 'hint' => 'Total customer payments', 'href' => route('admin.payments.index', ['status' => 'successful', 'from' => $from, 'to' => $to])],
-            ['label' => 'Platform Commission', 'value' => 'NGN '.number_format($summary['platform_fee'], 2), 'hint' => 'Platform share from commission tenants', 'href' => route('admin.payments.index', ['status' => 'successful', 'from' => $from, 'to' => $to])],
-            ['label' => 'Tenant Net', 'value' => 'NGN '.number_format($summary['tenant_net'], 2), 'hint' => 'Amount retained by tenants', 'href' => route('admin.payments.index', ['status' => 'successful', 'from' => $from, 'to' => $to])],
-            ['label' => 'Expenses', 'value' => 'NGN '.number_format($summary['expenses'], 2), 'hint' => 'Operating costs in range', 'href' => route('admin.expenses.index', ['from' => $from, 'to' => $to])],
-            ['label' => 'Estimated Profit', 'value' => 'NGN '.number_format($summary['estimated_profit'], 2), 'hint' => 'Tenant net minus expenses', 'href' => null],
-            ['label' => 'Profit Margin', 'value' => is_null($summary['profit_margin']) ? 'No sales' : $summary['profit_margin'].'%', 'hint' => 'Profit divided by tenant net', 'href' => null],
-            ['label' => 'Average Sale', 'value' => 'NGN '.number_format($summary['average_sale'], 2), 'hint' => 'Gross sales divided by sales', 'href' => null],
-            ['label' => 'Periods', 'value' => number_format($summary['period_count']), 'hint' => 'Grouped rows below', 'href' => null],
+            ['label' => 'Sales', 'value' => number_format($summary['sales_count']), 'hint' => 'Successful payments in range', 'icon' => 'shopping-cart', 'color' => 'blue', 'href' => route('admin.payments.index', ['status' => 'successful', 'from' => $from, 'to' => $to])],
+            ['label' => 'Gross Sales', 'value' => 'NGN '.number_format($summary['revenue'], 2), 'hint' => 'Total customer payments', 'icon' => 'banknotes', 'color' => 'emerald', 'href' => route('admin.payments.index', ['status' => 'successful', 'from' => $from, 'to' => $to])],
+            ['label' => 'Platform Commission', 'value' => 'NGN '.number_format($summary['platform_fee'], 2), 'hint' => 'Platform share from commission tenants', 'icon' => 'receipt-percent', 'color' => 'violet', 'href' => route('admin.payments.index', ['status' => 'successful', 'from' => $from, 'to' => $to])],
+            ['label' => 'Tenant Net', 'value' => 'NGN '.number_format($summary['tenant_net'], 2), 'hint' => 'Amount retained by tenants', 'icon' => 'wallet', 'color' => 'teal', 'href' => route('admin.payments.index', ['status' => 'successful', 'from' => $from, 'to' => $to])],
+            ['label' => 'Expenses', 'value' => 'NGN '.number_format($summary['expenses'], 2), 'hint' => 'Operating costs in range'.($shop_id ? ' (tenant-wide)' : ''), 'icon' => 'receipt-refund', 'color' => 'amber', 'href' => route('admin.expenses.index', ['from' => $from, 'to' => $to])],
+            ['label' => 'Estimated Profit', 'value' => 'NGN '.number_format($summary['estimated_profit'], 2), 'hint' => 'Tenant net minus expenses', 'icon' => 'arrow-trending-up', 'color' => $summary['estimated_profit'] >= 0 ? 'emerald' : 'red', 'href' => null],
+            ['label' => 'Profit Margin', 'value' => is_null($summary['profit_margin']) ? 'No sales' : $summary['profit_margin'].'%', 'hint' => 'Profit divided by tenant net', 'icon' => 'chart-pie', 'color' => 'indigo', 'href' => null],
+            ['label' => 'Average Sale', 'value' => 'NGN '.number_format($summary['average_sale'], 2), 'hint' => 'Gross sales divided by sales', 'icon' => 'calculator', 'color' => 'zinc', 'href' => null],
+            ['label' => 'Periods', 'value' => number_format($summary['period_count']), 'hint' => 'Grouped rows below', 'icon' => 'calendar-days', 'color' => 'zinc', 'href' => null],
         ] as $stat)
+            @php
+                $statColors = [
+                    'blue' => 'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400',
+                    'emerald' => 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400',
+                    'violet' => 'bg-violet-50 text-violet-600 dark:bg-violet-900/30 dark:text-violet-400',
+                    'teal' => 'bg-teal-50 text-teal-600 dark:bg-teal-900/30 dark:text-teal-400',
+                    'amber' => 'bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400',
+                    'indigo' => 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400',
+                    'red' => 'bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400',
+                    'zinc' => 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400',
+                ];
+            @endphp
             @if ($stat['href'])
                 <a href="{{ $stat['href'] }}" wire:navigate class="block rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-sm transition hover:border-zinc-400 dark:hover:border-zinc-500">
-                    <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">{{ $stat['label'] }}</p>
-                    <p class="mt-3 text-2xl font-semibold">{{ $stat['value'] }}</p>
+                    <span class="inline-flex size-9 items-center justify-center rounded-full {{ $statColors[$stat['color']] }}">
+                        <flux:icon :icon="$stat['icon']" variant="micro" class="size-5" />
+                    </span>
+                    <p class="mt-3 text-sm font-medium text-zinc-500 dark:text-zinc-400">{{ $stat['label'] }}</p>
+                    <p class="mt-1 text-2xl font-semibold">{{ $stat['value'] }}</p>
                     <p class="mt-2 text-xs leading-5 text-zinc-500 dark:text-zinc-400">{{ $stat['hint'] }}</p>
                 </a>
             @else
                 <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-sm">
-                    <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">{{ $stat['label'] }}</p>
-                    <p class="mt-3 text-2xl font-semibold">{{ $stat['value'] }}</p>
+                    <span class="inline-flex size-9 items-center justify-center rounded-full {{ $statColors[$stat['color']] }}">
+                        <flux:icon :icon="$stat['icon']" variant="micro" class="size-5" />
+                    </span>
+                    <p class="mt-3 text-sm font-medium text-zinc-500 dark:text-zinc-400">{{ $stat['label'] }}</p>
+                    <p class="mt-1 text-2xl font-semibold">{{ $stat['value'] }}</p>
                     <p class="mt-2 text-xs leading-5 text-zinc-500 dark:text-zinc-400">{{ $stat['hint'] }}</p>
                 </div>
             @endif
@@ -217,7 +264,12 @@
             <div class="overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-sm">
                 <div class="border-b border-zinc-200 dark:border-zinc-700 p-5">
                     <h2 class="text-base font-semibold">Expenses by Category</h2>
-                    <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Costs recorded in the selected report range.</p>
+                    <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+                        Costs recorded in the selected report range.
+                        @if ($filters['shop_id'])
+                            <span class="text-amber-700 dark:text-amber-400">Tenant-wide -- not specific to the selected shop.</span>
+                        @endif
+                    </p>
                 </div>
 
                 <div class="overflow-x-auto overflow-y-hidden">

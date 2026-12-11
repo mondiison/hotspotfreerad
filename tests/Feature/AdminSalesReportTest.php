@@ -49,8 +49,14 @@ class AdminSalesReportTest extends TestCase
             ->assertSee('Annex')
             ->assertSee('Sales by Package')
             ->assertSee('Daily Access')
-            ->assertDontSee('Old Shop')
-            ->assertDontSee('Pending Shop');
+            // 2026-12-11: "Old Shop"/"Pending Shop" now legitimately appear
+            // in the new shop-filter dropdown (every shop a super_admin can
+            // see, independent of the current date range) -- what actually
+            // matters is that their OWN figures never leak into this
+            // range's totals, not that their bare name is absent from the
+            // whole page.
+            ->assertDontSee('NGN 9,000.00')
+            ->assertDontSee('NGN 5,000.00');
     }
 
     public function test_tenant_admin_only_reports_own_sales(): void
@@ -155,7 +161,10 @@ class AdminSalesReportTest extends TestCase
                 ->assertSee('2026-07-19')
                 ->assertSee('Recent Shop')
                 ->assertSee('NGN 1,800.00')
-                ->assertDontSee('Old Shop')
+                // 2026-12-11: see the identical note on the test above --
+                // "Old Shop" now legitimately appears in the shop filter
+                // dropdown regardless of range; its revenue figure is the
+                // real thing that must stay excluded.
                 ->assertDontSee('NGN 9,000.00');
         } finally {
             Carbon::setTestNow();
@@ -233,6 +242,91 @@ class AdminSalesReportTest extends TestCase
         $this->assertStringContainsString('Equipment', $content);
     }
 
+    /**
+     * 2026-12-11, direct request: "report section with statistic of
+     * expenses, income per shop filter available." Expense has no shop_id
+     * at all (it's tenant-wide, see SalesReportService::build()'s own
+     * comment) -- filtering narrows income/revenue down to one shop while
+     * the expense total/breakdown stays the tenant-wide figure regardless.
+     */
+    public function test_sales_report_can_be_filtered_by_shop(): void
+    {
+        [, $tenant, $shopA] = $this->paymentFixture('Shop Filter Tenant', 'shopfilter@example.com', 'Shop A', 2000, 'successful', '2026-06-05 10:00:00');
+        $shopB = Shop::create(['tenant_id' => $tenant->id, 'name' => 'Shop B']);
+        $packageB = Package::create([
+            'shop_id' => $shopB->id, 'name' => 'Daily Access', 'price' => 1000, 'currency' => 'NGN',
+            'limit_uptime_seconds' => 86400, 'speed_limit_profile' => '5M/5M', 'is_active' => true,
+        ]);
+        $customerB = Customer::create(['shop_id' => $shopB->id, 'mac_address' => fake()->unique()->macAddress()]);
+        Payment::create([
+            'shop_id' => $shopB->id, 'package_id' => $packageB->id, 'customer_id' => $customerB->id,
+            'provider' => 'flutterwave', 'tx_ref' => 'TX-SHOPB', 'provider_reference' => 'ORD-SHOPB',
+            'amount' => 1000, 'gross_amount' => 1000, 'platform_fee_amount' => 0, 'tenant_net_amount' => 1000,
+            'currency' => 'NGN', 'status' => 'successful', 'paid_at' => '2026-06-06 10:00:00',
+        ]);
+        $category = ExpenseCategory::where('name', 'Equipment')->firstOrFail();
+        Expense::create([
+            'tenant_id' => $tenant->id, 'expense_category_id' => $category->id, 'title' => 'Tenant-wide cost',
+            'amount' => 300, 'currency' => 'NGN', 'incurred_on' => '2026-06-06',
+        ]);
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+
+        // Unfiltered: both shops' income counted, one tenant-wide expense total.
+        $this->actingAs($user)
+            ->get(route('admin.reports.sales', ['from' => '2026-06-01', 'to' => '2026-06-30', 'group' => 'day']))
+            ->assertOk()
+            ->assertSee('NGN 3,000.00') // gross sales, both shops combined
+            ->assertSee('NGN 300.00'); // expenses
+
+        // Filtered to Shop A only: income narrows to just Shop A's sale,
+        // expenses stay the identical tenant-wide total.
+        $this->actingAs($user)
+            ->get(route('admin.reports.sales', ['from' => '2026-06-01', 'to' => '2026-06-30', 'group' => 'day', 'shop_id' => $shopA->id]))
+            ->assertOk()
+            ->assertSee('NGN 2,000.00') // gross sales, Shop A only
+            ->assertDontSee('NGN 3,000.00')
+            ->assertSee('NGN 300.00') // expenses unchanged -- tenant-wide
+            ->assertSee('Tenant-wide -- not specific to the selected shop.');
+    }
+
+    public function test_sales_report_shop_filter_belonging_to_another_tenant_is_ignored(): void
+    {
+        [, , $ownShop] = $this->paymentFixture('Shop Scope Tenant', 'shopscope@example.com', 'My Shop', 1200, 'successful', '2026-06-05 10:00:00');
+        [, , $otherShop] = $this->paymentFixture('Other Shop Scope Tenant', 'othershopscope@example.com', 'Their Shop', 5000, 'successful', '2026-06-05 10:00:00');
+        $user = User::factory()->create(['tenant_id' => Tenant::where('owner_email', 'shopscope@example.com')->value('id'), 'role' => 'tenant_admin', 'is_active' => true]);
+
+        // Submitting another tenant's shop id is silently ignored, not an
+        // error and not a scoping leak -- falls back to "every shop this
+        // tenant admin can see" (just their own one shop here).
+        $this->actingAs($user)
+            ->get(route('admin.reports.sales', ['from' => '2026-06-01', 'to' => '2026-06-30', 'group' => 'day', 'shop_id' => $otherShop->id]))
+            ->assertOk()
+            ->assertSee('NGN 1,200.00')
+            ->assertDontSee('NGN 5,000.00');
+    }
+
+    public function test_sales_report_can_be_exported_as_excel(): void
+    {
+        $this->paymentFixture('Excel Tenant', 'excel@example.com', 'Excel Shop', 3000, 'successful', '2026-05-05 10:00:00');
+        $user = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+
+        $this->actingAs($user)
+            ->get(route('admin.reports.sales.export-excel', ['from' => '2026-05-01', 'to' => '2026-05-31', 'group' => 'month']))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    }
+
+    public function test_sales_report_can_be_exported_as_pdf(): void
+    {
+        $this->paymentFixture('Pdf Tenant', 'pdf@example.com', 'Pdf Shop', 3000, 'successful', '2026-05-05 10:00:00');
+        $user = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+
+        $this->actingAs($user)
+            ->get(route('admin.reports.sales.export-pdf', ['from' => '2026-05-01', 'to' => '2026-05-31', 'group' => 'month']))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+    }
+
     public function test_livewire_sales_report_updates_presets_and_custom_range_without_page_reload(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-07-19 12:00:00'));
@@ -254,15 +348,20 @@ class AdminSalesReportTest extends TestCase
                 ->assertSet('group', 'day')
                 ->assertSee('Recent Shop')
                 ->assertSee('NGN 1,800.00')
-                ->assertDontSee('Old Shop')
+                // 2026-12-11: see the identical note on the two tests above
+                // -- "Old Shop"/"Recent Shop" now legitimately appear in
+                // the shop filter dropdown regardless of range; their
+                // revenue figures are the real thing that must stay
+                // excluded/included correctly as the range changes.
+                ->assertDontSee('NGN 9,000.00')
                 ->assertSee(route('admin.reports.sales.export', ['preset' => 'last_7_days', 'group' => 'day']))
                 ->call('useCustomRange')
                 ->set('from', '2026-07-01')
                 ->set('to', '2026-07-02')
                 ->set('group', 'month')
                 ->assertSet('preset', '')
-                ->assertSee('Old Shop')
-                ->assertDontSee('Recent Shop');
+                ->assertSee('NGN 9,000.00')
+                ->assertDontSee('NGN 1,800.00');
         } finally {
             Carbon::setTestNow();
         }

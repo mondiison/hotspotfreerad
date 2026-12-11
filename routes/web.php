@@ -211,6 +211,8 @@ Route::middleware(['auth', AuthorizeTenantStaff::class])->prefix('admin')->name(
     Route::resource('expenses', ExpenseController::class)->except('show');
     Route::get('reports/sales', [SalesReportController::class, 'index'])->name('reports.sales');
     Route::get('reports/sales/export', [SalesReportController::class, 'export'])->name('reports.sales.export');
+    Route::get('reports/sales/export-pdf', [SalesReportController::class, 'exportPdf'])->name('reports.sales.export-pdf');
+    Route::get('reports/sales/export-excel', [SalesReportController::class, 'exportExcel'])->name('reports.sales.export-excel');
     Route::get('payment-settings', [PaymentSettingsController::class, 'index'])->name('payment-settings.index');
     Route::put('payment-settings/{shop}', [PaymentSettingsController::class, 'update'])->name('payment-settings.update');
     Route::get('wallet', [WalletController::class, 'index'])->name('wallet.index');

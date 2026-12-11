@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Expense;
 use App\Models\Payment;
+use App\Models\Shop;
 use App\Models\User;
 use App\Support\TenantAccess;
 use Illuminate\Support\Carbon;
@@ -18,10 +19,19 @@ class SalesReportService
         $to = $filters['to_date'];
         $group = $filters['group'];
 
+        // 2026-12-11, direct request ("report section with statistic of
+        // expenses, income per shop filter available"): resolved against
+        // TenantAccess::scopeShops() rather than trusted as-submitted, so a
+        // shop_id belonging to another tenant silently falls back to "every
+        // shop this user can see" instead of leaking or erroring.
+        $shops = TenantAccess::scopeShops(Shop::query(), $user)->orderBy('name')->get(['id', 'name']);
+        $shopId = $filters['shop_id'] && $shops->contains('id', $filters['shop_id']) ? $filters['shop_id'] : null;
+
         $payments = TenantAccess::scopePayments(
             Payment::query()->with(['shop.tenant', 'package'])->where('status', 'successful'),
             $user
         )
+            ->when($shopId, fn ($query) => $query->where('shop_id', $shopId))
             ->where(function ($query) use ($from, $to): void {
                 $query
                     ->whereBetween('paid_at', [$from, $to])
@@ -72,6 +82,11 @@ class SalesReportService
             ->sortByDesc('revenue')
             ->values();
 
+        // Expense belongs to Tenant only -- it has no shop_id at all (expenses
+        // like rent/staff salaries aren't attributed to one specific hotspot
+        // location in this app's data model), so a shop filter can only ever
+        // narrow the income side below; the view surfaces this plainly
+        // rather than silently implying a per-shop expense breakdown exists.
         $expenses = TenantAccess::scopeExpenses(
             Expense::query()->with('category'),
             $user
@@ -131,8 +146,10 @@ class SalesReportService
                 'from' => $from->toDateString(),
                 'to' => $to->toDateString(),
                 'group' => $group,
+                'shop_id' => $shopId,
             ],
             'presets' => $this->presets(),
+            'shops' => $shops,
             'summary' => [
                 'sales_count' => $payments->count(),
                 'revenue' => $grossRevenue,
@@ -158,6 +175,7 @@ class SalesReportService
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
             'group' => ['nullable', 'in:day,month,year'],
+            'shop_id' => ['nullable', 'integer'],
         ])->validate();
 
         $preset = $data['preset'] ?? null;
@@ -181,6 +199,7 @@ class SalesReportService
             'from_date' => $from,
             'to_date' => $to,
             'group' => $group,
+            'shop_id' => filled($data['shop_id'] ?? null) ? (int) $data['shop_id'] : null,
         ];
     }
 
@@ -202,6 +221,7 @@ class SalesReportService
             'from' => $filters['preset'] ? null : $filters['from'],
             'to' => $filters['preset'] ? null : $filters['to'],
             'group' => $filters['group'],
+            'shop_id' => $filters['shop_id'] ?? null,
         ], fn ($value) => filled($value));
     }
 

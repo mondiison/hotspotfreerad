@@ -15,11 +15,14 @@ class SalesReport extends Component
 
     public string $group = 'day';
 
+    public string $shop_id = '';
+
     protected $queryString = [
         'preset' => ['except' => ''],
         'from' => ['except' => ''],
         'to' => ['except' => ''],
         'group' => ['except' => 'day'],
+        'shop_id' => ['except' => ''],
     ];
 
     public function mount(array $filters = []): void
@@ -28,6 +31,15 @@ class SalesReport extends Component
         $this->from = (string) ($filters['from'] ?? now()->startOfMonth()->toDateString());
         $this->to = (string) ($filters['to'] ?? now()->toDateString());
         $this->group = (string) ($filters['group'] ?? 'day');
+        $this->shop_id = (string) ($filters['shop_id'] ?? '');
+    }
+
+    public function clearFilters(): void
+    {
+        $this->reset(['preset', 'shop_id']);
+        $this->from = now()->startOfMonth()->toDateString();
+        $this->to = now()->toDateString();
+        $this->group = 'day';
     }
 
     public function updated($property): void
@@ -65,12 +77,14 @@ class SalesReport extends Component
             'from' => $this->from,
             'to' => $this->to,
             'group' => $this->group,
+            'shop_id' => $this->shop_id,
         ]);
 
         $this->preset = (string) ($report['filters']['preset'] ?? '');
         $this->from = (string) $report['filters']['from'];
         $this->to = (string) $report['filters']['to'];
         $this->group = (string) $report['filters']['group'];
+        $this->shop_id = (string) ($report['filters']['shop_id'] ?? '');
 
         return view('livewire.admin.sales-report', [
             ...$report,

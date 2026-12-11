@@ -2,10 +2,15 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Exports\SalesReportExport;
 use App\Http\Controllers\Controller;
 use App\Services\SalesReportService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
+use Maatwebsite\Excel\Facades\Excel;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SalesReportController extends Controller
@@ -15,6 +20,30 @@ class SalesReportController extends Controller
         return view('admin.reports.sales', [
             'filters' => $reports->filters($request->query()),
         ]);
+    }
+
+    /**
+     * 2026-12-11, direct request: "export in pdf or excel" -- a real
+     * generated PDF (dompdf, Blade-view-rendered) rather than relying on
+     * the browser's own print-to-PDF the way the voucher print page does;
+     * this report has no interactive page worth printing from directly.
+     */
+    public function exportPdf(Request $request, SalesReportService $reports): Response
+    {
+        $report = $reports->build($request->user(), $request->query());
+        $filename = 'sales-report-'.$report['filters']['from'].'-to-'.$report['filters']['to'].'.pdf';
+
+        return Pdf::loadView('admin.reports.sales-pdf', ['report' => $report, 'reports' => $reports])
+            ->setPaper('a4', 'landscape')
+            ->download($filename);
+    }
+
+    public function exportExcel(Request $request, SalesReportService $reports): BinaryFileResponse
+    {
+        $report = $reports->build($request->user(), $request->query());
+        $filename = 'sales-report-'.$report['filters']['from'].'-to-'.$report['filters']['to'].'.xlsx';
+
+        return Excel::download(new SalesReportExport($report, $reports), $filename);
     }
 
     public function export(Request $request, SalesReportService $reports): StreamedResponse
