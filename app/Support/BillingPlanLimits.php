@@ -111,18 +111,20 @@ class BillingPlanLimits
      * this instead withholds just the service the voucher ultimately
      * grants (hotspot access) for as long as the tenant stays lapsed,
      * and self-heals the moment they renew -- VoucherManagementService::
-     * redeem() is the one call site that checks this, right alongside its
-     * existing void/already-used/package-inactive checks. Voucher
-     * *creation* (new batches) and markSold() bookkeeping are
-     * deliberately left untouched -- a tenant can keep printing while
-     * sorting out payment, they just can't put an unused one into a
-     * customer's hands as working access until they renew.
+     * redeem() checks this directly, right alongside its existing void/
+     * already-used/package-inactive checks. `createBatch()`/`markSold()`
+     * were initially left deliberately ungated ("a tenant can keep
+     * printing while sorting out payment") -- widened the same day on
+     * direct follow-up ("Creating new voucher batches and markSold()
+     * should also be gated") via the sibling assertCanManageVouchers()
+     * below, since an unlimited supply of fresh, still-sellable vouchers
+     * removes the exact renewal pressure this feature exists to create.
      *
-     * Takes a Tenant, not a User, since the one caller (an anonymous
-     * hotspot customer redeeming a code on the captive portal) has no
-     * acting user at all -- no super_admin bypass needed either, since
-     * this is purely "does THIS tenant's own subscription currently
-     * cover this," independent of who's asking.
+     * Takes a Tenant, not a User, since redeem()'s one caller (an
+     * anonymous hotspot customer redeeming a code on the captive portal)
+     * has no acting user at all -- no super_admin bypass needed either,
+     * since this is purely "does THIS tenant's own subscription
+     * currently cover this," independent of who's asking.
      */
     public static function tenantHasUsableBillingAccess(Tenant $tenant): bool
     {
@@ -136,6 +138,30 @@ class BillingPlanLimits
         $trialEnded = $subscription->status === 'trialing' && $subscription->trial_ends_at && $subscription->trial_ends_at->isPast();
 
         return ! ($periodEnded || $trialEnded);
+    }
+
+    /**
+     * 2026-12-11, direct follow-up: the assertion sibling of
+     * tenantHasUsableBillingAccess() above, for the two call sites that
+     * DO have a real acting User -- VoucherManagementService::createBatch()
+     * (a brand-new batch of still-sellable vouchers) and markSold() (an
+     * unused voucher being converted into a recorded cash sale). Both are
+     * genuinely "putting more sellable inventory into play" the same way
+     * creating a new shop/router/package already is, so this mirrors
+     * assertWithinLimit()'s own super_admin-bypass shape rather than
+     * tenantHasUsableBillingAccess()'s no-user one.
+     */
+    public static function assertCanManageVouchers(User $user, Tenant $tenant, string $action): void
+    {
+        if ($user->isSuperAdmin()) {
+            return;
+        }
+
+        if (! self::tenantHasUsableBillingAccess($tenant)) {
+            throw ValidationException::withMessages([
+                'billing' => "Your platform billing subscription has expired. Renew it before {$action}.",
+            ]);
+        }
     }
 
     /**

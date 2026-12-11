@@ -70,6 +70,75 @@ class AdminVoucherTest extends TestCase
         $this->assertTrue($batch->vouchers->every(fn (Voucher $voucher) => str($voucher->code)->startsWith('MMS-')));
     }
 
+    /**
+     * 2026-12-11, direct follow-up: "Creating new voucher batches and
+     * markSold() should also be gated" -- widens the redemption-only
+     * restriction above to the two other places that put new, still-
+     * sellable inventory into play. See BillingPlanLimits::
+     * assertCanManageVouchers()'s own docblock.
+     */
+    public function test_generating_a_voucher_batch_is_blocked_while_the_tenants_platform_subscription_has_lapsed(): void
+    {
+        [$tenant, $shop, $package] = $this->fixture();
+        $tenant->currentBillingSubscription->update(['status' => 'past_due']);
+        $user = User::factory()->create([
+            'tenant_id' => $tenant->id,
+            'role' => 'tenant_admin',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($user);
+
+        Livewire::test(VouchersIndex::class)
+            ->call('create')
+            ->set('shop_id', (string) $shop->id)
+            ->set('package_id', (string) $package->id)
+            ->set('name', 'Lapsed Batch')
+            ->set('quantity', '5')
+            ->set('code_length', '8')
+            ->call('save')
+            ->assertHasErrors('billing');
+
+        $this->assertDatabaseMissing('voucher_batches', ['name' => 'Lapsed Batch']);
+    }
+
+    public function test_marking_a_voucher_sold_is_blocked_while_the_tenants_platform_subscription_has_lapsed(): void
+    {
+        [$tenant, $shop, $package] = $this->fixture();
+        $batch = VoucherBatch::create([
+            'shop_id' => $shop->id,
+            'package_id' => $package->id,
+            'name' => 'Lapsed Sales',
+            'quantity' => 1,
+            'code_length' => 8,
+            'status' => 'active',
+        ]);
+        $voucher = Voucher::create([
+            'voucher_batch_id' => $batch->id,
+            'shop_id' => $shop->id,
+            'package_id' => $package->id,
+            'code' => 'MMS-LAPSED-SALE',
+            'status' => 'unused',
+        ]);
+        $tenant->currentBillingSubscription->update(['status' => 'past_due']);
+        $user = User::factory()->create([
+            'tenant_id' => $tenant->id,
+            'role' => 'tenant_admin',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($user);
+
+        Livewire::test(VouchersIndex::class)
+            ->call('inspect', $batch->id)
+            ->call('confirmSale', $voucher->id)
+            ->set('sale_amount', '900')
+            ->call('markSold')
+            ->assertHasErrors('billing');
+
+        $this->assertSame('unused', $voucher->refresh()->status);
+    }
+
     public function test_voucher_print_page_displays_compact_codes(): void
     {
         [$tenant, $shop, $package] = $this->fixture();

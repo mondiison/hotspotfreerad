@@ -53,6 +53,12 @@ class VoucherManagementService
             ->whereIn('service_type', ['hotspot', 'both'])
             ->findOrFail($data['package_id']);
 
+        // 2026-12-11, direct follow-up: a fresh, still-sellable batch of
+        // vouchers is exactly the kind of new inventory a lapsed tenant
+        // shouldn't be able to keep creating -- see BillingPlanLimits::
+        // assertCanManageVouchers()'s own docblock.
+        BillingPlanLimits::assertCanManageVouchers($user, $shop->tenant, 'creating new voucher batches');
+
         return DB::transaction(function () use ($data, $shop, $package): VoucherBatch {
             $batch = VoucherBatch::create([
                 'shop_id' => $shop->id,
@@ -331,6 +337,13 @@ class VoucherManagementService
                 'sale_voucher_id' => 'Only unused vouchers can be marked as sold.',
             ]);
         }
+
+        // 2026-12-11, direct follow-up: recording a cash sale is the same
+        // "putting more sellable inventory into play" moment createBatch()
+        // above is now gated on -- see BillingPlanLimits::
+        // assertCanManageVouchers()'s own docblock.
+        $voucher->loadMissing('shop.tenant');
+        BillingPlanLimits::assertCanManageVouchers($user, $voucher->shop->tenant, 'marking vouchers as sold');
 
         return DB::transaction(function () use ($voucher, $data, $user): Voucher {
             $voucher->loadMissing(['package', 'shop.tenant']);

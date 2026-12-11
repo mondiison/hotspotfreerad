@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Api;
 
+use App\Models\BillingPlan;
 use App\Models\Package;
 use App\Models\Shop;
 use App\Models\Tenant;
+use App\Models\TenantBillingSubscription;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Models\VoucherBatch;
@@ -359,6 +361,25 @@ class MobileApiTest extends TestCase
     private function fixture(string $tenantName = 'Demo Tenant', string $shopName = 'Demo Shop'): array
     {
         $tenant = Tenant::create(['company_name' => $tenantName, 'owner_email' => fake()->unique()->safeEmail()]);
+        // 2026-12-11: creating a voucher batch now checks BillingPlanLimits::
+        // assertCanManageVouchers() -- an active platform subscription on
+        // every tenant this file's voucher tests exercise.
+        $plan = BillingPlan::create([
+            'name' => 'Growth',
+            'slug' => 'growth-'.$tenant->id,
+            'monthly_price' => 10000,
+            'currency' => 'NGN',
+            'is_active' => true,
+        ]);
+        TenantBillingSubscription::create([
+            'tenant_id' => $tenant->id,
+            'billing_plan_id' => $plan->id,
+            'status' => 'active',
+            'amount' => $plan->monthly_price,
+            'currency' => $plan->currency,
+            'current_period_starts_at' => now(),
+            'current_period_ends_at' => now()->addMonth(),
+        ]);
         $shop = Shop::create(['tenant_id' => $tenant->id, 'name' => $shopName]);
         $package = Package::create([
             'shop_id' => $shop->id, 'name' => 'Home 10M', 'service_type' => 'hotspot', 'price' => 500,
