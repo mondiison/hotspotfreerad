@@ -408,6 +408,8 @@ class _StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+
     return Card(
       // Card's own default margin (EdgeInsets.all(4) in Material 3) was
       // silently eating into the fixed mainAxisExtent budget below --
@@ -418,22 +420,33 @@ class _StatCard extends StatelessWidget {
       margin: EdgeInsets.zero,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(20),
         child: Padding(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                icon,
-                color: Theme.of(context).colorScheme.primary,
-                size: 20,
+              // A tinted circular badge instead of a bare icon glyph --
+              // the one change that most reads as "dashboard tile" rather
+              // than "plain list row," per the "more like Starlink"
+              // request. Sized to fit this grid cell's own fixed
+              // mainAxisExtent (100) alongside the two text lines below --
+              // confirmed by the narrow-phone overflow test this screen
+              // already has, not by hand-measuring pixel budgets.
+              Container(
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(
+                  color: primary.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: primary, size: 15),
               ),
               const SizedBox(height: 6),
               Text(
                 value,
-                style: Theme.of(context).textTheme.titleMedium,
+                style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
