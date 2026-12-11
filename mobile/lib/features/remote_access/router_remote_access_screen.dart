@@ -33,7 +33,11 @@ class _RouterRemoteAccessScreenState
     extends ConsumerState<RouterRemoteAccessScreen> {
   late Future<RouterCredentials> _future;
   final _ssidController = TextEditingController();
+  final _mgmtSsidController = TextEditingController();
+  final _mgmtPasswordController = TextEditingController();
   bool _savingSsid = false;
+  bool _savingMgmtSsid = false;
+  bool _savingMgmtPassword = false;
 
   @override
   void initState() {
@@ -46,6 +50,8 @@ class _RouterRemoteAccessScreenState
   @override
   void dispose() {
     _ssidController.dispose();
+    _mgmtSsidController.dispose();
+    _mgmtPasswordController.dispose();
     super.dispose();
   }
 
@@ -83,6 +89,58 @@ class _RouterRemoteAccessScreenState
       _notify(e.displayMessage);
     } finally {
       if (mounted) setState(() => _savingSsid = false);
+    }
+  }
+
+  Future<void> _saveMgmtSsid() async {
+    final ssid = _mgmtSsidController.text.trim();
+    if (ssid.isEmpty) {
+      _notify('Enter a Wi-Fi name first.');
+      return;
+    }
+
+    setState(() => _savingMgmtSsid = true);
+    try {
+      final result = await ref
+          .read(remoteAccessRepositoryProvider)
+          .updateMgmtSsid(widget.router.id, ssid);
+      final success = result['success'] as bool? ?? false;
+      _notify(
+        success
+            ? 'Management Wi-Fi name updated.'
+            : (result['error'] as String? ??
+                  'The router rejected this change.'),
+      );
+    } on ApiException catch (e) {
+      _notify(e.displayMessage);
+    } finally {
+      if (mounted) setState(() => _savingMgmtSsid = false);
+    }
+  }
+
+  Future<void> _saveMgmtPassword() async {
+    final password = _mgmtPasswordController.text.trim();
+    if (password.length < 8) {
+      _notify('Password must be at least 8 characters.');
+      return;
+    }
+
+    setState(() => _savingMgmtPassword = true);
+    try {
+      final result = await ref
+          .read(remoteAccessRepositoryProvider)
+          .updateMgmtWifiPassword(widget.router.id, password);
+      final success = result['success'] as bool? ?? false;
+      _notify(
+        success
+            ? 'Management Wi-Fi password updated.'
+            : (result['error'] as String? ??
+                  'The router rejected this change.'),
+      );
+    } on ApiException catch (e) {
+      _notify(e.displayMessage);
+    } finally {
+      if (mounted) setState(() => _savingMgmtPassword = false);
     }
   }
 
@@ -310,6 +368,82 @@ class _RouterRemoteAccessScreenState
                   ),
                 ),
               ),
+              if (widget.router.hasMgmtWifi) ...[
+                const SizedBox(height: 16),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Change management Wi-Fi',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Your own fallback network for reaching this router -- not the customer '
+                          'hotspot.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _mgmtSsidController,
+                          maxLength: 32,
+                          decoration: const InputDecoration(
+                            labelText: 'New management Wi-Fi name',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            onPressed:
+                                _savingMgmtSsid ? null : _saveMgmtSsid,
+                            child: _savingMgmtSsid
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Text('Save name'),
+                          ),
+                        ),
+                        const Divider(height: 24),
+                        TextField(
+                          controller: _mgmtPasswordController,
+                          decoration: const InputDecoration(
+                            labelText: 'New management Wi-Fi password',
+                            helperText: 'At least 8 characters.',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            onPressed: _savingMgmtPassword
+                                ? null
+                                : _saveMgmtPassword,
+                            child: _savingMgmtPassword
+                                ? const SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Text('Save password'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ],
           );
         },

@@ -1,8 +1,7 @@
 import 'package:app_settings/app_settings.dart';
 import 'package:flutter/material.dart';
 
-import '../../models/mikrotik_router.dart';
-import 'provisioning_screen.dart';
+import 'hardware_detection_screen.dart';
 
 /// Step 3 of 5 -- the one deliberately manual step in this whole flow (see
 /// CLAUDE.md's "zero-touch phone-to-router provisioning" entry for why: a
@@ -19,10 +18,22 @@ import 'provisioning_screen.dart';
 /// (the same label the Wi-Fi name comes from), and reject every /rest/
 /// request with a plain 401 otherwise. Left blank by default since older
 /// boards do still use a blank password.
+///
+/// 2026-12-11: no longer takes an already-created RouterProvisioningResult
+/// -- the Router row isn't created until WifiAndPortsScreen now, once the
+/// detected hardware is known, so this only ever carries the plain
+/// identity fields from the previous two steps forward.
 class WifiConnectScreen extends StatefulWidget {
-  const WifiConnectScreen({super.key, required this.provisioningResult});
+  const WifiConnectScreen({
+    super.key,
+    required this.shopId,
+    required this.name,
+    required this.tunnelMode,
+  });
 
-  final RouterProvisioningResult provisioningResult;
+  final int shopId;
+  final String name;
+  final String tunnelMode;
 
   @override
   State<WifiConnectScreen> createState() => _WifiConnectScreenState();
@@ -98,8 +109,10 @@ class _WifiConnectScreenState extends State<WifiConnectScreen> {
               ElevatedButton(
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => ProvisioningScreen(
-                      provisioningResult: widget.provisioningResult,
+                    builder: (_) => HardwareDetectionScreen(
+                      shopId: widget.shopId,
+                      name: widget.name,
+                      tunnelMode: widget.tunnelMode,
                       routerAdminPassword: _passwordController.text,
                     ),
                   ),

@@ -351,10 +351,16 @@ class RouterOsApiProvisioningTest extends TestCase
         $script = app(MikroTikProvisioningService::class)->generateFreshInfrastructureScript($router);
 
         $this->assertStringContainsString(':if ([:len [/interface bridge find name=$lanBridge]] = 0) do={ /interface bridge add name=$lanBridge', $script);
-        $this->assertStringContainsString(':if ([:len [/interface bridge port find interface=$trunkPort]] = 0) do={ /interface bridge port add bridge=$lanBridge interface=$trunkPort', $script);
-        $this->assertStringContainsString(':if ([:len [/interface bridge port find interface=ether4]] = 0) do={ /interface bridge port add bridge=$lanBridge interface=ether4', $script);
-        $this->assertStringContainsString(':if ([:len [/interface bridge port find interface=$piPort]] = 0) do={ /interface bridge port add bridge=$lanBridge interface=$piPort', $script);
-        $this->assertStringContainsString(':if ([:len [/interface bridge port find interface=ether5]] = 0) do={ /interface bridge port add bridge=$lanBridge interface=ether5', $script);
+        // 2026-12-11: these four now assert the bridge-SCOPED guard shape
+        // (guardedBridgePortAdd()) rather than the plain interface-only
+        // guard this test originally asserted -- see that method's own
+        // docblock (fixing a real silent-skip bug: the old, unscoped check
+        // matched a stale row on RouterOS's FACTORY bridge and never
+        // actually moved the port to bridge-lan at all).
+        $this->assertStringContainsString(':if ([:len [/interface bridge port find interface=$trunkPort bridge=$lanBridge]] = 0) do={ :if ([:len [/interface bridge port find interface=$trunkPort]] > 0) do={ /interface bridge port remove [find interface=$trunkPort] }; /interface bridge port add bridge=$lanBridge interface=$trunkPort', $script);
+        $this->assertStringContainsString(':if ([:len [/interface bridge port find interface=ether4 bridge=$lanBridge]] = 0) do={ :if ([:len [/interface bridge port find interface=ether4]] > 0) do={ /interface bridge port remove [find interface=ether4] }; /interface bridge port add bridge=$lanBridge interface=ether4', $script);
+        $this->assertStringContainsString(':if ([:len [/interface bridge port find interface=$piPort bridge=$lanBridge]] = 0) do={ :if ([:len [/interface bridge port find interface=$piPort]] > 0) do={ /interface bridge port remove [find interface=$piPort] }; /interface bridge port add bridge=$lanBridge interface=$piPort', $script);
+        $this->assertStringContainsString(':if ([:len [/interface bridge port find interface=ether5 bridge=$lanBridge]] = 0) do={ :if ([:len [/interface bridge port find interface=ether5]] > 0) do={ /interface bridge port remove [find interface=ether5] }; /interface bridge port add bridge=$lanBridge interface=ether5', $script);
     }
 
     /**
@@ -385,7 +391,8 @@ class RouterOsApiProvisioningTest extends TestCase
         $script = app(MikroTikProvisioningService::class)->generateFreshInfrastructureScript($router);
 
         $this->assertStringContainsString(':if ([:len [/interface list member find list=WAN interface=$wan2]] = 0) do={ /interface list member add list=WAN interface=$wan2 }', $script);
-        $this->assertStringContainsString(':if ([:len [/interface bridge port find interface=ether9]] = 0) do={ /interface bridge port add bridge=$lanBridge interface=ether9', $script);
+        // 2026-12-11: see the identical note above -- bridge-scoped shape.
+        $this->assertStringContainsString(':if ([:len [/interface bridge port find interface=ether9 bridge=$lanBridge]] = 0) do={ :if ([:len [/interface bridge port find interface=ether9]] > 0) do={ /interface bridge port remove [find interface=ether9] }; /interface bridge port add bridge=$lanBridge interface=ether9', $script);
     }
 
     public function test_provision_hotspot_reports_a_clear_error_when_router_is_unreachable(): void

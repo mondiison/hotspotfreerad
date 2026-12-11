@@ -6,13 +6,20 @@ import 'manual_bootstrap_screen.dart';
 import 'router_provisioning_repository.dart';
 import 'wifi_connect_screen.dart';
 
-/// Step 2 of 5 -- RouterOS version and built-in Wi-Fi, the fields that
-/// actually decide which of the remaining steps run (Part C, 2026-12-08).
-/// This is also where the real Router row finally gets created -- the
-/// whole point of waiting until here is that
-/// Api\RouterProvisioningController::store() needs every one of these
-/// fields in the same call, so it can validate the RouterOS-6 +
-/// built-in-Wi-Fi combination server-side before anything is created.
+/// Step 2 of 5 -- just the one question that decides which path the rest
+/// of this flow takes. Everything else about the hardware (ports, whether
+/// a wireless radio even exists, the SSID) is now DETECTED automatically
+/// once the phone actually joins the router's Wi-Fi, rather than guessed
+/// here -- see HardwareDetectionScreen and WifiAndPortsScreen, both new
+/// 2026-12-11 ("the wizard should detect the interface automatically
+/// before giving option to set the wifi, it should be intelligent, a
+/// layman should be able to set it up"). The Router row isn't created here
+/// for RouterOS 7 anymore (it used to be) -- creating it is now the very
+/// last step, once the detected hardware/ports/wifi choices are all known,
+/// so the one POST /router-provisioning call can include the real detected
+/// values instead of hardcoded guesses. RouterOS 6 has no REST API to
+/// detect anything from at all, so that branch is unchanged: create the
+/// router immediately and go straight to the manual paste screen.
 class HardwareSetupScreen extends ConsumerStatefulWidget {
   const HardwareSetupScreen({
     super.key,
@@ -31,25 +38,26 @@ class HardwareSetupScreen extends ConsumerStatefulWidget {
 }
 
 class _HardwareSetupScreenState extends ConsumerState<HardwareSetupScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _wifiInterfaceController = TextEditingController(text: 'wifi1');
-  final _ssidController = TextEditingController();
-
   String _rosVersion = '7';
-  bool _enableBuiltinWifi = false;
   bool _submitting = false;
   String? _error;
 
-  @override
-  void dispose() {
-    _wifiInterfaceController.dispose();
-    _ssidController.dispose();
-    super.dispose();
-  }
+  Future<void> _continue() async {
+    if (_rosVersion == '7') {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => WifiConnectScreen(
+            shopId: widget.shopId,
+            name: widget.name,
+            tunnelMode: widget.tunnelMode,
+          ),
+        ),
+      );
+      return;
+    }
 
-  Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-
+    // RouterOS 6: nothing to detect, so create the router right away --
+    // same as this screen always did before this restructuring.
     setState(() {
       _submitting = true;
       _error = null;
@@ -62,34 +70,15 @@ class _HardwareSetupScreenState extends ConsumerState<HardwareSetupScreen> {
             shopId: widget.shopId,
             name: widget.name,
             tunnelMode: widget.tunnelMode,
-            rosVersion: _rosVersion,
-            enableBuiltinWifi: _enableBuiltinWifi,
-            builtinWifiInterface: _enableBuiltinWifi
-                ? _wifiInterfaceController.text.trim()
-                : null,
-            hotspotSsid: _ssidController.text.trim(),
+            rosVersion: '6',
           );
 
       if (!mounted) return;
-
-      // RouterOS 6 has no REST API at all (confirmed elsewhere in this
-      // codebase) -- the phone cannot push anything to it automatically
-      // before its tunnel exists, so that whole mechanism is skipped in
-      // favor of a manual copy-paste, same result either way once the
-      // admin is back on normal connectivity.
-      if (_rosVersion == '6') {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(
-            builder: (_) => ManualBootstrapScreen(provisioningResult: result),
-          ),
-        );
-      } else {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(
-            builder: (_) => WifiConnectScreen(provisioningResult: result),
-          ),
-        );
-      }
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => ManualBootstrapScreen(provisioningResult: result),
+        ),
+      );
     } on ApiException catch (e) {
       setState(() => _error = e.displayMessage);
     } finally {
@@ -100,117 +89,74 @@ class _HardwareSetupScreenState extends ConsumerState<HardwareSetupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Router hardware')),
+      appBar: AppBar(title: const Text('RouterOS version')),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(
-                  'Step 2 of 5 -- a bit about the hardware',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Step 2 of 5 -- what RouterOS version is this?',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<String>(
+                initialValue: _rosVersion,
+                decoration: const InputDecoration(
+                  labelText: 'RouterOS version',
+                  helperText:
+                      'Check the label on the router, or RouterOS\'s own "About" screen if '
+                      'it\'s already been touched before. Unsure? Most routers sold new today ship '
+                      'with RouterOS 7.',
+                  helperMaxLines: 3,
+                  border: OutlineInputBorder(),
                 ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  initialValue: _rosVersion,
-                  decoration: const InputDecoration(
-                    labelText: 'RouterOS version',
-                    helperText:
-                        'Check the label on the router, or RouterOS\'s own "About" screen if '
-                        'it\'s already been touched before. Unsure? Most routers sold new today ship '
-                        'with RouterOS 7.',
-                    helperMaxLines: 3,
-                    border: OutlineInputBorder(),
-                  ),
-                  items: const [
-                    DropdownMenuItem(value: '7', child: Text('RouterOS 7')),
-                    DropdownMenuItem(value: '6', child: Text('RouterOS 6')),
-                  ],
-                  onChanged: (value) => setState(() {
-                    _rosVersion = value ?? '7';
-                    if (_rosVersion == '6') _enableBuiltinWifi = false;
-                  }),
-                ),
-                if (_rosVersion == '6') ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    'RouterOS 6 has no automatic setup push -- the next step will show a script to '
-                    'paste by hand via Winbox/terminal instead, and built-in Wi-Fi automation isn\'t '
-                    'available (set it up on the router\'s own Wi-Fi menu afterward, or use an '
-                    'external access point).',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
+                items: const [
+                  DropdownMenuItem(value: '7', child: Text('RouterOS 7')),
+                  DropdownMenuItem(value: '6', child: Text('RouterOS 6')),
                 ],
-                const SizedBox(height: 16),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('This router has built-in Wi-Fi'),
-                  subtitle: const Text(
-                    'Turn this on to let the setup script configure the customer hotspot Wi-Fi.',
-                  ),
-                  value: _enableBuiltinWifi,
-                  onChanged: _rosVersion == '6'
-                      ? null
-                      : (value) => setState(() => _enableBuiltinWifi = value),
+                onChanged: (value) =>
+                    setState(() => _rosVersion = value ?? '7'),
+              ),
+              const SizedBox(height: 8),
+              if (_rosVersion == '7')
+                Text(
+                  'Next, you\'ll join the router\'s own Wi-Fi so this app can look at what\'s '
+                  'actually there -- ports, whether it has a wireless radio -- and set it up '
+                  'automatically.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                )
+              else
+                Text(
+                  'RouterOS 6 has no automatic setup push -- the next step will show a script to '
+                  'paste by hand via Winbox/terminal instead, and built-in Wi-Fi automation isn\'t '
+                  'available (set it up on the router\'s own Wi-Fi menu afterward, or use an '
+                  'external access point).',
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
-                if (_enableBuiltinWifi && _rosVersion == '7') ...[
-                  const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _wifiInterfaceController,
-                    decoration: const InputDecoration(
-                      labelText: 'Wireless interface',
-                      helperText:
-                          'The radio\'s own interface name -- "wifi1" is correct for almost '
-                          'every router with one built-in radio.',
-                      border: OutlineInputBorder(),
-                    ),
-                    validator: (value) =>
-                        (value == null || value.trim().isEmpty)
-                        ? 'Required when built-in Wi-Fi is on'
-                        : null,
-                  ),
-                ],
+              if (_error != null) ...[
                 const SizedBox(height: 16),
-                TextFormField(
-                  controller: _ssidController,
-                  decoration: const InputDecoration(
-                    labelText: 'Wi-Fi network name (optional)',
-                    helperText:
-                        'What customers will see and connect to -- e.g. "MMS Hotspot." '
-                        'Leave blank to decide later.',
-                    helperMaxLines: 2,
-                    border: OutlineInputBorder(),
-                  ),
-                  maxLength: 32,
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: 16),
-                  Text(
-                    _error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 24),
-                ElevatedButton(
-                  onPressed: _submitting ? null : _submit,
-                  child: _submitting
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Text('Continue'),
+                Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ],
-            ),
+              const SizedBox(height: 24),
+              ElevatedButton(
+                onPressed: _submitting ? null : _continue,
+                child: _submitting
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text('Continue'),
+              ),
+            ],
           ),
         ),
       ),

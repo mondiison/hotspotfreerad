@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/api_client.dart';
 import '../../auth/auth_controller.dart';
+import '../home/online_sessions_screen.dart';
 import '../router_setup/add_router_screen.dart';
 import 'remote_access_providers.dart';
 import 'router_remote_access_screen.dart';
@@ -24,7 +25,27 @@ class RouterListScreen extends ConsumerWidget {
         ref.watch(authControllerProvider).user?.canProvisionRouters ?? false;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Routers')),
+      appBar: AppBar(
+        title: const Text('Routers'),
+        // "clients connected to hotspot or management or pppoe" (2026-12-11)
+        // -- reuses the same OnlineSessionsScreen widget the Client app's
+        // Home tile already uses, just pointed at the operator-scoped
+        // provider instead.
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.people_outline),
+            tooltip: 'Who\'s connected right now',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => OnlineSessionsScreen(
+                  provider: operatorOnlineSessionsProvider,
+                  title: 'Connected now',
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
       // heroTag: see PackagesListScreen's identical fix -- OperatorShell's
       // IndexedStack keeps every tab's FAB alive at once.
       floatingActionButton: canProvisionRouters

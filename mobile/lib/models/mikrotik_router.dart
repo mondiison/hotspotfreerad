@@ -19,6 +19,7 @@ class MikrotikRouter {
   final DateTime? lastSeenAt;
   final String? detectedStatus;
   final bool hasBuiltinWifi;
+  final bool hasMgmtWifi;
 
   MikrotikRouter({
     required this.id,
@@ -31,6 +32,7 @@ class MikrotikRouter {
     this.lastSeenAt,
     this.detectedStatus,
     this.hasBuiltinWifi = false,
+    this.hasMgmtWifi = false,
   });
 
   /// Whether this router needs the extra ZeroTier node-ID registration
@@ -53,6 +55,7 @@ class MikrotikRouter {
           : null,
       detectedStatus: json['detected_status'] as String?,
       hasBuiltinWifi: json['has_builtin_wifi'] as bool? ?? false,
+      hasMgmtWifi: json['has_mgmt_wifi'] as bool? ?? false,
     );
   }
 }

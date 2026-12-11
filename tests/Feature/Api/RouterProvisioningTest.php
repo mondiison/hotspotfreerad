@@ -67,6 +67,67 @@ class RouterProvisioningTest extends TestCase
         ]);
     }
 
+    /**
+     * 2026-12-11, mobile wizard intelligence pass: the phone's own local
+     * hardware detection (ethernet ports + wireless capability) now feeds
+     * real values into the created router's provisioning_settings instead
+     * of the four hardcoded guesses provisioningSettingsFrom() used to
+     * always fall back to.
+     */
+    public function test_tenant_admin_can_submit_detected_hardware_and_custom_ssids(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/router-provisioning', [
+                'shop_id' => $shop->id,
+                'name' => 'Detected Hardware Router',
+                'enable_builtin_wifi' => true,
+                'builtin_wifi_interface' => 'wifi1',
+                'hotspot_ssid' => 'My Shop Wi-Fi',
+                'wan1_port' => 'ether1',
+                'trunk_port' => 'ether5',
+                'pi_port' => 'ether3',
+                'extra_hotspot_ports' => ['ether4', 'ether6'],
+                'mgmt_wifi_ssid' => 'My Shop Mgmt',
+                'mgmt_wifi_password' => 'CustomMgmtPass1',
+            ]);
+
+        $response->assertCreated();
+
+        $router = Router::where('shop_id', $shop->id)->firstOrFail();
+
+        $this->assertSame('ether1', $router->provisioning_settings['wan1']);
+        $this->assertSame('ether5', $router->provisioning_settings['trunk_port']);
+        $this->assertSame('ether3', $router->provisioning_settings['pi_port']);
+        $this->assertSame('4,6', $router->provisioning_settings['extra_hotspot_port_numbers']);
+        $this->assertSame('ether4,ether6', $router->provisioning_settings['extra_hotspot_ports']);
+        $this->assertSame('My Shop Mgmt', $router->provisioning_settings['mgmt_wifi_ssid']);
+        $this->assertSame('CustomMgmtPass1', $router->provisioning_settings['mgmt_wifi_password']);
+    }
+
+    public function test_an_admin_can_explicitly_disable_management_wifi_from_the_wizard(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/router-provisioning', [
+                'shop_id' => $shop->id,
+                'name' => 'No Mgmt Wifi Router',
+                'enable_mgmt_wifi' => false,
+            ]);
+
+        $response->assertCreated();
+
+        $router = Router::where('shop_id', $shop->id)->firstOrFail();
+
+        $this->assertFalse($router->provisioning_settings['enable_mgmt_wifi']);
+    }
+
     public function test_tenant_admin_can_pick_a_tunnel_mode_for_a_cgnat_site(): void
     {
         [$tenant, $shop] = $this->fixture();

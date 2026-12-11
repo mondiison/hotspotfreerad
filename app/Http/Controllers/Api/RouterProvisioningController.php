@@ -11,6 +11,7 @@ use App\Services\RouterOsConnectionService;
 use App\Services\SecurityActivityService;
 use App\Services\ZeroTierControllerService;
 use App\Services\ZeroTierMembershipSyncService;
+use App\Support\RouterPortLayout;
 use App\Support\TenantAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -224,6 +225,22 @@ class RouterProvisioningController extends Controller
             'enable_builtin_wifi' => ['nullable', 'boolean'],
             'builtin_wifi_interface' => ['required_if:enable_builtin_wifi,true', 'nullable', 'string', 'max:40'],
             'hotspot_ssid' => ['nullable', 'string', 'max:32'],
+            'enable_mgmt_wifi' => ['nullable', 'boolean'],
+            'mgmt_wifi_ssid' => ['nullable', 'string', 'max:32'],
+            'mgmt_wifi_password' => ['nullable', 'string', 'min:8', 'max:63'],
+            // 2026-12-11, mobile wizard intelligence pass: real detected
+            // ethernet port names from the phone's own local REST read of
+            // the router (see RouterProvisioningRepository.detectFactoryRouter()'s
+            // widened return shape), replacing the four hardcoded guesses
+            // provisioningSettingsFrom() used to always fall back to. Every
+            // field here is optional -- an older mobile build (or a genuine
+            // detection failure) omitting all of them still gets the exact
+            // same sane defaults as before.
+            'wan1_port' => ['nullable', 'string', 'max:40'],
+            'trunk_port' => ['nullable', 'string', 'max:40'],
+            'pi_port' => ['nullable', 'string', 'max:40'],
+            'extra_hotspot_ports' => ['nullable', 'array'],
+            'extra_hotspot_ports.*' => ['string', 'max:40'],
         ];
     }
 
@@ -238,20 +255,36 @@ class RouterProvisioningController extends Controller
 
     public static function provisioningSettingsFrom(array $validated): array
     {
+        // Port 4 defaults to a wired hotspot access port for every genuinely
+        // new router when nothing was actually detected -- see
+        // RoutersIndex::NEW_ROUTER_PORT_DEFAULTS for why this is set
+        // explicitly here rather than baked into
+        // RouterManagementService::defaultProvisioningSettings() itself
+        // (that method also backs the merge-with-defaults step on every
+        // SAVE of an existing router, which this call site never is -- this
+        // method only ever feeds a brand-new Router::create()). Widened
+        // 2026-12-11 to prefer the mobile wizard's own real, detected
+        // ethernet port names (RouterProvisioningRepository.detectFactoryRouter()'s
+        // widened return shape) over this hardcoded guess whenever the
+        // phone actually sent one -- an older mobile build, or a genuine
+        // detection failure, still gets the exact same fallback as before.
+        $extraHotspotPorts = collect($validated['extra_hotspot_ports'] ?? ['ether4'])
+            ->filter()
+            ->values();
+
         return array_filter([
             'ros_version' => $validated['ros_version'] ?? null,
             'enable_builtin_wifi' => (bool) ($validated['enable_builtin_wifi'] ?? false),
             'builtin_wifi_interface' => $validated['builtin_wifi_interface'] ?? null,
             'hotspot_ssid' => $validated['hotspot_ssid'] ?? null,
-            // Port 4 defaults to a wired hotspot access port for every
-            // genuinely new router -- see RoutersIndex::NEW_ROUTER_PORT_DEFAULTS
-            // for why this is set explicitly here rather than baked into
-            // RouterManagementService::defaultProvisioningSettings() itself
-            // (that method also backs the merge-with-defaults step on every
-            // SAVE of an existing router, which this call site never is --
-            // this method only ever feeds a brand-new Router::create()).
-            'extra_hotspot_port_numbers' => '4',
-            'extra_hotspot_ports' => 'ether4',
+            'wan1' => $validated['wan1_port'] ?? null,
+            'trunk_port' => $validated['trunk_port'] ?? null,
+            'pi_port' => $validated['pi_port'] ?? null,
+            'extra_hotspot_port_numbers' => $extraHotspotPorts
+                ->map(fn (string $name) => RouterPortLayout::portNumberFromInterfaceName($name))
+                ->filter()
+                ->implode(','),
+            'extra_hotspot_ports' => $extraHotspotPorts->implode(','),
             // enable_mgmt_wifi defaults to true (fresh generated password)
             // for the same reason and via the same "new-router-only, never
             // the shared update-merge defaults" scoping as the port default
@@ -260,8 +293,12 @@ class RouterProvisioningController extends Controller
             // VLAN, worth having by default). Harmless when the mobile
             // Hardware step's own enable_builtin_wifi toggle ends up off --
             // builtinWifiLines() gates its entire output on that toggle.
-            'enable_mgmt_wifi' => true,
-            'mgmt_wifi_password' => Str::random(16),
-        ], fn ($value) => $value !== null);
+            // array_key_exists, not ?? -- an explicit `false` from the
+            // mobile wizard (the admin deliberately turning this off) must
+            // not be silently overridden back to true by the ?? fallback.
+            'enable_mgmt_wifi' => array_key_exists('enable_mgmt_wifi', $validated) ? (bool) $validated['enable_mgmt_wifi'] : true,
+            'mgmt_wifi_ssid' => $validated['mgmt_wifi_ssid'] ?? null,
+            'mgmt_wifi_password' => $validated['mgmt_wifi_password'] ?? Str::random(16),
+        ], fn ($value) => $value !== null && $value !== '');
     }
 }

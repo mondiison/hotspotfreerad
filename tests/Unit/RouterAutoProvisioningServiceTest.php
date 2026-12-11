@@ -29,6 +29,14 @@ class RouterAutoProvisioningServiceTest extends TestCase
             'nas_identifier' => 'auto-provision-router-'.uniqid(),
             'wireguard_internal_ip' => '10.8.0.'.random_int(20, 250),
             'shared_secret' => 'radius-secret',
+            // Every test below exercises provisionRouter()'s own five
+            // idempotent steps, not the Fresh Infrastructure Script push --
+            // that's covered by its own dedicated tests further down.
+            // Pre-marking it pushed here keeps every other test's mock setup
+            // exactly as narrow as it was before pushFreshInfrastructureScriptIfNeeded()
+            // existed, since a non-null value short-circuits it with no
+            // RouterOsConnectionService call at all.
+            'fresh_infrastructure_pushed_at' => now()->subDay(),
         ], $overrides));
     }
 
@@ -56,6 +64,7 @@ class RouterAutoProvisioningServiceTest extends TestCase
         $router->forceFill(['api_username' => null])->save();
 
         $this->mock(RouterOsConnectionService::class, function ($mock): void {
+            $mock->shouldNotReceive('pushFreshInfrastructureScript');
             $mock->shouldNotReceive('provisionHotspot');
             $mock->shouldNotReceive('provisionPppoe');
             $mock->shouldNotReceive('provisionPos');
@@ -72,6 +81,7 @@ class RouterAutoProvisioningServiceTest extends TestCase
         $this->makeRouter(['auto_provisioned_at' => now()]);
 
         $this->mock(RouterOsConnectionService::class, function ($mock): void {
+            $mock->shouldNotReceive('pushFreshInfrastructureScript');
             $mock->shouldNotReceive('provisionHotspot');
         });
 
@@ -198,19 +208,30 @@ class RouterAutoProvisioningServiceTest extends TestCase
         app(RouterAutoProvisioningService::class)->reconcile();
     }
 
-    public function test_a_router_with_builtin_wifi_gets_fresh_infrastructure_script_pushed_once(): void
+    /**
+     * 2026-12-11: widened from "only when enable_builtin_wifi" -- a wired-
+     * only zero-touch router (no built-in Wi-Fi at all) needs the exact same
+     * bridge/VLAN/firewall base Fresh Infrastructure Script creates just as
+     * much as a wireless one does; the radio activation was never the only
+     * thing this unlocks, so it now runs for any router regardless of that
+     * setting, as long as it hasn't been pushed yet.
+     */
+    public function test_a_router_gets_fresh_infrastructure_script_pushed_once_regardless_of_builtin_wifi(): void
     {
         config(['services.mikrotik.auto_provision_routers' => true]);
-        $router = $this->makeRouter(['provisioning_settings' => ['enable_builtin_wifi' => true]]);
+        $router = $this->makeRouter([
+            'provisioning_settings' => ['enable_builtin_wifi' => false],
+            'fresh_infrastructure_pushed_at' => null,
+        ]);
 
         $this->mock(RouterOsConnectionService::class, function ($mock) use ($router): void {
+            $mock->shouldReceive('pushFreshInfrastructureScript')->once()
+                ->with(\Mockery::on(fn ($r) => $r->is($router)), \Mockery::type('string'))
+                ->andReturn(['success' => true, 'steps' => []]);
             $mock->shouldReceive('provisionHotspot')->once()->andReturn(['success' => true, 'steps' => []]);
             $mock->shouldReceive('provisionPos')->once()->andReturn(['success' => true, 'steps' => []]);
             $mock->shouldReceive('provisionStaffWifi')->once()->andReturn(['success' => true, 'steps' => []]);
             $mock->shouldReceive('provisionLan')->once()->andReturn(['success' => true, 'steps' => []]);
-            $mock->shouldReceive('pushFreshInfrastructureScript')->once()
-                ->with(\Mockery::on(fn ($r) => $r->is($router)), \Mockery::type('string'))
-                ->andReturn(['success' => true, 'steps' => []]);
         });
 
         $result = app(RouterAutoProvisioningService::class)->reconcile();
@@ -222,25 +243,6 @@ class RouterAutoProvisioningServiceTest extends TestCase
         $this->assertNotNull($router->fresh_infrastructure_pushed_at);
     }
 
-    public function test_a_router_without_builtin_wifi_never_gets_fresh_infrastructure_script_pushed(): void
-    {
-        config(['services.mikrotik.auto_provision_routers' => true]);
-        $router = $this->makeRouter(['provisioning_settings' => ['enable_builtin_wifi' => false]]);
-
-        $this->mock(RouterOsConnectionService::class, function ($mock): void {
-            $mock->shouldReceive('provisionHotspot')->once()->andReturn(['success' => true, 'steps' => []]);
-            $mock->shouldReceive('provisionPos')->once()->andReturn(['success' => true, 'steps' => []]);
-            $mock->shouldReceive('provisionStaffWifi')->once()->andReturn(['success' => true, 'steps' => []]);
-            $mock->shouldReceive('provisionLan')->once()->andReturn(['success' => true, 'steps' => []]);
-            $mock->shouldNotReceive('pushFreshInfrastructureScript');
-        });
-
-        app(RouterAutoProvisioningService::class)->reconcile();
-
-        $router->refresh();
-        $this->assertNull($router->fresh_infrastructure_pushed_at);
-    }
-
     public function test_a_router_already_pushed_fresh_infrastructure_script_is_not_pushed_again(): void
     {
         config(['services.mikrotik.auto_provision_routers' => true]);
@@ -248,22 +250,53 @@ class RouterAutoProvisioningServiceTest extends TestCase
         // auto_provisioned_at) via a code path outside pendingRouters()'s own
         // whereNull() guard -- this test exists purely to prove the explicit
         // fresh_infrastructure_pushed_at !== null guard inside
-        // pushFreshInfrastructureIfBuiltinWifiNeeded() itself, independent of
+        // pushFreshInfrastructureScriptIfNeeded() itself, independent of
         // that outer query-level protection.
-        $router = $this->makeRouter([
-            'provisioning_settings' => ['enable_builtin_wifi' => true],
-            'fresh_infrastructure_pushed_at' => now()->subDay(),
-        ]);
+        $this->makeRouter(['fresh_infrastructure_pushed_at' => now()->subDay()]);
 
         $this->mock(RouterOsConnectionService::class, function ($mock): void {
+            $mock->shouldNotReceive('pushFreshInfrastructureScript');
             $mock->shouldReceive('provisionHotspot')->once()->andReturn(['success' => true, 'steps' => []]);
             $mock->shouldReceive('provisionPos')->once()->andReturn(['success' => true, 'steps' => []]);
             $mock->shouldReceive('provisionStaffWifi')->once()->andReturn(['success' => true, 'steps' => []]);
             $mock->shouldReceive('provisionLan')->once()->andReturn(['success' => true, 'steps' => []]);
-            $mock->shouldNotReceive('pushFreshInfrastructureScript');
         });
 
         app(RouterAutoProvisioningService::class)->reconcile();
+    }
+
+    /**
+     * 2026-12-11: a failed Fresh Infrastructure Script push (e.g. a transient
+     * connectivity blip) must not be marked as pushed -- otherwise it would
+     * never get another chance, since fresh_infrastructure_pushed_at being
+     * non-null short-circuits every future attempt regardless of whether the
+     * one recorded attempt actually succeeded.
+     */
+    public function test_a_failed_fresh_infrastructure_script_push_is_not_marked_as_pushed(): void
+    {
+        config(['services.mikrotik.auto_provision_routers' => true]);
+        $router = $this->makeRouter([
+            'provisioning_settings' => ['enable_builtin_wifi' => true],
+            'fresh_infrastructure_pushed_at' => null,
+        ]);
+
+        $this->mock(RouterOsConnectionService::class, function ($mock): void {
+            $mock->shouldReceive('pushFreshInfrastructureScript')->once()->andReturn([
+                'success' => false,
+                'steps' => [['label' => 'Upload Fresh Infrastructure Script', 'success' => false, 'error' => 'Connection timed out']],
+            ]);
+            $mock->shouldReceive('provisionHotspot')->once()->andReturn(['success' => true, 'steps' => []]);
+            $mock->shouldReceive('provisionPos')->once()->andReturn(['success' => true, 'steps' => []]);
+            $mock->shouldReceive('provisionStaffWifi')->once()->andReturn(['success' => true, 'steps' => []]);
+            $mock->shouldReceive('provisionLan')->once()->andReturn(['success' => true, 'steps' => []]);
+        });
+
+        $result = app(RouterAutoProvisioningService::class)->reconcile();
+
+        $this->assertNotEmpty($result['errors']);
+
+        $router->refresh();
+        $this->assertNull($router->fresh_infrastructure_pushed_at);
     }
 
     public function test_dry_run_only_tests_connectivity_and_writes_nothing(): void
@@ -273,6 +306,7 @@ class RouterAutoProvisioningServiceTest extends TestCase
 
         $this->mock(RouterOsConnectionService::class, function ($mock): void {
             $mock->shouldReceive('testConnection')->once()->andReturn(['success' => true, 'identity' => 'test-router']);
+            $mock->shouldNotReceive('pushFreshInfrastructureScript');
             $mock->shouldNotReceive('provisionHotspot');
             $mock->shouldNotReceive('provisionPppoe');
             $mock->shouldNotReceive('provisionPos');

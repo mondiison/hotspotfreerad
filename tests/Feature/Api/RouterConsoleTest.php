@@ -1,0 +1,232 @@
+<?php
+
+namespace Tests\Feature\Api;
+
+use App\Models\Router;
+use App\Models\RouterMetricSample;
+use App\Models\Shop;
+use App\Models\Tenant;
+use App\Models\User;
+use App\Services\RouterOsConnectionService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/**
+ * 2026-12-11, mobile wizard fine-tuning pass: management Wi-Fi SSID/password
+ * editing from the phone, the direct sibling of the hotspot SSID endpoint
+ * that already shipped 2026-11-18 (that one has no dedicated test file
+ * either -- there is no mocking infrastructure anywhere in this codebase
+ * for a RouterOS API *success* response, matching every other freshly-added
+ * live-API method's honest test-coverage limitation documented elsewhere).
+ * This covers the one thing that IS fully testable without a live router:
+ * the "management Wi-Fi isn't even enabled" guard short-circuiting before
+ * any RouterOS call is attempted at all.
+ */
+class RouterConsoleTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function fixture(): array
+    {
+        $tenant = Tenant::create(['company_name' => 'Demo ISP', 'owner_email' => fake()->unique()->safeEmail()]);
+        $shop = Shop::create(['tenant_id' => $tenant->id, 'name' => 'Demo Shop']);
+
+        return [$tenant, $shop];
+    }
+
+    private function tenantAdmin(Tenant $tenant): User
+    {
+        return User::factory()->create([
+            'tenant_id' => $tenant->id,
+            'role' => 'tenant_admin',
+            'is_active' => true,
+        ]);
+    }
+
+    public function test_mgmt_ssid_update_is_rejected_when_management_wifi_is_disabled(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Test Router',
+            'nas_identifier' => 'test-router',
+            'wireguard_internal_ip' => '10.8.0.50',
+            'shared_secret' => 'radius-secret',
+            'provisioning_settings' => ['enable_builtin_wifi' => true, 'enable_mgmt_wifi' => false],
+        ]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->mock(RouterOsConnectionService::class, function ($mock): void {
+            $mock->shouldNotReceive('applyMgmtSsid');
+        });
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/routers/{$router->id}/mgmt-ssid", ['ssid' => 'New Mgmt SSID']);
+
+        $response->assertOk()->assertJsonPath('success', false);
+    }
+
+    public function test_mgmt_wifi_password_update_is_rejected_when_builtin_wifi_is_disabled(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Test Router',
+            'nas_identifier' => 'test-router-2',
+            'wireguard_internal_ip' => '10.8.0.51',
+            'shared_secret' => 'radius-secret',
+            'provisioning_settings' => ['enable_builtin_wifi' => false, 'enable_mgmt_wifi' => true],
+        ]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->mock(RouterOsConnectionService::class, function ($mock): void {
+            $mock->shouldNotReceive('applyMgmtWifiPassword');
+        });
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/routers/{$router->id}/mgmt-wifi-password", ['password' => 'BrandNewPass1']);
+
+        $response->assertOk()->assertJsonPath('success', false);
+    }
+
+    public function test_mgmt_ssid_update_is_attempted_when_management_wifi_is_enabled(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Test Router',
+            'nas_identifier' => 'test-router-3',
+            'wireguard_internal_ip' => '10.8.0.52',
+            'shared_secret' => 'radius-secret',
+            'provisioning_settings' => ['enable_builtin_wifi' => true, 'enable_mgmt_wifi' => true],
+        ]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->mock(RouterOsConnectionService::class, function ($mock) use ($router): void {
+            $mock->shouldReceive('applyMgmtSsid')->once()
+                ->with(\Mockery::on(fn ($r) => $r->is($router)), 'New Mgmt SSID')
+                ->andReturn(['success' => true, 'error' => null]);
+        });
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/routers/{$router->id}/mgmt-ssid", ['ssid' => 'New Mgmt SSID']);
+
+        $response->assertOk()->assertJsonPath('success', true);
+    }
+
+    /**
+     * 2026-12-11: RouterResource has carried last_seen_at/detected_status
+     * since it was first written, but index() never actually populated
+     * them -- the mobile router list's status line/icon were silently
+     * rendering nulls the whole time, despite the UI already being built
+     * to show real heartbeat data.
+     */
+    public function test_router_list_includes_populated_heartbeat_fields(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Heartbeat Router',
+            'nas_identifier' => 'heartbeat-router',
+            'wireguard_internal_ip' => '10.8.0.54',
+            'shared_secret' => 'radius-secret',
+        ]);
+        RouterMetricSample::create([
+            'router_id' => $router->id,
+            'sampled_at' => now()->subMinute(),
+            'latency_ms' => 12,
+        ]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson('/api/routers');
+
+        $response->assertOk();
+        $data = collect($response->json('data'))->firstWhere('id', $router->id);
+        $this->assertNotNull($data['last_seen_at']);
+        $this->assertNotNull($data['detected_status']);
+    }
+
+    public function test_online_sessions_endpoint_returns_summary_shape(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Online Sessions Router',
+            'nas_identifier' => 'online-sessions-router',
+            'wireguard_internal_ip' => '10.8.0.57',
+            'shared_secret' => 'radius-secret',
+        ]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson('/api/online-sessions');
+
+        $response->assertOk()->assertJsonStructure([
+            'online_user_count',
+            'active_session_count',
+            'sessions',
+        ]);
+    }
+
+    public function test_router_list_reports_has_mgmt_wifi_only_when_both_flags_are_on(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $withMgmtWifi = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'With Mgmt Wifi',
+            'nas_identifier' => 'with-mgmt-wifi',
+            'wireguard_internal_ip' => '10.8.0.55',
+            'shared_secret' => 'radius-secret',
+            'provisioning_settings' => ['enable_builtin_wifi' => true, 'enable_mgmt_wifi' => true],
+        ]);
+        $withoutMgmtWifi = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Without Mgmt Wifi',
+            'nas_identifier' => 'without-mgmt-wifi',
+            'wireguard_internal_ip' => '10.8.0.56',
+            'shared_secret' => 'radius-secret',
+            'provisioning_settings' => ['enable_builtin_wifi' => true, 'enable_mgmt_wifi' => false],
+        ]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson('/api/routers');
+
+        $response->assertOk();
+        $rows = collect($response->json('data'));
+        $this->assertTrue($rows->firstWhere('id', $withMgmtWifi->id)['has_mgmt_wifi']);
+        $this->assertFalse($rows->firstWhere('id', $withoutMgmtWifi->id)['has_mgmt_wifi']);
+    }
+
+    public function test_a_tenant_admin_cannot_change_another_tenants_router_mgmt_ssid(): void
+    {
+        [, $shop] = $this->fixture();
+        [$otherTenant] = $this->fixture();
+        $user = $this->tenantAdmin($otherTenant);
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Test Router',
+            'nas_identifier' => 'test-router-4',
+            'wireguard_internal_ip' => '10.8.0.53',
+            'shared_secret' => 'radius-secret',
+            'provisioning_settings' => ['enable_builtin_wifi' => true, 'enable_mgmt_wifi' => true],
+        ]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->mock(RouterOsConnectionService::class, function ($mock): void {
+            $mock->shouldNotReceive('applyMgmtSsid');
+        });
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/routers/{$router->id}/mgmt-ssid", ['ssid' => 'New Mgmt SSID']);
+
+        $response->assertForbidden();
+    }
+}

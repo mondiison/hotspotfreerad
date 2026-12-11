@@ -135,6 +135,67 @@ class RoutersWizardTest extends TestCase
     }
 
     /**
+     * 2026-12-11, confirmed live: a freshly-created "flash/hotspot" directory
+     * (RouterOsConnectionService::DEFAULT_HOTSPOT_DIRECTORY, the implicit
+     * fallback when hotspot_login_directory is null) only ever gets the bare
+     * login.html stub pushHotspotLoginPage() pushes -- RouterOS's hotspot
+     * engine 404s on every request regardless of how it arrives unless the
+     * alogin.html/rlogin.html/xml/* auxiliary files are also present, which
+     * only the factory-shipped "hotspot" folder already has. A genuinely
+     * new router now defaults there from the start -- set in
+     * RouterManagementService::create() only, never update(), so an
+     * already-existing router (hotspot_login_directory null or otherwise)
+     * is completely unaffected.
+     */
+    public function test_a_new_router_defaults_to_the_factory_hotspot_login_directory(): void
+    {
+        $shop = $this->shop();
+
+        Livewire::actingAs($this->superAdmin())
+            ->test(RoutersIndex::class)
+            ->call('create')
+            ->set('shop_id', (string) $shop->id)
+            ->set('name', 'Hotspot Dir Router')
+            ->set('nas_identifier', 'hotspot-dir-router')
+            ->set('wireguard_internal_ip', '10.8.0.83')
+            ->set('shared_secret', 'radius-secret')
+            ->call('nextStep')
+            ->call('nextStep')
+            ->call('nextStep')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $router = Router::where('nas_identifier', 'hotspot-dir-router')->firstOrFail();
+
+        $this->assertSame('hotspot', $router->hotspot_login_directory);
+    }
+
+    public function test_editing_an_existing_router_does_not_change_its_hotspot_login_directory(): void
+    {
+        $shop = $this->shop();
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Pre-existing Hotspot Dir Router',
+            'nas_identifier' => 'pre-existing-hotspot-dir-router',
+            'wireguard_internal_ip' => '10.8.0.84',
+            'shared_secret' => 'radius-secret',
+            'hotspot_login_directory' => null,
+        ]);
+
+        Livewire::actingAs($this->superAdmin())
+            ->test(RoutersIndex::class)
+            ->call('edit', $router->id)
+            ->set('name', 'Renamed Router')
+            ->call('nextStep')
+            ->call('nextStep')
+            ->call('nextStep')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertNull($router->fresh()->hotspot_login_directory);
+    }
+
+    /**
      * The regression this is guarding against is real, not hypothetical --
      * the first attempt at the port-4 default baked it straight into
      * RouterManagementService::defaultProvisioningSettings() itself, which

@@ -52,12 +52,42 @@ class RemoteAccessRepository {
     );
   }
 
-  /// Client-only -- no operator equivalent exists on the backend yet (the
-  /// operator app's own Home screen has no "Users online" tile), so this
-  /// always goes to /client/... directly rather than through apiPathPrefix().
-  Future<OnlineSessionsSummary> fetchOnlineSessions() async {
+  /// Management Wi-Fi siblings of [updateSsid] above (2026-12-11) -- same
+  /// {success, error} shape, same reasoning for why a rejected push is
+  /// still a plain 200.
+  Future<Map<String, dynamic>> updateMgmtSsid(int routerId, String ssid) async {
+    final client = _ref.read(apiClientProvider);
+    return client.post(
+      '${apiPathPrefix(_ref)}/routers/$routerId/mgmt-ssid',
+      data: {'ssid': ssid},
+    );
+  }
+
+  Future<Map<String, dynamic>> updateMgmtWifiPassword(
+    int routerId,
+    String password,
+  ) async {
+    final client = _ref.read(apiClientProvider);
+    return client.post(
+      '${apiPathPrefix(_ref)}/routers/$routerId/mgmt-wifi-password',
+      data: {'password': password},
+    );
+  }
+
+  /// Client-only sibling of [fetchOnlineSessions] below -- goes to
+  /// /client/... directly rather than through apiPathPrefix().
+  Future<OnlineSessionsSummary> fetchClientOnlineSessions() async {
     final client = _ref.read(apiClientProvider);
     final response = await client.get('/client/online-sessions');
+    return OnlineSessionsSummary.fromJson(response);
+  }
+
+  /// "Clients connected to hotspot or management or pppoe" (2026-12-11) --
+  /// the operator-side equivalent of [fetchClientOnlineSessions], backed by
+  /// GET /api/online-sessions (RouterConsoleController::onlineSessions()).
+  Future<OnlineSessionsSummary> fetchOnlineSessions() async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.get('${apiPathPrefix(_ref)}/online-sessions');
     return OnlineSessionsSummary.fromJson(response);
   }
 }

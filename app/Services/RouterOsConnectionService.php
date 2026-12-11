@@ -1943,6 +1943,99 @@ class RouterOsConnectionService
     }
 
     /**
+     * Mobile request (2026-12-11, "fine-tune the zero-touch flow... change
+     * ssid name of hotspot/mgmt and mgmt ssid password"): the management
+     * Wi-Fi sibling of applySsid() above, targeting mms-mgmt-cfg instead of
+     * mms-open-hotspot-cfg -- same scoping, same "SET only, never create"
+     * safety boundary, same "not yet confirmed against real hardware"
+     * caveat every freshly-added live-API method here carries.
+     */
+    public function applyMgmtSsid(Router $router, string $ssid): array
+    {
+        if (! $this->isConfigured($router)) {
+            return ['success' => false, 'error' => 'RouterOS API credentials not generated yet.'];
+        }
+
+        $existingId = $this->existingWifiConfigurationId($router, 'mms-mgmt-cfg');
+
+        if ($existingId === null) {
+            return [
+                'success' => false,
+                'error' => 'This router has no management Wi-Fi configured yet -- paste the Staff/Fresh Infrastructure Script once first, then try again.',
+            ];
+        }
+
+        $query = (new Query('/interface/wifi/configuration/set'))
+            ->equal('numbers', $existingId)
+            ->equal('ssid', $ssid);
+
+        $result = $this->runSteps($router, ['Set management Wi-Fi SSID' => $query]);
+
+        if ($result['success']) {
+            $router->forceFill([
+                'provisioning_settings' => array_merge((array) $router->provisioning_settings, ['mgmt_wifi_ssid' => $ssid]),
+            ])->save();
+        }
+
+        return [
+            'success' => $result['success'],
+            'error' => $result['success'] ? null : ($result['steps'][0]['error'] ?? 'Unknown error.'),
+        ];
+    }
+
+    /**
+     * The passphrase sibling of applyMgmtSsid() above -- targets
+     * mms-mgmt-sec's own `passphrase=` property (a /interface/wifi/security
+     * object, a separate menu from the configuration object the SSID lives
+     * on), via the same existingWifiSecurityId() lookup. Deliberately
+     * SET-only, same reasoning as applySsid()/applyMgmtSsid().
+     */
+    public function applyMgmtWifiPassword(Router $router, string $password): array
+    {
+        if (! $this->isConfigured($router)) {
+            return ['success' => false, 'error' => 'RouterOS API credentials not generated yet.'];
+        }
+
+        $existingId = $this->existingWifiSecurityId($router, 'mms-mgmt-sec');
+
+        if ($existingId === null) {
+            return [
+                'success' => false,
+                'error' => 'This router has no management Wi-Fi configured yet -- paste the Staff/Fresh Infrastructure Script once first, then try again.',
+            ];
+        }
+
+        $query = (new Query('/interface/wifi/security/set'))
+            ->equal('numbers', $existingId)
+            ->equal('passphrase', $password);
+
+        $result = $this->runSteps($router, ['Set management Wi-Fi password' => $query]);
+
+        if ($result['success']) {
+            $router->forceFill([
+                'provisioning_settings' => array_merge((array) $router->provisioning_settings, ['mgmt_wifi_password' => $password]),
+            ])->save();
+        }
+
+        return [
+            'success' => $result['success'],
+            'error' => $result['success'] ? null : ($result['steps'][0]['error'] ?? 'Unknown error.'),
+        ];
+    }
+
+    private function existingWifiSecurityId(Router $router, string $name): ?string
+    {
+        try {
+            $row = collect($this->client($router, 8)->query(new Query('/interface/wifi/security/print'))->read())
+                ->first(fn ($r) => is_array($r) && ($r['name'] ?? null) === $name);
+
+            return $row['.id'] ?? null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
      * 2026-12-07, VPS migration (Part A): each router's WireGuard peer
      * `endpoint-address`/`endpoint-port` is baked in as a literal value at
      * provisioning time (see MikroTikProvisioningService's own docblock --

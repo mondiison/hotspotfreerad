@@ -38,6 +38,11 @@ class RouterResource extends JsonResource
             // own existing enable_builtin_wifi gate so the app can hide/
             // disable that card the same way.
             'has_builtin_wifi' => (bool) ($this->provisioning_settings['enable_builtin_wifi'] ?? false),
+            // Same reasoning, for the mobile "Change management Wi-Fi" card
+            // (2026-12-11) -- needs both flags, mirroring
+            // RouterConsoleController::mgmtWifiEnabled()'s own check.
+            'has_mgmt_wifi' => (bool) ($this->provisioning_settings['enable_builtin_wifi'] ?? false)
+                && (bool) ($this->provisioning_settings['enable_mgmt_wifi'] ?? false),
         ];
     }
 }

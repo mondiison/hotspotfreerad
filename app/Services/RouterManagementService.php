@@ -92,6 +92,7 @@ class RouterManagementService
             'provisioning_settings.builtin_wifi_interface' => ['required_if:provisioning_settings.enable_builtin_wifi,true', 'nullable', 'string', 'max:40'],
             'provisioning_settings.hotspot_ssid' => ['nullable', 'string', 'max:32'],
             'provisioning_settings.pos_ssid' => ['nullable', 'string', 'max:32'],
+            'provisioning_settings.mgmt_wifi_ssid' => ['nullable', 'string', 'max:32'],
             'provisioning_settings.staff_wifi_password' => [
                 Rule::requiredIf(fn () => (bool) data_get($provisioningSettings, 'enable_builtin_wifi') && (bool) data_get($provisioningSettings, 'enable_staff')),
                 'nullable', 'string', 'min:8', 'max:63',
@@ -178,6 +179,29 @@ class RouterManagementService
         BillingPlanLimits::assertCanCreateRouter($user);
 
         $router = Router::create($this->normalize($data));
+
+        // 2026-12-11: a genuinely NEW router's hotspot html-directory now
+        // defaults to RouterOS's own factory "hotspot" folder instead of
+        // the implicit DEFAULT_HOTSPOT_DIRECTORY ("flash/hotspot") every
+        // prior router silently relied on -- confirmed live, a freshly
+        // created "flash/hotspot" directory only ever gets the bare
+        // login.html stub pushHotspotLoginPage() pushes, never the
+        // alogin.html/rlogin.html/xml/* auxiliary files RouterOS's hotspot
+        // engine apparently needs to actually serve anything (every request
+        // 404s regardless of how it arrives -- direct IP, /login path, or a
+        // real captive-portal redirect -- until those files exist
+        // alongside it). "hotspot" already ships with the complete set on
+        // every router out of the box, so just pointing a brand-new router
+        // there from the start sidesteps the gap entirely, with zero new
+        // file-pushing mechanism needed. Set only here, in create() -- never
+        // update() -- so an already-existing router (including one already
+        // relying on "flash/hotspot" and already working, e.g. because an
+        // admin copied the auxiliary files there by hand at some point) is
+        // completely unaffected; this follows the exact same "new-router-
+        // only default, existing routers untouched" pattern already
+        // established for the port-4/mgmt-wifi defaults in RoutersIndex.
+        $router->forceFill(['hotspot_login_directory' => 'hotspot'])->save();
+
         $this->radius->syncRouter($router);
         $this->syncWireGuardPeers();
         $this->syncWireGuardRoutes();
@@ -392,6 +416,7 @@ class RouterManagementService
             'builtin_wifi_interface' => 'wifi1',
             'hotspot_ssid' => 'MMS Hotspot',
             'pos_ssid' => 'MMS POS',
+            'mgmt_wifi_ssid' => 'MMS Mgmt',
             'staff_wifi_password' => 'MmsStaff2026!',
             'pos_wifi_password' => 'MmsPos2026!',
             'mgmt_wifi_password' => 'MmsMgmt2026!',

@@ -3,24 +3,37 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../api/api_client.dart';
-import '../remote_access/remote_access_providers.dart';
+import '../../models/client_online_session.dart';
 
-/// Client-only -- "Users online" drill-down from the Home stat tile.
-/// Read-only, monitoring only; reuses the backend's already-proven
+/// "Users online" drill-down -- originally Client-only (from the Home stat
+/// tile), widened 2026-12-11 to also back the operator app's own "clients
+/// connected to hotspot/management/pppoe" screen rather than duplicating
+/// this whole widget: [provider] is passed in by the caller (Client's own
+/// `onlineSessionsProvider` vs the operator's `operatorOnlineSessionsProvider`
+/// -- both in remote_access_providers.dart), since the two roles reach this
+/// data through different, role-scoped backend endpoints. Read-only,
+/// monitoring only; reuses the backend's already-proven
 /// RadiusAccountingStats::onlineSessions() (the admin dashboard's own
-/// mechanism), scoped to this Client's own routers.
+/// mechanism) either way.
 class OnlineSessionsScreen extends ConsumerWidget {
-  const OnlineSessionsScreen({super.key});
+  const OnlineSessionsScreen({
+    super.key,
+    required this.provider,
+    this.title = 'Users online',
+  });
+
+  final FutureProvider<OnlineSessionsSummary> provider;
+  final String title;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final summaryAsync = ref.watch(onlineSessionsProvider);
+    final summaryAsync = ref.watch(provider);
     final timeFormat = DateFormat.jm();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Users online')),
+      appBar: AppBar(title: Text(title)),
       body: RefreshIndicator(
-        onRefresh: () async => ref.invalidate(onlineSessionsProvider),
+        onRefresh: () async => ref.invalidate(provider),
         child: summaryAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => Center(

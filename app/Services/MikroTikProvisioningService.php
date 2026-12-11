@@ -497,7 +497,7 @@ SCRIPT;
 
         $mgmtWifiLines = ($enableMgmtWifi && $enableBuiltinWifi) ? [
             '/interface wifi security add name=mms-mgmt-sec authentication-types=wpa2-psk,wpa3-psk passphrase="'.$this->quote($settings['mgmt_wifi_password']).'"',
-            '/interface wifi configuration add name=mms-mgmt-cfg mode=ap ssid="MMS Mgmt" security=mms-mgmt-sec country=Nigeria',
+            '/interface wifi configuration add name=mms-mgmt-cfg mode=ap ssid="'.$this->quote($settings['mgmt_wifi_ssid'] ?? 'MMS Mgmt').'" security=mms-mgmt-sec country=Nigeria',
             '/interface wifi add name=wifi-mgmt master-interface='.$settings['builtin_wifi_interface'].' configuration=mms-mgmt-cfg disabled=no',
             '/interface bridge port add bridge='.$lanBridgeName.' interface=wifi-mgmt pvid='.$settings['mgmt_vlan'].' comment="Virtual management Wi-Fi for lab testing"',
         ] : ['# Management Wi-Fi SSID is disabled for this router profile (Network plan\'s "Enable management Wi-Fi").'];
@@ -1563,6 +1563,7 @@ HTML;
             'pi_port' => 'ether3',
             'hotspot_ssid' => 'MMS Hotspot',
             'pos_ssid' => 'MMS POS',
+            'mgmt_wifi_ssid' => 'MMS Mgmt',
             'staff_wifi_password' => 'MmsStaff2026!',
             'pos_wifi_password' => 'MmsPos2026!',
             'mgmt_wifi_password' => 'MmsMgmt2026!',

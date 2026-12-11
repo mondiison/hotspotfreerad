@@ -8,6 +8,7 @@ use App\Models\Router;
 use App\Services\RemoteSshForwardService;
 use App\Services\RouterOsConnectionService;
 use App\Services\SecurityActivityService;
+use App\Support\RadiusAccountingStats;
 use App\Support\TenantAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -42,12 +43,24 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
  */
 class RouterConsoleController extends Controller
 {
+    /**
+     * 2026-12-11: RouterResource has carried last_seen_at/detected_status
+     * since it was first written for exactly this screen (see its own
+     * docblock), but this method never actually populated them -- the
+     * mobile router list's UI code (status line, online/offline icon,
+     * "last seen Xm ago") was built and shipped already expecting this
+     * data, silently rendering nulls the whole time. refreshRouterHealth()
+     * is the same call every other caller of this shared resource already
+     * makes first (the web dashboard, RoutersIndex, etc.).
+     */
     public function index(Request $request): AnonymousResourceCollection
     {
         $routers = TenantAccess::scopeRouters(Router::query(), $request->user())
             ->with('shop')
             ->orderBy('name')
             ->get();
+
+        app(RadiusAccountingStats::class)->refreshRouterHealth($routers);
 
         return RouterResource::collection($routers);
     }
@@ -94,6 +107,35 @@ class RouterConsoleController extends Controller
         ]);
     }
 
+    /**
+     * "Clients connected to hotspot or management or pppoe" (2026-12-11) --
+     * mirrors Api\Client\RouterController::onlineSessions() exactly, just
+     * scoped via TenantAccess instead of ClientAccess: cheap, DB-only reads
+     * of the existing radacct accounting data and the already-maintained
+     * is_online/last_seen_at heartbeat -- no new live RouterOS call, same
+     * as every other polling endpoint in this feature.
+     */
+    public function onlineSessions(Request $request, RadiusAccountingStats $radiusStats): JsonResponse
+    {
+        $routers = TenantAccess::scopeRouters(Router::query(), $request->user())->with('shop')->get();
+        $radiusStats->refreshRouterHealth($routers);
+
+        $summary = $radiusStats->summary($routers);
+        $sessions = $radiusStats->onlineSessions($routers, limit: 50);
+
+        return response()->json([
+            'online_user_count' => $summary['online_user_count'],
+            'active_session_count' => $summary['active_session_count'],
+            'sessions' => $sessions->map(fn ($session): array => [
+                'username' => $session->username,
+                'router_name' => $session->router_name,
+                'shop_name' => $session->shop_name,
+                'started_at' => $session->acctstarttime,
+                'total_bytes' => $session->total_bytes,
+            ])->values(),
+        ]);
+    }
+
     public function updateSsid(Request $request, Router $router, RouterOsConnectionService $routerOs): JsonResponse
     {
         $user = $request->user();
@@ -120,5 +162,55 @@ class RouterConsoleController extends Controller
         $result = $routerOs->applySsid($router, $validated['ssid']);
 
         return response()->json($result);
+    }
+
+    /**
+     * Management Wi-Fi sibling of updateSsid() above (2026-12-11) -- same
+     * gating (built-in Wi-Fi must be on), plus the management-Wi-Fi-
+     * specific toggle, since a router can have built-in Wi-Fi on for the
+     * customer hotspot alone with enable_mgmt_wifi off.
+     */
+    public function updateMgmtSsid(Request $request, Router $router, RouterOsConnectionService $routerOs): JsonResponse
+    {
+        $user = $request->user();
+        TenantAccess::assertRouter($router, $user);
+
+        $validated = $request->validate([
+            'ssid' => ['required', 'string', 'max:32'],
+        ]);
+
+        if (! $this->mgmtWifiEnabled($router)) {
+            return response()->json([
+                'success' => false,
+                'error' => 'This router has no management Wi-Fi enabled, so there is no SSID to change.',
+            ]);
+        }
+
+        return response()->json($routerOs->applyMgmtSsid($router, $validated['ssid']));
+    }
+
+    public function updateMgmtWifiPassword(Request $request, Router $router, RouterOsConnectionService $routerOs): JsonResponse
+    {
+        $user = $request->user();
+        TenantAccess::assertRouter($router, $user);
+
+        $validated = $request->validate([
+            'password' => ['required', 'string', 'min:8', 'max:63'],
+        ]);
+
+        if (! $this->mgmtWifiEnabled($router)) {
+            return response()->json([
+                'success' => false,
+                'error' => 'This router has no management Wi-Fi enabled, so there is no password to change.',
+            ]);
+        }
+
+        return response()->json($routerOs->applyMgmtWifiPassword($router, $validated['password']));
+    }
+
+    private function mgmtWifiEnabled(Router $router): bool
+    {
+        return ($router->provisioning_settings['enable_builtin_wifi'] ?? false)
+            && ($router->provisioning_settings['enable_mgmt_wifi'] ?? false);
     }
 }

@@ -9,9 +9,17 @@ final remoteAccessRoutersProvider =
       return ref.read(remoteAccessRepositoryProvider).fetchRouters();
     });
 
-/// Client-only -- see RemoteAccessRepository.fetchOnlineSessions()'s own
-/// docblock.
+/// Client-only -- see RemoteAccessRepository.fetchClientOnlineSessions()'s
+/// own docblock.
 final onlineSessionsProvider =
+    FutureProvider.autoDispose<OnlineSessionsSummary>((ref) {
+      return ref.read(remoteAccessRepositoryProvider).fetchClientOnlineSessions();
+    });
+
+/// Operator-side sibling (2026-12-11) -- "clients connected to hotspot or
+/// management or pppoe." See RemoteAccessRepository.fetchOnlineSessions()'s
+/// own docblock.
+final operatorOnlineSessionsProvider =
     FutureProvider.autoDispose<OnlineSessionsSummary>((ref) {
       return ref.read(remoteAccessRepositoryProvider).fetchOnlineSessions();
     });

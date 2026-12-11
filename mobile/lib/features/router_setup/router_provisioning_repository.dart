@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/api_scope.dart';
 import '../../auth/auth_controller.dart';
+import '../../models/detected_router_hardware.dart';
 import '../../models/mikrotik_router.dart';
 
 final routerProvisioningRepositoryProvider =
@@ -56,6 +57,14 @@ class RouterProvisioningRepository {
   /// real Router only ever emits RouterOS 7's /interface wifi syntax, so
   /// built-in Wi-Fi is RouterOS-7-only and the backend rejects a
   /// RouterOS-6 + built-in-Wi-Fi combination outright.
+  ///
+  /// [wan1Port]/[trunkPort]/[piPort]/[extraHotspotPorts] (2026-12-11) are
+  /// the phone's own detected ethernet port names -- see
+  /// detectRouterHardware() below -- replacing the four hardcoded guesses
+  /// the backend used to always fall back to when nothing was submitted.
+  /// [enableMgmtWifi]/[mgmtWifiSsid]/[mgmtWifiPassword] let the admin see
+  /// and customize the management Wi-Fi fallback the backend otherwise
+  /// silently defaults on with a generated password.
   Future<RouterProvisioningResult> createRouter({
     required int shopId,
     required String name,
@@ -64,6 +73,13 @@ class RouterProvisioningRepository {
     bool enableBuiltinWifi = false,
     String? builtinWifiInterface,
     String? hotspotSsid,
+    String? wan1Port,
+    String? trunkPort,
+    String? piPort,
+    List<String>? extraHotspotPorts,
+    bool? enableMgmtWifi,
+    String? mgmtWifiSsid,
+    String? mgmtWifiPassword,
   }) async {
     final client = _ref.read(apiClientProvider);
     final response = await client.post(
@@ -78,6 +94,15 @@ class RouterProvisioningRepository {
           'builtin_wifi_interface': builtinWifiInterface,
         if (hotspotSsid != null && hotspotSsid.isNotEmpty)
           'hotspot_ssid': hotspotSsid,
+        if (wan1Port != null) 'wan1_port': wan1Port,
+        if (trunkPort != null) 'trunk_port': trunkPort,
+        if (piPort != null) 'pi_port': piPort,
+        if (extraHotspotPorts != null) 'extra_hotspot_ports': extraHotspotPorts,
+        if (enableMgmtWifi != null) 'enable_mgmt_wifi': enableMgmtWifi,
+        if (mgmtWifiSsid != null && mgmtWifiSsid.isNotEmpty)
+          'mgmt_wifi_ssid': mgmtWifiSsid,
+        if (mgmtWifiPassword != null && mgmtWifiPassword.isNotEmpty)
+          'mgmt_wifi_password': mgmtWifiPassword,
       },
     );
     return RouterProvisioningResult.fromJson(response);
@@ -290,6 +315,83 @@ class RouterProvisioningRepository {
     } on DioException catch (e) {
       throw LocalRouterException(_describeConnectionFailure(e));
     }
+  }
+
+  /// 2026-12-11, "the wizard should detect the interface automatically
+  /// before giving option to set the wifi, it should be intelligent, a
+  /// layman should be able to set it up" -- mirrors
+  /// RouterOsConnectionService::detectHardware()'s exact logic (the same
+  /// one backing the web admin wizard's "Detect from live router" panel),
+  /// just read directly over the phone's own local REST connection instead
+  /// of the backend's binary API, since this runs before the router has any
+  /// tunnel at all. [detectFactoryRouter] above stays untouched (its one
+  /// caller, ProvisioningScreen, only ever needs the board/version echo);
+  /// this is the richer read the new Hardware step needs.
+  Future<DetectedRouterHardware> detectRouterHardware(
+    String adminPassword,
+  ) async {
+    final dio = _localRouterDio(adminPassword);
+
+    try {
+      final resourceResponse = await dio.get('/rest/system/resource');
+      final resource = resourceResponse.data as Map<String, dynamic>;
+      final version = (resource['version'] as String?) ?? '';
+
+      if (!version.startsWith('7.')) {
+        throw LocalRouterException(
+          'This router is running RouterOS $version. Zero-touch setup needs RouterOS 7 -- '
+          'ask your provider to set this router up the usual way instead.',
+        );
+      }
+
+      final ethernetResponse = await dio.get('/rest/interface/ethernet');
+      final ports = (ethernetResponse.data as List<dynamic>)
+          .whereType<Map<String, dynamic>>()
+          .where((row) => (row['name'] as String?)?.isNotEmpty ?? false)
+          .map(
+            (row) => DetectedPort(
+              name: row['name'] as String,
+              hasSwitchChip: (row['switch'] as String?)?.isNotEmpty ?? false,
+            ),
+          )
+          .toList();
+
+      // Two separate menus across RouterOS 7's two wireless driver
+      // generations (legacy /interface/wireless, current wifiwave2
+      // /interface/wifi) -- a board only ever has rows under one of them,
+      // matching detectHardware()'s own has_builtin_wireless check.
+      final wirelessInterfaceName = await _firstWirelessInterfaceName(dio);
+
+      return DetectedRouterHardware(
+        boardName: (resource['board-name'] as String?) ?? 'Unknown board',
+        version: version,
+        ports: ports,
+        hasBuiltinWireless: wirelessInterfaceName != null,
+        wirelessInterfaceName: wirelessInterfaceName,
+      );
+    } on DioException catch (e) {
+      throw LocalRouterException(_describeConnectionFailure(e));
+    }
+  }
+
+  Future<String?> _firstWirelessInterfaceName(Dio dio) async {
+    for (final path in ['/rest/interface/wifi', '/rest/interface/wireless']) {
+      try {
+        final response = await dio.get(path);
+        final rows = (response.data as List<dynamic>)
+            .whereType<Map<String, dynamic>>()
+            .toList();
+        if (rows.isNotEmpty) {
+          return rows.first['name'] as String?;
+        }
+      } on DioException {
+        // This RouterOS build/package doesn't have this menu at all --
+        // not an error, just "nothing here," same as the other wireless
+        // driver's own path might instead.
+      }
+    }
+
+    return null;
   }
 
   /// Mirrors RouterOsConnectionService::pushFreshInfrastructureScript()'s

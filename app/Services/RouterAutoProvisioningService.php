@@ -83,6 +83,19 @@ class RouterAutoProvisioningService
      */
     private function provisionRouter(Router $router, array &$result): void
     {
+        $freshInfraResult = $this->pushFreshInfrastructureScriptIfNeeded($router);
+
+        // Reported unconditionally, not just when the five steps below don't
+        // all succeed -- a Fresh Infra failure alongside five otherwise-
+        // successful steps still marks the router "provisioned" (those five
+        // genuinely did succeed), but that failure must never be silently
+        // swallowed just because the overall router ends up looking fine.
+        foreach ($freshInfraResult['steps'] as $step) {
+            if (! $step['success'] && $step['error'] !== null) {
+                $result['errors'][] = "{$router->name}: {$step['label']} - {$step['error']}";
+            }
+        }
+
         $needsPppoe = (bool) data_get($router->provisioning_settings, 'enable_pppoe');
 
         $hotspotResult = $this->routerOs->provisionHotspot($router);
@@ -112,8 +125,6 @@ class RouterAutoProvisioningService
             $router->forceFill(['auto_provisioned_at' => now()])->save();
             $result['provisioned'][] = $router->name;
 
-            $this->pushFreshInfrastructureIfBuiltinWifiNeeded($router);
-
             return;
         }
 
@@ -137,36 +148,55 @@ class RouterAutoProvisioningService
     /**
      * 2026-12-08: closes a real gap in the zero-touch onboarding flow --
      * RouterProvisioningController only ever pushes generateBootstrapScript()
-     * from the phone (WAN/tunnel/firewall only); the actual wireless radio/
-     * SSID only exists in generateFreshInfrastructureScript(), which was
-     * never pushed automatically before this. Without it, a zero-touch
-     * router with built-in Wi-Fi enabled would come fully online (tunnel/
-     * RADIUS/hotspot profile all self-heal via the idempotent provision*()
-     * calls above) but the Wi-Fi radio itself would never actually turn on.
+     * from the phone (WAN/tunnel/firewall only). Fresh Infrastructure Script
+     * (bridge/VLAN/firewall base, the hotspot/POS/staff/LAN VLAN wiring, the
+     * wireless radio/SSID, the defconf-removal/MGMT-ACCESS lockdown) was
+     * never pushed automatically before this, so a zero-touch router would
+     * come fully online at the tunnel/RADIUS/hotspot-profile level (those
+     * self-heal via the idempotent provision*() calls above, which each
+     * create their own piece of VLAN/address/pool/DHCP infrastructure
+     * independently) but the actual bridge port VLAN tagging and firewall
+     * rules this app's own script creates would never exist -- nothing
+     * physically reaches the VLANs those other steps set up.
      *
-     * Fresh Infrastructure Script is explicitly NOT idempotent (documented
-     * elsewhere in this codebase), so this only ever runs once per router --
-     * gated on fresh_infrastructure_pushed_at being null, and this method is
-     * only ever reached the one time a router's auto_provisioned_at just
-     * got set for the first time (pendingRouters()'s own whereNull() query
-     * means provisionRouter() is never called again for an already-
-     * provisioned router). A failed push here needs a human to paste the
-     * script by hand afterward -- same fallback this whole feature already
-     * has for every other provisioning step.
+     * Originally gated on enable_builtin_wifi (reasoning only about the
+     * wireless radio never turning on) -- widened 2026-12-11, the same day
+     * a live test confirmed Fresh Infrastructure Script is now genuinely
+     * idempotent end-to-end (every guardedAdd()/guardedBridgePortAdd() fix
+     * added this same session), once it became clear the OLD gate meant a
+     * wired-only zero-touch router (no built-in Wi-Fi at all) never got its
+     * bridge/VLAN/firewall infrastructure pushed automatically either --
+     * the wifi radio was never the only thing this unlocks.
+     *
+     * Only ever attempted while fresh_infrastructure_pushed_at is still
+     * null, and only marked as pushed ON SUCCESS -- a transient failure (the
+     * router briefly unreachable, etc.) is retried on the very next
+     * scheduled cycle rather than silently never trying again, the same
+     * retry-until-success shape every other step in provisionRouter() above
+     * already has. Deliberately independent of auto_provisioned_at/
+     * pendingRouters()'s own gating: this runs for any router with API
+     * credentials, regardless of whether the OTHER five steps have ever
+     * succeeded, since they depend on the infrastructure this establishes.
+     * Safe for every already-auto-provisioned production router (RB5009
+     * included): pendingRouters() only returns routers whose
+     * auto_provisioned_at is still null, so a router that's already been
+     * successfully auto-provisioned once never reaches provisionRouter() --
+     * and therefore never reaches this method -- again, regardless of what
+     * fresh_infrastructure_pushed_at holds for it.
      */
-    private function pushFreshInfrastructureIfBuiltinWifiNeeded(Router $router): void
+    private function pushFreshInfrastructureScriptIfNeeded(Router $router): array
     {
         if ($router->fresh_infrastructure_pushed_at !== null) {
-            return;
-        }
-
-        if (! (bool) data_get($router->provisioning_settings, 'enable_builtin_wifi')) {
-            return;
+            return ['success' => true, 'steps' => []];
         }
 
         $script = $this->provisioning->generateFreshInfrastructureScript($router);
-        $this->routerOs->pushFreshInfrastructureScript($router, $script);
+        $result = $this->routerOs->pushFreshInfrastructureScript($router, $script);
 
-        $router->forceFill(['fresh_infrastructure_pushed_at' => now()])->save();
+        if ($result['success']) {
+            $router->forceFill(['fresh_infrastructure_pushed_at' => now()])->save();
+        }
+
+        return $result;
     }
 }

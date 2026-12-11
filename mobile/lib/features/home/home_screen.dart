@@ -286,7 +286,12 @@ class _UsersOnlineStatCard extends ConsumerWidget {
       label: 'Users online',
       onTap: () => Navigator.of(
         context,
-      ).push(MaterialPageRoute(builder: (_) => const OnlineSessionsScreen())),
+      ).push(
+        MaterialPageRoute(
+          builder: (_) =>
+              OnlineSessionsScreen(provider: onlineSessionsProvider),
+        ),
+      ),
       value: summaryAsync.when(
         data: (summary) => '${summary.onlineUserCount ?? 0}',
         loading: () => '…',

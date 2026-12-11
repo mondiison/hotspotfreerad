@@ -47,6 +47,9 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     // added to StaffPermissions::ROUTE_PERMISSIONS -- same precedent as
     // router-provisioning above, tenant_admin/super_admin only.
     Route::get('/routers', [RouterConsoleController::class, 'index'])->name('api.routers.index');
+    Route::get('/online-sessions', [RouterConsoleController::class, 'onlineSessions'])->name('api.online-sessions');
     Route::get('/routers/{router}/credentials', [RouterConsoleController::class, 'credentials'])->name('api.routers.credentials');
     Route::post('/routers/{router}/ssid', [RouterConsoleController::class, 'updateSsid'])->name('api.routers.ssid');
+    Route::post('/routers/{router}/mgmt-ssid', [RouterConsoleController::class, 'updateMgmtSsid'])->name('api.routers.mgmt-ssid');
+    Route::post('/routers/{router}/mgmt-wifi-password', [RouterConsoleController::class, 'updateMgmtWifiPassword'])->name('api.routers.mgmt-wifi-password');
 });
