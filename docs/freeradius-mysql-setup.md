@@ -30,6 +30,8 @@ sudo chown -R freerad:freerad /etc/freeradius
 
 Then still do the MySQL steps below (2-3) with a fresh `mysqldump`/restore of the Pi's real `radius` database instead of importing the blank schema -- that's how Part A of the VPS migration plan already has you moving the data anyway. Steps 4-6 below become "confirm this matches what you just copied," not "configure it from scratch." If you ever *do* need the from-scratch version (e.g. the Pi is gone with no backup), the rest of this guide stands on its own.
 
+**This `/etc/freeradius` copy does not bring the Laravel app's own uploaded images across** (tenant brand logo/hero/flyer/slides, shop portal banners, user avatars) -- those live under the app's own `storage/app/public/`, a completely separate directory this guide never touches, and (confirmed live 2026-12-11, exactly this symptom: images worked on the Pi, then silently 404'd once the app was moved to the VPS) a plain `git clone`/`git pull`-based app deploy never copies them either, since that directory is deliberately not git-tracked. See `docs/raspberry-pi-deployment.md`'s own "Link And Copy Public Storage" step for the `rsync` + `php artisan storage:link` fix -- do that as part of the same migration, not as an afterthought once someone notices a broken image.
+
 ## 1. Install packages
 
 ```bash

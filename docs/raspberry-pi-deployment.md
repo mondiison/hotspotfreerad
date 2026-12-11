@@ -146,7 +146,26 @@ sudo chown -R www-data:www-data storage bootstrap/cache
 sudo chmod -R ug+rwx storage bootstrap/cache
 ```
 
-## 7. Configure Nginx
+## 7. Link And Copy Public Storage (uploaded images)
+
+**This is the step most likely to be missed on a fresh box or a migration, because nothing fails loudly when it is -- images just silently 404.** Every uploaded image this app serves (tenant brand logo/hero/flyer/slides via `TenantBrandService`, a shop's portal banner via `ShopBrandingService`, a user's avatar via `ProfileService`) is written to `storage/app/public/{avatars,tenant-brand,shop-brand}/...` on the `public` filesystem disk, and the web server only ever serves it through a symlink Laravel does **not** create automatically: `public/storage -> storage/app/public`.
+
+```bash
+php artisan storage:link
+```
+
+Run this on every new box, first deploy or redeploy alike -- it's a no-op if the symlink already exists, so there's no harm running it again on `13. Updating Later` below either.
+
+**If you're moving to a new box from an existing one (e.g. migrating off the Pi to a VPS), the symlink alone is not enough.** `storage/app/public` is deliberately never git-tracked (these are runtime uploads, not code -- only `storage/app/public/.gitignore` itself is tracked), so a `git clone`/`git pull`-based deploy on the new box starts with an empty `storage/app/public` regardless of what already exists on the old one. The actual image files have to be copied across separately:
+
+```bash
+# From your own machine, or old-host-to-new-host directly
+rsync -avz old-host:/var/www/hotspotfreerad/storage/app/public/ new-host:/var/www/hotspotfreerad/storage/app/public/
+```
+
+Then re-run `storage:link` and the permissions step above on the new box if you haven't already. Skipping this is exactly what produces "the app works, logins/payments work, but every tenant logo/shop banner/avatar shows a broken image" -- the database rows pointing at those paths migrate fine (they're just text columns), only the actual files under `storage/app/public` don't.
+
+## 8. Configure Nginx
 
 Create:
 
@@ -193,7 +212,7 @@ sudo nginx -t
 sudo systemctl reload nginx
 ```
 
-## 8. Optimize Laravel
+## 9. Optimize Laravel
 
 ```bash
 php artisan config:cache
@@ -201,7 +220,7 @@ php artisan route:cache
 php artisan view:cache
 ```
 
-## 9. Run The Queue Worker
+## 10. Run The Queue Worker
 
 The app uses queued jobs for heavier production work such as payment webhooks, tenant admin email notifications, and future report exports. Keep `QUEUE_CONNECTION=database` in `.env`, then create a worker service:
 
@@ -248,7 +267,7 @@ php artisan queue:failed
 sudo journalctl -u hotspotfreerad-worker -n 100 --no-pager
 ```
 
-## 10. Run Scheduled Maintenance
+## 11. Run Scheduled Maintenance
 
 Laravel's scheduler keeps housekeeping jobs running, including pruning old security activity logs according to `SECURITY_ACTIVITY_RETENTION_DAYS`.
 
@@ -276,7 +295,7 @@ Run it manually only when needed:
 php artisan hotspot:prune-security-activity --days=180
 ```
 
-## 11. Verify
+## 12. Verify
 
 ```bash
 php artisan test
@@ -290,7 +309,7 @@ Then open:
 http://your-public-portal-domain/hotspot/portal?mac=AA:BB:CC:DD:EE:FF&nasid=YOUR_ROUTER_NAS_ID
 ```
 
-## 12. Updating Later
+## 13. Updating Later
 
 After new code is pushed to GitHub:
 
