@@ -26,6 +26,7 @@ class PlatformBillingConfirmationService
         private readonly PaystackGateway $paystackGateway,
         private readonly SquadGateway $squadGateway,
         private readonly StripeGateway $stripeGateway,
+        private readonly CouponService $coupons,
     ) {}
 
     public function verifyAndActivate(PlatformBillingPayment $payment, string $providerReference, string $resourceType = 'order'): bool
@@ -73,6 +74,11 @@ class PlatformBillingConfirmationService
                 return;
             }
 
+            // 2026-12-11: a free_period coupon (see CouponService) grants
+            // extra months on top of the normal one -- a percentage/fixed
+            // coupon never reaches here, since those only ever reduce
+            // payment.amount, already baked in by the time the gateway
+            // was charged.
             $subscription = TenantBillingSubscription::create([
                 'tenant_id' => $payment->tenant_id,
                 'billing_plan_id' => $payment->billing_plan_id,
@@ -80,7 +86,7 @@ class PlatformBillingConfirmationService
                 'amount' => $payment->amount,
                 'currency' => $payment->currency,
                 'current_period_starts_at' => now(),
-                'current_period_ends_at' => now()->addMonth(),
+                'current_period_ends_at' => now()->addMonths(1 + (int) $payment->coupon_free_months),
                 'provider' => $payment->provider,
                 'provider_reference' => (string) $this->providerReferenceFromVerification($verification, $payment),
                 'payload' => [
@@ -96,6 +102,21 @@ class PlatformBillingConfirmationService
                 'paid_at' => now(),
                 'payload' => array_merge($payment->payload ?? [], ['verification' => $verification]),
             ]);
+
+            // Recorded only now that the payment is genuinely confirmed --
+            // see CouponService's own docblock for why this can't happen
+            // at checkout time.
+            if ($payment->coupon_id) {
+                $payment->loadMissing(['coupon', 'tenant', 'billingPlan']);
+
+                $this->coupons->recordRedemption(
+                    $payment->coupon,
+                    $payment->tenant,
+                    $subscription,
+                    max(0.0, (float) $payment->billingPlan->monthly_price - (float) $payment->amount),
+                    (int) $payment->coupon_free_months,
+                );
+            }
         });
     }
 

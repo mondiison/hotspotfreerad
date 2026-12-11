@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class BillingPlan extends Model
@@ -34,5 +35,10 @@ class BillingPlan extends Model
     public function platformBillingPayments(): HasMany
     {
         return $this->hasMany(PlatformBillingPayment::class);
+    }
+
+    public function coupons(): BelongsToMany
+    {
+        return $this->belongsToMany(Coupon::class, 'coupon_billing_plan');
     }
 }

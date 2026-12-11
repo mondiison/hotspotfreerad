@@ -9,6 +9,7 @@ use App\Models\PlatformBillingPayment;
 use App\Models\Tenant;
 use App\Models\TenantBillingSubscription;
 use App\Services\BillingPlanManagementService;
+use App\Services\CouponService;
 use App\Services\Payments\PlatformHostedCheckoutManager;
 use App\Services\PlatformBillingConfirmationService;
 use App\Services\PlatformPaymentSettingsService;
@@ -144,12 +145,17 @@ class BillingController extends Controller
         return redirect()->route('admin.billing.index')->with('status', 'Billing plan deleted.');
     }
 
-    public function checkout(Request $request, PlatformHostedCheckoutManager $hostedGateways): RedirectResponse
-    {
+    public function checkout(
+        Request $request,
+        PlatformHostedCheckoutManager $hostedGateways,
+        CouponService $coupons,
+        PlatformBillingConfirmationService $billing,
+    ): RedirectResponse {
         $platformSettings = app(PlatformPaymentSettingsService::class);
         $data = $request->validate([
             'billing_plan_id' => ['required', 'exists:billing_plans,id'],
             'tenant_id' => ['nullable', 'exists:tenants,id'],
+            'coupon_code' => ['nullable', 'string', 'max:50'],
         ]);
 
         $tenant = $request->user()->isSuperAdmin()
@@ -159,6 +165,56 @@ class BillingController extends Controller
         $plan = BillingPlan::query()
             ->where('is_active', true)
             ->findOrFail($data['billing_plan_id']);
+
+        // 2026-12-11: resolved before the gateway-readiness checks below --
+        // a bad/expired code should be rejected immediately, not after
+        // already confirming the gateway is configured.
+        $coupon = null;
+        $discount = ['charge_amount' => (float) $plan->monthly_price, 'discount_amount' => 0.0, 'free_months' => 0];
+
+        if (filled($data['coupon_code'] ?? null)) {
+            try {
+                $coupon = $coupons->resolveForCheckout($data['coupon_code'], $plan, $tenant);
+            } catch (ValidationException $exception) {
+                return redirect()
+                    ->route('admin.billing.index')
+                    ->withErrors($exception->errors());
+            }
+
+            $discount = $coupons->previewDiscount($coupon, (float) $plan->monthly_price);
+        }
+
+        // A coupon that covers the full price (100% off, or a fixed/free
+        // amount >= the plan price) needs no gateway at all -- skip
+        // straight to an already-successful payment + active subscription,
+        // the same shape POS/voucher cash sales already use elsewhere in
+        // this codebase for a charge with nothing left to actually collect.
+        if ($coupon && $discount['charge_amount'] <= 0.0) {
+            $payment = PlatformBillingPayment::create([
+                'tenant_id' => $tenant->id,
+                'billing_plan_id' => $plan->id,
+                'coupon_id' => $coupon->id,
+                'coupon_free_months' => $discount['free_months'],
+                'provider' => $platformSettings->activeGateway() ?: 'coupon',
+                'tx_ref' => 'PBF-'.now()->format('YmdHis').'-'.str()->upper(str()->random(8)),
+                'provider_reference' => 'coupon:'.$coupon->code,
+                'amount' => 0,
+                'currency' => $plan->currency,
+                'status' => 'pending',
+                'payload' => [
+                    'started_by' => $request->user()->email,
+                    'plan_name' => $plan->name,
+                    'coupon_code' => $coupon->code,
+                    'fully_covered_by_coupon' => true,
+                ],
+            ]);
+
+            $billing->activateSubscription($payment, []);
+
+            return redirect()
+                ->route('admin.billing.index')
+                ->with('status', "Coupon {$coupon->code} covered the full plan price -- subscription activated.");
+        }
 
         if (! $platformSettings->activeGatewayIsImplemented()) {
             return redirect()
@@ -179,9 +235,11 @@ class BillingController extends Controller
         $payment = PlatformBillingPayment::create([
             'tenant_id' => $tenant->id,
             'billing_plan_id' => $plan->id,
+            'coupon_id' => $coupon?->id,
+            'coupon_free_months' => $discount['free_months'],
             'provider' => $gateway,
             'tx_ref' => 'PBF-'.now()->format('YmdHis').'-'.str()->upper(str()->random(8)),
-            'amount' => $plan->monthly_price,
+            'amount' => $discount['charge_amount'],
             'currency' => $plan->currency,
             'status' => 'pending',
             'payload' => [
@@ -189,6 +247,8 @@ class BillingController extends Controller
                 'plan_name' => $plan->name,
                 'platform_gateway' => $gateway,
                 'platform_gateway_name' => $platformSettings->activeGatewayName(),
+                'coupon_code' => $coupon?->code,
+                'coupon_discount_amount' => $discount['discount_amount'],
             ],
         ]);
 

@@ -32,4 +32,9 @@ class PlatformBillingPayment extends Model
     {
         return $this->belongsTo(TenantBillingSubscription::class);
     }
+
+    public function coupon(): BelongsTo
+    {
+        return $this->belongsTo(Coupon::class);
+    }
 }

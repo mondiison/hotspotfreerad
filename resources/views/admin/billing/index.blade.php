@@ -78,6 +78,11 @@
             <livewire:admin.billing-plans-manager />
         </div>
 
+        <div class="mt-6">
+            <h2 class="mb-3 font-semibold">Coupons</h2>
+            <livewire:admin.coupons-manager />
+        </div>
+
         <section class="mt-6">
             <livewire:admin.platform-payment-settings-card />
         </section>
@@ -269,7 +274,7 @@
             </dl>
         </section>
 
-        <section class="mt-6 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-6">
+        <section class="mt-6 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-6" x-data="{ couponCode: '{{ old('coupon_code', '') }}' }">
             <div class="flex flex-col justify-between gap-3 md:flex-row md:items-start">
                 <div>
                     <h2 class="font-semibold">Choose Platform Plan</h2>
@@ -278,6 +283,16 @@
                 @unless ($platformFlutterwaveConfigured)
                     <flux:badge color="amber">Platform gateway not ready</flux:badge>
                 @endunless
+            </div>
+
+            <div class="mt-4 max-w-xs">
+                <flux:field>
+                    <flux:label>Have a coupon code?</flux:label>
+                    <flux:input x-model="couponCode" icon="ticket" placeholder="e.g. WELCOME20" />
+                    @error('coupon_code')
+                        <flux:error>{{ $message }}</flux:error>
+                    @enderror
+                </flux:field>
             </div>
 
             <div class="mt-5 grid gap-4 md:grid-cols-3">
@@ -302,6 +317,7 @@
                         <form method="POST" action="{{ route('admin.billing.payments.checkout') }}" class="mt-4">
                             @csrf
                             <input type="hidden" name="billing_plan_id" value="{{ $plan->id }}">
+                            <input type="hidden" name="coupon_code" x-bind:value="couponCode">
                             <flux:button type="submit" class="w-full" variant="primary" :disabled="! $platformFlutterwaveConfigured">
                                 {{ $currentSubscription?->billing_plan_id === $plan->id ? 'Renew Plan' : 'Pay for Plan' }}
                             </flux:button>
