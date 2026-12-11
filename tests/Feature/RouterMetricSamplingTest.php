@@ -9,6 +9,7 @@ use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\RouterMetricSamplingService;
+use App\Services\RouterOsConnectionService;
 use App\Support\RouterMetricHistory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -134,6 +135,38 @@ class RouterMetricSamplingTest extends TestCase
             ->test(RouterInsight::class, ['router' => $router])
             ->assertSet('liveResource', null)
             ->assertSee('Could not reach this router');
+    }
+
+    /**
+     * 2026-12-11, direct request ("graphic look alike of router based on
+     * the model"): the same opportunistic board-name persistence as
+     * RouterHardwareDetectionTest's own equivalent for detectHardware() --
+     * this is the OTHER place this app already fetches it, and it should
+     * be just as safe to rely on.
+     */
+    public function test_router_insight_persists_the_detected_board_name_on_a_successful_live_read(): void
+    {
+        $router = $this->makeRouter();
+        $user = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+
+        $this->mock(RouterOsConnectionService::class, function ($mock): void {
+            $mock->shouldReceive('systemResource')->andReturn([
+                'success' => true,
+                'cpu_percent' => 12,
+                'ram_used_bytes' => 10,
+                'ram_total_bytes' => 100,
+                'disk_used_bytes' => 10,
+                'disk_total_bytes' => 100,
+                'uptime_seconds' => 3600,
+                'board_name' => 'hAP ax3',
+                'version' => '7.18.2 (stable)',
+            ]);
+            $mock->shouldReceive('systemHealth')->andReturn(['success' => false]);
+        });
+
+        Livewire::actingAs($user)->test(RouterInsight::class, ['router' => $router]);
+
+        $this->assertSame('hAP ax3', $router->fresh()->detected_board_name);
     }
 
     public function test_router_insight_shows_history_once_samples_exist(): void

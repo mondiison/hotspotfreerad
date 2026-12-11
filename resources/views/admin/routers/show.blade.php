@@ -9,6 +9,8 @@
 
     <div class="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
         <aside class="min-w-0 space-y-4">
+            <x-admin.router-heartbeat-card :router="$router" />
+
             <section class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-sm">
                 <h2 class="text-base font-semibold">Router Details</h2>
                 <dl class="mt-4 space-y-3 text-sm">

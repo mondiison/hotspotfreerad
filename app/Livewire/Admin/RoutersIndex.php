@@ -301,6 +301,15 @@ class RoutersIndex extends Component
         }
 
         $this->detectedHardware = $result;
+
+        // 2026-12-11: same opportunistic persistence as RouterInsight::
+        // refreshLive() -- this is the OTHER place this app already fetches
+        // a router's real board name, so a router whose admin clicks this
+        // button before ever opening the Insight tab still gets the
+        // Overview tab's device graphic populated.
+        if (filled($result['board_name']) && $result['board_name'] !== $router->detected_board_name) {
+            $router->forceFill(['detected_board_name' => $result['board_name']])->save();
+        }
     }
 
     /**

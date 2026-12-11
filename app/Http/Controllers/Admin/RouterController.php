@@ -11,6 +11,7 @@ use App\Support\QrCodeSvg;
 use App\Support\RadiusAccountingStats;
 use App\Support\RouterUsageHistory;
 use App\Support\TenantAccess;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -53,11 +54,20 @@ class RouterController extends Controller
      * what's locked here is specifically the generated scripts, live
      * credentials, console, and every embedded tab on this one page.
      */
-    public function show(Router $router, MikroTikProvisioningService $mikroTik, RouterUsageHistory $usageHistory): View
+    public function show(Router $router, MikroTikProvisioningService $mikroTik, RouterUsageHistory $usageHistory, RadiusAccountingStats $radiusStats): View
     {
         abort_unless(request()->user()->isSuperAdmin(), 403);
 
         TenantAccess::assertRouter($router, request()->user());
+
+        // 2026-12-11, direct request ("showing heart beat of the router"):
+        // the same cheap, DB-only health read (RouterMetricSample/radacct,
+        // no live RouterOS API call) every other caller of this shared
+        // resource already makes -- mutates $router in place (is_online/
+        // last_seen_at persisted, detected_status/heartbeat_latency_ms set
+        // as transient attributes), so the Overview tab's heartbeat card
+        // gets real status with zero added page-load latency.
+        $radiusStats->refreshRouterHealth(new Collection([$router]));
 
         $dailyUsage = collect($usageHistory->daily($router))->map(fn (array $day): array => [
             'date' => $day['date'],

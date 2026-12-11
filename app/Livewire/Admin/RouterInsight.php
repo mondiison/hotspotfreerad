@@ -62,6 +62,14 @@ class RouterInsight extends Component
         if ($resource['success']) {
             $this->liveResource = $resource;
             $this->liveError = null;
+
+            // 2026-12-11: the one place this app already fetches a
+            // router's real board name on a normal, every-tab-open cadence
+            // -- persisted so the Overview tab's device graphic has
+            // something real to show without its own live RouterOS call.
+            if (filled($resource['board_name']) && $resource['board_name'] !== $router->detected_board_name) {
+                $router->forceFill(['detected_board_name' => $resource['board_name']])->save();
+            }
         } else {
             $this->liveResource = null;
             $this->liveError = $resource['error'];

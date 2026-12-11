@@ -98,6 +98,12 @@ class RouterHardwareDetectionTest extends TestCase
             ->assertSet('detectedHardware.has_builtin_wireless', false)
             ->call('applyDetectedPortCount')
             ->assertSet('provisioning_settings.port_count', 9);
+
+        // 2026-12-11, direct request ("graphic look alike of router based
+        // on the model"): the Overview tab's heartbeat card needs a real
+        // board name to show -- this is the opportunistic persistence that
+        // gives it one, without a dedicated live call of its own.
+        $this->assertSame('RB5009UPr+S+IN', $router->fresh()->detected_board_name);
     }
 
     public function test_detect_hardware_reports_the_service_error_when_detection_fails(): void

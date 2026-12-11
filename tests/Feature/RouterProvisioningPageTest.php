@@ -3,12 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\Router;
+use App\Models\RouterMetricSample;
 use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class RouterProvisioningPageTest extends TestCase
@@ -63,6 +63,12 @@ class RouterProvisioningPageTest extends TestCase
             ->assertSee('RouterOS PPPoE Script')
             ->assertSee('/ppp aaa set use-radius=yes accounting=yes interim-update=5m')
             ->assertSee('/interface pppoe-server server add interface=vlan-pppoe service-name=mms-radius')
+            // 2026-12-11, direct request ("graphic look alike of router
+            // based on the model, showing heart beat of the router") --
+            // this router has never had a live detection run, so the
+            // card's own fallback copy is what should render.
+            ->assertSee('Router Health')
+            ->assertSee('Model not detected yet')
             ->assertSee('Config In Use')
             ->assertSee('MikroTik login.html')
             ->assertSee('https://public.example.com/hotspot/portal')
@@ -124,6 +130,75 @@ class RouterProvisioningPageTest extends TestCase
             ->get(route('admin.routers.show', $router))
             ->assertOk()
             ->assertSee('No accounting data yet for this router in the last 30 days.');
+    }
+
+    /**
+     * 2026-12-11, direct request ("graphic look alike of router based on the
+     * model, showing heart beat of the router") -- RadiusAccountingStats::
+     * refreshRouterHealth() recomputes is_online/detected_status fresh from
+     * RouterMetricSample/radacct on every page load, so a real sample row
+     * (not just setting is_online directly on the model) is what's needed
+     * to actually exercise the card's "Online" tone, not just its fallback
+     * copy already covered above.
+     */
+    public function test_router_show_page_shows_online_heartbeat_tone_for_a_reachable_router(): void
+    {
+        $tenant = Tenant::create(['company_name' => 'Demo ISP', 'owner_email' => 'owner@example.com']);
+        $shop = Shop::create(['tenant_id' => $tenant->id, 'name' => 'Demo Shop']);
+
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Heartbeat Router',
+            'nas_identifier' => 'heartbeat-router',
+            'wireguard_internal_ip' => '10.8.0.60',
+            'shared_secret' => 'radius-secret',
+            'detected_board_name' => 'hAP ax3',
+        ]);
+
+        RouterMetricSample::create([
+            'router_id' => $router->id,
+            'latency_ms' => 4,
+            'sampled_at' => now()->subMinute(),
+        ]);
+
+        $user = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+
+        $this->actingAs($user)
+            ->get(route('admin.routers.show', $router))
+            ->assertOk()
+            ->assertSee('Router Health')
+            ->assertSee('hAP ax3')
+            ->assertSee('Online')
+            // The CSS keyframes/class definitions always appear in the
+            // <style> block regardless of tone -- what actually proves the
+            // "online" state is the class landing on the <g> element itself.
+            ->assertSee('<g class="router-heartbeat-scroll">', false);
+    }
+
+    /**
+     * The offline counterpart -- a router with no samples at all (and no
+     * recent accounting) must never claim the "Online" tone/animation.
+     */
+    public function test_router_show_page_shows_offline_heartbeat_tone_for_an_unmonitored_router(): void
+    {
+        $tenant = Tenant::create(['company_name' => 'Demo ISP', 'owner_email' => 'owner@example.com']);
+        $shop = Shop::create(['tenant_id' => $tenant->id, 'name' => 'Demo Shop']);
+
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Dark Router',
+            'nas_identifier' => 'dark-router',
+            'wireguard_internal_ip' => '10.8.0.61',
+            'shared_secret' => 'radius-secret',
+        ]);
+
+        $user = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+
+        $this->actingAs($user)
+            ->get(route('admin.routers.show', $router))
+            ->assertOk()
+            ->assertSee('Router Health')
+            ->assertDontSee('<g class="router-heartbeat-scroll">', false);
     }
 
     public function test_router_provisioning_settings_are_saved_and_used_on_script_page(): void
