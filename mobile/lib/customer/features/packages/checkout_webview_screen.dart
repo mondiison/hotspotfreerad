@@ -13,6 +13,12 @@ import 'package:webview_flutter/webview_flutter.dart';
 /// persisted notification (CustomerNotificationService, already wired into
 /// HotspotPaymentConfirmationService) is what actually tells them it
 /// completed, not anything this screen inspects.
+///
+/// 2026-12-11: that first viewing is no longer the only chance to get the
+/// code -- the "Vouchers" tab's new "My Vouchers" section
+/// (VoucherController::index()) lists every voucher this account has
+/// bought, so a customer who closes this WebView without copying the code
+/// can still find it afterward, directly in the app.
 class CheckoutWebViewScreen extends StatefulWidget {
   const CheckoutWebViewScreen({super.key, required this.url});
 

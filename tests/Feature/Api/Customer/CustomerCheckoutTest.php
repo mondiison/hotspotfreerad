@@ -4,6 +4,7 @@ namespace Tests\Feature\Api\Customer;
 
 use App\Models\CustomerAccount;
 use App\Models\Package;
+use App\Models\Payment;
 use App\Models\Router;
 use App\Models\Shop;
 use App\Models\Tenant;
@@ -150,6 +151,48 @@ class CustomerCheckoutTest extends TestCase
             ->assertJsonPath('subscription.shop', $shop->name);
 
         $this->assertSame('used', $voucher->fresh()->status);
+    }
+
+    /**
+     * 2026-12-11, direct request ("end users able to buy voucher on their
+     * app and it's stored there until when they use it"): confirms the
+     * Payment.payload->customer_account_id link CheckoutController::store()
+     * already writes is actually queryable (this is also the first thing
+     * in this codebase to filter on a JSON payload column against the
+     * SQLite test database, not just MySQL).
+     */
+    public function test_customer_can_list_their_own_purchased_vouchers(): void
+    {
+        $shop = $this->makeShop();
+        $package = $this->makePackage($shop, 'Daily', 100);
+        $account = $this->verifiedAccount('08012345678');
+        $otherAccount = $this->verifiedAccount('08099998888');
+
+        $batch = VoucherBatch::create(['shop_id' => $shop->id, 'package_id' => $package->id, 'name' => 'App Batch', 'quantity' => 2]);
+        $myVoucher = Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'MMS-MINE01', 'status' => 'unused']);
+        $othersVoucher = Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'MMS-THEIRS', 'status' => 'unused']);
+
+        Payment::create([
+            'shop_id' => $shop->id, 'package_id' => $package->id, 'voucher_id' => $myVoucher->id,
+            'provider' => 'monnify', 'tx_ref' => 'HSF-MINE', 'amount' => 100, 'currency' => 'NGN',
+            'status' => 'successful', 'paid_at' => now(),
+            'payload' => ['as_voucher' => true, 'customer_account_id' => $account->id],
+        ]);
+        Payment::create([
+            'shop_id' => $shop->id, 'package_id' => $package->id, 'voucher_id' => $othersVoucher->id,
+            'provider' => 'monnify', 'tx_ref' => 'HSF-THEIRS', 'amount' => 100, 'currency' => 'NGN',
+            'status' => 'successful', 'paid_at' => now(),
+            'payload' => ['as_voucher' => true, 'customer_account_id' => $otherAccount->id],
+        ]);
+
+        $token = $this->tokenFor($account);
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson('/api/customer/vouchers');
+
+        $response->assertOk()->assertJsonCount(1, 'vouchers');
+        $this->assertSame('MMS-MINE01', $response->json('vouchers.0.code'));
+        $this->assertSame('unused', $response->json('vouchers.0.status'));
     }
 
     public function test_voucher_redeem_rejects_an_unknown_code(): void

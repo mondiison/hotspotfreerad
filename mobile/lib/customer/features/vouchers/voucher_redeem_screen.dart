@@ -1,11 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../../api/api_client.dart' show ApiException;
+import 'customer_voucher.dart';
 import 'voucher_redeem_repository.dart';
 import 'voucher_redeem_result.dart';
 
-/// The "Vouchers" tab -- redeem a code bought here, printed at a shop, or
+/// "End users able to buy voucher on their app and it's stored there until
+/// when they use it" (2026-12-11, direct request) -- a voucher bought via
+/// the Packages tab used to only ever show its code once, inside the
+/// gateway checkout WebView's final page (see CheckoutWebViewScreen's own
+/// docblock); if the customer didn't copy it right then, it was
+/// effectively lost within the app. This provider backs the new "My
+/// Vouchers" section at the top of this screen.
+final myVouchersProvider = FutureProvider.autoDispose<List<CustomerVoucher>>((
+  ref,
+) {
+  return ref.read(voucherRedeemRepositoryProvider).fetchMyVouchers();
+});
+
+/// The "Vouchers" tab -- a list of every voucher this account has bought
+/// through the app (so a purchased code is never lost to a customer who
+/// didn't copy it off the checkout page in time) plus the existing
+/// "redeem a code" form, for a code bought here, printed at a shop, or
 /// handed over by someone else, onto whichever device it should grant
 /// access to. There's no "device currently connected" context in the app
 /// the way there is on the captive portal (VoucherController's own
@@ -53,6 +72,9 @@ class _CustomerVoucherRedeemScreenState
           );
 
       if (mounted) setState(() => _result = result);
+      // Refreshes "My Vouchers" so a just-redeemed code's status flips
+      // from "unused" to "used" there too, not just in this form.
+      ref.invalidate(myVouchersProvider);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.displayMessage);
     } finally {
@@ -69,15 +91,45 @@ class _CustomerVoucherRedeemScreenState
     });
   }
 
+  /// Prefills the code field from a tapped "My Vouchers" row and scrolls
+  /// focus to the redeem form -- a one-tap shortcut rather than making the
+  /// customer re-type (or copy/paste) a code they're already looking at.
+  void _useCode(String code) {
+    setState(() {
+      _result = null;
+      _error = null;
+    });
+    _codeController.text = code;
+  }
+
+  Future<void> _copy(String code) async {
+    await Clipboard.setData(ClipboardData(text: code));
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Code copied to clipboard')));
+  }
+
   @override
   Widget build(BuildContext context) {
     final result = _result;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: result != null
-          ? _buildSuccess(context, result)
-          : _buildForm(context),
+    return RefreshIndicator(
+      onRefresh: () async => ref.invalidate(myVouchersProvider),
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _MyVouchersSection(onUseCode: _useCode, onCopy: _copy),
+            const SizedBox(height: 24),
+            const Divider(),
+            const SizedBox(height: 24),
+            result != null ? _buildSuccess(context, result) : _buildForm(context),
+          ],
+        ),
+      ),
     );
   }
 
@@ -200,6 +252,95 @@ class _CustomerVoucherRedeemScreenState
           child: const Text('Redeem another voucher'),
         ),
       ],
+    );
+  }
+}
+
+class _MyVouchersSection extends ConsumerWidget {
+  const _MyVouchersSection({required this.onUseCode, required this.onCopy});
+
+  final void Function(String code) onUseCode;
+  final Future<void> Function(String code) onCopy;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final vouchersAsync = ref.watch(myVouchersProvider);
+
+    return vouchersAsync.when(
+      // Loading/error/empty all render as nothing -- this section is a
+      // bonus on top of the always-present redeem form below it, not
+      // something that should ever block or clutter the screen for a
+      // customer who's never bought a voucher through the app.
+      loading: () => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
+      data: (vouchers) {
+        if (vouchers.isEmpty) return const SizedBox.shrink();
+
+        final dateFormat = DateFormat.yMMMd();
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'My vouchers',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Codes you\'ve bought through this app -- kept here until you use them.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            ...vouchers.map(
+              (voucher) => Card(
+                margin: const EdgeInsets.only(bottom: 8),
+                child: ListTile(
+                  leading: Icon(
+                    voucher.isUnused
+                        ? Icons.confirmation_number
+                        : Icons.check_circle_outline,
+                    color: voucher.isUnused
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.outline,
+                  ),
+                  title: Text(
+                    voucher.code,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  subtitle: Text(
+                    [
+                      if (voucher.shop != null) voucher.shop,
+                      if (voucher.package != null) voucher.package,
+                      voucher.isUnused
+                          ? 'Not used yet'
+                          : 'Used${voucher.usedAt != null ? ' ${dateFormat.format(voucher.usedAt!)}' : ''}',
+                    ].whereType<String>().join(' · '),
+                  ),
+                  trailing: voucher.isUnused
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.copy_outlined),
+                              tooltip: 'Copy code',
+                              onPressed: () => onCopy(voucher.code),
+                            ),
+                            TextButton(
+                              onPressed: () => onUseCode(voucher.code),
+                              child: const Text('Use'),
+                            ),
+                          ],
+                        )
+                      : null,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

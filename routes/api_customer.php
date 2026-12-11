@@ -38,5 +38,6 @@ Route::middleware(['auth:sanctum', EnsureCustomerToken::class])->group(function 
     Route::get('/shops', [ShopController::class, 'index'])->name('api.customer.shops.index');
     Route::get('/shops/{shop}/packages', [PackageController::class, 'index'])->name('api.customer.shops.packages');
     Route::post('/checkout', [CheckoutController::class, 'store'])->name('api.customer.checkout');
+    Route::get('/vouchers', [VoucherController::class, 'index'])->name('api.customer.vouchers.index');
     Route::post('/vouchers/redeem', [VoucherController::class, 'redeem'])->name('api.customer.vouchers.redeem');
 });

@@ -13,6 +13,49 @@ use Illuminate\Validation\ValidationException;
 class VoucherController extends Controller
 {
     /**
+     * "End users able to buy voucher on their app and it's stored there
+     * until when they use it" (2026-12-11, direct request) -- before this,
+     * a voucher bought via CheckoutController::store() (always
+     * `as_voucher`, since the app has no "device currently on this
+     * hotspot" concept the way the web captive portal does) only ever
+     * showed its code once, inside the gateway checkout WebView's final
+     * redirect page (hotspot.voucher-purchased) -- if the customer didn't
+     * copy it right then, it was effectively lost to them within the app.
+     *
+     * The link back to "which logged-in customer bought this" already
+     * existed (CheckoutController::store() stores `customer_account_id`
+     * in the Payment's own `payload`, since there's no dedicated
+     * customer_id column on `payments` the way `voucher_id` has one) --
+     * this just reads it back. Returns every voucher tied to a successful
+     * payment from this account, not only unredeemed ones, so a returning
+     * customer can also confirm "did I already use this code" -- the
+     * frontend distinguishes by each voucher's own `status`.
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $account = $request->user();
+
+        $vouchers = Voucher::with(['shop', 'package'])
+            ->whereHas('payment', fn ($query) => $query
+                ->where('status', 'successful')
+                ->where('payload->customer_account_id', $account->id))
+            ->orderByDesc('created_at')
+            ->get();
+
+        return response()->json([
+            'vouchers' => $vouchers->map(fn (Voucher $voucher): array => [
+                'id' => $voucher->id,
+                'code' => $voucher->code,
+                'status' => $voucher->status,
+                'shop' => $voucher->shop?->name,
+                'package' => $voucher->package?->name,
+                'purchased_at' => $voucher->created_at?->toIso8601String(),
+                'used_at' => $voucher->used_at?->toIso8601String(),
+            ])->values(),
+        ]);
+    }
+
+    /**
      * VoucherManagementService::redeem() takes a Router rather than a Shop
      * purely because the web captive portal always already has one on hand
      * (the router the device is physically connected through) -- reading
