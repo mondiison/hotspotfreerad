@@ -126,6 +126,34 @@ class ReportShopUserApiTest extends TestCase
         ]);
     }
 
+    /**
+     * "hope tenant admin can't create more than the number of shops in his
+     * plan" (2026-12-11, direct follow-up after the feature shipped) --
+     * confirms Api\ShopController::store() genuinely reuses
+     * ShopManagementService::create()'s own BillingPlanLimits::
+     * assertCanCreateShop() check rather than bypassing it, the same
+     * plan-limit enforcement admin/shops already has on web.
+     */
+    public function test_tenant_admin_cannot_register_a_shop_beyond_their_plans_limit(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $tenant->currentBillingSubscription->billingPlan->update(['shop_limit' => 1]);
+        $admin = $this->tenantAdmin($tenant);
+
+        // The fixture's own shop already fills this tenant's shop_limit=1.
+        $response = $this->asUser($admin)->postJson('/api/shops', [
+            'name' => 'Over The Limit Branch',
+        ]);
+
+        $response->assertStatus(422);
+        $this->assertStringContainsString(
+            'plan allows 1',
+            $response->json('errors.billing.0'),
+        );
+        $this->assertDatabaseMissing('shops', ['name' => 'Over The Limit Branch']);
+        $this->assertSame(1, $tenant->shops()->count());
+    }
+
     public function test_staff_cannot_register_a_shop(): void
     {
         [$tenant] = $this->fixture();
