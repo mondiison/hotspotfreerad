@@ -9,6 +9,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Services\RouterOsConnectionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
@@ -172,6 +173,63 @@ class RouterConsoleTest extends TestCase
             'active_session_count',
             'sessions',
         ]);
+    }
+
+    /**
+     * 2026-12-11, direct request: "connected now" as a tab on a single
+     * router's own detail screen -- this is the scoping that tab's data
+     * depends on.
+     */
+    public function test_online_sessions_endpoint_scopes_to_one_router_when_router_id_given(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $routerOne = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Router One',
+            'nas_identifier' => 'router-one',
+            'wireguard_internal_ip' => '10.8.0.60',
+            'shared_secret' => 'radius-secret',
+        ]);
+        $routerTwo = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Router Two',
+            'nas_identifier' => 'router-two',
+            'wireguard_internal_ip' => '10.8.0.61',
+            'shared_secret' => 'radius-secret',
+        ]);
+        DB::table('radacct')->insert([
+            'acctsessionid' => 'session-one',
+            'acctuniqueid' => 'unique-one',
+            'username' => 'AA:BB:CC:DD:EE:01',
+            'nasipaddress' => '10.8.0.60',
+            'acctstarttime' => now()->subMinutes(2),
+            'acctupdatetime' => now()->subMinute(),
+            'acctstoptime' => null,
+        ]);
+        DB::table('radacct')->insert([
+            'acctsessionid' => 'session-two',
+            'acctuniqueid' => 'unique-two',
+            'username' => 'AA:BB:CC:DD:EE:02',
+            'nasipaddress' => '10.8.0.61',
+            'acctstarttime' => now()->subMinutes(2),
+            'acctupdatetime' => now()->subMinute(),
+            'acctstoptime' => null,
+        ]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/online-sessions?router_id={$routerOne->id}")
+            ->assertOk();
+
+        $usernames = collect($response->json('sessions'))->pluck('username')->all();
+        $this->assertSame(['AA:BB:CC:DD:EE:01'], $usernames);
+        $this->assertSame(1, $response->json('online_user_count'));
+
+        // unused once the scoped assertion above passes -- keeps the
+        // "two distinct routers" setup self-explanatory without a
+        // separate assertion needing it.
+        $this->assertNotSame($routerOne->id, $routerTwo->id);
     }
 
     public function test_router_list_reports_has_mgmt_wifi_only_when_both_flags_are_on(): void

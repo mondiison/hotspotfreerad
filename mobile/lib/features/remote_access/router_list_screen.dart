@@ -6,7 +6,7 @@ import '../../auth/auth_controller.dart';
 import '../home/online_sessions_screen.dart';
 import '../router_setup/add_router_screen.dart';
 import 'remote_access_providers.dart';
-import 'router_remote_access_screen.dart';
+import 'router_detail_screen.dart';
 
 /// Part C (2026-12-08): this app's "Routers" tab -- the list this screen
 /// already showed (reusing GET /api/routers / RouterResource, which
@@ -111,7 +111,7 @@ class RouterListScreen extends ConsumerWidget {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => RouterRemoteAccessScreen(router: router),
+                      builder: (_) => RouterDetailScreen(router: router),
                     ),
                   ),
                 );

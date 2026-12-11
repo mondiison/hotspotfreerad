@@ -126,9 +126,33 @@ class RouterConsoleController extends Controller
      * is_online/last_seen_at heartbeat -- no new live RouterOS call, same
      * as every other polling endpoint in this feature.
      */
+    /**
+     * 2026-12-11, direct request: "connected now" should also be reachable
+     * as a tab on a single router's own detail screen, not only the
+     * all-routers view reached from the Routers tab's app-bar icon. The
+     * optional `router_id` scopes every one of the three calls below
+     * (refreshRouterHealth/summary/onlineSessions already take a plain
+     * EloquentCollection, so narrowing it to one row before calling them
+     * needed no changes to RadiusAccountingStats itself) -- a router_id
+     * that isn't actually this tenant's own (TenantAccess::scopeRouters()
+     * already filters it out before the `where` below ever runs) just
+     * yields an empty result set, not a 403, since this is a read-only
+     * stats view reached only by tapping a router the caller can already
+     * see in their own already-scoped list.
+     */
     public function onlineSessions(Request $request, RadiusAccountingStats $radiusStats): JsonResponse
     {
-        $routers = TenantAccess::scopeRouters(Router::query(), $request->user())->with('shop')->get();
+        $validated = $request->validate([
+            'router_id' => ['nullable', 'integer'],
+        ]);
+
+        $query = TenantAccess::scopeRouters(Router::query(), $request->user())->with('shop');
+
+        if (filled($validated['router_id'] ?? null)) {
+            $query->where('id', $validated['router_id']);
+        }
+
+        $routers = $query->get();
         $radiusStats->refreshRouterHealth($routers);
 
         $summary = $radiusStats->summary($routers);

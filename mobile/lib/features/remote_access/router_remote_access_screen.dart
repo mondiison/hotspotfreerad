@@ -152,18 +152,74 @@ class _RouterRemoteAccessScreenState
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(widget.router.name)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          if (_credentialsFuture != null) ...[
-            _CredentialsSection(
-              future: _credentialsFuture!,
-              onCopy: _copy,
+    // 2026-12-11: this used to own its own Scaffold/AppBar as a
+    // standalone pushed screen; it's now one tab of RouterDetailScreen
+    // (the other being "Connected now"), so it's body-only -- the
+    // Scaffold/AppBar/title live on the parent screen instead.
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (_credentialsFuture != null) ...[
+          _CredentialsSection(future: _credentialsFuture!, onCopy: _copy),
+          const SizedBox(height: 16),
+        ],
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Change Wi-Fi name',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 4),
+                // Direct live report: this card was shown
+                // unconditionally, even for a router with no
+                // built-in Wi-Fi radio at all, matching the web
+                // admin/Client pages' own enable_builtin_wifi gate
+                // -- see RouterResource::has_builtin_wifi (server-
+                // side, also enforced by both updateSsid()
+                // controllers as defense in depth).
+                if (widget.router.hasBuiltinWifi) ...[
+                  Text(
+                    'Updates the hotspot\'s broadcast SSID directly -- no Winbox needed.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _ssidController,
+                    maxLength: 32,
+                    decoration: const InputDecoration(
+                      labelText: 'New Wi-Fi name',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: _savingSsid ? null : _saveSsid,
+                      child: _savingSsid
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Save'),
+                    ),
+                  ),
+                ] else
+                  Text(
+                    'This router has no built-in Wi-Fi radio enabled, so there\'s no SSID to change here.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+              ],
             ),
-            const SizedBox(height: 16),
-          ],
+          ),
+        ),
+        if (widget.router.hasMgmtWifi) ...[
+          const SizedBox(height: 16),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -171,132 +227,67 @@ class _RouterRemoteAccessScreenState
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'Change Wi-Fi name',
+                    'Change management Wi-Fi',
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 4),
-                  // Direct live report: this card was shown
-                  // unconditionally, even for a router with no
-                  // built-in Wi-Fi radio at all, matching the web
-                  // admin/Client pages' own enable_builtin_wifi gate
-                  // -- see RouterResource::has_builtin_wifi (server-
-                  // side, also enforced by both updateSsid()
-                  // controllers as defense in depth).
-                  if (widget.router.hasBuiltinWifi) ...[
-                    Text(
-                      'Updates the hotspot\'s broadcast SSID directly -- no Winbox needed.',
-                      style: Theme.of(context).textTheme.bodySmall,
+                  Text(
+                    'Your own fallback network for reaching this router -- not the customer '
+                    'hotspot.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _mgmtSsidController,
+                    maxLength: 32,
+                    decoration: const InputDecoration(
+                      labelText: 'New management Wi-Fi name',
+                      border: OutlineInputBorder(),
                     ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _ssidController,
-                      maxLength: 32,
-                      decoration: const InputDecoration(
-                        labelText: 'New Wi-Fi name',
-                        border: OutlineInputBorder(),
-                      ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: _savingMgmtSsid ? null : _saveMgmtSsid,
+                      child: _savingMgmtSsid
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Save name'),
                     ),
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: _savingSsid ? null : _saveSsid,
-                        child: _savingSsid
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Text('Save'),
-                      ),
+                  ),
+                  const Divider(height: 24),
+                  TextField(
+                    controller: _mgmtPasswordController,
+                    decoration: const InputDecoration(
+                      labelText: 'New management Wi-Fi password',
+                      helperText: 'At least 8 characters.',
+                      border: OutlineInputBorder(),
                     ),
-                  ] else
-                    Text(
-                      'This router has no built-in Wi-Fi radio enabled, so there\'s no SSID to change here.',
-                      style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: _savingMgmtPassword ? null : _saveMgmtPassword,
+                      child: _savingMgmtPassword
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Save password'),
                     ),
+                  ),
                 ],
               ),
             ),
           ),
-          if (widget.router.hasMgmtWifi) ...[
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Change management Wi-Fi',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Your own fallback network for reaching this router -- not the customer '
-                      'hotspot.',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _mgmtSsidController,
-                      maxLength: 32,
-                      decoration: const InputDecoration(
-                        labelText: 'New management Wi-Fi name',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: _savingMgmtSsid ? null : _saveMgmtSsid,
-                        child: _savingMgmtSsid
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Text('Save name'),
-                      ),
-                    ),
-                    const Divider(height: 24),
-                    TextField(
-                      controller: _mgmtPasswordController,
-                      decoration: const InputDecoration(
-                        labelText: 'New management Wi-Fi password',
-                        helperText: 'At least 8 characters.',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed:
-                            _savingMgmtPassword ? null : _saveMgmtPassword,
-                        child: _savingMgmtPassword
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Text('Save password'),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
         ],
-      ),
+      ],
     );
   }
 }
@@ -362,8 +353,9 @@ class _CredentialsSection extends StatelessWidget {
                           Icon(
                             Icons.public,
                             size: 20,
-                            color:
-                                Theme.of(context).colorScheme.onPrimaryContainer,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onPrimaryContainer,
                           ),
                           const SizedBox(width: 8),
                           Text(
@@ -381,15 +373,17 @@ class _CredentialsSection extends StatelessWidget {
                       Text(
                         'No VPN needed -- this forwards through the platform\'s own server. Use the same username/password below.',
                         style: TextStyle(
-                          color:
-                              Theme.of(context).colorScheme.onPrimaryContainer,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onPrimaryContainer,
                         ),
                       ),
                       const Divider(height: 24),
                       _CredentialRow(
                         label: 'Host',
                         value: credentials.publicSshHost!,
-                        onCopy: () => onCopy('Host', credentials.publicSshHost!),
+                        onCopy: () =>
+                            onCopy('Host', credentials.publicSshHost!),
                       ),
                       _CredentialRow(
                         label: 'Port',

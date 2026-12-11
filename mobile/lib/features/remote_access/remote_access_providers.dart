@@ -23,3 +23,19 @@ final operatorOnlineSessionsProvider =
     FutureProvider.autoDispose<OnlineSessionsSummary>((ref) {
       return ref.read(remoteAccessRepositoryProvider).fetchOnlineSessions();
     });
+
+/// Per-router "Connected now" tab (2026-12-11) -- a `.family` provider
+/// keyed on routerId, so each router's own detail screen gets its own
+/// independent fetch/cache rather than sharing one global online-sessions
+/// request. `.autoDispose` means this is genuinely lazy: nothing is
+/// fetched until the tab widget actually `ref.watch()`es it on first
+/// build, not when the detail screen itself opens on its other tab.
+final routerOnlineSessionsProvider =
+    FutureProvider.autoDispose.family<OnlineSessionsSummary, int>((
+      ref,
+      routerId,
+    ) {
+      return ref
+          .read(remoteAccessRepositoryProvider)
+          .fetchOnlineSessions(routerId: routerId);
+    });

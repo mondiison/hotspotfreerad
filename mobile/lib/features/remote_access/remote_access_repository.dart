@@ -85,9 +85,16 @@ class RemoteAccessRepository {
   /// "Clients connected to hotspot or management or pppoe" (2026-12-11) --
   /// the operator-side equivalent of [fetchClientOnlineSessions], backed by
   /// GET /api/online-sessions (RouterConsoleController::onlineSessions()).
-  Future<OnlineSessionsSummary> fetchOnlineSessions() async {
+  /// [routerId], when given, scopes the result to just that one router --
+  /// backs the "Connected now" tab on a router's own detail screen, as
+  /// opposed to the all-routers view reached from the Routers tab's own
+  /// app-bar icon.
+  Future<OnlineSessionsSummary> fetchOnlineSessions({int? routerId}) async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.get('${apiPathPrefix(_ref)}/online-sessions');
+    final response = await client.get(
+      '${apiPathPrefix(_ref)}/online-sessions',
+      query: {if (routerId != null) 'router_id': routerId},
+    );
     return OnlineSessionsSummary.fromJson(response);
   }
 }
