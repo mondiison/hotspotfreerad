@@ -7,9 +7,12 @@ final paymentRepositoryProvider = Provider<PaymentRepository>((ref) {
   return PaymentRepository(ref);
 });
 
-/// Client-only -- always talks to /api/client/payments directly, mirroring
-/// BillingRepository/ReportsRepository's own reasoning (tenant_admin has
-/// no equivalent screen here either).
+/// Client's own Transactions tab always talks to /client/payments
+/// directly (fetchPayments(), unchanged). 2026-12-11: the operator app
+/// gained its own equivalent (GET /api/payments, Api\PaymentController),
+/// so this repository now serves both roles -- fetchOperatorPayments()/
+/// reprovision()/recoverAccess() are tenant_admin/tenant_staff-only, with
+/// no Client equivalent (mirrors the web admin's own scope exactly).
 class PaymentRepository {
   final Ref _ref;
 
@@ -22,5 +25,57 @@ class PaymentRepository {
     return data
         .map((e) => ClientPayment.fromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  /// "Transactions is missing in the features, with advance filters and
+  /// search" (2026-12-11) -- [preset]/[from]/[to] mirror PaymentReportService
+  /// ::presets()'s exact keys ('today'/'last_7_days'/'this_month'/
+  /// 'last_month'/'this_year'), [status] is one of 'attention'/'pending'/
+  /// 'successful'/'failed'/'verification_failed', [channel] is 'online'/
+  /// 'offline'.
+  Future<List<ClientPayment>> fetchOperatorPayments({
+    String? preset,
+    String? from,
+    String? to,
+    String? search,
+    String? status,
+    String? channel,
+  }) async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.get(
+      '/payments',
+      query: {
+        if (preset != null && preset.isNotEmpty) 'preset': preset,
+        if (from != null && from.isNotEmpty) 'from': from,
+        if (to != null && to.isNotEmpty) 'to': to,
+        if (search != null && search.isNotEmpty) 'search': search,
+        if (status != null && status.isNotEmpty) 'status': status,
+        if (channel != null && channel.isNotEmpty) 'channel': channel,
+      },
+    );
+    final data = response['data'] as List<dynamic>;
+    return data
+        .map((e) => ClientPayment.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Mirrors PaymentsIndex::reprovisionPayment() -- only valid for a
+  /// successful payment with nothing provisioned yet. Returns the voucher
+  /// code when the result was a voucher purchase, or null when a hotspot
+  /// subscription/PPPoE renewal was granted directly instead (nothing to
+  /// hand the customer in that case -- their device is just online).
+  Future<String?> reprovision(int paymentId) async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.post('/payments/$paymentId/reprovision');
+    return response['voucher_code'] as String?;
+  }
+
+  /// Mirrors PaymentsIndex::generateRecoveryVoucher() -- only valid for an
+  /// already-provisioned payment whose subscription is still active
+  /// (a device-changed-MAC scenario). Always returns a code.
+  Future<String> recoverAccess(int paymentId) async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.post('/payments/$paymentId/recover-access');
+    return response['voucher_code'] as String;
   }
 }

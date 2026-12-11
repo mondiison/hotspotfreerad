@@ -1,0 +1,618 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../api/api_client.dart';
+import '../../models/client_payment.dart';
+import 'payment_repository.dart';
+
+const _presetOptions = <String, String>{
+  '': 'Custom range',
+  'today': 'Today',
+  'last_7_days': '7 days',
+  'this_month': 'This month',
+  'last_month': 'Last month',
+  'this_year': 'This year',
+};
+
+const _statusOptions = <String, String>{
+  '': 'All statuses',
+  'attention': 'Needs attention',
+  'pending': 'Pending',
+  'successful': 'Successful',
+  'failed': 'Failed',
+};
+
+const _channelOptions = <String, String>{
+  '': 'All channels',
+  'online': 'Online',
+  'offline': 'Offline',
+};
+
+/// "Transactions is missing in the features, with advance filters and
+/// search for each transaction we should be able to check if provisioned
+/// have access record or not, phone number should be accessible by icon
+/// to send recovery code via whatsapp, message copy it" (2026-12-11,
+/// direct request). The operator-facing sibling of PaymentsListScreen
+/// (which stays Client-only and read-only, see its own docblock) --
+/// mirrors admin/payments' own filter/search shape, reusing the shared
+/// filter-sheet + search-toggle interaction batch_list_screen.dart's
+/// Vouchers tab already established, so this feels familiar rather than
+/// introducing a new pattern to learn.
+class OperatorPaymentsScreen extends ConsumerStatefulWidget {
+  const OperatorPaymentsScreen({super.key});
+
+  @override
+  ConsumerState<OperatorPaymentsScreen> createState() =>
+      _OperatorPaymentsScreenState();
+}
+
+class _OperatorPaymentsScreenState
+    extends ConsumerState<OperatorPaymentsScreen> {
+  String _preset = 'this_month';
+  String _status = '';
+  String _channel = '';
+  String _search = '';
+  bool _searching = false;
+  bool _busy = false;
+  final _searchController = TextEditingController();
+  late Future<List<ClientPayment>> _future;
+
+  bool get _filtersActive =>
+      _preset != 'this_month' || _status.isNotEmpty || _channel.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _load() {
+    _future = ref
+        .read(paymentRepositoryProvider)
+        .fetchOperatorPayments(
+          preset: _preset,
+          search: _search,
+          status: _status,
+          channel: _channel,
+        );
+  }
+
+  void _notify(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _openFilterSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Date range',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _presetOptions.entries
+                        .map(
+                          (entry) => ChoiceChip(
+                            label: Text(entry.value),
+                            selected: _preset == entry.key,
+                            onSelected: (_) => setSheetState(
+                              () => setState(() => _preset = entry.key),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  const SizedBox(height: 16),
+                  Text('Status', style: Theme.of(context).textTheme.titleSmall),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _statusOptions.entries
+                        .map(
+                          (entry) => ChoiceChip(
+                            label: Text(entry.value),
+                            selected: _status == entry.key,
+                            onSelected: (_) => setSheetState(
+                              () => setState(() => _status = entry.key),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Channel',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _channelOptions.entries
+                        .map(
+                          (entry) => ChoiceChip(
+                            label: Text(entry.value),
+                            selected: _channel == entry.key,
+                            onSelected: (_) => setSheetState(
+                              () => setState(() => _channel = entry.key),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: () {
+                        setState(_load);
+                        Navigator.of(sheetContext).pop();
+                      },
+                      child: const Text('Apply'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _toggleSearch() {
+    setState(() {
+      _searching = !_searching;
+      if (!_searching) {
+        _searchController.clear();
+        _search = '';
+        _load();
+      }
+    });
+  }
+
+  void _onSearchChanged(String value) {
+    setState(() {
+      _search = value;
+      _load();
+    });
+  }
+
+  Future<void> _reprovision(ClientPayment payment) async {
+    setState(() => _busy = true);
+    try {
+      final voucherCode = await ref
+          .read(paymentRepositoryProvider)
+          .reprovision(payment.id);
+      setState(_load);
+      if (voucherCode != null) {
+        await _showCodeDialog(
+          title: 'Access restored',
+          code: voucherCode,
+          phone: payment.customerPhone,
+        );
+      } else {
+        _notify('Access provisioned.');
+      }
+    } on ApiException catch (e) {
+      _notify(e.displayMessage);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _recoverAccess(ClientPayment payment) async {
+    setState(() => _busy = true);
+    try {
+      final voucherCode = await ref
+          .read(paymentRepositoryProvider)
+          .recoverAccess(payment.id);
+      setState(_load);
+      await _showCodeDialog(
+        title: 'Recovery code generated',
+        code: voucherCode,
+        phone: payment.customerPhone,
+      );
+    } on ApiException catch (e) {
+      _notify(e.displayMessage);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _showCodeDialog({
+    required String title,
+    required String code,
+    String? phone,
+  }) async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Give this code to the customer to redeem:'),
+            const SizedBox(height: 12),
+            SelectableText(
+              code,
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 20,
+                letterSpacing: 1,
+              ),
+            ),
+            const SizedBox(height: 16),
+            _PhoneActionsRow(
+              phone: phone,
+              message:
+                  'Here is your access code: $code -- enter it under "Have a voucher?" on the hotspot sign-in page.',
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final numberFormat = NumberFormat('#,##0.00');
+    final dateFormat = DateFormat.yMMMd().add_jm();
+
+    return Scaffold(
+      appBar: AppBar(
+        title: _searching
+            ? TextField(
+                controller: _searchController,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  hintText: 'Search reference, shop, voucher...',
+                  border: InputBorder.none,
+                ),
+                onChanged: _onSearchChanged,
+              )
+            : const Text('Transactions'),
+        actions: [
+          IconButton(
+            icon: Icon(_searching ? Icons.close : Icons.search),
+            tooltip: _searching ? 'Close search' : 'Search',
+            onPressed: _toggleSearch,
+          ),
+          IconButton(
+            icon: Badge(
+              isLabelVisible: _filtersActive,
+              child: const Icon(Icons.filter_list),
+            ),
+            tooltip: 'Filter',
+            onPressed: _openFilterSheet,
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: () async => setState(_load),
+        child: FutureBuilder<List<ClientPayment>>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError) {
+              final error = snapshot.error;
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    error is ApiException
+                        ? error.displayMessage
+                        : 'Could not load transactions: $error',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              );
+            }
+
+            final payments = snapshot.data!;
+            if (payments.isEmpty) {
+              return const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text(
+                    'No transactions match this view.',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              );
+            }
+
+            return ListView.separated(
+              itemCount: payments.length,
+              separatorBuilder: (_, _) => const Divider(height: 1),
+              itemBuilder: (context, index) => _PaymentTile(
+                payment: payments[index],
+                numberFormat: numberFormat,
+                dateFormat: dateFormat,
+                busy: _busy,
+                onReprovision: () => _reprovision(payments[index]),
+                onRecoverAccess: () => _recoverAccess(payments[index]),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _PaymentTile extends StatelessWidget {
+  const _PaymentTile({
+    required this.payment,
+    required this.numberFormat,
+    required this.dateFormat,
+    required this.busy,
+    required this.onReprovision,
+    required this.onRecoverAccess,
+  });
+
+  final ClientPayment payment;
+  final NumberFormat numberFormat;
+  final DateFormat dateFormat;
+  final bool busy;
+  final VoidCallback onReprovision;
+  final VoidCallback onRecoverAccess;
+
+  Color _statusColor(BuildContext context) {
+    return switch (payment.status) {
+      'successful' => Colors.green,
+      'pending' => Colors.orange,
+      _ => Theme.of(context).colorScheme.error,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final when = payment.paidAt ?? payment.createdAt;
+    // "check if provisioned have access record or not" -- only meaningful
+    // once a payment actually succeeded; a pending/failed one was never
+    // going to have anything provisioned, so this badge stays hidden
+    // rather than showing a misleading "Not provisioned" on it.
+    final showsAccessState =
+        payment.status == 'successful' && payment.hasAccessRecord != null;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${payment.currency ?? ''} ${numberFormat.format(payment.amount)}'
+                      .trim(),
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+              ),
+              Chip(
+                label: Text(
+                  payment.status,
+                  style: const TextStyle(fontSize: 11),
+                ),
+                visualDensity: VisualDensity.compact,
+                backgroundColor: _statusColor(context).withValues(alpha: 0.15),
+                side: BorderSide.none,
+              ),
+              if (payment.hasAccessRecord == false &&
+                  payment.status == 'successful')
+                PopupMenuButton<String>(
+                  enabled: !busy,
+                  icon: const Icon(Icons.more_vert),
+                  onSelected: (action) {
+                    if (action == 'reprovision') onReprovision();
+                    if (action == 'recover') onRecoverAccess();
+                  },
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(
+                      value: 'reprovision',
+                      child: ListTile(
+                        leading: Icon(Icons.build_outlined),
+                        title: Text('Fix access'),
+                      ),
+                    ),
+                  ],
+                )
+              else if (payment.status == 'successful')
+                PopupMenuButton<String>(
+                  enabled: !busy,
+                  icon: const Icon(Icons.more_vert),
+                  onSelected: (action) {
+                    if (action == 'recover') onRecoverAccess();
+                  },
+                  itemBuilder: (context) => const [
+                    PopupMenuItem(
+                      value: 'recover',
+                      child: ListTile(
+                        leading: Icon(Icons.vpn_key_outlined),
+                        title: Text('Send recovery code'),
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${payment.shopName ?? ''}${payment.packageName != null ? ' • ${payment.packageName}' : ''}',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          Text(
+            '${payment.providerLabel}${when != null ? ' • ${dateFormat.format(when)}' : ''}'
+            '${payment.txRef != null ? ' • ${payment.txRef}' : ''}',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          if (showsAccessState) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Icon(
+                  payment.hasAccessRecord == true
+                      ? Icons.check_circle_outline
+                      : Icons.error_outline,
+                  size: 14,
+                  color: payment.hasAccessRecord == true
+                      ? Colors.green
+                      : Theme.of(context).colorScheme.error,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  payment.hasAccessRecord == true
+                      ? 'Provisioned'
+                      : 'Not provisioned',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: payment.hasAccessRecord == true
+                        ? Colors.green
+                        : Theme.of(context).colorScheme.error,
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (payment.customerPhone != null) ...[
+            const SizedBox(height: 8),
+            _PhoneActionsRow(
+              phone: payment.customerPhone,
+              message: payment.voucherCode != null
+                  ? 'Your voucher code is ${payment.voucherCode}.'
+                  : null,
+              compact: true,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// "phone number should be accessible by icon to send recovery code via
+/// whatsapp, message copy it" -- one small row of three icon actions,
+/// reused both inline on a transaction row and inside the code-generated
+/// dialog above.
+class _PhoneActionsRow extends StatelessWidget {
+  const _PhoneActionsRow({
+    required this.phone,
+    this.message,
+    this.compact = false,
+  });
+
+  final String? phone;
+  final String? message;
+  final bool compact;
+
+  /// wa.me requires full international format with no leading 0 -- mirrors
+  /// this codebase's own established "234 + the 10 digits after the
+  /// leading 0" convention (see CLAUDE.md's Customer Contacts / Downtime
+  /// Compensation entries) rather than a naive digit-strip.
+  String _whatsAppNumber(String raw) {
+    final digits = raw.replaceAll(RegExp(r'\D'), '');
+    if (digits.startsWith('234')) return digits;
+    if (digits.startsWith('0')) return '234${digits.substring(1)}';
+    return digits;
+  }
+
+  Future<void> _launch(Uri uri) async {
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  Future<void> _copy(BuildContext context) async {
+    await Clipboard.setData(ClipboardData(text: message ?? phone ?? ''));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Copied to clipboard')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final phoneValue = phone;
+    if (phoneValue == null) return const SizedBox.shrink();
+
+    final whatsAppUri = Uri.parse(
+      'https://wa.me/${_whatsAppNumber(phoneValue)}'
+      '${message != null ? '?text=${Uri.encodeComponent(message!)}' : ''}',
+    );
+    final smsUri = Uri(
+      scheme: 'sms',
+      path: phoneValue,
+      queryParameters: message != null ? {'body': message} : null,
+    );
+
+    final buttons = [
+      IconButton(
+        icon: const Icon(Icons.chat_outlined, color: Colors.green),
+        tooltip: 'WhatsApp',
+        visualDensity: VisualDensity.compact,
+        onPressed: () => _launch(whatsAppUri),
+      ),
+      IconButton(
+        icon: const Icon(Icons.sms_outlined),
+        tooltip: 'Text message',
+        visualDensity: VisualDensity.compact,
+        onPressed: () => _launch(smsUri),
+      ),
+      IconButton(
+        icon: const Icon(Icons.copy_outlined),
+        tooltip: message != null ? 'Copy message' : 'Copy phone number',
+        visualDensity: VisualDensity.compact,
+        onPressed: () => _copy(context),
+      ),
+    ];
+
+    if (compact) {
+      return Row(
+        children: [
+          Expanded(
+            child: Text(
+              phoneValue,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          ...buttons,
+        ],
+      );
+    }
+
+    return Row(mainAxisSize: MainAxisSize.min, children: buttons);
+  }
+}

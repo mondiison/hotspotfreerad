@@ -82,6 +82,7 @@ class StaffPermissions
         'api.voucher-batches' => self::VOUCHERS,
         'api.vouchers' => self::VOUCHERS,
         'api.expenses' => self::EXPENSES,
+        'api.payments' => self::PAYMENTS,
         'admin.pos-devices' => self::POS,
         'admin.pppoe-subscribers' => self::PPPOE,
         'admin.subscriptions' => self::CUSTOMERS,

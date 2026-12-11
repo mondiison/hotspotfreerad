@@ -277,6 +277,50 @@ void main() {
     },
   );
 
+  testWidgets(
+    'a tenant_admin sees a Transactions tile in More, a Client does not',
+    (tester) async {
+      // 2026-12-11: "Transactions is missing in the features" --
+      // AppUser.canManagePayments, distinct from isClient's own
+      // pre-existing Transactions tile (a different, read-only screen).
+      final fakeClient = _FakeApiClient({
+        'data': {
+          'id': 7,
+          'name': 'Gina Admin',
+          'email': 'gina@example.com',
+          'role': 'tenant_admin',
+          'permissions': null,
+          'tenant': {
+            'id': 1,
+            'company_name': 'Gina ISP',
+            'brand_color': null,
+            'logo_url': null,
+          },
+        },
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [apiClientProvider.overrideWith((ref) => fakeClient)],
+          child: const HotspotFreeRadApp(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+
+      await tester.tap(find.widgetWithText(NavigationDestination, 'More'));
+      await tester.pump();
+
+      await tester.scrollUntilVisible(
+        find.text('Transactions'),
+        100,
+        scrollable: find.byType(Scrollable),
+      );
+      expect(find.text('Transactions'), findsOneWidget);
+    },
+  );
+
   testWidgets('a Client does not see an Expenses tile in More', (
     tester,
   ) async {

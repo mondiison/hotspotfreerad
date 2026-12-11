@@ -89,6 +89,15 @@ class AppUser {
   bool get canManageExpenses =>
       isTenantAdmin || (permissions?.contains('expenses') ?? false);
 
+  /// 2026-12-11: "Transactions is missing in the features" -- the
+  /// operator app's own payments list (GET /api/payments), distinct from
+  /// isClient's own pre-existing "Transactions" tile (which reads
+  /// /client/payments instead, a completely different, read-only,
+  /// Client-scoped view -- see PaymentsListScreen's own docblock).
+  /// Mirrors StaffPermissions::PAYMENTS exactly for tenant_staff.
+  bool get canManagePayments =>
+      isTenantAdmin || (permissions?.contains('payments') ?? false);
+
   factory AppUser.fromJson(Map<String, dynamic> json) {
     return AppUser(
       id: json['id'] as int,
