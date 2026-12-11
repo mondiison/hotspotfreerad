@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/auth_controller.dart';
 import '../billing/billing_status_screen.dart';
 import '../branding/branding_shop_list_screen.dart';
+import '../expenses/expenses_screen.dart';
 import '../payment_settings/payment_settings_shop_list_screen.dart';
 import '../payments/payments_list_screen.dart';
 import '../reports/reports_screen.dart';
@@ -35,6 +36,7 @@ class AccountScreen extends ConsumerWidget {
     final user = auth.user;
     final canManageBilling = user?.canManageBilling ?? false;
     final canManagePaymentSettings = user?.canManagePaymentSettings ?? false;
+    final canManageExpenses = user?.canManageExpenses ?? false;
     // Branding/Reports/Support are Client-only too, same as Billing/Payment
     // settings -- there's no web equivalent for tenant_admin/tenant_staff
     // either, so all five share one gate.
@@ -96,6 +98,25 @@ class AccountScreen extends ConsumerWidget {
                 ),
               ),
             ),
+          if (canManageExpenses) ...[
+            const Divider(height: 1),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+              child: Text(
+                'Accounting',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.receipt_long_outlined),
+              title: const Text('Expenses'),
+              subtitle: const Text('Track and export expense reports'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const ExpensesScreen()),
+              ),
+            ),
+          ],
           if (isClient) ...[
             const Divider(height: 1),
             const Padding(

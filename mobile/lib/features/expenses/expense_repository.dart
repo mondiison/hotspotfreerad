@@ -1,0 +1,80 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../auth/auth_controller.dart';
+import '../../models/expense.dart';
+import '../../models/expense_category.dart';
+import '../../models/expense_summary.dart';
+
+final expenseRepositoryProvider = Provider<ExpenseRepository>((ref) {
+  return ExpenseRepository(ref);
+});
+
+/// 2026-12-11: "Tenant should be able to track expenses and see/export
+/// report" -- talks to /api/expenses, the thin JSON wrapper Api\
+/// ExpenseController puts over the exact same ExpenseManagementService/
+/// TenantAccess::scopeExpenses() the web admin's Admin\ExpenseController
+/// already uses, so an expense recorded here shows up identically on web.
+class ExpenseRepository {
+  final Ref _ref;
+
+  ExpenseRepository(this._ref);
+
+  Future<List<Expense>> fetchExpenses({String? preset, int? categoryId}) async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.get(
+      '/expenses',
+      query: {
+        if (preset != null) 'preset': preset,
+        if (categoryId != null) 'category': categoryId,
+      },
+    );
+    final data = response['data'] as List<dynamic>;
+    return data.map((e) => Expense.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<ExpenseSummary> fetchSummary({String? preset}) async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.get(
+      '/expenses/summary',
+      query: {if (preset != null) 'preset': preset},
+    );
+    return ExpenseSummary.fromJson(response);
+  }
+
+  Future<List<ExpenseCategory>> fetchCategories() async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.get('/expense-categories');
+    final data = response['data'] as List<dynamic>;
+    return data
+        .map((e) => ExpenseCategory.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<void> createExpense({
+    required String title,
+    required double amount,
+    required String currency,
+    required String incurredOn,
+    int? categoryId,
+    String? vendor,
+    bool isRecurring = false,
+    String? recurringFrequency,
+    String? notes,
+  }) async {
+    final client = _ref.read(apiClientProvider);
+    await client.post(
+      '/expenses',
+      data: {
+        'title': title,
+        'amount': amount,
+        'currency': currency,
+        'incurred_on': incurredOn,
+        if (categoryId != null) 'expense_category_id': categoryId,
+        if (vendor != null && vendor.isNotEmpty) 'vendor': vendor,
+        'is_recurring': isRecurring,
+        if (recurringFrequency != null) 'recurring_frequency': recurringFrequency,
+        if (notes != null && notes.isNotEmpty) 'notes': notes,
+      },
+    );
+  }
+}

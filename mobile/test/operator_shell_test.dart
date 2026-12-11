@@ -232,4 +232,84 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'a tenant_admin sees an Expenses tile in More, a Client does not',
+    (tester) async {
+      // 2026-12-11: "Tenant should be able to track expenses and
+      // see/export report" -- AppUser.canManageExpenses deliberately
+      // excludes isClient (no Client equivalent on web either).
+      final fakeClient = _FakeApiClient({
+        'data': {
+          'id': 5,
+          'name': 'Eze Admin',
+          'email': 'eze@example.com',
+          'role': 'tenant_admin',
+          'permissions': null,
+          'tenant': {
+            'id': 1,
+            'company_name': 'Eze ISP',
+            'brand_color': null,
+            'logo_url': null,
+          },
+        },
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [apiClientProvider.overrideWith((ref) => fakeClient)],
+          child: const HotspotFreeRadApp(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+
+      await tester.tap(find.widgetWithText(NavigationDestination, 'More'));
+      await tester.pump();
+
+      await tester.scrollUntilVisible(
+        find.text('Expenses'),
+        100,
+        scrollable: find.byType(Scrollable),
+      );
+      expect(find.text('Expenses'), findsOneWidget);
+    },
+  );
+
+  testWidgets('a Client does not see an Expenses tile in More', (
+    tester,
+  ) async {
+    final fakeClient = _FakeApiClient({
+      'data': {
+        'id': 6,
+        'name': 'Fola Client',
+        'email': 'fola@example.com',
+        'role': 'client',
+        'permissions': null,
+        'tenant': {
+          'id': 1,
+          'company_name': 'Fola ISP',
+          'brand_color': null,
+          'logo_url': null,
+        },
+      },
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [apiClientProvider.overrideWith((ref) => fakeClient)],
+        child: const HotspotFreeRadApp(),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
+
+    await tester.tap(find.widgetWithText(NavigationDestination, 'More'));
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Expenses'), findsNothing);
+  });
 }

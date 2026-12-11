@@ -75,6 +75,20 @@ class AppUser {
 
   bool get canManagePaymentSettings => isClient;
 
+  /// 2026-12-11: "Tenant should be able to track expenses and see/export
+  /// report" -- expense/expense-category bookkeeping is a tenant-level
+  /// concept, no Client equivalent (a Client doesn't own the reselling
+  /// tenant's own accounting), so this is never widened to isClient the
+  /// way canManageVouchers is. Deliberately NOT widened to isSuperAdmin
+  /// either, unlike most of this file's other flags -- the web admin's
+  /// own ExpenseManagementService::tenantId() requires a super_admin to
+  /// explicitly pick which tenant an expense belongs to (via a tenant
+  /// picker this mobile form doesn't have), so showing this tab to a
+  /// super_admin here would offer a "create" button that just 403s.
+  /// Mirrors StaffPermissions::EXPENSES exactly for tenant_staff.
+  bool get canManageExpenses =>
+      isTenantAdmin || (permissions?.contains('expenses') ?? false);
+
   factory AppUser.fromJson(Map<String, dynamic> json) {
     return AppUser(
       id: json['id'] as int,

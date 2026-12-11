@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\ExpenseController;
 use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\RouterConsoleController;
 use App\Http\Controllers\Api\RouterProvisioningController;
@@ -52,4 +53,12 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     Route::post('/routers/{router}/ssid', [RouterConsoleController::class, 'updateSsid'])->name('api.routers.ssid');
     Route::post('/routers/{router}/mgmt-ssid', [RouterConsoleController::class, 'updateMgmtSsid'])->name('api.routers.mgmt-ssid');
     Route::post('/routers/{router}/mgmt-wifi-password', [RouterConsoleController::class, 'updateMgmtWifiPassword'])->name('api.routers.mgmt-wifi-password');
+
+    // "Tenant should be able to track expenses and see/export report"
+    // (2026-12-11) -- mapped to StaffPermissions::EXPENSES above, same
+    // permission key admin.expenses/admin.expense-categories already use.
+    Route::get('/expenses', [ExpenseController::class, 'index'])->name('api.expenses.index');
+    Route::post('/expenses', [ExpenseController::class, 'store'])->name('api.expenses.store');
+    Route::get('/expenses/summary', [ExpenseController::class, 'summary'])->name('api.expenses.summary');
+    Route::get('/expense-categories', [ExpenseController::class, 'categories'])->name('api.expenses.categories');
 });
