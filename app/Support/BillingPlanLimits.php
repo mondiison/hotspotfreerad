@@ -93,6 +93,52 @@ class BillingPlanLimits
     }
 
     /**
+     * 2026-12-11, direct follow-up once a real gap was spotted in the
+     * tenant-level platform billing story: unlike the Client-tier lapse
+     * enforcement (hotspot:enforce-client-billing, which hard-locks a
+     * lapsed Client out of the app and voids its unused vouchers), a
+     * tenant whose own platform subscription lapses was never actually
+     * stopped from doing the one thing that keeps real money flowing --
+     * selling and redeeming vouchers through routers they'd already
+     * provisioned. assertWithinLimit()/assertCanEnableWallet()/
+     * assertCanEnableClientReselling() above only ever gate NEW shops/
+     * routers/packages/features, never voucher redemption.
+     *
+     * Deliberately NOT modeled on the Client-tier's own void-on-lapse
+     * design -- direct user pushback: "instead of voiding unused voucher
+     * which already cost to print why not restrict them from activating
+     * unused voucher." Voiding destroys a sunk printing cost permanently;
+     * this instead withholds just the service the voucher ultimately
+     * grants (hotspot access) for as long as the tenant stays lapsed,
+     * and self-heals the moment they renew -- VoucherManagementService::
+     * redeem() is the one call site that checks this, right alongside its
+     * existing void/already-used/package-inactive checks. Voucher
+     * *creation* (new batches) and markSold() bookkeeping are
+     * deliberately left untouched -- a tenant can keep printing while
+     * sorting out payment, they just can't put an unused one into a
+     * customer's hands as working access until they renew.
+     *
+     * Takes a Tenant, not a User, since the one caller (an anonymous
+     * hotspot customer redeeming a code on the captive portal) has no
+     * acting user at all -- no super_admin bypass needed either, since
+     * this is purely "does THIS tenant's own subscription currently
+     * cover this," independent of who's asking.
+     */
+    public static function tenantHasUsableBillingAccess(Tenant $tenant): bool
+    {
+        $subscription = $tenant->currentBillingSubscription;
+
+        if (! $subscription || ! in_array($subscription->status, ['active', 'trialing'], true)) {
+            return false;
+        }
+
+        $periodEnded = $subscription->current_period_ends_at && $subscription->current_period_ends_at->isPast();
+        $trialEnded = $subscription->status === 'trialing' && $subscription->trial_ends_at && $subscription->trial_ends_at->isPast();
+
+        return ! ($periodEnded || $trialEnded);
+    }
+
+    /**
      * 2026-12-11, direct request: "the feature hotspot, lan, staff, pos,
      * pppoe, can be based on plan, so not every tenant could be able to
      * check the options when provisioning a router." Scoped to just these

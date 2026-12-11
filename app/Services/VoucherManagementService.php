@@ -11,6 +11,7 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Models\VoucherBatch;
+use App\Support\BillingPlanLimits;
 use App\Support\PaymentCommission;
 use App\Support\TenantAccess;
 use Illuminate\Support\Collection;
@@ -239,6 +240,20 @@ class VoucherManagementService
             if (! $voucher->package?->is_active || ! $voucher->package->supportsHotspot()) {
                 throw ValidationException::withMessages([
                     'voucher_code' => 'This voucher package is no longer available.',
+                ]);
+            }
+
+            // 2026-12-11, direct request: restrict ACTIVATION of an
+            // already-printed voucher while its tenant's own platform
+            // subscription is lapsed, rather than voiding it (which would
+            // permanently destroy the tenant's sunk printing cost) -- see
+            // BillingPlanLimits::tenantHasUsableBillingAccess()'s own
+            // docblock. A customer-safe message, matching the existing
+            // void/already-used messages' tone -- never reveals the real
+            // (internal, billing) reason to the end customer.
+            if (! BillingPlanLimits::tenantHasUsableBillingAccess($voucher->shop->tenant)) {
+                throw ValidationException::withMessages([
+                    'voucher_code' => 'This voucher cannot be activated right now. Please contact the hotspot operator.',
                 ]);
             }
 

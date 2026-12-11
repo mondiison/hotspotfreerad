@@ -2,12 +2,14 @@
 
 namespace Tests\Feature\Api\Customer;
 
+use App\Models\BillingPlan;
 use App\Models\CustomerAccount;
 use App\Models\Package;
 use App\Models\Payment;
 use App\Models\Router;
 use App\Models\Shop;
 use App\Models\Tenant;
+use App\Models\TenantBillingSubscription;
 use App\Models\Voucher;
 use App\Models\VoucherBatch;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -210,6 +212,26 @@ class CustomerCheckoutTest extends TestCase
             'company_name' => 'Demo ISP',
             'owner_email' => fake()->unique()->safeEmail(),
         ], $tenantOverrides));
+
+        // 2026-12-11: voucher redemption now checks BillingPlanLimits::
+        // tenantHasUsableBillingAccess() -- an active platform subscription
+        // on every tenant this file's redemption tests exercise.
+        $plan = BillingPlan::create([
+            'name' => 'Growth',
+            'slug' => 'growth-'.$tenant->id,
+            'monthly_price' => 10000,
+            'currency' => 'NGN',
+            'is_active' => true,
+        ]);
+        TenantBillingSubscription::create([
+            'tenant_id' => $tenant->id,
+            'billing_plan_id' => $plan->id,
+            'status' => 'active',
+            'amount' => $plan->monthly_price,
+            'currency' => $plan->currency,
+            'current_period_starts_at' => now(),
+            'current_period_ends_at' => now()->addMonth(),
+        ]);
 
         return Shop::create(['tenant_id' => $tenant->id, 'name' => 'Demo Shop']);
     }

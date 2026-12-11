@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\Admin\PaymentsIndex;
+use App\Models\BillingPlan;
 use App\Models\Customer;
 use App\Models\Package;
 use App\Models\Payment;
@@ -10,6 +11,7 @@ use App\Models\Router;
 use App\Models\Shop;
 use App\Models\Subscription;
 use App\Models\Tenant;
+use App\Models\TenantBillingSubscription;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Services\RadiusProvisioningService;
@@ -914,6 +916,26 @@ class AdminPaymentIndexTest extends TestCase
             'company_name' => $tenantName,
             'owner_email' => $ownerEmail,
         ], $tenantOverrides));
+        // 2026-12-11: voucher redemption now checks BillingPlanLimits::
+        // tenantHasUsableBillingAccess() -- an active platform subscription
+        // on every tenant this helper backs (unrelated to the $createSubscription
+        // param below, which is about the hotspot-access Subscription model).
+        $billingPlan = BillingPlan::create([
+            'name' => 'Growth',
+            'slug' => 'growth-'.$tenant->id,
+            'monthly_price' => 10000,
+            'currency' => 'NGN',
+            'is_active' => true,
+        ]);
+        TenantBillingSubscription::create([
+            'tenant_id' => $tenant->id,
+            'billing_plan_id' => $billingPlan->id,
+            'status' => 'active',
+            'amount' => $billingPlan->monthly_price,
+            'currency' => $billingPlan->currency,
+            'current_period_starts_at' => now(),
+            'current_period_ends_at' => now()->addMonth(),
+        ]);
         $shop = Shop::create([
             'tenant_id' => $tenant->id,
             'name' => $shopName,

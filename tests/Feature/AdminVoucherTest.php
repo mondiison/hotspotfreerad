@@ -3,12 +3,14 @@
 namespace Tests\Feature;
 
 use App\Livewire\Admin\VouchersIndex;
+use App\Models\BillingPlan;
 use App\Models\Package;
 use App\Models\Payment;
 use App\Models\Router;
 use App\Models\Shop;
 use App\Models\Subscription;
 use App\Models\Tenant;
+use App\Models\TenantBillingSubscription;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Models\VoucherBatch;
@@ -1003,6 +1005,68 @@ class AdminVoucherTest extends TestCase
         $this->assertSame($voucher->payment->id, $voucher->subscription->payment_id);
     }
 
+    /**
+     * 2026-12-11, direct request: "instead of voiding unused voucher which
+     * already cost to print why not restrict them from activating unused
+     * voucher" -- a tenant whose own platform subscription has lapsed
+     * can't have a customer redeem an already-printed voucher, but the
+     * voucher itself is never destroyed (unlike the Client-tier's own
+     * void-on-lapse mechanism) -- it starts working again the moment the
+     * tenant renews.
+     */
+    public function test_voucher_redemption_is_blocked_while_the_tenants_platform_subscription_has_lapsed(): void
+    {
+        [$tenant, $shop, $package] = $this->fixture();
+        $tenant->currentBillingSubscription->update(['status' => 'past_due']);
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Lapsed Tenant Router',
+            'nas_identifier' => 'lapsed-router',
+            'wireguard_internal_ip' => '10.8.0.30',
+            'shared_secret' => 'radius-secret',
+        ]);
+        $batch = VoucherBatch::create([
+            'shop_id' => $shop->id,
+            'package_id' => $package->id,
+            'name' => 'Lapsed Batch',
+            'quantity' => 1,
+            'code_length' => 8,
+            'status' => 'active',
+        ]);
+        $voucher = Voucher::create([
+            'voucher_batch_id' => $batch->id,
+            'shop_id' => $shop->id,
+            'package_id' => $package->id,
+            'code' => 'MMS-LAPSED1',
+            'status' => 'unused',
+        ]);
+
+        $this->post(route('hotspot.voucher.redeem'), [
+            'mac' => 'AA:BB:CC:DD:EE:FF',
+            'nasid' => $router->nas_identifier,
+            'voucher_code' => 'MMS-LAPSED1',
+        ])
+            ->assertSessionHasErrors([
+                'voucher_code' => 'This voucher cannot be activated right now. Please contact the hotspot operator.',
+            ]);
+
+        // The voucher itself is untouched -- still unused, still redeemable
+        // later -- not voided the way a lapsed Client's own vouchers are.
+        $this->assertSame('unused', $voucher->refresh()->status);
+
+        // Renewing the tenant's subscription makes the exact same,
+        // never-touched voucher redeemable again with no other change.
+        $tenant->currentBillingSubscription->update(['status' => 'active']);
+
+        $this->post(route('hotspot.voucher.redeem'), [
+            'mac' => 'AA:BB:CC:DD:EE:FF',
+            'nasid' => $router->nas_identifier,
+            'voucher_code' => 'MMS-LAPSED1',
+        ])->assertOk()->assertSee('Access provisioned');
+
+        $this->assertSame('used', $voucher->refresh()->status);
+    }
+
     public function test_hotspot_portal_shows_voucher_entry(): void
     {
         [$tenant, $shop, $package] = $this->fixture();
@@ -1222,6 +1286,26 @@ class AdminVoucherTest extends TestCase
             'company_name' => 'MMS Tenant',
             'owner_email' => 'owner@example.com',
             'brand_color' => '#2563eb',
+        ]);
+        // 2026-12-11: redeeming a voucher now checks BillingPlanLimits::
+        // tenantHasUsableBillingAccess() -- an active platform subscription
+        // on every tenant this file's redemption tests exercise, same
+        // shape RouterProvisioningTest::fixture() already establishes.
+        $plan = BillingPlan::create([
+            'name' => 'Growth',
+            'slug' => 'growth-'.$tenant->id,
+            'monthly_price' => 10000,
+            'currency' => 'NGN',
+            'is_active' => true,
+        ]);
+        TenantBillingSubscription::create([
+            'tenant_id' => $tenant->id,
+            'billing_plan_id' => $plan->id,
+            'status' => 'active',
+            'amount' => $plan->monthly_price,
+            'currency' => $plan->currency,
+            'current_period_starts_at' => now(),
+            'current_period_ends_at' => now()->addMonth(),
         ]);
         $shop = Shop::create([
             'tenant_id' => $tenant->id,
