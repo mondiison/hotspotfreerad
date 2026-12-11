@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/api_client.dart';
 import '../../models/detected_router_hardware.dart';
+import '../../models/mikrotik_router.dart';
 import 'provisioning_screen.dart';
+import 'router_provisioning_providers.dart';
 import 'router_provisioning_repository.dart';
 
 /// Step 4 of 5 -- the "intelligent" step (2026-12-11): every port picker
@@ -38,8 +40,7 @@ class WifiAndPortsScreen extends ConsumerStatefulWidget {
   final DetectedRouterHardware hardware;
 
   @override
-  ConsumerState<WifiAndPortsScreen> createState() =>
-      _WifiAndPortsScreenState();
+  ConsumerState<WifiAndPortsScreen> createState() => _WifiAndPortsScreenState();
 }
 
 class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
@@ -53,6 +54,15 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
   bool _enableMgmtWifi = true;
   final _mgmtSsidController = TextEditingController(text: 'MMS Mgmt');
   final _mgmtPasswordController = TextEditingController();
+
+  // 2026-12-11, direct live report: "on the mobile app, i notice it's
+  // missing in the last setup" -- these four optional networks were never
+  // reachable from this wizard at all. All start off; routerProvisioningFeaturesProvider
+  // below decides which toggles actually render.
+  bool _enableLan = false;
+  bool _enableStaff = false;
+  bool _enablePos = false;
+  bool _enablePppoe = false;
 
   bool _submitting = false;
   String? _error;
@@ -84,8 +94,7 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
       index < names.length ? names[index] : null;
 
   String _generatePassword() {
-    const chars =
-        'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
     final random = DateTime.now().microsecondsSinceEpoch;
     return List.generate(
       12,
@@ -97,12 +106,8 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
   /// currently claiming one, so a dropdown never offers a port another
   /// role already has.
   List<String> _availableFor(String? excludingCurrent) {
-    final taken = {
-      _wan1Port,
-      _trunkPort,
-      _piPort,
-      ..._extraHotspotPorts,
-    }..remove(excludingCurrent);
+    final taken = {_wan1Port, _trunkPort, _piPort, ..._extraHotspotPorts}
+      ..remove(excludingCurrent);
 
     return widget.hardware.ports
         .map((p) => p.name)
@@ -142,6 +147,10 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
             mgmtWifiPassword: (_enableBuiltinWifi && _enableMgmtWifi)
                 ? _mgmtPasswordController.text.trim()
                 : null,
+            enableLan: _enableLan,
+            enableStaff: _enableStaff,
+            enablePos: _enablePos,
+            enablePppoe: _enablePppoe,
           );
 
       if (!mounted) return;
@@ -239,18 +248,20 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
               Wrap(
                 spacing: 8,
                 children: hardware.ports
-                    .map((port) => FilterChip(
-                          label: Text(port.name),
-                          selected: _extraHotspotPorts.contains(port.name),
-                          onSelected: (selected) => setState(() {
-                            final taken = {_wan1Port, _trunkPort, _piPort};
-                            if (selected && !taken.contains(port.name)) {
-                              _extraHotspotPorts.add(port.name);
-                            } else {
-                              _extraHotspotPorts.remove(port.name);
-                            }
-                          }),
-                        ))
+                    .map(
+                      (port) => FilterChip(
+                        label: Text(port.name),
+                        selected: _extraHotspotPorts.contains(port.name),
+                        onSelected: (selected) => setState(() {
+                          final taken = {_wan1Port, _trunkPort, _piPort};
+                          if (selected && !taken.contains(port.name)) {
+                            _extraHotspotPorts.add(port.name);
+                          } else {
+                            _extraHotspotPorts.remove(port.name);
+                          }
+                        }),
+                      ),
+                    )
                     .toList(),
               ),
               const SizedBox(height: 24),
@@ -279,7 +290,9 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                   const SizedBox(height: 8),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Also set up a management Wi-Fi fallback'),
+                    title: const Text(
+                      'Also set up a management Wi-Fi fallback',
+                    ),
                     subtitle: const Text(
                       'A second, password-protected network you can use to reach this '
                       'router if its wired management port ever has an issue.',
@@ -326,6 +339,17 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                     ),
                   ),
                 ),
+              const SizedBox(height: 24),
+              _AdditionalNetworksSection(
+                enableLan: _enableLan,
+                enableStaff: _enableStaff,
+                enablePos: _enablePos,
+                enablePppoe: _enablePppoe,
+                onLanChanged: (v) => setState(() => _enableLan = v),
+                onStaffChanged: (v) => setState(() => _enableStaff = v),
+                onPosChanged: (v) => setState(() => _enablePos = v),
+                onPppoeChanged: (v) => setState(() => _enablePppoe = v),
+              ),
               if (_error != null) ...[
                 const SizedBox(height: 16),
                 Text(
@@ -384,6 +408,127 @@ class _PortDropdown extends StatelessWidget {
           .map((name) => DropdownMenuItem(value: name, child: Text(name)))
           .toList(),
       onChanged: onChanged,
+    );
+  }
+}
+
+/// 2026-12-11, direct live report: "on the mobile app, i notice it's
+/// missing in the last setup" -- mirrors the web wizard's own Features
+/// step toggles (LAN / Staff & Management Wi-Fi / POS / PPPoE), gated the
+/// same way by routerProvisioningFeaturesProvider (the mobile sibling of
+/// RoutersIndex::render()'s planFeatures array): a toggle this tenant's
+/// plan doesn't include simply isn't shown, rather than offered and then
+/// rejected by RouterManagementService::create() on submit.
+class _AdditionalNetworksSection extends ConsumerWidget {
+  const _AdditionalNetworksSection({
+    required this.enableLan,
+    required this.enableStaff,
+    required this.enablePos,
+    required this.enablePppoe,
+    required this.onLanChanged,
+    required this.onStaffChanged,
+    required this.onPosChanged,
+    required this.onPppoeChanged,
+  });
+
+  final bool enableLan;
+  final bool enableStaff;
+  final bool enablePos;
+  final bool enablePppoe;
+  final ValueChanged<bool> onLanChanged;
+  final ValueChanged<bool> onStaffChanged;
+  final ValueChanged<bool> onPosChanged;
+  final ValueChanged<bool> onPppoeChanged;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final featuresAsync = ref.watch(routerProvisioningFeaturesProvider);
+
+    return featuresAsync.when(
+      loading: () => const SizedBox(
+        height: 24,
+        width: 24,
+        child: CircularProgressIndicator(strokeWidth: 2),
+      ),
+      // fetchPlanFeatures() itself fails open (returns allAllowed()), so
+      // this branch is unreachable in practice -- kept only because
+      // AsyncValue.when() requires it.
+      error: (_, _) =>
+          _networks(context, RouterProvisioningFeatures.allAllowed()),
+      data: (features) => _networks(context, features),
+    );
+  }
+
+  Widget _networks(BuildContext context, RouterProvisioningFeatures features) {
+    final anyHidden =
+        !features.lan ||
+        !features.staffWifi ||
+        !features.pos ||
+        !features.pppoe;
+
+    if (!features.lan &&
+        !features.staffWifi &&
+        !features.pos &&
+        !features.pppoe) {
+      return const SizedBox.shrink();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Additional networks (optional)',
+          style: TextStyle(fontWeight: FontWeight.w600),
+        ),
+        if (anyHidden)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'Some networks aren\'t included in this router\'s current plan.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        if (features.lan)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('LAN'),
+            subtitle: const Text(
+              'A wired network for other routers/devices to plug straight into.',
+            ),
+            value: enableLan,
+            onChanged: onLanChanged,
+          ),
+        if (features.staffWifi)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Staff & Management network'),
+            subtitle: const Text(
+              'A separate, trusted-device-only network for staff and management access.',
+            ),
+            value: enableStaff,
+            onChanged: onStaffChanged,
+          ),
+        if (features.pos)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('POS'),
+            subtitle: const Text(
+              'A registered-devices-only network for point-of-sale terminals.',
+            ),
+            value: enablePos,
+            onChanged: onPosChanged,
+          ),
+        if (features.pppoe)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('PPPoE'),
+            subtitle: const Text(
+              'Wired dial-in subscribers, authenticated the same way as hotspot customers.',
+            ),
+            value: enablePppoe,
+            onChanged: onPppoeChanged,
+          ),
+      ],
     );
   }
 }

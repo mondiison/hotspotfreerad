@@ -65,6 +65,15 @@ class RouterProvisioningRepository {
   /// [enableMgmtWifi]/[mgmtWifiSsid]/[mgmtWifiPassword] let the admin see
   /// and customize the management Wi-Fi fallback the backend otherwise
   /// silently defaults on with a generated password.
+  ///
+  /// [enableLan]/[enableStaff]/[enablePos]/[enablePppoe] (2026-12-11, direct
+  /// live report: "on the mobile app, i notice it's missing in the last
+  /// setup") mirror the web wizard's own Features step -- see
+  /// fetchPlanFeatures() below for what decides which of these
+  /// WifiAndPortsScreen actually offers. The backend's own
+  /// RouterManagementService::create() still rejects a plan-disallowed
+  /// value regardless of what's submitted here, so this is a convenience,
+  /// not the real enforcement.
   Future<RouterProvisioningResult> createRouter({
     required int shopId,
     required String name,
@@ -80,6 +89,10 @@ class RouterProvisioningRepository {
     bool? enableMgmtWifi,
     String? mgmtWifiSsid,
     String? mgmtWifiPassword,
+    bool enableLan = false,
+    bool enableStaff = false,
+    bool enablePos = false,
+    bool enablePppoe = false,
   }) async {
     final client = _ref.read(apiClientProvider);
     final response = await client.post(
@@ -103,9 +116,30 @@ class RouterProvisioningRepository {
           'mgmt_wifi_ssid': mgmtWifiSsid,
         if (mgmtWifiPassword != null && mgmtWifiPassword.isNotEmpty)
           'mgmt_wifi_password': mgmtWifiPassword,
+        'enable_lan': enableLan,
+        'enable_staff': enableStaff,
+        'enable_pos': enablePos,
+        'enable_pppoe': enablePppoe,
       },
     );
     return RouterProvisioningResult.fromJson(response);
+  }
+
+  /// See RouterProvisioningFeatures' own docblock. Fails open (every
+  /// feature allowed) on any error -- a transient network hiccup on this
+  /// one extra read shouldn't block the whole wizard or hide a toggle a
+  /// tenant's plan may genuinely allow; the backend's own create() call
+  /// still enforces the real restriction regardless of what this shows.
+  Future<RouterProvisioningFeatures> fetchPlanFeatures() async {
+    try {
+      final client = _ref.read(apiClientProvider);
+      final response = await client.get(
+        '${apiPathPrefix(_ref)}/router-provisioning/plan-features',
+      );
+      return RouterProvisioningFeatures.fromJson(response);
+    } catch (_) {
+      return RouterProvisioningFeatures.allAllowed();
+    }
   }
 
   Future<void> markBootstrapPushed(int routerId) async {

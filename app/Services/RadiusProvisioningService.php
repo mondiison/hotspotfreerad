@@ -11,6 +11,7 @@ use App\Models\Subscription;
 use App\Models\TrustedWifiDevice;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 
 class RadiusProvisioningService
@@ -122,6 +123,46 @@ class RadiusProvisioningService
                     'errors' => $result['errors'],
                 ]);
             }
+        }
+    }
+
+    /**
+     * "Hoping adding or deleting router would not break it again"
+     * (2026-12-11, direct follow-up to a live production outage) --
+     * FreeRADIUS's SQL-dynamic client loading (read_clients=yes) only
+     * reads the `nas` table once, at its own startup, so a router this
+     * app just added or removed there has no effect on an already-running
+     * process until it's restarted. Deliberately called only from
+     * RouterManagementService::create()/delete(), never update() -- most
+     * updates (renaming a router, editing settings) don't change whether
+     * FreeRADIUS recognizes its IP at all, so restarting on every edit
+     * would be a worse default than what was actually asked for.
+     *
+     * Opt-in (services.radius.auto_restart, default false) and strictly
+     * best-effort, mirroring delete()'s own "a controller that's
+     * unreachable right now shouldn't block deleting the router record
+     * itself" reasoning above -- a missing sudoers rule, or simply a
+     * local/dev environment with no freeradius service at all, must never
+     * block the actual router create/delete, only log a warning.
+     */
+    public function restartServiceAfterRouterChange(): void
+    {
+        if (! (bool) config('services.radius.auto_restart', false)) {
+            return;
+        }
+
+        try {
+            $result = Process::run((array) config('services.radius.auto_restart_command'));
+
+            if (! $result->successful()) {
+                Log::warning('FreeRADIUS auto-restart failed after a router change.', [
+                    'error' => trim($result->errorOutput() ?: $result->output()),
+                ]);
+            }
+        } catch (\Throwable $exception) {
+            Log::warning('FreeRADIUS auto-restart threw an exception after a router change.', [
+                'error' => $exception->getMessage(),
+            ]);
         }
     }
 

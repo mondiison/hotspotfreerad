@@ -207,6 +207,12 @@ class RouterManagementService
         $this->syncWireGuardPeers();
         $this->syncWireGuardRoutes();
         $this->syncZeroTierMembership();
+        // "Hoping adding or deleting router would not break it again"
+        // (2026-12-11) -- see RadiusProvisioningService::
+        // restartServiceAfterRouterChange()'s own docblock. Deliberately
+        // not called from update() below -- most edits don't change
+        // whether FreeRADIUS recognizes this router's IP at all.
+        $this->radius->restartServiceAfterRouterChange();
 
         return $router;
     }
@@ -280,6 +286,10 @@ class RouterManagementService
         // excluded by the time this runs -- this is what actually removes its subnet
         // from the Pi's routing table, not a special-cased delete branch.
         $this->syncWireGuardRoutes();
+        // "Hoping adding or deleting router would not break it again"
+        // (2026-12-11) -- see RadiusProvisioningService::
+        // restartServiceAfterRouterChange()'s own docblock.
+        $this->radius->restartServiceAfterRouterChange();
     }
 
     public function regenerateWireguardKey(Router $router, User $user): Router

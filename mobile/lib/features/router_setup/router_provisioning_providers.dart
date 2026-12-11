@@ -7,6 +7,16 @@ import 'router_provisioning_repository.dart';
 
 export '../vouchers/voucher_providers.dart' show shopsProvider;
 
+/// Read once when WifiAndPortsScreen (step 4 of 5) mounts -- autoDispose
+/// since there's no reason to keep this cached once the wizard's gone.
+/// fetchPlanFeatures() itself fails open (every feature allowed) rather
+/// than throwing, so this provider never needs an error-state branch in
+/// the UI the way a real network read normally would.
+final routerProvisioningFeaturesProvider =
+    FutureProvider.autoDispose<RouterProvisioningFeatures>((ref) {
+      return ref.read(routerProvisioningRepositoryProvider).fetchPlanFeatures();
+    });
+
 /// Polls the status endpoint every few seconds while
 /// waiting_for_router_screen.dart is on screen -- a plain Timer.periodic
 /// driving a Riverpod StreamProvider, since wire:poll is a Livewire-only

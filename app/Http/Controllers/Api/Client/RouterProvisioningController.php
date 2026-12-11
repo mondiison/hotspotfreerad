@@ -140,4 +140,16 @@ class RouterProvisioningController extends Controller
             'is_online' => (bool) $router->is_online,
         ]);
     }
+
+    /**
+     * See the operator controller's own planFeaturesPayload() docblock --
+     * BillingPlanLimits::planSupportsFeature() reads straight off the
+     * acting user's own tenant_id, which a Client carries the same way a
+     * tenant_admin/tenant_staff user does, so this needs no ClientAccess
+     * scoping of its own, just the identical delegation store() already uses.
+     */
+    public function planFeatures(Request $request): JsonResponse
+    {
+        return response()->json(OperatorRouterProvisioningController::planFeaturesPayload($request->user()));
+    }
 }

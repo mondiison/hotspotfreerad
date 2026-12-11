@@ -303,6 +303,39 @@ class ClientApiTest extends TestCase
         $this->assertSame($router->name, $sessionsResponse->json('sessions.0.router_name'));
     }
 
+    /**
+     * 2026-12-11, direct live report: "on the mobile app, i notice it's
+     * missing in the last setup" -- LAN/Staff/POS/PPPoE toggles were never
+     * reachable from either the operator or Client zero-touch wizard.
+     * BillingPlanLimits::planSupportsFeature() reads straight off the
+     * Client's own tenant_id, the same platform plan a tenant_admin at
+     * this tenant would resolve -- not the Client's own separate
+     * ClientBillingPlan, which governs an entirely different relationship
+     * (what the Client pays the tenant, not what the tenant's platform
+     * plan allows them to provision).
+     */
+    public function test_client_can_read_plan_features_and_create_a_router_with_optional_networks_via_the_api(): void
+    {
+        [$tenant, $shop, $clientUser] = $this->tenantShopAndClientUser();
+        $tenant->currentBillingSubscription->billingPlan->update(['supports_pppoe' => false]);
+        $token = $this->loginAs($clientUser);
+
+        $this->withToken($token)
+            ->getJson('/api/client/router-provisioning/plan-features')
+            ->assertOk()
+            ->assertExactJson(['lan' => true, 'staff_wifi' => true, 'pos' => true, 'pppoe' => false]);
+
+        $response = $this->withToken($token)->postJson('/api/client/router-provisioning', [
+            'shop_id' => $shop->id,
+            'name' => 'Client Owned Router',
+            'enable_lan' => true,
+        ]);
+
+        $response->assertCreated();
+        $router = Router::where('shop_id', $shop->id)->firstOrFail();
+        $this->assertTrue($router->provisioning_settings['enable_lan']);
+    }
+
     public function test_client_with_a_lapsed_subscription_cannot_reach_the_api_at_all(): void
     {
         [, , $clientUser, , $subscription] = $this->tenantShopAndClientUser();

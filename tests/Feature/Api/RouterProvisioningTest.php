@@ -128,6 +128,108 @@ class RouterProvisioningTest extends TestCase
         $this->assertFalse($router->provisioning_settings['enable_mgmt_wifi']);
     }
 
+    /**
+     * 2026-12-11, direct live report: "on the mobile app, i notice it's
+     * missing in the last setup" -- LAN/Staff/POS/PPPoE never reached this
+     * endpoint at all before this. fixture()'s own plan defaults every
+     * supports_* column to true, so all four should save cleanly here.
+     */
+    public function test_tenant_admin_can_enable_optional_networks_from_the_mobile_wizard(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/router-provisioning', [
+                'shop_id' => $shop->id,
+                'name' => 'Full Feature Router',
+                'enable_lan' => true,
+                'enable_staff' => true,
+                'enable_pos' => true,
+                'enable_pppoe' => true,
+            ]);
+
+        $response->assertCreated();
+
+        $router = Router::where('shop_id', $shop->id)->firstOrFail();
+        $this->assertTrue($router->provisioning_settings['enable_lan']);
+        $this->assertTrue($router->provisioning_settings['enable_staff']);
+        $this->assertTrue($router->provisioning_settings['enable_pos']);
+        $this->assertTrue($router->provisioning_settings['enable_pppoe']);
+    }
+
+    public function test_omitting_the_optional_network_toggles_leaves_them_disabled(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/router-provisioning', ['shop_id' => $shop->id, 'name' => 'Plain Router'])
+            ->assertCreated();
+
+        $router = Router::where('shop_id', $shop->id)->firstOrFail();
+        $this->assertFalse($router->provisioning_settings['enable_lan']);
+        $this->assertFalse($router->provisioning_settings['enable_staff']);
+        $this->assertFalse($router->provisioning_settings['enable_pos']);
+        $this->assertFalse($router->provisioning_settings['enable_pppoe']);
+    }
+
+    /**
+     * A tenant whose plan disallows a feature can't get it past
+     * RouterManagementService::create()'s own assertFeaturesAllowedByPlan()
+     * guard even if the mobile app submitted it anyway -- planFeatures()
+     * below is what's supposed to stop the toggle from being offered in
+     * the first place, but the server-side gate is the real enforcement.
+     */
+    public function test_a_plan_restricted_tenant_cannot_enable_a_disallowed_network_from_the_mobile_wizard(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $tenant->currentBillingSubscription->billingPlan->update(['supports_lan' => false]);
+        $user = $this->tenantAdmin($tenant);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/router-provisioning', [
+                'shop_id' => $shop->id,
+                'name' => 'Disallowed LAN Router',
+                'enable_lan' => true,
+            ])
+            ->assertStatus(422);
+
+        $this->assertDatabaseMissing('routers', ['shop_id' => $shop->id]);
+    }
+
+    public function test_plan_features_endpoint_reflects_the_tenants_active_plan(): void
+    {
+        [$tenant] = $this->fixture();
+        $tenant->currentBillingSubscription->billingPlan->update(['supports_pos' => false]);
+        $user = $this->tenantAdmin($tenant);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson('/api/router-provisioning/plan-features')
+            ->assertOk()
+            ->assertExactJson([
+                'lan' => true,
+                'staff_wifi' => true,
+                'pos' => false,
+                'pppoe' => true,
+            ]);
+    }
+
+    public function test_plan_features_endpoint_always_returns_true_for_a_super_admin(): void
+    {
+        $user = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson('/api/router-provisioning/plan-features')
+            ->assertOk()
+            ->assertExactJson(['lan' => true, 'staff_wifi' => true, 'pos' => true, 'pppoe' => true]);
+    }
+
     public function test_tenant_admin_can_pick_a_tunnel_mode_for_a_cgnat_site(): void
     {
         [$tenant, $shop] = $this->fixture();

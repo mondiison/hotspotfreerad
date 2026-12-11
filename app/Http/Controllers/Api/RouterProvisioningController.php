@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Router;
 use App\Models\Shop;
+use App\Models\User;
 use App\Services\MikroTikProvisioningService;
 use App\Services\RouterManagementService;
 use App\Services\RouterOsConnectionService;
 use App\Services\SecurityActivityService;
 use App\Services\ZeroTierControllerService;
 use App\Services\ZeroTierMembershipSyncService;
+use App\Support\BillingPlanLimits;
 use App\Support\RouterPortLayout;
 use App\Support\TenantAccess;
 use Illuminate\Http\JsonResponse;
@@ -201,6 +203,34 @@ class RouterProvisioningController extends Controller
     }
 
     /**
+     * 2026-12-11, direct follow-up once "router provisioning features
+     * gated per platform billing plan" landed on the web wizard -- the
+     * mobile zero-touch flow had no equivalent toggles for LAN/Staff/POS/
+     * PPPoE at all, so a plan-restricted tenant had no way to even know
+     * those networks existed, let alone that their plan didn't include
+     * them. Mirrors RoutersIndex::render()'s own planFeatures array
+     * exactly (same four keys, same BillingPlanLimits::planSupportsFeature()
+     * calls), just served over the API for WifiAndPortsScreen to read
+     * before deciding which "additional networks" toggles to show.
+     * Shared with Api\Client\RouterProvisioningController via the static
+     * payload helper below, the same delegation shape store() already uses.
+     */
+    public function planFeatures(Request $request): JsonResponse
+    {
+        return response()->json(self::planFeaturesPayload($request->user()));
+    }
+
+    public static function planFeaturesPayload(User $user): array
+    {
+        return [
+            'lan' => BillingPlanLimits::planSupportsFeature($user, 'lan'),
+            'staff_wifi' => BillingPlanLimits::planSupportsFeature($user, 'staff_wifi'),
+            'pos' => BillingPlanLimits::planSupportsFeature($user, 'pos'),
+            'pppoe' => BillingPlanLimits::planSupportsFeature($user, 'pppoe'),
+        ];
+    }
+
+    /**
      * Shared with Api\Client\RouterProvisioningController -- the identical
      * widened field set (2026-12-08: RouterOS version, built-in Wi-Fi +
      * interface, SSID), since the only thing that actually differs between
@@ -241,6 +271,18 @@ class RouterProvisioningController extends Controller
             'pi_port' => ['nullable', 'string', 'max:40'],
             'extra_hotspot_ports' => ['nullable', 'array'],
             'extra_hotspot_ports.*' => ['string', 'max:40'],
+            // 2026-12-11, direct live report: "on the mobile app, i notice
+            // it's missing in the last setup" -- these four optional
+            // networks were never reachable from this flow at all, unlike
+            // the web wizard's own Features step. RouterManagementService::
+            // create()'s own assertFeaturesAllowedByPlan() already enforces
+            // the plan restriction server-side regardless of what's
+            // submitted here -- planFeatures() above is what lets the UI
+            // avoid even offering a toggle the backend would reject.
+            'enable_lan' => ['nullable', 'boolean'],
+            'enable_staff' => ['nullable', 'boolean'],
+            'enable_pos' => ['nullable', 'boolean'],
+            'enable_pppoe' => ['nullable', 'boolean'],
         ];
     }
 
@@ -285,6 +327,15 @@ class RouterProvisioningController extends Controller
                 ->filter()
                 ->implode(','),
             'extra_hotspot_ports' => $extraHotspotPorts->implode(','),
+            // 2026-12-11: see provisioningRules() above -- always included
+            // as a bool (not filtered out when false) the same way
+            // enable_builtin_wifi already is, since RouterManagementService::
+            // assertFeaturesAllowedByPlan() only treats a genuine `true`
+            // here as "requesting this feature."
+            'enable_lan' => (bool) ($validated['enable_lan'] ?? false),
+            'enable_staff' => (bool) ($validated['enable_staff'] ?? false),
+            'enable_pos' => (bool) ($validated['enable_pos'] ?? false),
+            'enable_pppoe' => (bool) ($validated['enable_pppoe'] ?? false),
             // enable_mgmt_wifi defaults to true (fresh generated password)
             // for the same reason and via the same "new-router-only, never
             // the shared update-merge defaults" scoping as the port default

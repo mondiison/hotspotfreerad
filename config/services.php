@@ -50,6 +50,20 @@ return [
         'manage_clients' => (bool) env('RADIUS_MANAGE_CLIENTS', false),
         'clients_file' => env('RADIUS_CLIENTS_FILE', '/etc/freeradius/3.0/clients.d/hotspotfreerad.conf'),
         'reload_command' => explode(' ', env('RADIUS_RELOAD_COMMAND', 'sudo -n systemctl reload-or-restart freeradius')),
+        // 2026-12-11, direct request after a live outage: "hoping adding
+        // or deleting router would not break it again" -- FreeRADIUS's
+        // SQL-dynamic client loading (read_clients=yes) only reads the
+        // `nas` table once, at its own startup, so a router added/removed
+        // there has no effect on an already-running process until it's
+        // restarted. Deliberately a real `restart`, not `reload`/
+        // `reload-or-restart` above (that command exists for a different
+        // purpose -- picking up the now-disabled static clients file --
+        // and a plain reload does NOT re-run generate_sql_clients in
+        // classic FreeRADIUS 3.x, confirmed live during the same outage).
+        // Off by default -- opt in only on a VPS that actually has this
+        // systemd service and a matching sudoers NOPASSWD rule.
+        'auto_restart' => (bool) env('RADIUS_AUTO_RESTART', false),
+        'auto_restart_command' => explode(' ', env('RADIUS_AUTO_RESTART_COMMAND', 'sudo -n systemctl restart freeradius')),
     ],
 
     'wireguard' => [

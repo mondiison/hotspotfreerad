@@ -107,3 +107,41 @@ class RouterProvisioningStatus {
     );
   }
 }
+
+/// GET /api/router-provisioning/plan-features -- mirrors the web wizard's
+/// own RoutersIndex::render() planFeatures array (see
+/// Api\RouterProvisioningController::planFeaturesPayload()) so
+/// WifiAndPortsScreen can show/hide the optional-network toggles the exact
+/// same way the web admin's Features step already does, before the backend
+/// would otherwise reject a disallowed one.
+class RouterProvisioningFeatures {
+  final bool lan;
+  final bool staffWifi;
+  final bool pos;
+  final bool pppoe;
+
+  RouterProvisioningFeatures({
+    required this.lan,
+    required this.staffWifi,
+    required this.pos,
+    required this.pppoe,
+  });
+
+  /// Every feature allowed -- the fallback used if this fetch itself fails,
+  /// so a transient network hiccup degrades to "show everything" rather
+  /// than silently hiding toggles a tenant's plan may well allow.
+  RouterProvisioningFeatures.allAllowed()
+    : lan = true,
+      staffWifi = true,
+      pos = true,
+      pppoe = true;
+
+  factory RouterProvisioningFeatures.fromJson(Map<String, dynamic> json) {
+    return RouterProvisioningFeatures(
+      lan: json['lan'] as bool? ?? true,
+      staffWifi: json['staff_wifi'] as bool? ?? true,
+      pos: json['pos'] as bool? ?? true,
+      pppoe: json['pppoe'] as bool? ?? true,
+    );
+  }
+}
