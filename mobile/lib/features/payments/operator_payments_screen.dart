@@ -454,7 +454,14 @@ class _PaymentTile extends StatelessWidget {
                     ),
                   ],
                 )
-              else if (payment.status == 'successful')
+              // "Send recovery code" calls generateRecoveryVoucher(), which
+              // the backend rejects outright once a payment already has a
+              // voucher_id -- a voucher-purchase payment already has its
+              // own code shown directly below instead (no menu action
+              // needed, the code is already known, never regenerated).
+              else if (payment.status == 'successful' &&
+                  payment.voucherCode == null &&
+                  payment.subscriptionMac != null)
                 PopupMenuButton<String>(
                   enabled: !busy,
                   icon: const Icon(Icons.more_vert),
@@ -506,6 +513,50 @@ class _PaymentTile extends StatelessWidget {
                         ? Colors.green
                         : Theme.of(context).colorScheme.error,
                   ),
+                ),
+              ],
+            ),
+          ],
+          if (payment.voucherCode != null) ...[
+            const SizedBox(height: 6),
+            // "Those who purchase code to use later and missed it, we
+            // should be able to copy the code from the transaction
+            // without going back to voucher" (2026-12-11, direct
+            // request) -- the code is already known (PaymentResource's
+            // voucher_code, eager-loaded by PaymentReportService::
+            // query()), so this is purely a display addition, no new
+            // backend call needed.
+            Row(
+              children: [
+                Icon(
+                  Icons.confirmation_number_outlined,
+                  size: 14,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    'Code: ${payment.voucherCode}',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'monospace',
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.copy_outlined, size: 16),
+                  tooltip: 'Copy code',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () async {
+                    await Clipboard.setData(
+                      ClipboardData(text: payment.voucherCode!),
+                    );
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Code copied to clipboard')),
+                    );
+                  },
                 ),
               ],
             ),
