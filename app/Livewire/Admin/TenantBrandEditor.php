@@ -32,7 +32,7 @@ class TenantBrandEditor extends Component
     // previous-hardcoded-defaults behavior when either is left blank.
     public string $buy_voucher_prefix = 'BUY';
 
-    public string $buy_voucher_code_length = '10';
+    public string $buy_voucher_code_length = (string) TenantBrandService::MIN_VOUCHER_CODE_LENGTH;
 
     public ?TemporaryUploadedFile $logo_image = null;
 
@@ -93,6 +93,6 @@ class TenantBrandEditor extends Component
         $this->contact_email = (string) ($tenant->contact_email ?: $tenant->owner_email);
         $this->contact_address = (string) $tenant->contact_address;
         $this->buy_voucher_prefix = (string) ($tenant->buy_voucher_prefix ?: 'BUY');
-        $this->buy_voucher_code_length = (string) ($tenant->buy_voucher_code_length ?: 10);
+        $this->buy_voucher_code_length = (string) ($tenant->buy_voucher_code_length ?: TenantBrandService::MIN_VOUCHER_CODE_LENGTH);
     }
 }

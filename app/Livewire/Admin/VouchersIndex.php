@@ -297,7 +297,14 @@ class VouchersIndex extends Component
             ->when($this->status === 'active', fn ($query) => $query->where('status', 'active'))
             ->when($this->status === 'void', fn ($query) => $query->where('status', 'void'))
             ->when($this->status === 'exhausted', fn ($query) => $query->has('vouchers')->whereDoesntHave('vouchers', fn ($voucher) => $voucher->whereIn('status', ['unused', 'sold'])))
-            ->when(in_array($this->status, ['used', 'unused', 'sold', 'void'], true), fn ($query) => $query->whereHas('vouchers', fn ($voucher) => $voucher->where('status', $this->status)))
+            // 'unused' here means genuinely unsold inventory specifically --
+            // see awaitingRedemptionVoucherQuery()'s own docblock for why a
+            // voucher bought online (still DB status 'unused' until
+            // redeemed) is excluded and surfaced under its own
+            // 'awaiting_redemption' filter instead.
+            ->when($this->status === 'unused', fn ($query) => $query->whereHas('vouchers', fn ($voucher) => $voucher->where('status', 'unused')->whereDoesntHave('payment', fn ($payment) => $payment->where('status', 'successful'))))
+            ->when($this->status === 'awaiting_redemption', fn ($query) => $query->whereHas('vouchers', fn ($voucher) => $this->scopeAwaitingRedemption($voucher)))
+            ->when(in_array($this->status, ['used', 'sold', 'void'], true), fn ($query) => $query->whereHas('vouchers', fn ($voucher) => $voucher->where('status', $this->status)))
             ->when($this->used_from || $this->used_to, fn ($query) => $query->whereHas('vouchers', fn ($voucher) => $this->applyUsedDateFilters($voucher)))
             ->when($this->sold_from || $this->sold_to, fn ($query) => $query->whereHas('vouchers', fn ($voucher) => $this->applySoldDateFilters($voucher)));
 
@@ -312,6 +319,26 @@ class VouchersIndex extends Component
         ]);
     }
 
+    /**
+     * A voucher created via "buy as voucher" checkout or admin-triggered
+     * MAC recovery (VoucherManagementService::createVoucherForPayment())
+     * stays DB status 'unused' right up until it's actually redeemed --
+     * that's correct for redeem()'s own check, but it means a voucher
+     * someone has already paid for was indistinguishable from genuinely
+     * unsold batch inventory everywhere this page counted/filtered
+     * "Unused" (confirmed live, 2026-12-11: "purchased voucher still
+     * appear under unused, by default"). The distinguishing signal is
+     * Voucher::payment() (hasOne, payments.voucher_id unique) actually
+     * existing with a successful payment -- not a new status value, which
+     * would risk breaking redeem()'s own 'unused' check for exactly the
+     * vouchers this is about.
+     */
+    private function scopeAwaitingRedemption(Builder $query): Builder
+    {
+        return $query->where('status', 'unused')
+            ->whereHas('payment', fn ($payment) => $payment->where('status', 'successful'));
+    }
+
     private function summary(): array
     {
         $query = TenantAccess::scopeVouchers(Voucher::query(), auth()->user())
@@ -324,7 +351,8 @@ class VouchersIndex extends Component
 
         return [
             'total' => (clone $query)->count(),
-            'unused' => (clone $query)->where('status', 'unused')->count(),
+            'unused' => (clone $query)->where('status', 'unused')->whereDoesntHave('payment', fn ($payment) => $payment->where('status', 'successful'))->count(),
+            'awaiting_redemption' => $this->scopeAwaitingRedemption(clone $query)->count(),
             'sold' => (clone $query)->where('status', 'sold')->count(),
             'used' => (clone $query)->where('status', 'used')->count(),
             'void' => (clone $query)->where('status', 'void')->count(),
@@ -453,7 +481,7 @@ class VouchersIndex extends Component
     private function validateOnlyFilters(): void
     {
         validator(['status' => $this->status ?: null], [
-            'status' => ['nullable', Rule::in(['active', 'exhausted', 'used', 'unused', 'sold', 'void'])],
+            'status' => ['nullable', Rule::in(['active', 'exhausted', 'used', 'unused', 'sold', 'void', 'awaiting_redemption'])],
         ])->validate();
 
         validator([

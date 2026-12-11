@@ -12,6 +12,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Models\VoucherBatch;
+use App\Services\VoucherManagementService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
@@ -1016,6 +1017,78 @@ class AdminVoucherTest extends TestCase
             ->assertOk()
             ->assertSee('Have a voucher?')
             ->assertSee(route('hotspot.voucher.redeem'), false);
+    }
+
+    /**
+     * 2026-12-11, direct live report ("purchased voucher still appear under
+     * unused, by default since someone has already purchase it, it should
+     * not be with unused voucher that has not been sold"): a voucher
+     * created via VoucherManagementService::createVoucherForPayment()
+     * (the "buy as voucher" checkout / recovery-voucher path) stays DB
+     * status 'unused' right up until it's redeemed -- correct for redeem()
+     * itself, but it used to be indistinguishable from genuinely unsold
+     * batch inventory everywhere this page counted/filtered "Unused".
+     */
+    public function test_a_purchased_but_unclaimed_voucher_is_excluded_from_unused_and_counted_separately(): void
+    {
+        [$tenant, $shop, $package] = $this->fixture();
+        $user = User::factory()->create([
+            'tenant_id' => $tenant->id,
+            'role' => 'tenant_admin',
+            'is_active' => true,
+        ]);
+
+        // A genuinely unsold batch voucher -- never touched by any payment.
+        $unsoldBatch = VoucherBatch::create([
+            'shop_id' => $shop->id,
+            'package_id' => $package->id,
+            'name' => 'Printed Batch',
+            'quantity' => 1,
+            'code_length' => 8,
+            'status' => 'active',
+        ]);
+        Voucher::create([
+            'voucher_batch_id' => $unsoldBatch->id,
+            'shop_id' => $shop->id,
+            'package_id' => $package->id,
+            'code' => 'MMS-UNSOLD1',
+            'status' => 'unused',
+        ]);
+
+        // A voucher bought online but not yet redeemed -- same DB status
+        // 'unused', but linked to a successful payment.
+        $payment = Payment::create([
+            'shop_id' => $shop->id,
+            'package_id' => $package->id,
+            'provider' => 'flutterwave',
+            'tx_ref' => 'HSF-AWAITING-1',
+            'amount' => 1000,
+            'gross_amount' => 1000,
+            'platform_fee_amount' => 0,
+            'tenant_net_amount' => 1000,
+            'commission_rate' => 0,
+            'billing_model' => 'subscription',
+            'currency' => 'NGN',
+            'status' => 'successful',
+            'paid_at' => now(),
+        ]);
+        app(VoucherManagementService::class)->createVoucherForPayment(
+            $payment,
+            'Voucher purchase -- HSF-AWAITING-1',
+            'BUY',
+        );
+
+        $component = Livewire::actingAs($user)->test(VouchersIndex::class);
+
+        $component->assertViewHas('summary', fn ($summary) => $summary['unused'] === 1 && $summary['awaiting_redemption'] === 1);
+
+        $component->call('filterBy', 'unused')
+            ->assertSee('Printed Batch')
+            ->assertDontSee('Voucher purchase -- HSF-AWAITING-1');
+
+        $component->call('filterBy', 'awaiting_redemption')
+            ->assertDontSee('Printed Batch')
+            ->assertSee('Voucher purchase -- HSF-AWAITING-1');
     }
 
     private function fixture(): array

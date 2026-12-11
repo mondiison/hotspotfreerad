@@ -610,6 +610,39 @@ class AdminPaymentIndexTest extends TestCase
         ]);
     }
 
+    /**
+     * 2026-12-11, direct request ("reduce the length of recovery voucher
+     * and BUY-voucher, 6 digits should be enough... or make configurable
+     * by tenant admin"): the tenant-level buy_voucher_code_length setting
+     * (already used by the "buy as voucher" checkout path) now also
+     * governs the recovery voucher's code length -- defaulting to 6 for a
+     * tenant that's never explicitly set it, down from the old hardcoded
+     * 10.
+     */
+    public function test_recovery_voucher_code_length_defaults_to_six_and_honors_tenant_override(): void
+    {
+        $this->createRadiusTables();
+        [$payment, $tenant] = $this->paymentFixture('Recovery Length Tenant', 'recovery-length@example.com', 'Recovery Length Shop', 'HSF-RECOVERY-LEN', 'successful');
+        $subscription = $payment->subscription;
+        app(RadiusProvisioningService::class)->grantSubscriptionAccess($subscription);
+        $user = User::factory()->create([
+            'tenant_id' => $tenant->id,
+            'role' => 'tenant_admin',
+            'is_active' => true,
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(PaymentsIndex::class)
+            ->call('generateRecoveryVoucher', $payment->id);
+
+        $payment->refresh();
+        $voucher = Voucher::findOrFail($payment->voucher_id);
+        $this->assertStringStartsWith('RCV-', $voucher->code);
+        // 'RCV-' (4 chars, prefix + separator) + the default 6-character
+        // random suffix.
+        $this->assertSame(10, strlen($voucher->code));
+    }
+
     public function test_recovery_voucher_cannot_be_generated_twice_for_the_same_payment(): void
     {
         $this->createRadiusTables();

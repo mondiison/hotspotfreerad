@@ -35,9 +35,15 @@ final _financeSummaryProvider = FutureProvider.autoDispose<ClientSalesReport>((
 /// role-aware overview plus shortcuts into whatever this account can do,
 /// so no feature is reachable only by first guessing to tap an icon.
 ///
-/// Body-only (no own Scaffold/AppBar), same convention
-/// CustomerHomeScreen/CustomerShell already established for the other app
-/// in this codebase -- OperatorShell supplies the one shared AppBar.
+/// Body-only (no own Scaffold/AppBar) -- unlike CustomerHomeScreen (whose
+/// shell gives every tab one real, shared AppBar), OperatorShell's own
+/// Scaffold has no appBar at all, since every OTHER tab here (Vouchers,
+/// Packages, Routers, Account) already owns its own full Scaffold/AppBar.
+/// Confirmed live 2026-12-11: this screen's "Welcome back" heading, with
+/// nothing giving it top safe-area padding, rendered flush under the
+/// phone's own status bar/notch, overlapping the clock and notification
+/// icons -- the one tab in this shell that genuinely needed its own
+/// SafeArea, which the build() method below now supplies directly.
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({
     super.key,
@@ -70,21 +76,22 @@ class HomeScreen extends ConsumerWidget {
     // of this screen's Client-only sections already are.
     final isClient = user?.isClient ?? false;
 
-    return RefreshIndicator(
-      onRefresh: () async {
-        ref.invalidate(shopsProvider);
-        ref.invalidate(voucherBatchesProvider);
-        ref.invalidate(remoteAccessRoutersProvider);
-        if (canManageBilling) ref.invalidate(clientBillingStatusProvider);
-        if (canManagePackages) ref.invalidate(clientPackagesProvider);
-        if (isClient) {
-          ref.invalidate(onlineSessionsProvider);
-          ref.invalidate(_financeSummaryProvider);
-        }
-      },
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
+    return SafeArea(
+      child: RefreshIndicator(
+        onRefresh: () async {
+          ref.invalidate(shopsProvider);
+          ref.invalidate(voucherBatchesProvider);
+          ref.invalidate(remoteAccessRoutersProvider);
+          if (canManageBilling) ref.invalidate(clientBillingStatusProvider);
+          if (canManagePackages) ref.invalidate(clientPackagesProvider);
+          if (isClient) {
+            ref.invalidate(onlineSessionsProvider);
+            ref.invalidate(_financeSummaryProvider);
+          }
+        },
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
           Text(
             'Welcome back${user != null ? ', ${user.name.split(' ').first}' : ''}',
             style: Theme.of(context).textTheme.headlineSmall,
@@ -163,7 +170,8 @@ class HomeScreen extends ConsumerWidget {
                 ),
             ],
           ),
-        ],
+          ],
+        ),
       ),
     );
   }

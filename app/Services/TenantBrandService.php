@@ -7,6 +7,16 @@ use Illuminate\Support\Facades\Storage;
 
 class TenantBrandService
 {
+    /**
+     * The floor VoucherManagementService::rules() already enforces for a
+     * manually-created batch's own code_length -- reused here as the
+     * default for the two single-voucher generators (recovery/buy-at-
+     * checkout) that don't go through a batch form at all, so neither
+     * guesses a different number than the one bound this app already
+     * considers safely unique once a prefix is attached.
+     */
+    public const MIN_VOUCHER_CODE_LENGTH = 6;
+
     public function rules(): array
     {
         return [
@@ -99,9 +109,13 @@ class TenantBrandService
         // for a "buy a voucher for later" checkout, not null -- a blank
         // save here must keep generating the exact codes it always has,
         // never leave the column empty for createVoucherForPayment() to
-        // trip over.
+        // trip over. Default length lowered 10 -> 6 (2026-12-11, direct
+        // request: "6 digits should be enough since it has prefix") --
+        // matches self::MIN_VOUCHER_CODE_LENGTH, the same floor this
+        // field's own validation rule already enforced, so a tenant that
+        // explicitly wants something longer still can.
         $updates['buy_voucher_prefix'] = strtoupper((string) ($data['buy_voucher_prefix'] ?? '')) ?: 'BUY';
-        $updates['buy_voucher_code_length'] = (int) ($data['buy_voucher_code_length'] ?? 0) ?: 10;
+        $updates['buy_voucher_code_length'] = (int) ($data['buy_voucher_code_length'] ?? 0) ?: self::MIN_VOUCHER_CODE_LENGTH;
 
         return $updates;
     }

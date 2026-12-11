@@ -22,6 +22,7 @@
         @foreach ([
             ['label' => 'Vouchers', 'value' => $summary['total'], 'hint' => 'All generated codes', 'status' => ''],
             ['label' => 'Unused', 'value' => $summary['unused'], 'hint' => 'Ready to sell or print', 'status' => 'unused'],
+            ['label' => 'Awaiting redemption', 'value' => $summary['awaiting_redemption'], 'hint' => 'Purchased online, not yet claimed', 'status' => 'awaiting_redemption'],
             ['label' => 'Sold', 'value' => $summary['sold'], 'hint' => 'Sold, not yet redeemed', 'status' => 'sold'],
             ['label' => 'Used', 'value' => $summary['used'], 'hint' => 'Redeemed by devices', 'status' => 'used'],
             ['label' => 'Voided', 'value' => $summary['void'], 'hint' => 'Disabled before use', 'status' => 'void'],
@@ -55,6 +56,7 @@
             'active' => 'Active batches',
             'exhausted' => 'Fully used',
             'unused' => 'Has unused codes',
+            'awaiting_redemption' => 'Has unclaimed purchases',
             'sold' => 'Sold not redeemed',
             'used' => 'Has used codes',
             'void' => 'Voided batches',
@@ -100,6 +102,7 @@
             <flux:select.option value="active">Active batches</flux:select.option>
             <flux:select.option value="exhausted">Fully used</flux:select.option>
             <flux:select.option value="unused">Has unused codes</flux:select.option>
+            <flux:select.option value="awaiting_redemption">Has unclaimed purchases</flux:select.option>
             <flux:select.option value="sold">Sold not redeemed</flux:select.option>
             <flux:select.option value="used">Has used codes</flux:select.option>
             <flux:select.option value="void">Voided batches</flux:select.option>
