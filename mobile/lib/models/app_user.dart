@@ -98,6 +98,34 @@ class AppUser {
   bool get canManagePayments =>
       isTenantAdmin || (permissions?.contains('payments') ?? false);
 
+  /// 2026-12-11: "i have not seen report module in the mobile app" -- the
+  /// operator app's own Sales Report (GET /api/reports/sales), distinct
+  /// from isClient's own narrower Reports tile. Widened to isSuperAdmin
+  /// too, unlike canManageExpenses -- SalesReportService::build() needs no
+  /// tenant picker a super_admin would be missing here, it already
+  /// aggregates fine for them the same way admin/reports/sales does on
+  /// web. Mirrors StaffPermissions::REPORTS exactly for tenant_staff.
+  bool get canManageReports =>
+      isSuperAdmin ||
+      isTenantAdmin ||
+      (permissions?.contains('reports') ?? false);
+
+  /// 2026-12-11: "tenant admin should be able to register shop" --
+  /// deliberately tenant_admin only (no tenant_staff widening at all,
+  /// matching admin.shops' own web-side reach: that route is simply never
+  /// listed in StaffPermissions::ROUTE_PERMISSIONS, so staff can't reach
+  /// it regardless of permissions). Not widened to isSuperAdmin either,
+  /// the same "no tenant picker on this mobile form" reasoning
+  /// canManageExpenses already documents -- POST /api/shops auto-fills
+  /// tenant_id from the caller's own tenant, which a super_admin doesn't
+  /// have.
+  bool get canManageShops => isTenantAdmin;
+
+  /// Sibling of canManageShops -- "add register/assigned user to a shop"
+  /// is the same tenant_admin-only reach as admin.users on web (never
+  /// listed in StaffPermissions::ROUTE_PERMISSIONS either).
+  bool get canManageUsers => isTenantAdmin;
+
   factory AppUser.fromJson(Map<String, dynamic> json) {
     return AppUser(
       id: json['id'] as int,

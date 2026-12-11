@@ -1,0 +1,54 @@
+/// Backs GET/POST /api/users (StaffUserResource) -- a managed staff/admin
+/// user, distinct from AppUser (the logged-in caller, see GET /api/me).
+class StaffUser {
+  final int id;
+  final String name;
+  final String email;
+  final String role;
+  final List<String> permissions;
+  final int? shopId;
+  final String? shopName;
+  final bool isActive;
+
+  StaffUser({
+    required this.id,
+    required this.name,
+    required this.email,
+    required this.role,
+    required this.permissions,
+    required this.shopId,
+    required this.shopName,
+    required this.isActive,
+  });
+
+  factory StaffUser.fromJson(Map<String, dynamic> json) {
+    return StaffUser(
+      id: json['id'] as int,
+      name: json['name'] as String,
+      email: json['email'] as String,
+      role: json['role'] as String,
+      permissions: (json['permissions'] as List<dynamic>? ?? [])
+          .map((e) => e as String)
+          .toList(),
+      shopId: json['shop_id'] as int?,
+      shopName: json['shop_name'] as String?,
+      isActive: json['is_active'] as bool,
+    );
+  }
+}
+
+/// A plain client-side mirror of StaffPermissions::catalog() -- there's no
+/// API endpoint returning this list, and it changes rarely enough that
+/// hardcoding it here (matching the web form's own catalog() order and
+/// wording, shortened where the web label is long) is simpler than adding
+/// one just for this picker.
+const staffPermissionCatalog = <String, String>{
+  'vouchers': 'Vouchers',
+  'pos': 'POS devices',
+  'pppoe': 'PPPoE subscribers',
+  'customers': 'Customer access',
+  'routers': 'Network (router list, topology, trusted Wi-Fi)',
+  'payments': 'Payments',
+  'expenses': 'Expenses',
+  'reports': 'Reports',
+};

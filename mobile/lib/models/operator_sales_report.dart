@@ -1,0 +1,203 @@
+import 'shop.dart';
+
+/// Backs GET /api/reports/sales -- a direct JSON mirror of
+/// SalesReportService::build()'s return shape (the same service and
+/// output the web admin/reports/sales page already uses, shop_id filter
+/// included). Deliberately a separate model from ClientSalesReport --
+/// that one mirrors the narrower ClientSalesReportService, which has no
+/// shop filter, no expense breakdown, and a flat string-keyed presets
+/// map rather than this one's {label, group} shape.
+class OperatorSalesReport {
+  final String? presetSelected;
+  final int? shopIdSelected;
+  final List<OperatorSalesReportPreset> presets;
+  final List<Shop> shops;
+  final OperatorSalesReportSummary summary;
+  final List<OperatorSalesReportPeriodRow> periodRows;
+  final List<OperatorSalesReportRow> shopRows;
+  final List<OperatorSalesReportRow> packageRows;
+  final List<OperatorSalesReportExpenseRow> expenseRows;
+
+  OperatorSalesReport({
+    required this.presetSelected,
+    required this.shopIdSelected,
+    required this.presets,
+    required this.shops,
+    required this.summary,
+    required this.periodRows,
+    required this.shopRows,
+    required this.packageRows,
+    required this.expenseRows,
+  });
+
+  factory OperatorSalesReport.fromJson(Map<String, dynamic> json) {
+    final filters = json['filters'] as Map<String, dynamic>;
+    final presetsMap = (json['presets'] as Map<String, dynamic>?) ?? {};
+
+    return OperatorSalesReport(
+      presetSelected: filters['preset'] as String?,
+      shopIdSelected: filters['shop_id'] as int?,
+      presets: presetsMap.entries
+          .map(
+            (e) => OperatorSalesReportPreset(
+              key: e.key,
+              label: (e.value as Map<String, dynamic>)['label'] as String,
+            ),
+          )
+          .toList(),
+      shops: (json['shops'] as List<dynamic>? ?? [])
+          .map((e) => Shop.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      summary: OperatorSalesReportSummary.fromJson(
+        json['summary'] as Map<String, dynamic>,
+      ),
+      periodRows: (json['rows'] as List<dynamic>? ?? [])
+          .map(
+            (e) => OperatorSalesReportPeriodRow.fromJson(
+              e as Map<String, dynamic>,
+            ),
+          )
+          .toList(),
+      shopRows: (json['shopRows'] as List<dynamic>? ?? [])
+          .map(
+            (e) => OperatorSalesReportRow.fromJson(
+              e as Map<String, dynamic>,
+              key: 'shop',
+            ),
+          )
+          .toList(),
+      packageRows: (json['packageRows'] as List<dynamic>? ?? [])
+          .map(
+            (e) => OperatorSalesReportRow.fromJson(
+              e as Map<String, dynamic>,
+              key: 'package',
+            ),
+          )
+          .toList(),
+      expenseRows: (json['expenseRows'] as List<dynamic>? ?? [])
+          .map(
+            (e) => OperatorSalesReportExpenseRow.fromJson(
+              e as Map<String, dynamic>,
+            ),
+          )
+          .toList(),
+    );
+  }
+}
+
+class OperatorSalesReportPreset {
+  final String key;
+  final String label;
+
+  OperatorSalesReportPreset({required this.key, required this.label});
+}
+
+class OperatorSalesReportSummary {
+  final int salesCount;
+  final double revenue;
+  final double platformFee;
+  final double tenantNet;
+  final double expenses;
+  final double estimatedProfit;
+  final double? profitMargin;
+  final double averageSale;
+  final int periodCount;
+
+  OperatorSalesReportSummary({
+    required this.salesCount,
+    required this.revenue,
+    required this.platformFee,
+    required this.tenantNet,
+    required this.expenses,
+    required this.estimatedProfit,
+    required this.profitMargin,
+    required this.averageSale,
+    required this.periodCount,
+  });
+
+  factory OperatorSalesReportSummary.fromJson(Map<String, dynamic> json) {
+    return OperatorSalesReportSummary(
+      salesCount: json['sales_count'] as int,
+      revenue: (json['revenue'] as num).toDouble(),
+      platformFee: (json['platform_fee'] as num).toDouble(),
+      tenantNet: (json['tenant_net'] as num).toDouble(),
+      expenses: (json['expenses'] as num).toDouble(),
+      estimatedProfit: (json['estimated_profit'] as num).toDouble(),
+      profitMargin: (json['profit_margin'] as num?)?.toDouble(),
+      averageSale: (json['average_sale'] as num).toDouble(),
+      periodCount: json['period_count'] as int,
+    );
+  }
+}
+
+class OperatorSalesReportPeriodRow {
+  final String period;
+  final int salesCount;
+  final double revenue;
+  final double tenantNet;
+  final double expenses;
+  final double estimatedProfit;
+
+  OperatorSalesReportPeriodRow({
+    required this.period,
+    required this.salesCount,
+    required this.revenue,
+    required this.tenantNet,
+    required this.expenses,
+    required this.estimatedProfit,
+  });
+
+  factory OperatorSalesReportPeriodRow.fromJson(Map<String, dynamic> json) {
+    return OperatorSalesReportPeriodRow(
+      period: json['period'] as String,
+      salesCount: json['sales_count'] as int,
+      revenue: (json['revenue'] as num).toDouble(),
+      tenantNet: (json['tenant_net'] as num).toDouble(),
+      expenses: (json['expenses'] as num).toDouble(),
+      estimatedProfit: (json['estimated_profit'] as num).toDouble(),
+    );
+  }
+}
+
+class OperatorSalesReportRow {
+  final String label;
+  final int salesCount;
+  final double revenue;
+
+  OperatorSalesReportRow({
+    required this.label,
+    required this.salesCount,
+    required this.revenue,
+  });
+
+  factory OperatorSalesReportRow.fromJson(
+    Map<String, dynamic> json, {
+    required String key,
+  }) {
+    return OperatorSalesReportRow(
+      label: json[key] as String,
+      salesCount: json['sales_count'] as int,
+      revenue: (json['revenue'] as num).toDouble(),
+    );
+  }
+}
+
+class OperatorSalesReportExpenseRow {
+  final String category;
+  final int count;
+  final double amount;
+
+  OperatorSalesReportExpenseRow({
+    required this.category,
+    required this.count,
+    required this.amount,
+  });
+
+  factory OperatorSalesReportExpenseRow.fromJson(Map<String, dynamic> json) {
+    return OperatorSalesReportExpenseRow(
+      category: json['category'] as String,
+      count: json['count'] as int,
+      amount: (json['amount'] as num).toDouble(),
+    );
+  }
+}

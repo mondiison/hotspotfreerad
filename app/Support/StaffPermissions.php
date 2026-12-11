@@ -72,17 +72,48 @@ class StaffPermissions
         // 2026-11-11: the mobile app (api.*) reuses this exact same map --
         // a staff member's access is governed by one source of truth on
         // both the web admin and the Flutter app, see CLAUDE.md's "Android
-        // companion app" entry for the full reasoning. api.shops is scoped
-        // to VOUCHERS for now (the only reason Phase 1 reads a shop list at
-        // all is to power the voucher-creation picker) -- widen this the
-        // moment a second permission area starts needing it too.
+        // companion app" entry for the full reasoning. api.shops was
+        // originally scoped to VOUCHERS alone (the only reason Phase 1
+        // read a shop list at all was to power the voucher-creation
+        // picker) -- widened to `true` 2026-12-11 the moment a second
+        // permission area (Reports, and the shop-assignment picker on the
+        // new user-registration screen) started needing it too, per that
+        // comment's own standing instruction. Safe to open unconditionally:
+        // GET /shops is read-only and already fully re-scoped per caller
+        // via TenantAccess::scopeShops() (including the 2026-12-06
+        // shop-restricted-staff-member narrowing), so widening it never
+        // grants a staff member sight of a shop they couldn't already see
+        // on web. This is deliberately a SEPARATE route-name prefix from
+        // the shop-REGISTRATION routes below (api.shop-management.*) --
+        // those must never inherit this permission, see their own comment.
         'api.logout' => true,
         'api.me' => true,
-        'api.shops' => self::VOUCHERS,
+        'api.shops' => true,
         'api.voucher-batches' => self::VOUCHERS,
         'api.vouchers' => self::VOUCHERS,
         'api.expenses' => self::EXPENSES,
         'api.payments' => self::PAYMENTS,
+        // 2026-12-11: "tenant admin should be able to register shop, and
+        // add register/assigned user to a shop" -- both are tenant_admin
+        // (+ super_admin) only on web too (admin.shops/admin.users are
+        // simply never listed in this map at all), so api.shop-management.*
+        // /api.user-management.* are deliberately NOT added here either --
+        // same "deny by default, bypassed only by the two admin roles"
+        // precedent as api.router-provisioning.*/api.routers.* above.
+        // Named under their own prefixes specifically so neither one ever
+        // accidentally inherits a different route's permission entry
+        // (api.shop-management.store must never match api.shops' `true`
+        // above -- that would let any tenant_staff member create shops).
+        'api.reports' => self::REPORTS,
+        // 2026-12-11: the router LIST/online-sessions read (named under its
+        // own api.router-list prefix, not api.routers) is the one part of
+        // the mobile remote-access feature a shop-restricted ROUTERS-
+        // permissioned staff member can reach -- api.routers itself stays
+        // completely unlisted, so credentials()/updateSsid()/
+        // updateMgmtSsid()/updateMgmtWifiPassword() all stay tenant_admin/
+        // super_admin only exactly as before (see RouterConsoleController's
+        // own docblock).
+        'api.router-list' => self::ROUTERS,
         'admin.pos-devices' => self::POS,
         'admin.pppoe-subscribers' => self::PPPOE,
         'admin.subscriptions' => self::CUSTOMERS,

@@ -8,8 +8,11 @@ import '../expenses/expenses_screen.dart';
 import '../payment_settings/payment_settings_shop_list_screen.dart';
 import '../payments/operator_payments_screen.dart';
 import '../payments/payments_list_screen.dart';
+import '../reports/operator_reports_screen.dart';
 import '../reports/reports_screen.dart';
+import '../shops/shops_screen.dart';
 import '../support/support_screen.dart';
+import '../users/users_screen.dart';
 
 /// Part C (2026-12-08): this app's "More" tab -- replaces the popup menu
 /// that used to live on the voucher batch list (packages/billing/payment
@@ -39,6 +42,9 @@ class AccountScreen extends ConsumerWidget {
     final canManagePaymentSettings = user?.canManagePaymentSettings ?? false;
     final canManageExpenses = user?.canManageExpenses ?? false;
     final canManagePayments = user?.canManagePayments ?? false;
+    final canManageReports = user?.canManageReports ?? false;
+    final canManageShops = user?.canManageShops ?? false;
+    final canManageUsers = user?.canManageUsers ?? false;
     // Branding/Reports/Support are Client-only too, same as Billing/Payment
     // settings -- there's no web equivalent for tenant_admin/tenant_staff
     // either, so all five share one gate.
@@ -100,7 +106,7 @@ class AccountScreen extends ConsumerWidget {
                 ),
               ),
             ),
-          if (canManageExpenses || canManagePayments) ...[
+          if (canManageExpenses || canManagePayments || canManageReports) ...[
             const Divider(height: 1),
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
@@ -132,6 +138,50 @@ class AccountScreen extends ConsumerWidget {
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const ExpensesScreen()),
                 ),
+              ),
+            if (canManageReports)
+              ListTile(
+                leading: const Icon(Icons.bar_chart_outlined),
+                title: const Text('Reports'),
+                subtitle: const Text('Sales, expenses, and profit by shop'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const OperatorReportsScreen(),
+                  ),
+                ),
+              ),
+          ],
+          if (canManageShops || canManageUsers) ...[
+            const Divider(height: 1),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+              child: Text(
+                'Team & shops',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            if (canManageShops)
+              ListTile(
+                leading: const Icon(Icons.storefront_outlined),
+                title: const Text('Shops'),
+                subtitle: const Text('Register and view your shops'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => const ShopsScreen())),
+              ),
+            if (canManageUsers)
+              ListTile(
+                leading: const Icon(Icons.group_outlined),
+                title: const Text('Users'),
+                subtitle: const Text(
+                  'Register staff and restrict them to one shop',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(
+                  context,
+                ).push(MaterialPageRoute(builder: (_) => const UsersScreen())),
               ),
           ],
           if (isClient) ...[

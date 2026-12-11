@@ -4,9 +4,11 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ExpenseController;
 use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\RouterConsoleController;
 use App\Http\Controllers\Api\RouterProvisioningController;
 use App\Http\Controllers\Api\ShopController;
+use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\VoucherBatchController;
 use App\Http\Middleware\AuthorizeTenantStaff;
 use Illuminate\Support\Facades\Route;
@@ -25,6 +27,21 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     Route::post('/logout', [AuthController::class, 'logout'])->name('api.logout');
     Route::get('/me', [MeController::class, 'show'])->name('api.me');
     Route::get('/shops', [ShopController::class, 'index'])->name('api.shops.index');
+
+    // "report section with statistic of expenses, income per shop filter
+    // available" (2026-12-11) -- the operator app's own window onto the
+    // same SalesReportService the web admin/reports/sales page already
+    // uses, including its shop_id filter.
+    Route::get('/reports/sales', [ReportController::class, 'sales'])->name('api.reports.sales');
+
+    // "tenant admin should be able to register shop, and add register/
+    // assigned user to a shop" (2026-12-11) -- both deliberately NOT added
+    // to StaffPermissions::ROUTE_PERMISSIONS (see that file's own comment),
+    // so tenant_staff is denied by default; each controller action also
+    // explicitly checks isSuperAdmin()/isTenantAdmin() as a second layer.
+    Route::post('/shops', [ShopController::class, 'store'])->name('api.shop-management.store');
+    Route::get('/users', [UserController::class, 'index'])->name('api.user-management.index');
+    Route::post('/users', [UserController::class, 'store'])->name('api.user-management.store');
 
     Route::get('/voucher-batches', [VoucherBatchController::class, 'index'])->name('api.voucher-batches.index');
     Route::post('/voucher-batches', [VoucherBatchController::class, 'store'])->name('api.voucher-batches.store');
@@ -51,8 +68,17 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     // the one genuinely safe write this feature offers. Deliberately NOT
     // added to StaffPermissions::ROUTE_PERMISSIONS -- same precedent as
     // router-provisioning above, tenant_admin/super_admin only.
-    Route::get('/routers', [RouterConsoleController::class, 'index'])->name('api.routers.index');
-    Route::get('/online-sessions', [RouterConsoleController::class, 'onlineSessions'])->name('api.online-sessions');
+    //
+    // index()/onlineSessions() are the one exception (2026-12-11, "the
+    // user only see the data of that shop (voucher/transaction/router/
+    // expenses)") -- plain read-only router status, named under their own
+    // api.router-list prefix specifically so granting it the ROUTERS staff
+    // permission below can never also widen reach to credentials()/
+    // updateSsid()/updateMgmtSsid()/updateMgmtWifiPassword(), which all
+    // still share the undisturbed api.routers prefix and so stay
+    // tenant_admin/super_admin only exactly as before.
+    Route::get('/routers', [RouterConsoleController::class, 'index'])->name('api.router-list.index');
+    Route::get('/online-sessions', [RouterConsoleController::class, 'onlineSessions'])->name('api.router-list.online-sessions');
     Route::get('/routers/{router}/credentials', [RouterConsoleController::class, 'credentials'])->name('api.routers.credentials');
     Route::post('/routers/{router}/ssid', [RouterConsoleController::class, 'updateSsid'])->name('api.routers.ssid');
     Route::post('/routers/{router}/mgmt-ssid', [RouterConsoleController::class, 'updateMgmtSsid'])->name('api.routers.mgmt-ssid');
