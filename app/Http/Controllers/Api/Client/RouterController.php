@@ -5,9 +5,7 @@ namespace App\Http\Controllers\Api\Client;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\RouterResource;
 use App\Models\Router;
-use App\Services\RemoteSshForwardService;
 use App\Services\RouterOsConnectionService;
-use App\Services\SecurityActivityService;
 use App\Support\ClientAccess;
 use App\Support\RadiusAccountingStats;
 use Illuminate\Http\JsonResponse;
@@ -17,12 +15,25 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 /**
  * Client's own sibling of the operator Api\RouterConsoleController -- same
  * response shapes (reusing Api\RouterResource unchanged, and the exact same
- * live RouterOsConnectionService::applySsid() push for SSID changes) so the
- * mobile app's existing remote-access screens work unchanged for either
- * role, just scoped via ClientAccess::assertRouter() instead of
- * TenantAccess -- a Client only ever sees routers behind their own shops.
- * Reuses the same read-only viewer-account mechanism (never full RouterOS
- * write access) the operator endpoint already established.
+ * live RouterOsConnectionService::applySsid()/applyMgmtSsid()/
+ * applyMgmtWifiPassword() pushes for SSID/password changes) so the mobile
+ * app's existing screens work unchanged for either role, just scoped via
+ * ClientAccess::assertRouter() instead of TenantAccess -- a Client only
+ * ever sees routers behind their own shops.
+ *
+ * credentials() (the raw tunnel IP + read-only Winbox/SSH login) was
+ * removed outright 2026-12-11, direct request ("no router details expose
+ * to clients or tenants, they only see the basic settings that concerns
+ * the router setup, ssid management"): a Client is a mutually-exclusive
+ * role from super_admin, so there was no way to gate this endpoint down
+ * to "nobody who ever calls it" the way the operator sibling's
+ * abort_unless(isSuperAdmin) does -- removing it entirely is the only
+ * meaningful way to express "never" here. SSID/password management (the
+ * one genuinely safe write this whole feature offers -- see
+ * RouterOsConnectionService::applySsid()'s own docblock for why it's
+ * pushed server-side through the already-restricted mmsradius-api
+ * connection, never through a raw RouterOS account) is unaffected and
+ * stays fully available to Client.
  */
 class RouterController extends Controller
 {
@@ -70,36 +81,6 @@ class RouterController extends Controller
         ]);
     }
 
-    public function credentials(Request $request, Router $router, RemoteSshForwardService $sshForwards): JsonResponse
-    {
-        $user = $request->user();
-        ClientAccess::assertRouter($router, $user);
-
-        $router->ensureViewerCredentials();
-        $router->ensureRemoteSshPort();
-
-        app(SecurityActivityService::class)->log(
-            $user,
-            'router_remote_credentials_viewed',
-            'Router remote-access (Winbox/SSH/WebFig) credentials viewed from the mobile app.',
-            ['router_id' => $router->id, 'router_name' => $router->name],
-            $request
-        );
-
-        return response()->json([
-            'wireguard_ip' => $router->wireguard_internal_ip,
-            'zerotier_ip' => $router->zerotier_ip,
-            'winbox_port' => Router::VIEWER_WINBOX_PORT,
-            'ssh_port' => Router::VIEWER_SSH_PORT,
-            // Mirrors Api\RouterConsoleController::credentials() exactly --
-            // see RemoteSshForwardService::publicAddressFor()'s docblock.
-            'public_ssh' => $sshForwards->publicAddressFor($router),
-            'username' => $router->viewer_username,
-            'password' => $router->viewer_password,
-            'note' => 'This login is read-only and cannot change the router. Your own device also needs network access to one of these IPs (e.g. your own WireGuard connection, or being on-site) -- this screen only supplies the login, not a connection.',
-        ]);
-    }
-
     public function updateSsid(Request $request, Router $router, RouterOsConnectionService $routerOs): JsonResponse
     {
         $user = $request->user();
@@ -122,5 +103,54 @@ class RouterController extends Controller
         $result = $routerOs->applySsid($router, $validated['ssid']);
 
         return response()->json($result);
+    }
+
+    /**
+     * Management Wi-Fi siblings of updateSsid() above (2026-12-11) --
+     * mirrors Api\RouterConsoleController::updateMgmtSsid()/
+     * updateMgmtWifiPassword() exactly, just ClientAccess-scoped.
+     */
+    public function updateMgmtSsid(Request $request, Router $router, RouterOsConnectionService $routerOs): JsonResponse
+    {
+        $user = $request->user();
+        ClientAccess::assertRouter($router, $user);
+
+        $validated = $request->validate([
+            'ssid' => ['required', 'string', 'max:32'],
+        ]);
+
+        if (! $this->mgmtWifiEnabled($router)) {
+            return response()->json([
+                'success' => false,
+                'error' => 'This router has no management Wi-Fi enabled, so there is no SSID to change.',
+            ]);
+        }
+
+        return response()->json($routerOs->applyMgmtSsid($router, $validated['ssid']));
+    }
+
+    public function updateMgmtWifiPassword(Request $request, Router $router, RouterOsConnectionService $routerOs): JsonResponse
+    {
+        $user = $request->user();
+        ClientAccess::assertRouter($router, $user);
+
+        $validated = $request->validate([
+            'password' => ['required', 'string', 'min:8', 'max:63'],
+        ]);
+
+        if (! $this->mgmtWifiEnabled($router)) {
+            return response()->json([
+                'success' => false,
+                'error' => 'This router has no management Wi-Fi enabled, so there is no password to change.',
+            ]);
+        }
+
+        return response()->json($routerOs->applyMgmtWifiPassword($router, $validated['password']));
+    }
+
+    private function mgmtWifiEnabled(Router $router): bool
+    {
+        return ($router->provisioning_settings['enable_builtin_wifi'] ?? false)
+            && ($router->provisioning_settings['enable_mgmt_wifi'] ?? false);
     }
 }

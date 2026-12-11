@@ -73,10 +73,21 @@ class RouterConsoleController extends Controller
      * one of the few places in the whole system that returns a raw
      * RouterOS password over the network, hence the audit log entry --
      * every reveal is logged, not just the first.
+     *
+     * super_admin-only as of 2026-12-11, direct request ("no router
+     * details expose to clients or tenants"): this used to also reach
+     * tenant_admin -- see the mobile app's own `canManageRemoteAccess`
+     * flag, now narrowed to just gating whether the Routers tab exists at
+     * all, not whether this specific call succeeds. Client never had this
+     * endpoint gated here in the first place -- its own sibling,
+     * Api\Client\RouterController, had the identical method removed
+     * entirely instead (see that class's own docblock for why a plain
+     * gate wasn't the right fix there).
      */
     public function credentials(Request $request, Router $router, RemoteSshForwardService $sshForwards): JsonResponse
     {
         $user = $request->user();
+        abort_unless($user->isSuperAdmin(), 403);
         TenantAccess::assertRouter($router, $user);
 
         $router->ensureViewerCredentials();

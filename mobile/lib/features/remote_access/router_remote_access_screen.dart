@@ -3,22 +3,26 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/api_client.dart';
+import '../../auth/auth_controller.dart';
 import '../../models/mikrotik_router.dart';
 import '../../models/router_credentials.dart';
 import 'remote_access_repository.dart';
 
-/// Shows the router's tunnel IP(s) plus a dedicated, read-only RouterOS
-/// login for the admin's own Winbox/SSH/WebFig client, and a small form to
-/// change the hotspot's broadcast SSID -- the one genuinely safe write this
-/// feature offers (see RouterOsConnectionService::applySsid()'s docblock
-/// for why this is pushed server-side rather than through the read-only
-/// account).
+/// 2026-12-11, direct request ("no router details expose to clients or
+/// tenants, they only see the basic settings that concerns the router
+/// setup, ssid management"): the raw tunnel IP + read-only Winbox/SSH/
+/// WebFig login is now shown only to super_admin -- removed entirely on
+/// the backend for Client (Api\Client\RouterController no longer has a
+/// credentials() method at all) and gated `abort_unless(isSuperAdmin)` on
+/// the operator side (Api\RouterConsoleController::credentials()). Every
+/// other role sees only the SSID/password management cards below, which
+/// stay available to everyone -- a router's broadcast Wi-Fi name/password
+/// is "basic settings," not a technical/security-sensitive detail the way
+/// a raw RouterOS login is.
 ///
-/// This screen never establishes a connection to the router itself -- the
-/// admin's own device still needs real network reachability to one of
-/// these IPs (their own WireGuard connection, or being on-site) to
-/// actually use the credentials shown here in their own Winbox/SSH/WebFig
-/// client.
+/// Fetching credentials only happens for a super_admin viewer -- a
+/// tenant_admin/Client never even attempts the (now-forbidden, or
+/// nonexistent) network call.
 class RouterRemoteAccessScreen extends ConsumerStatefulWidget {
   const RouterRemoteAccessScreen({super.key, required this.router});
 
@@ -31,7 +35,7 @@ class RouterRemoteAccessScreen extends ConsumerStatefulWidget {
 
 class _RouterRemoteAccessScreenState
     extends ConsumerState<RouterRemoteAccessScreen> {
-  late Future<RouterCredentials> _future;
+  Future<RouterCredentials>? _credentialsFuture;
   final _ssidController = TextEditingController();
   final _mgmtSsidController = TextEditingController();
   final _mgmtPasswordController = TextEditingController();
@@ -42,9 +46,11 @@ class _RouterRemoteAccessScreenState
   @override
   void initState() {
     super.initState();
-    _future = ref
-        .read(remoteAccessRepositoryProvider)
-        .fetchCredentials(widget.router.id);
+    if (ref.read(authControllerProvider).user?.isSuperAdmin ?? false) {
+      _credentialsFuture = ref
+          .read(remoteAccessRepositoryProvider)
+          .fetchCredentials(widget.router.id);
+    }
   }
 
   @override
@@ -148,306 +154,328 @@ class _RouterRemoteAccessScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(widget.router.name)),
-      body: FutureBuilder<RouterCredentials>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            final error = snapshot.error;
-            return Center(
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (_credentialsFuture != null) ...[
+            _CredentialsSection(
+              future: _credentialsFuture!,
+              onCopy: _copy,
+            ),
+            const SizedBox(height: 16),
+          ],
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Change Wi-Fi name',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 4),
+                  // Direct live report: this card was shown
+                  // unconditionally, even for a router with no
+                  // built-in Wi-Fi radio at all, matching the web
+                  // admin/Client pages' own enable_builtin_wifi gate
+                  // -- see RouterResource::has_builtin_wifi (server-
+                  // side, also enforced by both updateSsid()
+                  // controllers as defense in depth).
+                  if (widget.router.hasBuiltinWifi) ...[
+                    Text(
+                      'Updates the hotspot\'s broadcast SSID directly -- no Winbox needed.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _ssidController,
+                      maxLength: 32,
+                      decoration: const InputDecoration(
+                        labelText: 'New Wi-Fi name',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: _savingSsid ? null : _saveSsid,
+                        child: _savingSsid
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Text('Save'),
+                      ),
+                    ),
+                  ] else
+                    Text(
+                      'This router has no built-in Wi-Fi radio enabled, so there\'s no SSID to change here.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                ],
+              ),
+            ),
+          ),
+          if (widget.router.hasMgmtWifi) ...[
+            const SizedBox(height: 16),
+            Card(
               child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  error is ApiException
-                      ? error.displayMessage
-                      : 'Could not load credentials: $error',
-                  textAlign: TextAlign.center,
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Change management Wi-Fi',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Your own fallback network for reaching this router -- not the customer '
+                      'hotspot.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _mgmtSsidController,
+                      maxLength: 32,
+                      decoration: const InputDecoration(
+                        labelText: 'New management Wi-Fi name',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: _savingMgmtSsid ? null : _saveMgmtSsid,
+                        child: _savingMgmtSsid
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Text('Save name'),
+                      ),
+                    ),
+                    const Divider(height: 24),
+                    TextField(
+                      controller: _mgmtPasswordController,
+                      decoration: const InputDecoration(
+                        labelText: 'New management Wi-Fi password',
+                        helperText: 'At least 8 characters.',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed:
+                            _savingMgmtPassword ? null : _saveMgmtPassword,
+                        child: _savingMgmtPassword
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Text('Save password'),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            );
-          }
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
 
-          final credentials = snapshot.data!;
+/// The raw-credentials reveal, super_admin-only (see the screen's own
+/// docblock) -- extracted into its own widget purely so build() above
+/// stays a flat ListView of independent cards rather than one giant
+/// FutureBuilder wrapping everything, now that the SSID cards must render
+/// unconditionally regardless of whether this section exists at all.
+class _CredentialsSection extends StatelessWidget {
+  const _CredentialsSection({required this.future, required this.onCopy});
 
-          return ListView(
+  final Future<RouterCredentials> future;
+  final Future<void> Function(String label, String value) onCopy;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<RouterCredentials>(
+      future: future,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (snapshot.hasError) {
+          final error = snapshot.error;
+          return Padding(
             padding: const EdgeInsets.all(16),
-            children: [
-              // Direct live report: wireguardIp/zerotierIp below are
-              // internal-only -- a phone off that tunnel can never reach
-              // them. This card only renders when the VPS-side SSH
-              // port-forward is actually enabled for this router (see
-              // RemoteSshForwardService on the backend) -- reachable
-              // from any network, SSH only (Winbox/WebFig still need the
-              // tunnel, shown further down).
-              if (credentials.publicSshHost != null &&
-                  credentials.publicSshPort != null) ...[
-                Card(
-                  color: Theme.of(context).colorScheme.primaryContainer,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.public,
-                              size: 20,
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onPrimaryContainer,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              'SSH -- reachable from anywhere',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onPrimaryContainer,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'No VPN needed -- this forwards through the platform\'s own server. Use the same username/password below.',
-                          style: TextStyle(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .onPrimaryContainer,
-                          ),
-                        ),
-                        const Divider(height: 24),
-                        _CredentialRow(
-                          label: 'Host',
-                          value: credentials.publicSshHost!,
-                          onCopy: () =>
-                              _copy('Host', credentials.publicSshHost!),
-                        ),
-                        _CredentialRow(
-                          label: 'Port',
-                          value: '${credentials.publicSshPort}',
-                          onCopy: () =>
-                              _copy('Port', '${credentials.publicSshPort}'),
-                        ),
-                        // Confirmed live (2026-12-08): the ready-to-run
-                        // command, not just the separate host/port fields --
-                        // one tap/copy, paste straight into a terminal.
-                        _CredentialRow(
-                          label: 'Command',
-                          value:
-                              'ssh ${credentials.username}@${credentials.publicSshHost} -p ${credentials.publicSshPort}',
-                          onCopy: () => _copy(
-                            'Command',
-                            'ssh ${credentials.username}@${credentials.publicSshHost} -p ${credentials.publicSshPort}',
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ],
+            child: Text(
+              error is ApiException
+                  ? error.displayMessage
+                  : 'Could not load credentials: $error',
+              textAlign: TextAlign.center,
+            ),
+          );
+        }
+
+        final credentials = snapshot.data!;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Direct live report: wireguardIp/zerotierIp below are
+            // internal-only -- a phone off that tunnel can never reach
+            // them. This card only renders when the VPS-side SSH
+            // port-forward is actually enabled for this router (see
+            // RemoteSshForwardService on the backend) -- reachable from
+            // any network, SSH only (Winbox/WebFig still need the
+            // tunnel, shown further down).
+            if (credentials.publicSshHost != null &&
+                credentials.publicSshPort != null) ...[
               Card(
+                color: Theme.of(context).colorScheme.primaryContainer,
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
-                        children: const [
-                          Icon(Icons.visibility_outlined, size: 20),
-                          SizedBox(width: 8),
+                        children: [
+                          Icon(
+                            Icons.public,
+                            size: 20,
+                            color:
+                                Theme.of(context).colorScheme.onPrimaryContainer,
+                          ),
+                          const SizedBox(width: 8),
                           Text(
-                            'Read-only login',
-                            style: TextStyle(fontWeight: FontWeight.bold),
+                            'SSH -- reachable from anywhere',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onPrimaryContainer,
+                            ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        credentials.note,
-                        style: Theme.of(context).textTheme.bodySmall,
+                        'No VPN needed -- this forwards through the platform\'s own server. Use the same username/password below.',
+                        style: TextStyle(
+                          color:
+                              Theme.of(context).colorScheme.onPrimaryContainer,
+                        ),
                       ),
                       const Divider(height: 24),
-                      if (credentials.wireguardIp != null)
-                        _CredentialRow(
-                          label: 'IP (WireGuard)',
-                          value: credentials.wireguardIp!,
-                          onCopy: () => _copy('IP', credentials.wireguardIp!),
-                        ),
-                      if (credentials.zerotierIp != null)
-                        _CredentialRow(
-                          label: 'IP (ZeroTier)',
-                          value: credentials.zerotierIp!,
-                          onCopy: () => _copy('IP', credentials.zerotierIp!),
-                        ),
                       _CredentialRow(
-                        label: 'Winbox port',
-                        value: '${credentials.winboxPort}',
+                        label: 'Host',
+                        value: credentials.publicSshHost!,
+                        onCopy: () => onCopy('Host', credentials.publicSshHost!),
+                      ),
+                      _CredentialRow(
+                        label: 'Port',
+                        value: '${credentials.publicSshPort}',
                         onCopy: () =>
-                            _copy('Port', '${credentials.winboxPort}'),
+                            onCopy('Port', '${credentials.publicSshPort}'),
                       ),
+                      // Confirmed live (2026-12-08): the ready-to-run
+                      // command, not just the separate host/port fields --
+                      // one tap/copy, paste straight into a terminal.
                       _CredentialRow(
-                        label: 'SSH port',
-                        value: '${credentials.sshPort}',
-                        onCopy: () => _copy('Port', '${credentials.sshPort}'),
-                      ),
-                      _CredentialRow(
-                        label: 'Username',
-                        value: credentials.username,
-                        onCopy: () => _copy('Username', credentials.username),
-                      ),
-                      _CredentialRow(
-                        label: 'Password',
-                        value: credentials.password,
-                        onCopy: () => _copy('Password', credentials.password),
+                        label: 'Command',
+                        value:
+                            'ssh ${credentials.username}@${credentials.publicSshHost} -p ${credentials.publicSshPort}',
+                        onCopy: () => onCopy(
+                          'Command',
+                          'ssh ${credentials.username}@${credentials.publicSshHost} -p ${credentials.publicSshPort}',
+                        ),
                       ),
                     ],
                   ),
                 ),
               ),
               const SizedBox(height: 16),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Change Wi-Fi name',
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 4),
-                      // Direct live report: this card was shown
-                      // unconditionally, even for a router with no
-                      // built-in Wi-Fi radio at all, matching the web
-                      // admin/Client pages' own enable_builtin_wifi gate
-                      // -- see RouterResource::has_builtin_wifi (server-
-                      // side, also enforced by both updateSsid()
-                      // controllers as defense in depth).
-                      if (widget.router.hasBuiltinWifi) ...[
+            ],
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: const [
+                        Icon(Icons.visibility_outlined, size: 20),
+                        SizedBox(width: 8),
                         Text(
-                          'Updates the hotspot\'s broadcast SSID directly -- no Winbox needed.',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _ssidController,
-                          maxLength: 32,
-                          decoration: const InputDecoration(
-                            labelText: 'New Wi-Fi name',
-                            border: OutlineInputBorder(),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton(
-                            onPressed: _savingSsid ? null : _saveSsid,
-                            child: _savingSsid
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Text('Save'),
-                          ),
-                        ),
-                      ] else
-                        Text(
-                          'This router has no built-in Wi-Fi radio enabled, so there\'s no SSID to change here.',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              if (widget.router.hasMgmtWifi) ...[
-                const SizedBox(height: 16),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Change management Wi-Fi',
+                          'Read-only login',
                           style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Your own fallback network for reaching this router -- not the customer '
-                          'hotspot.',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: _mgmtSsidController,
-                          maxLength: 32,
-                          decoration: const InputDecoration(
-                            labelText: 'New management Wi-Fi name',
-                            border: OutlineInputBorder(),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton(
-                            onPressed:
-                                _savingMgmtSsid ? null : _saveMgmtSsid,
-                            child: _savingMgmtSsid
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Text('Save name'),
-                          ),
-                        ),
-                        const Divider(height: 24),
-                        TextField(
-                          controller: _mgmtPasswordController,
-                          decoration: const InputDecoration(
-                            labelText: 'New management Wi-Fi password',
-                            helperText: 'At least 8 characters.',
-                            border: OutlineInputBorder(),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton(
-                            onPressed: _savingMgmtPassword
-                                ? null
-                                : _saveMgmtPassword,
-                            child: _savingMgmtPassword
-                                ? const SizedBox(
-                                    width: 18,
-                                    height: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Text('Save password'),
-                          ),
                         ),
                       ],
                     ),
-                  ),
+                    const SizedBox(height: 4),
+                    Text(
+                      credentials.note,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const Divider(height: 24),
+                    if (credentials.wireguardIp != null)
+                      _CredentialRow(
+                        label: 'IP (WireGuard)',
+                        value: credentials.wireguardIp!,
+                        onCopy: () => onCopy('IP', credentials.wireguardIp!),
+                      ),
+                    if (credentials.zerotierIp != null)
+                      _CredentialRow(
+                        label: 'IP (ZeroTier)',
+                        value: credentials.zerotierIp!,
+                        onCopy: () => onCopy('IP', credentials.zerotierIp!),
+                      ),
+                    _CredentialRow(
+                      label: 'Winbox port',
+                      value: '${credentials.winboxPort}',
+                      onCopy: () => onCopy('Port', '${credentials.winboxPort}'),
+                    ),
+                    _CredentialRow(
+                      label: 'SSH port',
+                      value: '${credentials.sshPort}',
+                      onCopy: () => onCopy('Port', '${credentials.sshPort}'),
+                    ),
+                    _CredentialRow(
+                      label: 'Username',
+                      value: credentials.username,
+                      onCopy: () => onCopy('Username', credentials.username),
+                    ),
+                    _CredentialRow(
+                      label: 'Password',
+                      value: credentials.password,
+                      onCopy: () => onCopy('Password', credentials.password),
+                    ),
+                  ],
                 ),
-              ],
-            ],
-          );
-        },
-      ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }

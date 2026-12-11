@@ -245,7 +245,12 @@ class ClientApiTest extends TestCase
         $this->assertEquals(500, $response->json('data.0.amount'));
     }
 
-    public function test_client_credentials_include_a_public_ssh_address_only_when_the_forward_feature_is_enabled(): void
+    /**
+     * 2026-12-11, direct request ("no router details expose to clients or
+     * tenants"): the credentials endpoint was removed outright for Client,
+     * not gated -- confirms it's genuinely gone, not just forbidden.
+     */
+    public function test_client_credentials_endpoint_no_longer_exists(): void
     {
         [, $shop, $clientUser] = $this->tenantShopAndClientUser();
         $token = $this->loginAs($clientUser);
@@ -254,13 +259,7 @@ class ClientApiTest extends TestCase
             'wireguard_internal_ip' => '10.8.0.82', 'shared_secret' => 'radius-secret',
         ]);
 
-        config(['services.wireguard.manage_ssh_forwards' => false]);
-        $disabled = $this->withToken($token)->getJson("/api/client/routers/{$router->id}/credentials")->assertOk();
-        $this->assertNull($disabled->json('public_ssh'));
-
-        config(['services.wireguard.manage_ssh_forwards' => true, 'services.wireguard.endpoint_host' => '203.0.113.21']);
-        $enabled = $this->withToken($token)->getJson("/api/client/routers/{$router->id}/credentials")->assertOk();
-        $this->assertSame(['host' => '203.0.113.21', 'port' => $router->refresh()->remote_ssh_port], $enabled->json('public_ssh'));
+        $this->withToken($token)->getJson("/api/client/routers/{$router->id}/credentials")->assertNotFound();
     }
 
     public function test_client_cannot_change_wifi_name_via_the_api_when_the_router_has_no_builtin_wifi(): void

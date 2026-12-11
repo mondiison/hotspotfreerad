@@ -49,8 +49,12 @@ Route::middleware(['auth:sanctum', AuthorizeClientApi::class])->group(function (
 
     Route::get('/routers', [RouterController::class, 'index'])->name('api.client.routers.index');
     Route::get('/online-sessions', [RouterController::class, 'onlineSessions'])->name('api.client.online-sessions');
-    Route::get('/routers/{router}/credentials', [RouterController::class, 'credentials'])->name('api.client.routers.credentials');
+    // 2026-12-11: the credentials route is deliberately gone, not gated --
+    // see RouterController::class's own docblock for why a Client can
+    // never reach it at all now, not just an abort_unless() check.
     Route::post('/routers/{router}/ssid', [RouterController::class, 'updateSsid'])->name('api.client.routers.ssid');
+    Route::post('/routers/{router}/mgmt-ssid', [RouterController::class, 'updateMgmtSsid'])->name('api.client.routers.mgmt-ssid');
+    Route::post('/routers/{router}/mgmt-wifi-password', [RouterController::class, 'updateMgmtWifiPassword'])->name('api.client.routers.mgmt-wifi-password');
 
     Route::post('/router-provisioning', [RouterProvisioningController::class, 'store'])->name('api.client.router-provisioning.store');
     Route::post('/router-provisioning/{router}/mark-pushed', [RouterProvisioningController::class, 'markBootstrapPushed'])->name('api.client.router-provisioning.mark-pushed');

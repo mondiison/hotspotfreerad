@@ -54,7 +54,14 @@ class RouterRemoteAccessTest extends TestCase
         $response->assertJsonMissingPath('data.0.viewer_password');
     }
 
-    public function test_tenant_admin_can_reveal_remote_access_credentials_generating_them_on_first_use(): void
+    /**
+     * 2026-12-11, direct request ("no router details expose to clients or
+     * tenants"): this endpoint is now super_admin-only -- these three tests
+     * switched from tenant_admin to super_admin to keep exercising the
+     * happy path, and a new test below confirms tenant_admin is now
+     * forbidden outright, regardless of which tenant owns the router.
+     */
+    public function test_super_admin_can_reveal_remote_access_credentials_generating_them_on_first_use(): void
     {
         $tenant = Tenant::create(['company_name' => 'Demo Tenant', 'owner_email' => fake()->unique()->safeEmail()]);
         $shop = Shop::create(['tenant_id' => $tenant->id, 'name' => 'Demo Shop']);
@@ -71,7 +78,7 @@ class RouterRemoteAccessTest extends TestCase
         // pre-feature state to actually exercise ensureViewerCredentials().
         $router->forceFill(['viewer_username' => null, 'viewer_password' => null])->save();
 
-        $user = $this->tenantAdmin($tenant);
+        $user = $this->superAdmin();
         $token = $user->createToken('Test Device')->plainTextToken;
 
         $response = $this->withHeader('Authorization', "Bearer {$token}")
@@ -105,7 +112,7 @@ class RouterRemoteAccessTest extends TestCase
             'wireguard_internal_ip' => '10.8.0.81',
             'shared_secret' => 'radius-secret',
         ]);
-        $user = $this->tenantAdmin($tenant);
+        $user = $this->superAdmin();
         $token = $user->createToken('Test Device')->plainTextToken;
 
         $disabled = $this->withHeader('Authorization', "Bearer {$token}")
@@ -130,7 +137,7 @@ class RouterRemoteAccessTest extends TestCase
             'wireguard_internal_ip' => '10.8.0.73',
             'shared_secret' => 'radius-secret',
         ]);
-        $user = $this->tenantAdmin($tenant);
+        $user = $this->superAdmin();
         $token = $user->createToken('Test Device')->plainTextToken;
 
         $first = $this->withHeader('Authorization', "Bearer {$token}")
@@ -168,23 +175,28 @@ class RouterRemoteAccessTest extends TestCase
         $this->assertNull($router->refresh()->viewer_password);
     }
 
-    public function test_tenant_admin_cannot_reveal_credentials_for_another_tenants_router(): void
+    /**
+     * 2026-12-11: tenant_admin is now forbidden from this endpoint
+     * outright, regardless of whether the router even belongs to their own
+     * tenant -- the old version of this test only proved the narrower,
+     * now-superseded cross-tenant case.
+     */
+    public function test_tenant_admin_cannot_reveal_credentials_at_all(): void
     {
-        $tenantOne = Tenant::create(['company_name' => 'Tenant One', 'owner_email' => fake()->unique()->safeEmail()]);
-        $tenantTwo = Tenant::create(['company_name' => 'Tenant Two', 'owner_email' => fake()->unique()->safeEmail()]);
-        $shopTwo = Shop::create(['tenant_id' => $tenantTwo->id, 'name' => 'Shop Two']);
-        $otherRouter = Router::create([
-            'shop_id' => $shopTwo->id,
-            'name' => 'Not mine',
-            'nas_identifier' => 'other-router',
+        $tenant = Tenant::create(['company_name' => 'Demo Tenant', 'owner_email' => fake()->unique()->safeEmail()]);
+        $shop = Shop::create(['tenant_id' => $tenant->id, 'name' => 'Demo Shop']);
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Own Router',
+            'nas_identifier' => 'own-router',
             'wireguard_internal_ip' => '10.8.0.75',
             'shared_secret' => 'radius-secret',
         ]);
-        $user = $this->tenantAdmin($tenantOne);
+        $user = $this->tenantAdmin($tenant);
         $token = $user->createToken('Test Device')->plainTextToken;
 
         $this->withHeader('Authorization', "Bearer {$token}")
-            ->getJson("/api/routers/{$otherRouter->id}/credentials")
+            ->getJson("/api/routers/{$router->id}/credentials")
             ->assertForbidden();
     }
 
@@ -289,6 +301,14 @@ class RouterRemoteAccessTest extends TestCase
         return User::factory()->create([
             'tenant_id' => $tenant->id,
             'role' => 'tenant_admin',
+            'is_active' => true,
+        ]);
+    }
+
+    private function superAdmin(): User
+    {
+        return User::factory()->create([
+            'role' => 'super_admin',
             'is_active' => true,
         ]);
     }

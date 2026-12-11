@@ -56,9 +56,14 @@ class AppUser {
   /// Mirrors the backend's own gate exactly, the same way canProvisionRouters
   /// does -- the remote-access routes are deliberately never added to
   /// StaffPermissions::ROUTE_PERMISSIONS either (see RouterConsoleController's
-  /// own docblock), so tenant_staff is denied outright. A Client reaches only
-  /// its own routers' credentials/SSID either way, via ClientAccess scoping
-  /// server-side -- this flag just controls whether the nav entry shows.
+  /// own docblock), so tenant_staff is denied outright. This flag just
+  /// controls whether the Routers tab/nav entry shows at all -- it does NOT
+  /// mean this role sees raw router credentials once there. As of
+  /// 2026-12-11 ("no router details expose to clients or tenants"), the
+  /// Winbox/SSH credential reveal within RouterRemoteAccessScreen only
+  /// ever fetches for isSuperAdmin (see that screen's own docblock);
+  /// tenant_admin/Client still reach the screen for SSID/password
+  /// management, just never the raw credentials section.
   bool get canManageRemoteAccess => isSuperAdmin || isTenantAdmin || isClient;
 
   /// Client-only -- mirrors the web Client\PackagesController/
