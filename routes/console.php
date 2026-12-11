@@ -14,6 +14,7 @@ use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\Voucher;
+use App\Models\VoucherBatch;
 use App\Services\AbandonedPaymentCleanupService;
 use App\Services\CustomerNotificationService;
 use App\Services\FreeRadiusClientSyncService;
@@ -26,6 +27,7 @@ use App\Services\RemoteSshForwardService;
 use App\Services\RouterAutoProvisioningService;
 use App\Services\RouterMetricSamplingService;
 use App\Services\RouterOsConnectionService;
+use App\Services\VoucherArchiveSettingsService;
 use App\Services\VoucherManagementService;
 use App\Services\WireGuardPeerSyncService;
 use App\Services\WireGuardRouteSyncService;
@@ -146,6 +148,53 @@ Artisan::command('hotspot:prune-security-activity {--days=} {--dry-run}', functi
 
     return Command::SUCCESS;
 })->purpose('Prune old security activity audit records');
+
+/**
+ * 2026-12-11: the scheduled half of the voucher batch archive lifecycle --
+ * see VoucherManagementService::archiveBatch()'s own docblock. Unlike the
+ * other two prune commands above, the default retention window here comes
+ * from VoucherArchiveSettingsService (a live, superadmin-editable UI
+ * setting), not config()/.env -- the --days override still works the same
+ * way for an ad hoc run.
+ */
+Artisan::command('hotspot:prune-archived-voucher-batches {--days=} {--dry-run}', function (VoucherArchiveSettingsService $archiveSettings): int {
+    $optionDays = $this->option('days');
+    $days = (int) ($optionDays !== null && $optionDays !== ''
+        ? $optionDays
+        : $archiveSettings->retentionDays());
+
+    if ($days < 1) {
+        $this->error('Retention days must be at least 1.');
+
+        return Command::FAILURE;
+    }
+
+    $cutoff = now()->subDays($days);
+    $query = VoucherBatch::query()->whereNotNull('archived_at')->where('archived_at', '<', $cutoff);
+    $count = (clone $query)->count();
+
+    if ($this->option('dry-run')) {
+        $this->info("{$count} archived voucher batch(es) older than {$days} day(s) would be permanently deleted.");
+
+        return Command::SUCCESS;
+    }
+
+    // One at a time, not a bulk query delete -- vouchers.voucher_batch_id
+    // cascades on delete, but going through the model (rather than
+    // VoucherBatch::query()->delete()) keeps this consistent with every
+    // other destructive action in this codebase going through Eloquent,
+    // and costs nothing at the scale a "batches archived more than N days
+    // ago" query ever returns.
+    $deleted = 0;
+    foreach ((clone $query)->get() as $batch) {
+        $batch->delete();
+        $deleted++;
+    }
+
+    $this->info("Permanently deleted {$deleted} archived voucher batch(es) older than {$days} day(s).");
+
+    return Command::SUCCESS;
+})->purpose('Permanently delete voucher batches past their archive retention window');
 
 Artisan::command('hotspot:prune-router-metrics {--days=} {--dry-run}', function (): int {
     $optionDays = $this->option('days');
@@ -645,6 +694,10 @@ Schedule::command('hotspot:prune-security-activity')
 
 Schedule::command('hotspot:prune-router-metrics')
     ->dailyAt('02:20')
+    ->withoutOverlapping();
+
+Schedule::command('hotspot:prune-archived-voucher-batches')
+    ->dailyAt('02:25')
     ->withoutOverlapping();
 
 Schedule::command('hotspot:scheduler-heartbeat')

@@ -9,6 +9,11 @@
         </div>
 
         <div class="flex flex-wrap justify-end gap-2">
+            @if ($isSuperAdmin)
+                <flux:button type="button" variant="outline" icon="cog-6-tooth" wire:click="openArchiveSettings">
+                    Archive settings
+                </flux:button>
+            @endif
             <flux:button href="{{ route('admin.vouchers.export', $exportQuery) }}" variant="outline" icon="arrow-down-tray">
                 Export CSV
             </flux:button>
@@ -29,6 +34,7 @@
             ['label' => 'Sold value', 'value' => 'NGN '.number_format($summary['sold_revenue'], 2), 'hint' => 'All recorded voucher sales', 'status' => 'sold'],
             ['label' => 'Sales in range', 'value' => 'NGN '.number_format($summary['sold_revenue_in_filter'], 2), 'hint' => number_format($summary['sold_in_filter']).' sold voucher(s)', 'status' => 'sold'],
             ['label' => 'Used this month', 'value' => $summary['used_this_month'], 'hint' => 'Monthly voucher activity', 'status' => 'used', 'action' => 'filterUsedThisMonth'],
+            ['label' => 'Archived', 'value' => $archivedCount, 'hint' => 'Deleted, awaiting permanent removal', 'status' => 'archived'],
         ] as $stat)
             @php($isActiveStat = $status === $stat['status'] && (($stat['action'] ?? '') !== 'filterUsedThisMonth' || ($used_from === now()->startOfMonth()->toDateString() && $used_to === now()->endOfMonth()->toDateString())))
             <button
@@ -58,6 +64,7 @@
             'unused' => 'Has unused codes',
             'awaiting_redemption' => 'Has unclaimed purchases',
             'sold' => 'Sold not redeemed',
+            'archived' => 'Archived (deleted)',
             'used' => 'Has used codes',
             'void' => 'Voided batches',
         ];
@@ -106,6 +113,7 @@
             <flux:select.option value="sold">Sold not redeemed</flux:select.option>
             <flux:select.option value="used">Has used codes</flux:select.option>
             <flux:select.option value="void">Voided batches</flux:select.option>
+            <flux:select.option value="archived">Archived (deleted)</flux:select.option>
         </flux:select>
 
         <flux:field>
@@ -162,6 +170,12 @@
                         <td class="px-4 py-3">
                             <p class="font-medium">{{ $batch->name }}</p>
                             <p class="mt-1 font-mono text-xs text-zinc-500 dark:text-zinc-400">{{ $batch->prefix ? $batch->prefix.'-' : 'No prefix' }}{{ $batch->code_length }} chars</p>
+                            @if ($batch->archived_at)
+                                <p class="mt-1 text-xs text-amber-600 dark:text-amber-400">
+                                    Archived {{ $batch->archived_at->diffForHumans() }} &mdash;
+                                    deletes {{ $batch->archived_at->copy()->addDays($archiveRetentionDays ?? 30)->diffForHumans() }}
+                                </p>
+                            @endif
                         </td>
                         <td class="px-4 py-3">
                             <p>{{ $batch->shop?->name ?? 'Deleted shop' }}</p>
@@ -186,6 +200,14 @@
                                     <flux:menu>
                                         <flux:menu.item href="{{ route('admin.voucher-batches.print', $batch) }}" target="_blank" icon="printer">Print</flux:menu.item>
                                         <flux:menu.item href="{{ route('admin.voucher-batches.print', ['voucherBatch' => $batch, 'columns' => 5, 'status' => 'unused']) }}" target="_blank" icon="squares-2x2">Compact</flux:menu.item>
+                                        @if ($batch->archived_at)
+                                            <flux:menu.item wire:click="confirmRestore({{ $batch->id }})" icon="arrow-uturn-left">Restore</flux:menu.item>
+                                        @elseif ($batch->vouchers_count > 0 && $batch->unused_vouchers_count === 0 && $batch->sold_vouchers_count === 0)
+                                            {{-- Mirrors VoucherBatch::isExhausted() exactly, computed from the
+                                                 counts this query already eager-loads via withCount() above --
+                                                 calling the model method here would re-query per row. --}}
+                                            <flux:menu.item wire:click="confirmArchive({{ $batch->id }})" icon="archive-box-x-mark" variant="danger">Delete (archive)</flux:menu.item>
+                                        @endif
                                     </flux:menu>
                                 </flux:dropdown>
                             </div>
@@ -548,4 +570,91 @@
             </div>
         </div>
     </flux:modal>
+
+    {{-- 2026-12-11: the voucher batch archive lifecycle's own modals. --}}
+    <flux:modal wire:model.self="showArchiveModal" class="md:w-lg" :dismissible="false">
+        <div class="space-y-5">
+            <div>
+                <flux:heading size="lg">Delete "{{ $archiveBatchName }}"?</flux:heading>
+                <flux:text class="mt-2 text-sm text-zinc-500 dark:text-zinc-400">
+                    This batch is fully exhausted (every code used or void) -- deleting it archives it instead of
+                    removing it immediately. It will be permanently deleted after {{ $archiveRetentionDays }} day(s)
+                    unless restored first.
+                </flux:text>
+            </div>
+
+            <div class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900">
+                Type the batch name below to confirm: <span class="font-mono font-semibold">{{ $archiveBatchName }}</span>
+            </div>
+
+            <flux:input wire:model="archiveConfirmationName" placeholder="{{ $archiveBatchName }}" />
+            <flux:error name="confirmation" />
+            <flux:error name="archive" />
+
+            <div class="flex justify-end gap-3">
+                <flux:button type="button" variant="ghost" wire:click="$set('showArchiveModal', false)">Cancel</flux:button>
+                <flux:button
+                    type="button"
+                    variant="danger"
+                    icon="archive-box-x-mark"
+                    wire:click="archiveBatch"
+                    wire:loading.attr="disabled"
+                    wire:target="archiveBatch"
+                    :disabled="$archiveConfirmationName !== $archiveBatchName"
+                >
+                    <span wire:loading.remove wire:target="archiveBatch">Delete (archive)</span>
+                    <span wire:loading wire:target="archiveBatch">Deleting...</span>
+                </flux:button>
+            </div>
+        </div>
+    </flux:modal>
+
+    <flux:modal wire:model.self="showRestoreModal" class="md:w-lg" :dismissible="false">
+        <div class="space-y-5">
+            <div>
+                <flux:heading size="lg">Restore "{{ $restoreBatchName }}"?</flux:heading>
+                <flux:text class="mt-2 text-sm text-zinc-500 dark:text-zinc-400">
+                    This brings the batch back into the normal voucher list and cancels its scheduled permanent deletion.
+                </flux:text>
+            </div>
+
+            <div class="flex justify-end gap-3">
+                <flux:button type="button" variant="ghost" wire:click="$set('showRestoreModal', false)">Cancel</flux:button>
+                <flux:button type="button" variant="primary" icon="arrow-uturn-left" wire:click="restoreBatch" wire:loading.attr="disabled" wire:target="restoreBatch">
+                    <span wire:loading.remove wire:target="restoreBatch">Restore</span>
+                    <span wire:loading wire:target="restoreBatch">Restoring...</span>
+                </flux:button>
+            </div>
+        </div>
+    </flux:modal>
+
+    @if ($isSuperAdmin)
+        <flux:modal wire:model.self="showArchiveSettingsModal" class="md:w-md" :dismissible="true">
+            <div class="space-y-5">
+                <div>
+                    <flux:heading size="lg">Archive retention period</flux:heading>
+                    <flux:text class="mt-2 text-sm text-zinc-500 dark:text-zinc-400">
+                        How long a deleted (archived) voucher batch is kept before it's permanently removed, platform-wide.
+                    </flux:text>
+                </div>
+
+                <flux:input
+                    type="number"
+                    min="1"
+                    max="365"
+                    label="Retention period (days)"
+                    wire:model="archive_retention_days"
+                />
+                <flux:error name="archive_retention_days" />
+
+                <div class="flex justify-end gap-3">
+                    <flux:button type="button" variant="ghost" wire:click="$set('showArchiveSettingsModal', false)">Cancel</flux:button>
+                    <flux:button type="button" variant="primary" wire:click="saveArchiveSettings" wire:loading.attr="disabled" wire:target="saveArchiveSettings">
+                        <span wire:loading.remove wire:target="saveArchiveSettings">Save</span>
+                        <span wire:loading wire:target="saveArchiveSettings">Saving...</span>
+                    </flux:button>
+                </div>
+            </div>
+        </flux:modal>
+    @endif
 </div>

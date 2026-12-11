@@ -12,6 +12,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Models\VoucherBatch;
+use App\Services\VoucherArchiveSettingsService;
 use App\Services\VoucherManagementService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -1089,6 +1090,130 @@ class AdminVoucherTest extends TestCase
         $component->call('filterBy', 'awaiting_redemption')
             ->assertDontSee('Printed Batch')
             ->assertSee('Voucher purchase -- HSF-AWAITING-1');
+    }
+
+    /**
+     * 2026-12-11, direct request ("how do we handle voucher batches that
+     * have been used completely, it should be deleted with confirmation
+     * and typing something on screen to confirm... archived for maximum of
+     * set days by superadmin then it'll be deleted. tenant admin should be
+     * able to restore archived batch").
+     */
+    public function test_tenant_admin_can_archive_an_exhausted_batch_with_matching_confirmation_name(): void
+    {
+        [$tenant, $shop, $package] = $this->fixture();
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $batch = VoucherBatch::create([
+            'shop_id' => $shop->id, 'package_id' => $package->id, 'name' => 'Exhausted Batch',
+            'quantity' => 1, 'code_length' => 8, 'status' => 'active',
+        ]);
+        Voucher::create([
+            'voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id,
+            'code' => 'MMS-USED1', 'status' => 'used', 'used_at' => now(),
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(VouchersIndex::class)
+            ->call('confirmArchive', $batch->id)
+            ->assertSet('showArchiveModal', true)
+            ->set('archiveConfirmationName', 'wrong name')
+            ->call('archiveBatch')
+            ->assertHasErrors('confirmation');
+
+        $this->assertNull($batch->refresh()->archived_at);
+
+        Livewire::actingAs($user)
+            ->test(VouchersIndex::class)
+            ->call('confirmArchive', $batch->id)
+            ->set('archiveConfirmationName', 'Exhausted Batch')
+            ->call('archiveBatch')
+            ->assertSet('showArchiveModal', false);
+
+        $this->assertNotNull($batch->refresh()->archived_at);
+        $this->assertDatabaseHas('security_activities', [
+            'user_id' => $user->id,
+            'action' => 'voucher_batch_archived',
+        ]);
+    }
+
+    public function test_a_batch_with_unused_or_sold_vouchers_cannot_be_archived(): void
+    {
+        [$tenant, $shop, $package] = $this->fixture();
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $batch = VoucherBatch::create([
+            'shop_id' => $shop->id, 'package_id' => $package->id, 'name' => 'Still Active Batch',
+            'quantity' => 1, 'code_length' => 8, 'status' => 'active',
+        ]);
+        Voucher::create([
+            'voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id,
+            'code' => 'MMS-UNUSED2', 'status' => 'unused',
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(VouchersIndex::class)
+            ->call('confirmArchive', $batch->id)
+            ->assertHasErrors('archive')
+            ->assertSet('showArchiveModal', false);
+
+        $this->assertNull($batch->refresh()->archived_at);
+    }
+
+    public function test_archived_batches_are_excluded_from_the_default_list_but_shown_under_the_archived_filter(): void
+    {
+        [$tenant, $shop, $package] = $this->fixture();
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $batch = VoucherBatch::create([
+            'shop_id' => $shop->id, 'package_id' => $package->id, 'name' => 'Already Archived Batch',
+            'quantity' => 1, 'code_length' => 8, 'status' => 'active', 'archived_at' => now(),
+        ]);
+
+        $component = Livewire::actingAs($user)->test(VouchersIndex::class);
+        $component->assertDontSee('Already Archived Batch');
+
+        $component->call('filterBy', 'archived')->assertSee('Already Archived Batch');
+    }
+
+    public function test_tenant_admin_can_restore_an_archived_batch(): void
+    {
+        [$tenant, $shop, $package] = $this->fixture();
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $batch = VoucherBatch::create([
+            'shop_id' => $shop->id, 'package_id' => $package->id, 'name' => 'Restorable Batch',
+            'quantity' => 1, 'code_length' => 8, 'status' => 'active', 'archived_at' => now()->subDay(),
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(VouchersIndex::class)
+            ->call('confirmRestore', $batch->id)
+            ->assertSet('showRestoreModal', true)
+            ->call('restoreBatch')
+            ->assertSet('showRestoreModal', false);
+
+        $this->assertNull($batch->refresh()->archived_at);
+        $this->assertDatabaseHas('security_activities', [
+            'user_id' => $user->id,
+            'action' => 'voucher_batch_restored',
+        ]);
+    }
+
+    public function test_only_super_admin_can_save_archive_retention_settings(): void
+    {
+        [$tenant] = $this->fixture();
+        $tenantAdmin = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+
+        Livewire::actingAs($tenantAdmin)
+            ->test(VouchersIndex::class)
+            ->assertDontSeeHtml('Archive settings');
+
+        $superAdmin = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+
+        Livewire::actingAs($superAdmin)
+            ->test(VouchersIndex::class)
+            ->call('openArchiveSettings')
+            ->set('archive_retention_days', '45')
+            ->call('saveArchiveSettings');
+
+        $this->assertSame(45, app(VoucherArchiveSettingsService::class)->retentionDays());
     }
 
     private function fixture(): array

@@ -7,6 +7,7 @@ use App\Models\Package;
 use App\Models\Shop;
 use App\Models\Voucher;
 use App\Models\VoucherBatch;
+use App\Services\VoucherArchiveSettingsService;
 use App\Services\VoucherManagementService;
 use App\Support\TenantAccess;
 use Illuminate\Database\Eloquent\Builder;
@@ -47,6 +48,12 @@ class VouchersIndex extends Component
 
     public bool $showReverseSaleModal = false;
 
+    public bool $showArchiveModal = false;
+
+    public bool $showRestoreModal = false;
+
+    public bool $showArchiveSettingsModal = false;
+
     public ?int $selectedBatchId = null;
 
     public ?int $voidBatchId = null;
@@ -54,6 +61,18 @@ class VouchersIndex extends Component
     public ?int $saleVoucherId = null;
 
     public ?int $reverseSaleVoucherId = null;
+
+    public ?int $archiveBatchId = null;
+
+    public ?int $restoreBatchId = null;
+
+    public string $archiveBatchName = '';
+
+    public string $restoreBatchName = '';
+
+    public string $archiveConfirmationName = '';
+
+    public string $archive_retention_days = '30';
 
     public string $sale_amount = '';
 
@@ -270,7 +289,106 @@ class VouchersIndex extends Component
         $this->reverseSaleVoucherId = null;
     }
 
-    public function render()
+    /**
+     * 2026-12-11: the archive lifecycle's own entry points -- see
+     * VoucherManagementService::archiveBatch()'s docblock for the full
+     * design (soft archive, typed-name confirmation, permanent delete
+     * later via a scheduled command, tenant_admin restore in the
+     * meantime).
+     */
+    public function confirmArchive(int $batchId): void
+    {
+        $batch = VoucherBatch::findOrFail($batchId);
+        TenantAccess::assertVoucherBatch($batch, auth()->user());
+
+        if (! $batch->isExhausted()) {
+            $this->addError('archive', 'Only a fully-exhausted batch (every voucher used or void) can be archived.');
+
+            return;
+        }
+
+        $this->archiveBatchId = $batch->id;
+        $this->archiveBatchName = $batch->name;
+        $this->archiveConfirmationName = '';
+        $this->showArchiveModal = true;
+        $this->resetValidation(['archive', 'confirmation']);
+    }
+
+    public function archiveBatch(VoucherManagementService $vouchers): void
+    {
+        if (! $this->archiveBatchId) {
+            return;
+        }
+
+        $batch = VoucherBatch::findOrFail($this->archiveBatchId);
+        $vouchers->archiveBatch($batch, auth()->user(), $this->archiveConfirmationName);
+
+        $this->savedMessage = "\"{$batch->name}\" archived. It will be permanently deleted after the retention window unless restored.";
+        $this->showArchiveModal = false;
+        $this->archiveBatchId = null;
+        $this->archiveConfirmationName = '';
+
+        if ($this->selectedBatchId === $batch->id) {
+            $this->selectedBatchId = null;
+        }
+    }
+
+    public function confirmRestore(int $batchId): void
+    {
+        $batch = VoucherBatch::findOrFail($batchId);
+        TenantAccess::assertVoucherBatch($batch, auth()->user());
+
+        $this->restoreBatchId = $batch->id;
+        $this->restoreBatchName = $batch->name;
+        $this->showRestoreModal = true;
+    }
+
+    public function restoreBatch(VoucherManagementService $vouchers): void
+    {
+        if (! $this->restoreBatchId) {
+            return;
+        }
+
+        $batch = VoucherBatch::findOrFail($this->restoreBatchId);
+        $vouchers->restoreBatch($batch, auth()->user());
+
+        $this->savedMessage = "\"{$batch->name}\" restored.";
+        $this->showRestoreModal = false;
+        $this->restoreBatchId = null;
+    }
+
+    /**
+     * Superadmin-only platform setting -- see VoucherArchiveSettingsService's
+     * own docblock for why this is a live UI setting rather than .env/
+     * config(). The form itself is only ever rendered for a super_admin
+     * viewer (see the blade), but the service's own update() re-checks
+     * this regardless, matching every other platform-setting write in this
+     * codebase's own defense-in-depth habit.
+     */
+    public function openArchiveSettings(VoucherArchiveSettingsService $archiveSettings): void
+    {
+        $this->archive_retention_days = (string) $archiveSettings->retentionDays();
+        $this->showArchiveSettingsModal = true;
+    }
+
+    public function saveArchiveSettings(VoucherArchiveSettingsService $archiveSettings): void
+    {
+        $validated = $this->validate([
+            'archive_retention_days' => [
+                'required',
+                'integer',
+                'min:'.VoucherArchiveSettingsService::MIN_RETENTION_DAYS,
+                'max:'.VoucherArchiveSettingsService::MAX_RETENTION_DAYS,
+            ],
+        ]);
+
+        $archiveSettings->update((int) $validated['archive_retention_days'], auth()->user());
+
+        $this->savedMessage = 'Archive retention period updated.';
+        $this->showArchiveSettingsModal = false;
+    }
+
+    public function render(VoucherArchiveSettingsService $archiveSettings)
     {
         $this->validateOnlyFilters();
 
@@ -284,6 +402,16 @@ class VouchersIndex extends Component
             ]),
             auth()->user()
         )
+            // Archived batches are hidden from every other filter by
+            // default -- the whole point of archiving is decluttering the
+            // normal list -- and only ever shown when explicitly viewing
+            // the 'archived' filter itself. See VoucherManagementService::
+            // archiveBatch()'s own docblock for the full lifecycle.
+            ->when(
+                $this->status === 'archived',
+                fn ($query) => $query->whereNotNull('archived_at'),
+                fn ($query) => $query->whereNull('archived_at')
+            )
             ->when($this->search, function ($query): void {
                 $query->where(function ($query): void {
                     $query
@@ -316,6 +444,9 @@ class VouchersIndex extends Component
             'shops' => $this->shops(),
             'packages' => $this->packages(),
             'exportQuery' => $this->exportQuery(),
+            'archivedCount' => TenantAccess::scopeVoucherBatches(VoucherBatch::query(), auth()->user())->whereNotNull('archived_at')->count(),
+            'archiveRetentionDays' => $archiveSettings->retentionDays(),
+            'isSuperAdmin' => auth()->user()->isSuperAdmin(),
         ]);
     }
 
@@ -481,7 +612,7 @@ class VouchersIndex extends Component
     private function validateOnlyFilters(): void
     {
         validator(['status' => $this->status ?: null], [
-            'status' => ['nullable', Rule::in(['active', 'exhausted', 'used', 'unused', 'sold', 'void', 'awaiting_redemption'])],
+            'status' => ['nullable', Rule::in(['active', 'exhausted', 'used', 'unused', 'sold', 'void', 'awaiting_redemption', 'archived'])],
         ])->validate();
 
         validator([

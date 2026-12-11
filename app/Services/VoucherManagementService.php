@@ -412,6 +412,80 @@ class VoucherManagementService
         });
     }
 
+    /**
+     * 2026-12-11, direct request ("how do we handle voucher batches that
+     * have been used completely, it should be deleted with confirmation
+     * and typing something on screen to confirm... archived for maximum of
+     * set days by superadmin then it'll be deleted"): a soft archive, not
+     * a real delete -- hotspot:prune-archived-voucher-batches permanently
+     * deletes it later, once VoucherArchiveSettingsService's retention
+     * window has passed. $confirmationName must match the batch's own
+     * name exactly (case-sensitive) -- the typed-confirmation step this
+     * was directly asked for, checked here rather than trusted to the
+     * caller, since this is also reachable from a future API surface, not
+     * just one Livewire form.
+     */
+    public function archiveBatch(VoucherBatch $batch, User $user, string $confirmationName): VoucherBatch
+    {
+        TenantAccess::assertVoucherBatch($batch, $user);
+
+        if (! $batch->isExhausted()) {
+            throw ValidationException::withMessages([
+                'archive' => 'Only a fully-exhausted batch (every voucher used or void) can be archived.',
+            ]);
+        }
+
+        if ($batch->archived_at !== null) {
+            throw ValidationException::withMessages([
+                'archive' => 'This batch is already archived.',
+            ]);
+        }
+
+        if ($confirmationName !== $batch->name) {
+            throw ValidationException::withMessages([
+                'confirmation' => 'The typed name does not match this batch\'s name.',
+            ]);
+        }
+
+        $batch->forceFill(['archived_at' => now()])->save();
+
+        app(SecurityActivityService::class)->log(
+            $user,
+            'voucher_batch_archived',
+            "Voucher batch \"{$batch->name}\" archived (scheduled for permanent deletion after the retention window).",
+            ['voucher_batch_id' => $batch->id, 'batch_name' => $batch->name]
+        );
+
+        return $batch;
+    }
+
+    /**
+     * Restores an archived batch back to the normal voucher list, clearing
+     * the clock hotspot:prune-archived-voucher-batches was counting down --
+     * see archiveBatch()'s own docblock for the full lifecycle.
+     */
+    public function restoreBatch(VoucherBatch $batch, User $user): VoucherBatch
+    {
+        TenantAccess::assertVoucherBatch($batch, $user);
+
+        if ($batch->archived_at === null) {
+            throw ValidationException::withMessages([
+                'restore' => 'This batch is not archived.',
+            ]);
+        }
+
+        $batch->forceFill(['archived_at' => null])->save();
+
+        app(SecurityActivityService::class)->log(
+            $user,
+            'voucher_batch_restored',
+            "Voucher batch \"{$batch->name}\" restored from the archive.",
+            ['voucher_batch_id' => $batch->id, 'batch_name' => $batch->name]
+        );
+
+        return $batch;
+    }
+
     public function normalizeCode(string $code): string
     {
         return Str::upper(preg_replace('/\s+/', '', trim($code)) ?: '');
