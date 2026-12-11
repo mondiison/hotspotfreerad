@@ -1187,6 +1187,40 @@ SCRIPT;
             ...$this->walledGardenLines($router, $portalHost),
         ], $staffLines, $posLines, $pppoeLines, $lanLines, [
             '',
+            // CONFIRMED LIVE 2026-12-11, root cause of a multi-day "ping
+            // works, no TCP service (Winbox/SSH) connects over vlan-mgmt"
+            // investigation: RouterOS's own factory "defconf" firewall is
+            // never removed by this app's scripts, only ever added to.
+            // Bootstrap Script's own wg-saas exception (see
+            // bootstrapFirewallLines() above) inserts ONE rule before
+            // defconf's catch-all `drop all not coming from LAN`, but
+            // every rule THIS section builds below gets appended AFTER
+            // that entire defconf block. RouterOS evaluates filter rules
+            // strictly top to bottom and stops at the first match, so a
+            // packet arriving on ANY interface other than wg-saas (vlan-
+            // mgmt included -- wired or wireless, same symptom either way)
+            // hits defconf's catch-all drop and never reaches this
+            // script's own, more specific accept rules at all -- confirmed
+            // directly via /ip firewall filter print showing this app's
+            // own "Allow management VLAN to router" rule sitting at 0
+            // bytes/0 packets matched, despite looking completely correct
+            // on its own. Ping/ICMP was never affected (defconf has its
+            // own separate, earlier ICMP accept, ahead of the catch-all,
+            // on any interface) -- which is exactly what made this so hard
+            // to pin down: the one signal that seemed to prove connectivity
+            // was healthy was never actually subject to the same rule that
+            // was blocking everything else. Fixed live by removing every
+            // rule whose comment contains "defconf" (MikroTik's own fixed
+            // wording on every one of these rules) -- confirmed immediately
+            // restores Winbox/SSH access over vlan-mgmt with zero other
+            // changes. Removing a selector that matches nothing is already
+            // a safe no-op in RouterOS (no error, simply nothing to
+            // remove), so this needs no existence guard the way an /add
+            // line would -- unlike every other object in this file, a
+            // factory-reset router always has these rules present the
+            // first time this runs, and never again afterward.
+            '/ip firewall filter remove [find where comment~"defconf"]',
+            '',
             '# /ip firewall filter only ever sees IP traffic -- MAC-level access (Winbox\'s',
             '# "Neighbors" discovery, and MAC-Telnet) is a separate Layer 2 mechanism that',
             '# bypasses the IP firewall entirely and is wide open on every interface by',

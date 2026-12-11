@@ -830,6 +830,49 @@ class MikroTikProvisioningServiceTest extends TestCase
         $this->assertStringNotContainsString(':if ([:len [/interface bridge port find interface=$trunkPort]] = 0)', $script);
     }
 
+    /**
+     * Confirmed live 2026-12-11, the actual root cause of a multi-day
+     * "ping works, no TCP service (Winbox/SSH) connects over vlan-mgmt"
+     * investigation: RouterOS's own factory "defconf" firewall rules are
+     * never removed by this app's scripts, only ever added to -- and
+     * defconf's own catch-all "drop all not coming from LAN" rule sits
+     * BEFORE every rule this script builds (except wg-saas, which got its
+     * own explicit bootstrapFirewallLines() exception), silently
+     * shadowing them. Confirmed directly via /ip firewall filter print on
+     * a live router: this script's own "Allow management VLAN to router"
+     * rule had matched 0 bytes/0 packets, ever. Fixed by removing every
+     * rule whose comment contains "defconf" as the first step of this
+     * script's own firewall section -- confirmed live this immediately
+     * restores Winbox/SSH access with no other changes.
+     */
+    public function test_fresh_infrastructure_script_removes_the_factory_defconf_firewall_rules(): void
+    {
+        config([
+            'app.url' => 'https://mmsradius.com',
+            'services.radius.server_ip' => '10.8.0.1',
+            'services.radius.auth_port' => 1812,
+            'services.radius.acct_port' => 1813,
+            'services.wireguard.endpoint_host' => 'vpn.example.com',
+            'services.wireguard.endpoint_port' => 13231,
+            'services.wireguard.public_key' => 'server-public-key',
+        ]);
+
+        $router = new Router([
+            'nas_identifier' => 'plaza-core-03',
+            'wireguard_internal_ip' => '10.8.0.12',
+            'shared_secret' => 'radius-secret',
+        ]);
+
+        $script = app(MikroTikProvisioningService::class)->generateFreshInfrastructureScript($router);
+
+        $removalPosition = strpos($script, '/ip firewall filter remove [find where comment~"defconf"]');
+        $mgmtAcceptPosition = strpos($script, 'comment="Allow management VLAN to router"');
+
+        $this->assertNotFalse($removalPosition);
+        $this->assertNotFalse($mgmtAcceptPosition);
+        $this->assertLessThan($mgmtAcceptPosition, $removalPosition, 'The defconf removal must run before this app\'s own firewall rules are added, so nothing can shadow them.');
+    }
+
     public function test_fresh_infrastructure_firewall_accepts_zerotier_instead_of_wireguard_for_a_zerotier_only_router(): void
     {
         config([
