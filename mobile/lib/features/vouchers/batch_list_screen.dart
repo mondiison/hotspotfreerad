@@ -52,6 +52,9 @@ const _statusOptions = <String, String>{
   'sold': 'Sold',
   'used': 'Used',
   'void': 'Void',
+  // tenant_admin/tenant_staff-only -- see VoucherRepository.archiveBatch()'s
+  // own docblock for why this never shows for a Client.
+  'archived': 'Archived',
 };
 
 class _BatchListScreenState extends ConsumerState<BatchListScreen> {
@@ -80,6 +83,7 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
   }
 
   Future<void> _openFilterSheet() async {
+    final isClient = ref.read(authControllerProvider).user?.isClient ?? false;
     final chosen = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -99,6 +103,7 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
                 spacing: 8,
                 runSpacing: 8,
                 children: _statusOptions.entries
+                    .where((entry) => entry.key != 'archived' || !isClient)
                     .map(
                       (entry) => ChoiceChip(
                         label: Text(entry.value),
@@ -316,23 +321,31 @@ class _BatchTile extends StatelessWidget {
         ? DateTime.tryParse(batch.createdAt!)
         : null;
     final isVoid = batch.status == 'void';
+    final archivedAt = batch.archivedAt != null
+        ? DateTime.tryParse(batch.archivedAt!)
+        : null;
 
     return ListTile(
       leading: CircleAvatar(
-        backgroundColor: isVoid
+        backgroundColor: archivedAt != null
+            ? Theme.of(context).colorScheme.surfaceContainerHighest
+            : isVoid
             ? Theme.of(context).colorScheme.surfaceContainerHighest
             : Theme.of(context).colorScheme.primaryContainer,
-        child: Text(
-          '${batch.quantity}',
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
+        child: archivedAt != null
+            ? const Icon(Icons.archive_outlined, size: 18)
+            : Text(
+                '${batch.quantity}',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
       ),
       title: Text(batch.name),
       subtitle: Text(
         '${batch.shop.name} • ${batch.package.name}\n'
         '${batch.quantity} codes'
         '${createdAt != null ? ' • created ${dateFormat.format(createdAt)}' : ''}'
-        '${isVoid ? ' • VOID' : ''}',
+        '${isVoid ? ' • VOID' : ''}'
+        '${archivedAt != null ? ' • Archived ${_relativeTime(archivedAt)}' : ''}',
       ),
       isThreeLine: true,
       trailing: const Icon(Icons.chevron_right),
@@ -341,4 +354,17 @@ class _BatchTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A small, dependency-free "X ago" formatter -- mirrors router_list_screen
+/// .dart's own identical private helper (that one isn't importable/shared
+/// from here, and this is the only other place in the app that needs one,
+/// so a small duplicate was simpler than extracting a shared util for two
+/// call sites).
+String _relativeTime(DateTime when) {
+  final diff = DateTime.now().difference(when);
+  if (diff.inMinutes < 1) return 'just now';
+  if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+  if (diff.inHours < 24) return '${diff.inHours}h ago';
+  return '${diff.inDays}d ago';
 }

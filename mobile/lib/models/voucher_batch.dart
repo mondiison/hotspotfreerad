@@ -24,6 +24,8 @@ class VoucherBatch {
   final String? prefix;
   final String? notes;
   final String? createdAt;
+  final String? archivedAt;
+  final bool isExhausted;
   final VoucherBatchShop shop;
   final PackagePlan package;
   final List<Voucher> vouchers;
@@ -37,10 +39,14 @@ class VoucherBatch {
     this.prefix,
     this.notes,
     this.createdAt,
+    this.archivedAt,
+    this.isExhausted = false,
     required this.shop,
     required this.package,
     required this.vouchers,
   });
+
+  bool get isArchived => archivedAt != null;
 
   factory VoucherBatch.fromJson(Map<String, dynamic> json) {
     return VoucherBatch(
@@ -52,6 +58,8 @@ class VoucherBatch {
       prefix: json['prefix'] as String?,
       notes: json['notes'] as String?,
       createdAt: json['created_at'] as String?,
+      archivedAt: json['archived_at'] as String?,
+      isExhausted: json['is_exhausted'] as bool? ?? false,
       shop: VoucherBatchShop.fromJson(json['shop'] as Map<String, dynamic>),
       package: PackagePlan.fromJson(json['package'] as Map<String, dynamic>),
       vouchers: (json['vouchers'] as List<dynamic>? ?? [])

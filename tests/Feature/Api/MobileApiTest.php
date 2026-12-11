@@ -241,6 +241,121 @@ class MobileApiTest extends TestCase
         $this->assertSame([$unusedBatch->name], collect($response->json('data'))->pluck('name')->all());
     }
 
+    /**
+     * "I also did not see option to archived voucher batch and how to
+     * recover it" (2026-12-11, direct live report) -- the web admin's
+     * archive/restore lifecycle (VouchersIndex/VoucherManagementService)
+     * had no mobile API surface at all until this. These mirror the exact
+     * server-side rules VoucherManagementService::archiveBatch() enforces.
+     */
+    public function test_tenant_admin_can_archive_an_exhausted_voucher_batch(): void
+    {
+        [$tenant, $shop, $package] = $this->fixture();
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+        $batch = VoucherBatch::create([
+            'shop_id' => $shop->id, 'package_id' => $package->id, 'name' => 'Exhausted Batch',
+            'quantity' => 1, 'code_length' => 8, 'status' => 'active',
+        ]);
+        Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'USED-999', 'status' => 'used']);
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/voucher-batches/{$batch->id}/archive", ['confirmation_name' => 'Exhausted Batch']);
+
+        $response->assertOk()
+            ->assertJsonPath('data.is_exhausted', true)
+            ->assertJsonPath('data.archived_at', fn ($value) => $value !== null);
+
+        $batch->refresh();
+        $this->assertNotNull($batch->archived_at);
+    }
+
+    public function test_archiving_rejects_a_mismatched_confirmation_name(): void
+    {
+        [$tenant, $shop, $package] = $this->fixture();
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+        $batch = VoucherBatch::create([
+            'shop_id' => $shop->id, 'package_id' => $package->id, 'name' => 'Needs Exact Name',
+            'quantity' => 1, 'code_length' => 8, 'status' => 'active',
+        ]);
+        Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'USED-998', 'status' => 'used']);
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/voucher-batches/{$batch->id}/archive", ['confirmation_name' => 'Wrong Name'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('confirmation');
+
+        $batch->refresh();
+        $this->assertNull($batch->archived_at);
+    }
+
+    public function test_archiving_rejects_a_batch_that_still_has_unused_or_sold_vouchers(): void
+    {
+        [$tenant, $shop, $package] = $this->fixture();
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+        $batch = VoucherBatch::create([
+            'shop_id' => $shop->id, 'package_id' => $package->id, 'name' => 'Still Active',
+            'quantity' => 1, 'code_length' => 8, 'status' => 'active',
+        ]);
+        Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'UNUSED-998', 'status' => 'unused']);
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/voucher-batches/{$batch->id}/archive", ['confirmation_name' => 'Still Active'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('archive');
+    }
+
+    public function test_archived_batches_are_excluded_by_default_and_shown_under_the_archived_filter(): void
+    {
+        [$tenant, $shop, $package] = $this->fixture();
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+        $active = VoucherBatch::create(['shop_id' => $shop->id, 'package_id' => $package->id, 'name' => 'Active Batch', 'quantity' => 1, 'code_length' => 8, 'status' => 'active']);
+        $archived = VoucherBatch::create(['shop_id' => $shop->id, 'package_id' => $package->id, 'name' => 'Archived Batch', 'quantity' => 1, 'code_length' => 8, 'status' => 'active', 'archived_at' => now()]);
+
+        $defaultResponse = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson('/api/voucher-batches')
+            ->assertOk();
+        $this->assertSame([$active->name], collect($defaultResponse->json('data'))->pluck('name')->all());
+
+        $archivedResponse = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson('/api/voucher-batches?status=archived')
+            ->assertOk();
+        $this->assertSame([$archived->name], collect($archivedResponse->json('data'))->pluck('name')->all());
+    }
+
+    public function test_tenant_admin_can_restore_an_archived_voucher_batch(): void
+    {
+        [$tenant, $shop, $package] = $this->fixture();
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+        $batch = VoucherBatch::create(['shop_id' => $shop->id, 'package_id' => $package->id, 'name' => 'To Restore', 'quantity' => 1, 'code_length' => 8, 'status' => 'active', 'archived_at' => now()]);
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/voucher-batches/{$batch->id}/restore");
+
+        $response->assertOk()->assertJsonPath('data.archived_at', null);
+
+        $batch->refresh();
+        $this->assertNull($batch->archived_at);
+    }
+
+    public function test_a_tenant_admin_cannot_archive_another_tenants_voucher_batch(): void
+    {
+        [$tenantOne] = $this->fixture('Tenant One', 'Shop One');
+        [$tenantTwo, $shopTwo, $packageTwo] = $this->fixture('Tenant Two', 'Shop Two');
+        $batch = VoucherBatch::create(['shop_id' => $shopTwo->id, 'package_id' => $packageTwo->id, 'name' => 'Other Tenant Batch', 'quantity' => 1, 'code_length' => 8, 'status' => 'active']);
+        Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shopTwo->id, 'package_id' => $packageTwo->id, 'code' => 'USED-997', 'status' => 'used']);
+        $user = User::factory()->create(['tenant_id' => $tenantOne->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/voucher-batches/{$batch->id}/archive", ['confirmation_name' => 'Other Tenant Batch'])
+            ->assertForbidden();
+    }
+
     private function fixture(string $tenantName = 'Demo Tenant', string $shopName = 'Demo Shop'): array
     {
         $tenant = Tenant::create(['company_name' => $tenantName, 'owner_email' => fake()->unique()->safeEmail()]);

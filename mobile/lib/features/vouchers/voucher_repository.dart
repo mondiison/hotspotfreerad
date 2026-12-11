@@ -92,6 +92,34 @@ class VoucherRepository {
     await client.post('${apiPathPrefix(_ref)}/vouchers/$voucherId/mark-sold');
   }
 
+  /// "I also did not see option to archived voucher batch and how to
+  /// recover it" (2026-12-11) -- tenant_admin/tenant_staff-only, no
+  /// Client equivalent (mirrors the web admin's own scope exactly, see
+  /// VoucherManagementService::archiveBatch()'s own docblock) -- the UI
+  /// never offers this action to a Client, so apiPathPrefix() resolving
+  /// to `/client` for one here is academic, matching the same "shared
+  /// method, role-gated at the call site" shape fetchAwaitingRedemption()
+  /// already established for the opposite (Client-only) case.
+  Future<VoucherBatch> archiveBatch(
+    int batchId,
+    String confirmationName,
+  ) async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.post(
+      '${apiPathPrefix(_ref)}/voucher-batches/$batchId/archive',
+      data: {'confirmation_name': confirmationName},
+    );
+    return VoucherBatch.fromJson(response['data'] as Map<String, dynamic>);
+  }
+
+  Future<VoucherBatch> restoreBatch(int batchId) async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.post(
+      '${apiPathPrefix(_ref)}/voucher-batches/$batchId/restore',
+    );
+    return VoucherBatch.fromJson(response['data'] as Map<String, dynamic>);
+  }
+
   /// Client-only -- no operator equivalent exists on the backend (a
   /// tenant_admin never sells a voucher directly, only a Client does, so
   /// this always goes to /client/... directly rather than through

@@ -21,7 +21,7 @@ class BatchDetailScreen extends ConsumerStatefulWidget {
   ConsumerState<BatchDetailScreen> createState() => _BatchDetailScreenState();
 }
 
-enum _BatchMenuAction { copyAll, sharePdf, print, voidUnused }
+enum _BatchMenuAction { copyAll, sharePdf, print, voidUnused, archive, restore }
 
 class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
   late Future<VoucherBatch> _future;
@@ -94,6 +94,47 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
       _reload();
       ref.invalidate(voucherBatchesProvider);
       _notify('$voided voucher(s) voided');
+    } on ApiException catch (e) {
+      _notify(e.displayMessage);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// "I also did not see option to archived voucher batch and how to
+  /// recover it" (2026-12-11) -- requires the exact batch name re-typed
+  /// before the button enables, mirroring the web admin's own typed-
+  /// confirmation dialog exactly (and enforced server-side regardless, so
+  /// this client-side gate is a UX convenience, not the real guard).
+  Future<void> _archive(VoucherBatch batch) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => _ArchiveConfirmDialog(batchName: batch.name),
+    );
+    if (confirmed != true) return;
+
+    setState(() => _busy = true);
+    try {
+      await ref
+          .read(voucherRepositoryProvider)
+          .archiveBatch(batch.id, batch.name);
+      _reload();
+      ref.invalidate(voucherBatchesProvider);
+      _notify('Batch archived.');
+    } on ApiException catch (e) {
+      _notify(e.displayMessage);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _restore(VoucherBatch batch) async {
+    setState(() => _busy = true);
+    try {
+      await ref.read(voucherRepositoryProvider).restoreBatch(batch.id);
+      _reload();
+      ref.invalidate(voucherBatchesProvider);
+      _notify('Batch restored.');
     } on ApiException catch (e) {
       _notify(e.displayMessage);
     } finally {
@@ -178,6 +219,10 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
         );
       case _BatchMenuAction.voidUnused:
         await _voidUnused(batch);
+      case _BatchMenuAction.archive:
+        await _archive(batch);
+      case _BatchMenuAction.restore:
+        await _restore(batch);
     }
   }
 
@@ -229,6 +274,22 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
                         title: Text('Void unused'),
                       ),
                     ),
+                  if (batch.isArchived)
+                    const PopupMenuItem(
+                      value: _BatchMenuAction.restore,
+                      child: ListTile(
+                        leading: Icon(Icons.unarchive_outlined),
+                        title: Text('Restore from archive'),
+                      ),
+                    )
+                  else if (batch.isExhausted)
+                    const PopupMenuItem(
+                      value: _BatchMenuAction.archive,
+                      child: ListTile(
+                        leading: Icon(Icons.archive_outlined),
+                        title: Text('Archive batch'),
+                      ),
+                    ),
                 ],
               );
             },
@@ -261,6 +322,36 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     Text('${batch.shop.name} • ${batch.package.name}'),
+                    if (batch.isArchived) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.archive_outlined,
+                              size: 14,
+                              color: Theme.of(context).colorScheme.outline,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Archived -- restore to make it active again',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -346,5 +437,73 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
       default:
         return Icons.circle_outlined;
     }
+  }
+}
+
+/// The typed-confirmation step for archiving -- mirrors the web admin's
+/// own "re-type the exact batch name before the button enables" dialog
+/// (see CLAUDE.md's "Voucher batch archive/restore lifecycle" entry).
+class _ArchiveConfirmDialog extends StatefulWidget {
+  const _ArchiveConfirmDialog({required this.batchName});
+
+  final String batchName;
+
+  @override
+  State<_ArchiveConfirmDialog> createState() => _ArchiveConfirmDialogState();
+}
+
+class _ArchiveConfirmDialogState extends State<_ArchiveConfirmDialog> {
+  final _controller = TextEditingController();
+  bool _matches = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Archive this batch?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'This batch is fully exhausted (every code used or voided). '
+            'It will be hidden from the normal list and permanently deleted '
+            'after the retention window -- a tenant admin can restore it any '
+            'time before then. Type the batch name to confirm:',
+          ),
+          const SizedBox(height: 12),
+          Text(
+            widget.batchName,
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Batch name',
+              border: OutlineInputBorder(),
+            ),
+            onChanged: (value) =>
+                setState(() => _matches = value == widget.batchName),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton.tonal(
+          onPressed: _matches ? () => Navigator.pop(context, true) : null,
+          child: const Text('Archive'),
+        ),
+      ],
+    );
   }
 }
