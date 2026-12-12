@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
 
 /**
@@ -35,6 +36,33 @@ class CustomerAuthTest extends TestCase
 
         $this->assertDatabaseHas('customer_accounts', ['phone' => '08012345678', 'name' => 'Jane Doe']);
         Mail::assertSent(CustomerOtpMail::class);
+    }
+
+    /**
+     * Confirmed live 2026-12-12: a bad SMTP credential makes
+     * Mail::to(...)->send(...) throw a genuine
+     * Symfony\Component\Mailer\Exception\TransportException, uncaught --
+     * CustomerAuthService::issueOtp() now catches it and rethrows as a
+     * ValidationException, the same error shape every other failure in
+     * that class already uses, instead of crashing the public register
+     * endpoint with a raw 500. `Mail::shouldReceive()` (not Mail::fake(),
+     * which only ever prevents sending, never simulates a failure) is
+     * what actually reaches CustomerAuthService's own direct
+     * Mail::to()->send() call -- `andReturnSelf()` on `to()` keeps both
+     * stubbed methods on the one mock object `to()->send()` chains onto.
+     */
+    public function test_register_returns_a_friendly_error_when_mail_transport_fails(): void
+    {
+        Mail::shouldReceive('to')->andReturnSelf();
+        Mail::shouldReceive('send')->andThrow(
+            new TransportException('535 5.7.8 Authentication failed.')
+        );
+
+        $this->postJson('/api/customer/register', [
+            'phone' => '08012345678',
+            'name' => 'Jane Doe',
+            'email' => 'jane@example.com',
+        ])->assertStatus(422)->assertJsonValidationErrors('email');
     }
 
     public function test_register_rejects_an_invalid_phone_number(): void

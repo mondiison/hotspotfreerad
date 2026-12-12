@@ -8,12 +8,14 @@ use App\Services\SecurityActivityService;
 use App\Services\UserManagementService;
 use App\Support\StaffPermissions;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use Livewire\WithPagination;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class UsersIndex extends Component
 {
@@ -150,9 +152,26 @@ class UsersIndex extends Component
         $managedUser = User::findOrFail($userId);
         $users->assertCanManage(auth()->user(), $managedUser);
 
-        $status = Password::sendResetLink([
-            'email' => $managedUser->email,
-        ]);
+        // Confirmed live 2026-12-12: a bad SMTP credential makes
+        // Password::sendResetLink() throw a genuine TransportException
+        // rather than returning a status string -- uncaught, this
+        // crashed the whole Livewire request with a raw 500 instead of
+        // this component's own established "addError(), stay on the
+        // page" pattern for the ordinary failure case right below.
+        try {
+            $status = Password::sendResetLink([
+                'email' => $managedUser->email,
+            ]);
+        } catch (TransportExceptionInterface $exception) {
+            Log::error('Managed user password reset link could not be sent (mail transport failure).', [
+                'managed_user_id' => $managedUser->id,
+                'managed_user_email' => $managedUser->email,
+                'exception' => $exception->getMessage(),
+            ]);
+            $this->addError('user', 'Could not send the reset email right now -- please try again shortly.');
+
+            return;
+        }
 
         if ($status !== Password::RESET_LINK_SENT) {
             $this->addError('user', 'Unable to send a password reset link right now.');

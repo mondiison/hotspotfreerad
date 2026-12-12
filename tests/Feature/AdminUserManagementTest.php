@@ -7,10 +7,13 @@ use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Contracts\Mail\Factory;
+use Illuminate\Contracts\Mail\Mailer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
 
 class AdminUserManagementTest extends TestCase
@@ -302,6 +305,45 @@ class AdminUserManagementTest extends TestCase
             'user_id' => $actor->id,
             'action' => 'managed_user_password_reset_sent',
         ]);
+    }
+
+    /**
+     * Confirmed live 2026-12-12: a bad SMTP credential makes
+     * Password::sendResetLink() throw a TransportException, uncaught --
+     * this now degrades into the component's own established
+     * addError('user', ...) pattern instead of crashing the whole
+     * request.
+     */
+    public function test_livewire_user_index_shows_a_friendly_error_when_mail_transport_fails(): void
+    {
+        $tenant = Tenant::create([
+            'company_name' => 'Mail Failure ISP',
+            'owner_email' => 'owner-mail-failure@example.com',
+        ]);
+        $actor = User::factory()->create([
+            'tenant_id' => $tenant->id,
+            'role' => 'tenant_admin',
+            'is_active' => true,
+        ]);
+        $managedUser = User::factory()->create([
+            'email' => 'mail-failure-staff@example.com',
+            'tenant_id' => $tenant->id,
+            'role' => 'tenant_admin',
+            'is_active' => true,
+        ]);
+
+        $this->mock(Factory::class, function ($mock) {
+            $mailer = \Mockery::mock(Mailer::class);
+            $mailer->shouldReceive('send')->andThrow(
+                new TransportException('535 5.7.8 Authentication failed.')
+            );
+            $mock->shouldReceive('mailer')->andReturn($mailer);
+        });
+
+        Livewire::actingAs($actor)
+            ->test(UsersIndex::class)
+            ->call('sendPasswordResetLink', $managedUser->id)
+            ->assertHasErrors('user');
     }
 
     public function test_livewire_user_index_cannot_send_reset_link_to_other_tenant_user(): void

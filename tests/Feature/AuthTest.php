@@ -8,6 +8,8 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Services\TwoFactorService;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Contracts\Mail\Factory;
+use Illuminate\Contracts\Mail\Mailer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -17,6 +19,7 @@ use Laravel\Passkeys\Contracts\PasskeyUser;
 use Laravel\Passkeys\Events\PasskeyRegistered;
 use Laravel\Passkeys\Events\PasskeyVerified;
 use Livewire\Livewire;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
 
 class AuthTest extends TestCase
@@ -486,6 +489,44 @@ class AuthTest extends TestCase
             ->assertSessionHas('status');
 
         Notification::assertSentTo($user, ResetPassword::class);
+    }
+
+    /**
+     * Confirmed live 2026-12-12: a bad SMTP credential makes
+     * Password::sendResetLink() throw a genuine
+     * Symfony\Component\Mailer\Exception\TransportException (an
+     * authentication failure here, but any transport-layer failure throws
+     * the same way), uncaught -- this crashed the whole request with a
+     * raw 500 on this public, unauthenticated page. Mocking
+     * Illuminate\Contracts\Mail\Factory is what actually reaches that
+     * failure: MailChannel::send() (what Illuminate\Auth\Notifications\
+     * ResetPassword ultimately dispatches through) calls
+     * $this->mailer->mailer($name)->send(...), so the thrown exception
+     * has to come from the Mailer this factory's own mailer() call
+     * returns, not from Mail::fake() (which only ever prevents sending,
+     * never simulates a failure).
+     */
+    public function test_forgot_password_shows_a_friendly_error_when_mail_transport_fails(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'admin@example.com',
+            'role' => 'super_admin',
+            'is_active' => true,
+        ]);
+
+        $this->mock(Factory::class, function ($mock) {
+            $mailer = \Mockery::mock(Mailer::class);
+            $mailer->shouldReceive('send')->andThrow(
+                new TransportException('535 5.7.8 Authentication failed.')
+            );
+            $mock->shouldReceive('mailer')->andReturn($mailer);
+        });
+
+        $this->post(route('password.email'), [
+            'email' => $user->email,
+        ])
+            ->assertSessionHasErrors('email')
+            ->assertStatus(302);
     }
 
     public function test_user_can_reset_password(): void

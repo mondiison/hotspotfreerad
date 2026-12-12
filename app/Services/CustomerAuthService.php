@@ -7,8 +7,10 @@ use App\Models\CustomerAccount;
 use App\Rules\NigerianPhoneNumber;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 /**
  * The customer mobile app's own auth flow -- register (phone+name+email,
@@ -111,6 +113,13 @@ class CustomerAuthService
         return $account;
     }
 
+    /**
+     * Confirmed live 2026-12-12: a bad SMTP credential makes Mail::send()
+     * throw a genuine Symfony TransportException here, uncaught -- this
+     * crashed a customer's own registration/resend-OTP request on this
+     * app's public API with a raw 500 instead of the clean ValidationException
+     * every other failure in this class already throws.
+     */
     private function issueOtp(CustomerAccount $account): void
     {
         $code = (string) random_int(100000, 999999);
@@ -120,6 +129,18 @@ class CustomerAuthService
             'otp_expires_at' => now()->addMinutes(self::OTP_TTL_MINUTES),
         ])->save();
 
-        Mail::to($account->email)->send(new CustomerOtpMail($code));
+        try {
+            Mail::to($account->email)->send(new CustomerOtpMail($code));
+        } catch (TransportExceptionInterface $exception) {
+            Log::error('Customer OTP email could not be sent (mail transport failure).', [
+                'customer_account_id' => $account->id,
+                'email' => $account->email,
+                'exception' => $exception->getMessage(),
+            ]);
+
+            throw ValidationException::withMessages([
+                'email' => 'Could not send the verification code right now -- please try again shortly.',
+            ]);
+        }
     }
 }

@@ -11,10 +11,13 @@ use App\Models\User;
 use App\Notifications\TenantAdminTemporaryPassword;
 use App\Services\TenantManagementService;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Contracts\Mail\Factory;
+use Illuminate\Contracts\Mail\Mailer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
 
 class AdminTenantManagementTest extends TestCase
@@ -623,6 +626,48 @@ class AdminTenantManagementTest extends TestCase
             ->assertSee('Password reset link sent to reset-modal@example.com.');
 
         Notification::assertSentTo($tenantAdmin, ResetPassword::class);
+    }
+
+    /**
+     * Confirmed live 2026-12-12: a bad SMTP credential makes
+     * Password::sendResetLink() throw a TransportException, uncaught --
+     * TenantManagementService::sendOwnerResetLink() now catches it and
+     * rethrows as the same ValidationException shape this component's
+     * own sendResetLink() already handles for the "no such status"
+     * failure case, so this is what actually proves the fix (not just
+     * that the happy path above still passes).
+     */
+    public function test_livewire_tenant_index_shows_a_friendly_error_when_mail_transport_fails(): void
+    {
+        $superAdmin = User::factory()->create([
+            'role' => 'super_admin',
+            'tenant_id' => null,
+            'is_active' => true,
+        ]);
+        $tenant = Tenant::create([
+            'company_name' => 'Mail Failure Tenant',
+            'owner_email' => 'mail-failure@example.com',
+            'is_active' => true,
+        ]);
+        User::factory()->create([
+            'tenant_id' => $tenant->id,
+            'email' => 'mail-failure@example.com',
+            'role' => 'tenant_admin',
+            'is_active' => true,
+        ]);
+
+        $this->mock(Factory::class, function ($mock) {
+            $mailer = \Mockery::mock(Mailer::class);
+            $mailer->shouldReceive('send')->andThrow(
+                new TransportException('535 5.7.8 Authentication failed.')
+            );
+            $mock->shouldReceive('mailer')->andReturn($mailer);
+        });
+
+        Livewire::actingAs($superAdmin)
+            ->test(TenantsIndex::class)
+            ->call('sendResetLink', $tenant->id)
+            ->assertHasErrors('owner_email');
     }
 
     public function test_livewire_tenant_index_deletes_tenant_with_confirmation(): void

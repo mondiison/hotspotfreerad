@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class TenantManagementService
 {
@@ -540,7 +541,27 @@ class TenantManagementService
             ]);
         }
 
-        $status = Password::sendResetLink(['email' => $tenantAdmin->email]);
+        // Confirmed live 2026-12-12: an SMTP auth failure makes
+        // Password::sendResetLink() throw a genuine TransportException
+        // rather than returning a status string -- uncaught, this
+        // crashed the whole Livewire request with a raw 500. Converted to
+        // the same ValidationException shape every other failure in this
+        // method already throws, so TenantsIndex::sendResetLink()'s
+        // existing catch (ValidationException $exception) block handles
+        // it with no further changes there.
+        try {
+            $status = Password::sendResetLink(['email' => $tenantAdmin->email]);
+        } catch (TransportExceptionInterface $exception) {
+            Log::error('Tenant owner reset link could not be sent (mail transport failure).', [
+                'tenant_id' => $tenant->id,
+                'owner_email' => $tenantAdmin->email,
+                'exception' => $exception->getMessage(),
+            ]);
+
+            throw ValidationException::withMessages([
+                'owner_email' => 'Could not send the reset email right now -- please try again shortly.',
+            ]);
+        }
 
         if ($status !== Password::RESET_LINK_SENT) {
             throw ValidationException::withMessages([
