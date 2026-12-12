@@ -50,14 +50,54 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
     _notify('${batch.vouchers.length} code(s) copied to clipboard');
   }
 
+  // "we should have copy button on vouchers, so we can copy, then mark
+  // sold" (2026-12-13, direct request) -- the app-bar menu's "Copy all
+  // codes" exists for a batch dump, but the actual counter-sale workflow
+  // is one code at a time: copy the single code being handed to this
+  // specific buyer, then immediately mark that one sold.
+  Future<void> _copyCode(Voucher voucher) async {
+    await Clipboard.setData(ClipboardData(text: voucher.code));
+    _notify('Code copied to clipboard');
+  }
+
+  // "we can make make sold > warning message > copy" (2026-12-13,
+  // direct follow-up) -- tapping "Mark sold" now opens a confirmation
+  // dialog showing the code with its own copy button and a reminder to
+  // actually hand it to the customer first, rather than two separate,
+  // easy-to-use-out-of-order buttons on the row itself.
   Future<void> _markSold(Voucher voucher) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => _MarkSoldConfirmDialog(voucher: voucher),
+    );
+    if (confirmed != true) return;
+
+    await _doMarkSold(voucher);
+  }
+
+  Future<void> _doMarkSold(Voucher voucher) async {
     setState(() => _busy = true);
     try {
       await ref.read(voucherRepositoryProvider).markSold(voucher.id);
       _reload();
       ref.invalidate(voucherBatchesProvider);
-    } on ApiException catch (e) {
-      _notify(e.displayMessage);
+    } catch (e) {
+      // Widened from `on ApiException catch` the same day as a live
+      // report: "mark sold never marks after first click" -- confirmed
+      // via direct follow-up that the first tap showed absolutely no
+      // feedback (no error, no spinner, no status change), which an
+      // ApiException-only catch can't explain on its own, since that
+      // path always calls _notify(). Any *other* exception type
+      // (a malformed-response cast failure, a genuinely unexpected
+      // error) would silently bypass this catch entirely, reset _busy
+      // via `finally`, and leave the tap looking like it did nothing --
+      // exactly the reported symptom, root cause still unconfirmed. This
+      // guarantees the next occurrence (here or on void/archive/restore,
+      // which shared the identical narrow catch) is visible instead of
+      // invisible, whatever it turns out to be.
+      _notify(
+        e is ApiException ? e.displayMessage : 'Something went wrong: $e',
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -94,8 +134,23 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
       _reload();
       ref.invalidate(voucherBatchesProvider);
       _notify('$voided voucher(s) voided');
-    } on ApiException catch (e) {
-      _notify(e.displayMessage);
+    } catch (e) {
+      // Widened from `on ApiException catch` the same day as a live
+      // report: "mark sold never marks after first click" -- confirmed
+      // via direct follow-up that the first tap showed absolutely no
+      // feedback (no error, no spinner, no status change), which an
+      // ApiException-only catch can't explain on its own, since that
+      // path always calls _notify(). Any *other* exception type
+      // (a malformed-response cast failure, a genuinely unexpected
+      // error) would silently bypass this catch entirely, reset _busy
+      // via `finally`, and leave the tap looking like it did nothing --
+      // exactly the reported symptom, root cause still unconfirmed. This
+      // guarantees the next occurrence (here or on void/archive/restore,
+      // which shared the identical narrow catch) is visible instead of
+      // invisible, whatever it turns out to be.
+      _notify(
+        e is ApiException ? e.displayMessage : 'Something went wrong: $e',
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -121,8 +176,23 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
       _reload();
       ref.invalidate(voucherBatchesProvider);
       _notify('Batch archived.');
-    } on ApiException catch (e) {
-      _notify(e.displayMessage);
+    } catch (e) {
+      // Widened from `on ApiException catch` the same day as a live
+      // report: "mark sold never marks after first click" -- confirmed
+      // via direct follow-up that the first tap showed absolutely no
+      // feedback (no error, no spinner, no status change), which an
+      // ApiException-only catch can't explain on its own, since that
+      // path always calls _notify(). Any *other* exception type
+      // (a malformed-response cast failure, a genuinely unexpected
+      // error) would silently bypass this catch entirely, reset _busy
+      // via `finally`, and leave the tap looking like it did nothing --
+      // exactly the reported symptom, root cause still unconfirmed. This
+      // guarantees the next occurrence (here or on void/archive/restore,
+      // which shared the identical narrow catch) is visible instead of
+      // invisible, whatever it turns out to be.
+      _notify(
+        e is ApiException ? e.displayMessage : 'Something went wrong: $e',
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -135,8 +205,23 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
       _reload();
       ref.invalidate(voucherBatchesProvider);
       _notify('Batch restored.');
-    } on ApiException catch (e) {
-      _notify(e.displayMessage);
+    } catch (e) {
+      // Widened from `on ApiException catch` the same day as a live
+      // report: "mark sold never marks after first click" -- confirmed
+      // via direct follow-up that the first tap showed absolutely no
+      // feedback (no error, no spinner, no status change), which an
+      // ApiException-only catch can't explain on its own, since that
+      // path always calls _notify(). Any *other* exception type
+      // (a malformed-response cast failure, a genuinely unexpected
+      // error) would silently bypass this catch entirely, reset _busy
+      // via `finally`, and leave the tap looking like it did nothing --
+      // exactly the reported symptom, root cause still unconfirmed. This
+      // guarantees the next occurrence (here or on void/archive/restore,
+      // which shared the identical narrow catch) is visible instead of
+      // invisible, whatever it turns out to be.
+      _notify(
+        e is ApiException ? e.displayMessage : 'Something went wrong: $e',
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -300,7 +385,9 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
                         title: const Text('Archive batch'),
                         subtitle: batch.isExhausted
                             ? null
-                            : const Text('Available once every code is used or void'),
+                            : const Text(
+                                'Available once every code is used or void',
+                              ),
                       ),
                     ),
                 ],
@@ -392,6 +479,7 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
                           IconButton(
                             icon: const Icon(Icons.print_outlined),
                             tooltip: 'Print this one',
+                            visualDensity: VisualDensity.compact,
                             onPressed: () => Navigator.of(context).push(
                               MaterialPageRoute(
                                 builder: (_) => ThermalPrinterScreen(
@@ -400,6 +488,12 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
                                 ),
                               ),
                             ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.copy_outlined),
+                            tooltip: 'Copy this code',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => _copyCode(voucher),
                           ),
                           if (voucher.status == 'unused')
                             TextButton(
@@ -517,6 +611,82 @@ class _ArchiveConfirmDialogState extends State<_ArchiveConfirmDialog> {
         FilledButton.tonal(
           onPressed: _matches ? () => Navigator.pop(context, true) : null,
           child: const Text('Archive'),
+        ),
+      ],
+    );
+  }
+}
+
+/// "we can make make sold > warning message > copy" -- shown before
+/// _doMarkSold() ever actually runs, so copying the code and confirming
+/// the sale happen in one guided step instead of two separately-ordered
+/// taps on the row itself.
+class _MarkSoldConfirmDialog extends StatelessWidget {
+  const _MarkSoldConfirmDialog({required this.voucher});
+
+  final Voucher voucher;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Mark this voucher sold?'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Copy this code and give it to the customer before confirming -- '
+            'you can still find it later under this batch, but copying it now '
+            'is the safer order.',
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: SelectableText(
+                    voucher.code,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                      letterSpacing: 1,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.copy_outlined),
+                  tooltip: 'Copy code',
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: voucher.code));
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Code copied to clipboard'),
+                        ),
+                      );
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton.tonal(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Confirm sold'),
         ),
       ],
     );

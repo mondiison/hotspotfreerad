@@ -130,40 +130,46 @@ class ApiClient {
 
   Future<void> clearToken() => _storage.delete(key: _tokenKey);
 
-  Future<Map<String, dynamic>> get(
-    String path, {
-    Map<String, dynamic>? query,
-  }) async {
-    final response = await _request(
-      () => _dio.get(path, queryParameters: query),
-    );
-    return response.data as Map<String, dynamic>;
+  Future<Map<String, dynamic>> get(String path, {Map<String, dynamic>? query}) {
+    return _request(() => _dio.get(path, queryParameters: query));
   }
 
-  Future<Map<String, dynamic>> post(
-    String path, {
-    Map<String, dynamic>? data,
-  }) async {
-    final response = await _request(() => _dio.post(path, data: data));
-    return response.data as Map<String, dynamic>;
+  Future<Map<String, dynamic>> post(String path, {Map<String, dynamic>? data}) {
+    return _request(() => _dio.post(path, data: data));
   }
 
-  Future<Map<String, dynamic>> put(
-    String path, {
-    Map<String, dynamic>? data,
-  }) async {
-    final response = await _request(() => _dio.put(path, data: data));
-    return response.data as Map<String, dynamic>;
+  Future<Map<String, dynamic>> put(String path, {Map<String, dynamic>? data}) {
+    return _request(() => _dio.put(path, data: data));
   }
 
-  Future<Map<String, dynamic>> delete(String path) async {
-    final response = await _request(() => _dio.delete(path));
-    return response.data as Map<String, dynamic>;
+  Future<Map<String, dynamic>> delete(String path) {
+    return _request(() => _dio.delete(path));
   }
 
-  Future<Response> _request(Future<Response> Function() call) async {
+  /// Direct report (2026-12-13): "mark sold never marks after first
+  /// click" -- confirmed the first tap showed no feedback at all (no
+  /// error, no status change). Root cause found by inspection: every
+  /// caller used to cast `response.data as Map<String, dynamic>` itself,
+  /// OUTSIDE this method's own try/catch -- so a response whose body
+  /// isn't a Map (null, a plain string, an empty 204) threw a raw,
+  /// uncaught TypeError that bypassed every screen's `on ApiException
+  /// catch` entirely, silently resetting the button with zero feedback.
+  /// The cast now happens in here, where it's actually covered, and a
+  /// bad shape becomes a real, visible ApiException instead of an
+  /// invisible crash -- closing this off for every endpoint in the app,
+  /// not just the one that happened to surface it.
+  Future<Map<String, dynamic>> _request(
+    Future<Response> Function() call,
+  ) async {
     try {
-      return await call();
+      final response = await call();
+      final data = response.data;
+      if (data is Map<String, dynamic>) return data;
+      if (data == null) return <String, dynamic>{};
+      throw ApiException(
+        'Unexpected response from the server (expected JSON, got ${data.runtimeType}).',
+        statusCode: response.statusCode,
+      );
     } on DioException catch (e) {
       final data = e.response?.data;
       final message = (data is Map && data['message'] is String)
