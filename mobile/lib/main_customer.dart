@@ -8,7 +8,7 @@ import 'customer/auth/customer_auth_state.dart';
 import 'customer/features/auth/login_screen.dart';
 import 'customer/features/notifications/notifications_providers.dart';
 import 'customer/features/shell/customer_shell.dart';
-import 'customer/lock/app_lock_gate.dart';
+import 'lock/app_lock_gate.dart';
 import 'customer/onboarding/onboarding_screen.dart';
 import 'customer/onboarding/onboarding_service.dart';
 import 'theming/app_theme.dart';

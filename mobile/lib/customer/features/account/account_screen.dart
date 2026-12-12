@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/customer_auth_controller.dart';
-import '../../lock/app_lock_service.dart';
+import '../../../lock/app_lock_service.dart';
 
 class CustomerAccountScreen extends ConsumerStatefulWidget {
   const CustomerAccountScreen({super.key});

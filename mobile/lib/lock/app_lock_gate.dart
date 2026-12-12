@@ -3,16 +3,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app_lock_service.dart';
 
-/// Wraps CustomerShell only (never the login/registration screens, which
-/// have no session worth protecting yet). Locks the UI behind a blocking
-/// screen whenever the app is reopened from the background, if the
-/// customer has turned the lock on from the Account tab -- see
-/// AppLockService's own docblock for why this reuses the device's own
-/// lock screen rather than a second, app-specific PIN.
+/// Wraps a role's home shell only (never the login/registration screens,
+/// which have no session worth protecting yet). Locks the UI behind a
+/// blocking screen whenever the app is reopened from the background, if
+/// the signed-in user has turned the lock on from their Account/More
+/// screen -- see AppLockService's own docblock for why this reuses the
+/// device's own lock screen rather than a second, app-specific PIN.
 class AppLockGate extends ConsumerStatefulWidget {
-  const AppLockGate({super.key, required this.child});
+  const AppLockGate({
+    super.key,
+    required this.child,
+    this.message = 'Unlock to continue.',
+  });
 
   final Widget child;
+
+  /// Caller-specific copy under "App locked" -- defaults to something
+  /// generic enough for either app, but each app's own entry point can
+  /// pass something more specific (e.g. the customer app's "Unlock to see
+  /// your plans and account.").
+  final String message;
 
   @override
   ConsumerState<AppLockGate> createState() => _AppLockGateState();
@@ -105,10 +115,7 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Unlock to see your plans and account.',
-                  textAlign: TextAlign.center,
-                ),
+                Text(widget.message, textAlign: TextAlign.center),
                 const SizedBox(height: 24),
                 FilledButton.icon(
                   onPressed: _authInProgress ? null : _unlock,

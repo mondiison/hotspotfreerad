@@ -9,6 +9,7 @@ import '../customers/customer_contacts_screen.dart';
 import '../devices/devices_screen.dart';
 import '../expenses/expenses_screen.dart';
 import '../hotspot_template/hotspot_template_screen.dart';
+import '../../lock/app_lock_service.dart';
 import '../payment_settings/payment_settings_shop_list_screen.dart';
 import '../payments/operator_payments_screen.dart';
 import '../payments/payments_list_screen.dart';
@@ -27,8 +28,47 @@ import '../users/users_screen.dart';
 /// Support) that had no mobile screen of any kind before this pass. Sign
 /// out lives here too instead of its own permanent app-bar icon, since
 /// it's not a thing anyone needs reachable from every single screen.
-class AccountScreen extends ConsumerWidget {
+class AccountScreen extends ConsumerStatefulWidget {
   const AccountScreen({super.key});
+
+  @override
+  ConsumerState<AccountScreen> createState() => _AccountScreenState();
+}
+
+class _AccountScreenState extends ConsumerState<AccountScreen> {
+  bool? _lockEnabled;
+  bool _lockSupported = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLockState();
+  }
+
+  Future<void> _loadLockState() async {
+    final service = ref.read(appLockServiceProvider);
+    final enabled = await service.isEnabled();
+    final supported = await service.isSupported();
+    if (!mounted) return;
+    setState(() {
+      _lockEnabled = enabled;
+      _lockSupported = supported;
+    });
+  }
+
+  Future<void> _toggleLock(bool value) async {
+    if (value) {
+      // Confirm the device can actually unlock itself again before
+      // turning this on -- a biometric/PIN check right now, the same one
+      // that'll be asked for every time the app reopens, so turning the
+      // toggle on IS proving it works, not just trusting isSupported().
+      final confirmed = await ref.read(appLockServiceProvider).authenticate();
+      if (!confirmed) return;
+    }
+
+    await ref.read(appLockServiceProvider).setEnabled(value);
+    if (mounted) setState(() => _lockEnabled = value);
+  }
 
   String _roleLabel(String role) {
     return switch (role) {
@@ -41,7 +81,7 @@ class AccountScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final auth = ref.watch(authControllerProvider);
     final user = auth.user;
     final canManageBilling = user?.canManageBilling ?? false;
@@ -169,7 +209,9 @@ class AccountScreen extends ConsumerWidget {
               ListTile(
                 leading: const Icon(Icons.point_of_sale_outlined),
                 title: const Text('POS Devices'),
-                subtitle: const Text('Register, renew, and track POS terminals'),
+                subtitle: const Text(
+                  'Register, renew, and track POS terminals',
+                ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const PosDevicesScreen()),
@@ -226,7 +268,9 @@ class AccountScreen extends ConsumerWidget {
                 subtitle: const Text('Customize your hotspot login screen'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const HotspotTemplateScreen()),
+                  MaterialPageRoute(
+                    builder: (_) => const HotspotTemplateScreen(),
+                  ),
                 ),
               ),
           ],
@@ -253,10 +297,14 @@ class AccountScreen extends ConsumerWidget {
             ListTile(
               leading: const Icon(Icons.contacts_outlined),
               title: const Text('Customer Contacts'),
-              subtitle: const Text('Every collected phone number, for WhatsApp follow-up'),
+              subtitle: const Text(
+                'Every collected phone number, for WhatsApp follow-up',
+              ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const CustomerContactsScreen()),
+                MaterialPageRoute(
+                  builder: (_) => const CustomerContactsScreen(),
+                ),
               ),
             ),
           ],
@@ -338,20 +386,39 @@ class AccountScreen extends ConsumerWidget {
               style: TextStyle(fontWeight: FontWeight.w600),
             ),
           ),
-          // Security audit (2026-12-12): "Sanctum tokens never expire,
-          // and there's no active devices/revoke screen anywhere" --
-          // every role reaches this (shared endpoint, see
-          // DeviceRepository's own docblock), not gated by any
-          // canManage* permission since it only ever acts on this
-          // account's own devices.
+          // Security audit (2026-12-12): reuses the customer app's own
+          // device-lock mechanism (local_auth over the OS's own
+          // biometric/PIN/pattern lock) -- this app's Remote Access
+          // screen reveals raw RouterOS credentials and Transactions
+          // shows real payment/phone data, worth protecting from an
+          // unlocked-phone glance the same way.
+          Card(
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: SwitchListTile(
+              title: const Text('App lock'),
+              subtitle: Text(
+                _lockSupported
+                    ? 'Require your fingerprint, face, or device PIN to reopen the app.'
+                    : 'Set up a fingerprint, face unlock, or screen lock on this device first.',
+              ),
+              value: _lockEnabled ?? false,
+              onChanged: (_lockEnabled == null || !_lockSupported)
+                  ? null
+                  : _toggleLock,
+            ),
+          ),
+          // "Sanctum tokens never expire, and there's no active
+          // devices/revoke screen anywhere" -- every role reaches this
+          // (shared endpoint, see DeviceRepository's own docblock), not
+          // gated by any canManage* permission since it only ever acts
+          // on this account's own devices.
           ListTile(
             leading: const Icon(Icons.devices_other_outlined),
             title: const Text('Devices'),
             subtitle: const Text('Phones signed in to this account'),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute(builder: (_) => const DevicesScreen())),
+            onTap: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const DevicesScreen())),
           ),
           const Divider(height: 1),
           ListTile(

@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:mobile/api/api_client.dart';
 import 'package:mobile/auth/auth_controller.dart';
+import 'package:mobile/lock/app_lock_service.dart';
 import 'package:mobile/main.dart';
 
 /// Returns a token for AuthController._bootstrap() to find and canned
@@ -41,6 +42,29 @@ class _FakeApiClient extends ApiClient {
   }
 }
 
+/// Part of the 2026-12-12 mobile security audit: HotspotFreeRadApp now
+/// wraps OperatorShell in AppLockGate, which reads AppLockService.isEnabled()
+/// (backed by flutter_secure_storage) before deciding whether to show a
+/// lock screen. The real plugin has no platform-channel mock registered
+/// in a plain widget test, so its Future never resolves and the gate would
+/// hang on its loading spinner forever -- every test below overrides
+/// appLockServiceProvider with this fake instead, which resolves
+/// immediately to "no lock enabled," matching what a fresh install (and
+/// every one of these pre-existing tests) actually expects to see.
+class _FakeAppLockService extends AppLockService {
+  @override
+  Future<bool> isEnabled() async => false;
+
+  @override
+  Future<bool> isSupported() async => true;
+
+  @override
+  Future<bool> authenticate() async => true;
+
+  @override
+  Future<void> setEnabled(bool enabled) async {}
+}
+
 void main() {
   testWidgets(
     'a tenant_admin sees Home, Vouchers, Routers, and More -- no Packages tab',
@@ -63,7 +87,10 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [apiClientProvider.overrideWith((ref) => fakeClient)],
+          overrides: [
+            apiClientProvider.overrideWith((ref) => fakeClient),
+            appLockServiceProvider.overrideWith((ref) => _FakeAppLockService()),
+          ],
           child: const HotspotFreeRadApp(),
         ),
       );
@@ -101,7 +128,10 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [apiClientProvider.overrideWith((ref) => fakeClient)],
+          overrides: [
+            apiClientProvider.overrideWith((ref) => fakeClient),
+            appLockServiceProvider.overrideWith((ref) => _FakeAppLockService()),
+          ],
           child: const HotspotFreeRadApp(),
         ),
       );
@@ -173,7 +203,10 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [apiClientProvider.overrideWith((ref) => fakeClient)],
+        overrides: [
+          apiClientProvider.overrideWith((ref) => fakeClient),
+          appLockServiceProvider.overrideWith((ref) => _FakeAppLockService()),
+        ],
         child: const HotspotFreeRadApp(),
       ),
     );
@@ -220,7 +253,10 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [apiClientProvider.overrideWith((ref) => fakeClient)],
+          overrides: [
+            apiClientProvider.overrideWith((ref) => fakeClient),
+            appLockServiceProvider.overrideWith((ref) => _FakeAppLockService()),
+          ],
           child: const HotspotFreeRadApp(),
         ),
       );
@@ -262,7 +298,10 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [apiClientProvider.overrideWith((ref) => fakeClient)],
+          overrides: [
+            apiClientProvider.overrideWith((ref) => fakeClient),
+            appLockServiceProvider.overrideWith((ref) => _FakeAppLockService()),
+          ],
           child: const HotspotFreeRadApp(),
         ),
       );
@@ -306,7 +345,10 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [apiClientProvider.overrideWith((ref) => fakeClient)],
+          overrides: [
+            apiClientProvider.overrideWith((ref) => fakeClient),
+            appLockServiceProvider.overrideWith((ref) => _FakeAppLockService()),
+          ],
           child: const HotspotFreeRadApp(),
         ),
       );
@@ -351,7 +393,10 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [apiClientProvider.overrideWith((ref) => fakeClient)],
+          overrides: [
+            apiClientProvider.overrideWith((ref) => fakeClient),
+            appLockServiceProvider.overrideWith((ref) => _FakeAppLockService()),
+          ],
           child: const HotspotFreeRadApp(),
         ),
       );
@@ -395,7 +440,10 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [apiClientProvider.overrideWith((ref) => fakeClient)],
+          overrides: [
+            apiClientProvider.overrideWith((ref) => fakeClient),
+            appLockServiceProvider.overrideWith((ref) => _FakeAppLockService()),
+          ],
           child: const HotspotFreeRadApp(),
         ),
       );
@@ -417,9 +465,7 @@ void main() {
     },
   );
 
-  testWidgets('a Client does not see an Expenses tile in More', (
-    tester,
-  ) async {
+  testWidgets('a Client does not see an Expenses tile in More', (tester) async {
     final fakeClient = _FakeApiClient({
       'data': {
         'id': 6,
@@ -438,7 +484,10 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [apiClientProvider.overrideWith((ref) => fakeClient)],
+        overrides: [
+          apiClientProvider.overrideWith((ref) => fakeClient),
+          appLockServiceProvider.overrideWith((ref) => _FakeAppLockService()),
+        ],
         child: const HotspotFreeRadApp(),
       ),
     );
@@ -501,7 +550,10 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [apiClientProvider.overrideWith((ref) => fakeClient)],
+          overrides: [
+            apiClientProvider.overrideWith((ref) => fakeClient),
+            appLockServiceProvider.overrideWith((ref) => _FakeAppLockService()),
+          ],
           child: const HotspotFreeRadApp(),
         ),
       );

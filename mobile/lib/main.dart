@@ -5,6 +5,7 @@ import 'auth/auth_controller.dart';
 import 'auth/auth_state.dart';
 import 'features/auth/login_screen.dart';
 import 'features/shell/operator_shell.dart';
+import 'lock/app_lock_gate.dart';
 import 'theming/app_theme.dart';
 
 void main() {
@@ -17,6 +18,14 @@ void main() {
 /// bottom-nav home -- everything past login used to be a single voucher
 /// list screen with every other feature buried in its own app-bar icons;
 /// see OperatorShell's own docblock for the full reasoning.
+///
+/// Mobile security audit (2026-12-12): wrapped in AppLockGate, the
+/// device-lock mechanism already proven on the customer app -- this app's
+/// own Remote Access screen reveals raw RouterOS credentials and the
+/// Transactions screen shows real payment/phone data, more worth
+/// protecting from an unlocked-phone glance than anything the customer
+/// app shows. See lib/lock/app_lock_service.dart's own docblock for why
+/// this reuses the device's own lock screen instead of a separate PIN.
 class HotspotFreeRadApp extends ConsumerWidget {
   const HotspotFreeRadApp({super.key});
 
@@ -31,7 +40,10 @@ class HotspotFreeRadApp extends ConsumerWidget {
       home: switch (auth.status) {
         AuthStatus.bootstrapping => const _SplashScreen(),
         AuthStatus.unauthenticated => const LoginScreen(),
-        AuthStatus.authenticated => const OperatorShell(),
+        AuthStatus.authenticated => const AppLockGate(
+          message: 'Unlock to access your account and routers.',
+          child: OperatorShell(),
+        ),
       },
     );
   }
