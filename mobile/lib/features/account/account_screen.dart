@@ -6,6 +6,7 @@ import '../billing/billing_status_screen.dart';
 import '../branding/branding_shop_list_screen.dart';
 import '../customers/customer_access_screen.dart';
 import '../customers/customer_contacts_screen.dart';
+import '../devices/devices_screen.dart';
 import '../expenses/expenses_screen.dart';
 import '../hotspot_template/hotspot_template_screen.dart';
 import '../payment_settings/payment_settings_shop_list_screen.dart';
@@ -329,6 +330,29 @@ class AccountScreen extends ConsumerWidget {
               ).push(MaterialPageRoute(builder: (_) => const SupportScreen())),
             ),
           ],
+          const Divider(height: 1),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+            child: Text(
+              'Security',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+          // Security audit (2026-12-12): "Sanctum tokens never expire,
+          // and there's no active devices/revoke screen anywhere" --
+          // every role reaches this (shared endpoint, see
+          // DeviceRepository's own docblock), not gated by any
+          // canManage* permission since it only ever acts on this
+          // account's own devices.
+          ListTile(
+            leading: const Icon(Icons.devices_other_outlined),
+            title: const Text('Devices'),
+            subtitle: const Text('Phones signed in to this account'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const DevicesScreen())),
+          ),
           const Divider(height: 1),
           ListTile(
             leading: Icon(

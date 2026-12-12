@@ -91,6 +91,7 @@ class StaffPermissions
         // those must never inherit this permission, see their own comment.
         'api.logout' => true,
         'api.me' => true,
+        'api.devices' => true,
         'api.shops' => true,
         'api.dashboard' => true,
         'api.voucher-batches' => self::VOUCHERS,

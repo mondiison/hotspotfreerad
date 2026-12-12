@@ -71,6 +71,38 @@ class MobileApiTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors('email');
     }
 
+    /**
+     * Security audit (2026-12-12) -- the operator mobile login had zero
+     * rate limiting before this, unlike the customer app's own OTP
+     * endpoints which already throttled. Reuses the same email+IP-keyed
+     * `login` limiter the web login route uses.
+     */
+    public function test_login_is_rate_limited_after_five_failed_attempts(): void
+    {
+        [$tenant] = $this->fixture();
+        User::factory()->create([
+            'tenant_id' => $tenant->id,
+            'role' => 'tenant_admin',
+            'email' => 'admin@example.com',
+            'password' => bcrypt('correct-password'),
+            'is_active' => true,
+        ]);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/api/login', [
+                'email' => 'admin@example.com',
+                'password' => 'wrong-password',
+                'device_name' => 'Test Device',
+            ])->assertUnprocessable();
+        }
+
+        $this->postJson('/api/login', [
+            'email' => 'admin@example.com',
+            'password' => 'correct-password',
+            'device_name' => 'Test Device',
+        ])->assertStatus(429);
+    }
+
     public function test_re_login_on_the_same_device_replaces_the_old_token(): void
     {
         [$tenant] = $this->fixture();
@@ -112,6 +144,52 @@ class MobileApiTest extends TestCase
         $this->withHeader('Authorization', "Bearer {$token}")
             ->getJson('/api/me')
             ->assertUnauthorized();
+    }
+
+    /**
+     * Security audit (2026-12-12) -- "Sanctum tokens never expire, and
+     * there's no active-devices/revoke screen anywhere." Confirms the new
+     * DeviceController end to end: a user's own devices list correctly
+     * flags which token is the one making the request, a second device
+     * can be revoked, and a user can never revoke their own current
+     * token through this endpoint (must use normal sign-out for that) nor
+     * another user's device at all.
+     */
+    public function test_a_user_can_list_and_revoke_their_own_devices_but_not_their_current_one(): void
+    {
+        [$tenant] = $this->fixture();
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $otherUser = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+
+        $currentToken = $user->createToken('Current Phone')->plainTextToken;
+        $otherDeviceToken = $user->createToken('Old Tablet');
+        $otherUser->createToken('Not Mine');
+
+        $this->withHeader('Authorization', "Bearer {$currentToken}")
+            ->getJson('/api/devices')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonFragment(['name' => 'Current Phone', 'is_current' => true])
+            ->assertJsonFragment(['name' => 'Old Tablet', 'is_current' => false])
+            ->assertJsonMissing(['name' => 'Not Mine']);
+
+        // Can't revoke another user's token at all.
+        $this->withHeader('Authorization', "Bearer {$currentToken}")
+            ->deleteJson('/api/devices/'.$otherUser->tokens()->first()->id)
+            ->assertNotFound();
+
+        // Can't revoke the token making this very request.
+        $currentTokenId = $user->tokens()->where('name', 'Current Phone')->first()->id;
+        $this->withHeader('Authorization', "Bearer {$currentToken}")
+            ->deleteJson('/api/devices/'.$currentTokenId)
+            ->assertStatus(422);
+        $this->assertDatabaseHas('personal_access_tokens', ['id' => $currentTokenId]);
+
+        // Can revoke a different one of its own devices.
+        $this->withHeader('Authorization', "Bearer {$currentToken}")
+            ->deleteJson('/api/devices/'.$otherDeviceToken->accessToken->id)
+            ->assertOk();
+        $this->assertDatabaseMissing('personal_access_tokens', ['id' => $otherDeviceToken->accessToken->id]);
     }
 
     public function test_shops_endpoint_only_returns_the_users_own_tenant(): void

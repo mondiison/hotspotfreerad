@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CustomerContactController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\DeviceController;
 use App\Http\Controllers\Api\ExpenseController;
 use App\Http\Controllers\Api\HotspotTemplateController;
 use App\Http\Controllers\Api\MeController;
@@ -27,11 +28,22 @@ use Illuminate\Support\Facades\Route;
  * governed by the exact same permission map the web sidebar already
  * enforces -- see StaffPermissions' own api.* entries.
  */
-Route::post('/login', [AuthController::class, 'login'])->name('api.login');
+// Security audit (2026-12-12): this had zero rate limiting -- the one
+// gap in the customer-app-already-throttled pattern routes/api_customer.php
+// established. Reuses the same email+IP-keyed `login` limiter the web
+// login route uses (AppServiceProvider::registerRateLimiters()).
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login')->name('api.login');
 
 Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function (): void {
     Route::post('/logout', [AuthController::class, 'logout'])->name('api.logout');
     Route::get('/me', [MeController::class, 'show'])->name('api.me');
+
+    // Security audit (2026-12-12): "active devices, revoke this one" --
+    // see DeviceController's own docblock. Shared-account routes like
+    // api.me/api.logout above, allowed unconditionally since a user can
+    // only ever act on their own tokens.
+    Route::get('/devices', [DeviceController::class, 'index'])->name('api.devices.index');
+    Route::delete('/devices/{tokenId}', [DeviceController::class, 'destroy'])->name('api.devices.destroy');
     Route::get('/shops', [ShopController::class, 'index'])->name('api.shops.index');
 
     // "the kpi and stats on the mobile app have not change" (2026-12-12) --

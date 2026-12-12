@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\Client\RouterProvisioningController;
 use App\Http\Controllers\Api\Client\ShopController;
 use App\Http\Controllers\Api\Client\SupportController;
 use App\Http\Controllers\Api\Client\VoucherBatchController;
+use App\Http\Controllers\Api\DeviceController;
 use App\Http\Controllers\Api\MeController;
 use App\Http\Middleware\AuthorizeClientApi;
 use Illuminate\Support\Facades\Route;
@@ -30,6 +31,13 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth:sanctum', AuthorizeClientApi::class])->group(function (): void {
     Route::post('/logout', [AuthController::class, 'logout'])->name('api.client.logout');
     Route::get('/me', [MeController::class, 'show'])->name('api.client.me');
+
+    // Security audit (2026-12-12) -- the Client-role mirror of
+    // api.devices.*, reusing the exact same role-agnostic DeviceController
+    // ($request->user()->tokens() needs no TenantAccess/ClientAccess
+    // scoping, a user can only ever act on their own tokens).
+    Route::get('/devices', [DeviceController::class, 'index'])->name('api.client.devices.index');
+    Route::delete('/devices/{tokenId}', [DeviceController::class, 'destroy'])->name('api.client.devices.destroy');
 
     Route::get('/shops', [ShopController::class, 'index'])->name('api.client.shops.index');
 

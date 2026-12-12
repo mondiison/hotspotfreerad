@@ -169,7 +169,15 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    // Security audit (2026-12-12): this had no fallback at all -- an
+    // unset SESSION_SECURE_COOKIE in production silently left session
+    // cookies without the Secure flag, sendable over a plain-HTTP
+    // connection too (a real risk on a misconfigured reverse proxy, or
+    // simply a forgotten .env line). Now defaults to true whenever
+    // APP_ENV is production, false otherwise (so local dev over plain
+    // http://127.0.0.1:8001 is unaffected) -- SESSION_SECURE_COOKIE
+    // still overrides this explicitly either way.
+    'secure' => env('SESSION_SECURE_COOKIE', env('APP_ENV') === 'production'),
 
     /*
     |--------------------------------------------------------------------------

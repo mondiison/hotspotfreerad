@@ -48,9 +48,19 @@ return [
     | considered expired. This will override any values set in the token's
     | "expires_at" attribute, but first-party sessions are not affected.
     |
+    | Security audit (2026-12-12): this used to be `null` -- every mobile
+    | (operator and customer) bearer token lived forever, so a lost/stolen
+    | phone kept full API access indefinitely until someone manually
+    | deleted the row in the database. Defaults to 90 days now; set
+    | SANCTUM_TOKEN_EXPIRATION_MINUTES to override, or back to a blank
+    | value (not "null" the string -- genuinely empty) to restore the old
+    | never-expires behavior if that's ever actually wanted. An expired
+    | token just fails like a wrong one -- the app already re-prompts for
+    | login in that case, there's no separate "session expired" crash.
+    |
     */
 
-    'expiration' => null,
+    'expiration' => env('SANCTUM_TOKEN_EXPIRATION_MINUTES', 129600),
 
     /*
     |--------------------------------------------------------------------------

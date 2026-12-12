@@ -62,9 +62,15 @@ Route::get('/', MarketingController::class)->name('home');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
-    Route::post('/login', [LoginController::class, 'store'])->name('login.store');
+    // Security audit (2026-12-12): neither of these two routes had any
+    // rate limiting at all before this -- unlimited password guessing
+    // against an admin account, and unlimited 2FA-code/recovery-code
+    // guessing against an account that already has 2FA enabled
+    // specifically because it needs this protection. See
+    // AppServiceProvider::registerRateLimiters().
+    Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:login')->name('login.store');
     Route::get('/two-factor-challenge', [TwoFactorChallengeController::class, 'create'])->name('two-factor.login');
-    Route::post('/two-factor-challenge', [TwoFactorChallengeController::class, 'store']);
+    Route::post('/two-factor-challenge', [TwoFactorChallengeController::class, 'store'])->middleware('throttle:two-factor');
     Route::get('/forgot-password', [ForgotPasswordController::class, 'create'])->name('password.request');
     Route::post('/forgot-password', [ForgotPasswordController::class, 'store'])->name('password.email');
     Route::get('/reset-password/{token}', [ResetPasswordController::class, 'create'])->name('password.reset');

@@ -194,6 +194,31 @@ class ProfileCard extends Component
         $activity->log($this->user, 'two_factor_disabled', 'Two-factor authentication disabled.');
     }
 
+    /**
+     * Security audit (2026-12-12) -- the web-side sibling of
+     * Api\DeviceController::destroy(): a lost/stolen phone's mobile bearer
+     * token can be revoked straight from the web admin, which matters
+     * precisely because the phone itself may not be in hand to use its
+     * own "revoke" button. Mirrors that endpoint's own two guards: only
+     * this user's own tokens, and never the token this very web request
+     * happens to be authenticated with (moot in practice, since this page
+     * is reached via the session guard, not a Sanctum token -- but kept
+     * for parity and in case that ever changes).
+     */
+    public function revokeDevice(int $tokenId): void
+    {
+        $token = $this->user->tokens()->whereKey($tokenId)->first();
+
+        abort_unless($token, 404);
+
+        $deviceName = $token->name;
+        $token->delete();
+
+        $this->savedMessage = "Revoked mobile app access for \"{$deviceName}\".";
+        session()->flash('status', $this->savedMessage);
+        app(SecurityActivityService::class)->log($this->user, 'api_device_revoked', "Revoked mobile app access for device \"{$deviceName}\".", ['device_name' => $deviceName]);
+    }
+
     public function logoutOtherSessions(ProfileService $profiles, SessionSecurityService $sessions, SecurityActivityService $activity): void
     {
         $this->validate([
@@ -216,6 +241,7 @@ class ProfileCard extends Component
     {
         return view('livewire.admin.profile-card', [
             'activeSessions' => $sessions->sessionsFor($this->user, session()->getId()),
+            'mobileDevices' => $this->user->tokens()->orderByDesc('last_used_at')->get(),
             'securityActivities' => $activity->recentFor($this->user),
             'sessionDriverSupported' => config('session.driver') === 'database',
             'passkeyCount' => $this->user->passkeys()->count(),

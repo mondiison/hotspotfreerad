@@ -42,6 +42,42 @@ class ClientApiTest extends TestCase
         $this->withToken($token)->getJson('/api/shops')->assertForbidden();
     }
 
+    /**
+     * Security audit (2026-12-12) -- the Client-role mirror of
+     * Api\DeviceController, reached via /api/client/devices rather than
+     * /api/devices (which blanket-denies a Client's token regardless of
+     * route name). Confirms a Client's own lost-phone revoke story works
+     * the exact same way the operator app's does.
+     */
+    public function test_client_can_list_and_revoke_its_own_devices_via_the_api(): void
+    {
+        [, , $clientUser] = $this->tenantShopAndClientUser();
+        $currentToken = $this->loginAs($clientUser);
+        $otherDevice = $clientUser->createToken('Old Tablet');
+
+        // loginAs() authenticates via Auth::once(), which memoizes
+        // $clientUser on the 'web' guard for the lifetime of this test's
+        // shared container (see MobileApiTest's own logout test for the
+        // same gotcha) -- without forgetting it, Sanctum's 'guard' =>
+        // ['web'] config resolves auth via that still-memoized session
+        // user instead of the bearer token below, wrapping the result in
+        // a TransientToken that has no real `id` for this endpoint to
+        // read.
+        auth()->forgetGuards();
+
+        $this->withToken($currentToken)
+            ->getJson('/api/client/devices')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonFragment(['name' => 'Old Tablet', 'is_current' => false]);
+
+        $this->withToken($currentToken)
+            ->deleteJson('/api/client/devices/'.$otherDevice->accessToken->id)
+            ->assertOk();
+
+        $this->assertDatabaseMissing('personal_access_tokens', ['id' => $otherDevice->accessToken->id]);
+    }
+
     public function test_client_can_list_its_own_shops_with_active_packages_via_the_api(): void
     {
         [$tenant, $shop, $clientUser] = $this->tenantShopAndClientUser(withPackage: true);

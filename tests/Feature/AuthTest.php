@@ -53,6 +53,38 @@ class AuthTest extends TestCase
         ]);
     }
 
+    /**
+     * Security audit (2026-12-12): "unlimited password guessing against
+     * admin accounts" -- confirmed there was zero rate limiting on this
+     * route before AppServiceProvider::registerRateLimiters()'s
+     * email+IP-keyed `login` limiter was added. A sixth wrong-password
+     * attempt in the same minute, for the same email, is now rejected
+     * with a 429 before the credentials are even checked.
+     */
+    public function test_login_is_rate_limited_after_five_failed_attempts(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'admin@example.com',
+            'password' => 'secret-password',
+            'role' => 'super_admin',
+            'is_active' => true,
+        ]);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/login', [
+                'email' => $user->email,
+                'password' => 'wrong-password',
+            ])->assertSessionHasErrors('email');
+        }
+
+        $this->post('/login', [
+            'email' => $user->email,
+            'password' => 'secret-password',
+        ])->assertStatus(429);
+
+        $this->assertGuest();
+    }
+
     public function test_user_with_two_factor_must_complete_challenge_before_admin_redirect(): void
     {
         $twoFactor = app(TwoFactorService::class);

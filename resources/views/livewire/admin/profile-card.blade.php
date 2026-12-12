@@ -466,6 +466,44 @@
         <section class="border-t border-zinc-200 dark:border-zinc-700 pt-6">
             <div class="flex flex-col justify-between gap-3 md:flex-row md:items-start">
                 <div>
+                    <h2 class="text-base font-semibold">Mobile App Devices</h2>
+                    <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Phones/tablets currently signed in to the HotspotFreeRAD companion app with this account. Revoke a device here if it's lost or no longer yours -- useful precisely because the device itself may not be in hand to sign itself out.</p>
+                </div>
+
+                <flux:badge color="zinc">
+                    {{ $mobileDevices->count() }} tracked
+                </flux:badge>
+            </div>
+
+            <div class="mt-5 overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700">
+                <div class="divide-y divide-zinc-200 dark:divide-zinc-700 bg-white dark:bg-zinc-900">
+                    @forelse ($mobileDevices as $device)
+                        <div class="flex flex-col justify-between gap-3 p-4 md:flex-row md:items-center">
+                            <div class="min-w-0">
+                                <p class="font-medium">{{ $device->name }}</p>
+                                <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+                                    Signed in {{ $device->created_at?->diffForHumans() }}
+                                    &middot;
+                                    {{ $device->last_used_at ? 'Last active '.$device->last_used_at->diffForHumans() : 'Never used' }}
+                                </p>
+                            </div>
+
+                            <flux:button size="sm" variant="danger" wire:click="revokeDevice({{ $device->id }})" wire:confirm="Revoke mobile app access for &quot;{{ $device->name }}&quot;? It will need to sign in again to use the app.">
+                                Revoke
+                            </flux:button>
+                        </div>
+                    @empty
+                        <div class="p-4 text-sm text-zinc-500 dark:text-zinc-400">
+                            No mobile app devices have signed in yet.
+                        </div>
+                    @endforelse
+                </div>
+            </div>
+        </section>
+
+        <section class="border-t border-zinc-200 dark:border-zinc-700 pt-6">
+            <div class="flex flex-col justify-between gap-3 md:flex-row md:items-start">
+                <div>
                     <h2 class="text-base font-semibold">Security Activity</h2>
                     <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Recent sign-in and profile security events for this account.</p>
                 </div>

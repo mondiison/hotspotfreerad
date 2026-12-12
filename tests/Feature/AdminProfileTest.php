@@ -260,6 +260,51 @@ class AdminProfileTest extends TestCase
         ]);
     }
 
+    /**
+     * Security audit (2026-12-12) -- the web-side "active devices, revoke
+     * this one" screen for mobile bearer tokens, the sibling of the
+     * browser-session section tested above. A lost phone's token can be
+     * revoked from the web even without the phone in hand.
+     */
+    public function test_livewire_profile_card_lists_and_revokes_mobile_devices(): void
+    {
+        $user = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+        $otherUser = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+
+        $user->createToken('My Phone');
+        $lostPhone = $user->createToken('Lost Phone');
+        $otherUser->createToken('Not Mine');
+
+        Livewire::actingAs($user)
+            ->test(ProfileCard::class)
+            ->assertSee('My Phone')
+            ->assertSee('Lost Phone')
+            ->assertDontSee('Not Mine')
+            ->call('revokeDevice', $lostPhone->accessToken->id)
+            ->assertHasNoErrors()
+            ->assertSee('Revoked mobile app access');
+
+        $this->assertDatabaseMissing('personal_access_tokens', ['id' => $lostPhone->accessToken->id]);
+        $this->assertDatabaseHas('security_activities', [
+            'user_id' => $user->id,
+            'action' => 'api_device_revoked',
+        ]);
+    }
+
+    public function test_livewire_profile_card_cannot_revoke_another_users_device(): void
+    {
+        $user = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+        $otherUser = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+        $otherToken = $otherUser->createToken('Not Mine');
+
+        Livewire::actingAs($user)
+            ->test(ProfileCard::class)
+            ->call('revokeDevice', $otherToken->accessToken->id)
+            ->assertStatus(404);
+
+        $this->assertDatabaseHas('personal_access_tokens', ['id' => $otherToken->accessToken->id]);
+    }
+
     public function test_livewire_profile_card_shows_recent_security_activity(): void
     {
         $user = User::factory()->create([
