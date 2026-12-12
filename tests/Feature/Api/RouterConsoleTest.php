@@ -290,6 +290,101 @@ class RouterConsoleTest extends TestCase
             ->assertForbidden();
     }
 
+    /**
+     * "where would be the best to add timeline outage graph" (2026-12-12) --
+     * mirrors RouterAvailability on web, reusing the already-tested
+     * RouterAvailabilityHistory::summary() directly, so this only needs to
+     * prove the endpoint's own wiring (range param, scoping, JSON shape),
+     * not re-derive the segment-stitching logic a second time.
+     */
+    public function test_availability_endpoint_reports_online_and_offline_segments(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Availability Router',
+            'nas_identifier' => 'availability-router',
+            'wireguard_internal_ip' => '10.8.0.58',
+            'shared_secret' => 'radius-secret',
+        ]);
+        // Samples within the 15-minute gap threshold so the real
+        // up->down->up transitions stitch together instead of each one
+        // being treated as its own isolated "no_data" gap (see
+        // RouterAvailabilityHistory's own GAP_THRESHOLD_MINUTES docblock).
+        RouterMetricSample::create([
+            'router_id' => $router->id,
+            'sampled_at' => now()->subMinutes(20),
+            'latency_ms' => 10,
+        ]);
+        RouterMetricSample::create([
+            'router_id' => $router->id,
+            'sampled_at' => now()->subMinutes(15),
+            'latency_ms' => null,
+        ]);
+        RouterMetricSample::create([
+            'router_id' => $router->id,
+            'sampled_at' => now()->subMinutes(10),
+            'latency_ms' => null,
+        ]);
+        RouterMetricSample::create([
+            'router_id' => $router->id,
+            'sampled_at' => now()->subMinutes(5),
+            'latency_ms' => 8,
+        ]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/routers/{$router->id}/availability?range=today");
+
+        $response->assertOk()
+            ->assertJsonPath('range', 'today')
+            ->assertJsonPath('has_samples', true);
+        $statuses = collect($response->json('segments'))->pluck('status')->all();
+        $this->assertContains('up', $statuses);
+        $this->assertContains('down', $statuses);
+        $this->assertCount(1, $response->json('downtime_incidents'));
+    }
+
+    public function test_availability_endpoint_defaults_to_7d_for_an_invalid_range(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Availability Router Two',
+            'nas_identifier' => 'availability-router-2',
+            'wireguard_internal_ip' => '10.8.0.59',
+            'shared_secret' => 'radius-secret',
+        ]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/routers/{$router->id}/availability?range=bogus")
+            ->assertOk()
+            ->assertJsonPath('range', '7d')
+            ->assertJsonPath('has_samples', false);
+    }
+
+    public function test_a_tenant_admin_cannot_view_another_tenants_router_availability(): void
+    {
+        [$tenantOne] = $this->fixture();
+        [$tenantTwo, $shopTwo] = $this->fixture();
+        $otherRouter = Router::create([
+            'shop_id' => $shopTwo->id,
+            'name' => 'Not mine',
+            'nas_identifier' => 'other-availability-router',
+            'wireguard_internal_ip' => '192.0.2.42',
+            'shared_secret' => 'radius-secret',
+        ]);
+        $user = $this->tenantAdmin($tenantOne);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/routers/{$otherRouter->id}/availability")
+            ->assertForbidden();
+    }
+
     public function test_online_sessions_endpoint_returns_summary_shape(): void
     {
         [$tenant, $shop] = $this->fixture();

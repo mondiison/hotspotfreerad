@@ -6,6 +6,7 @@ import '../../api/api_client.dart';
 import '../../auth/auth_controller.dart';
 import '../../models/mikrotik_router.dart';
 import 'remote_access_providers.dart';
+import 'router_availability_tab.dart';
 import 'router_overview_tab.dart';
 import 'router_remote_access_screen.dart';
 
@@ -25,6 +26,12 @@ import 'router_remote_access_screen.dart';
 /// nothing is fetched for a tab until its widget actually builds and
 /// `ref.watch()`es it -- opening onto the default tab never triggers the
 /// other two tabs' requests at all.
+///
+/// "Availability" (2026-12-12, direct request for a "timeline outage
+/// graph") is Overview's own history sibling -- Overview shows the live
+/// snapshot, Availability shows it over time -- so it's gated the exact
+/// same way: operator-only, hidden entirely for a Client viewer, per
+/// direct confirmation ("No clients don't need to see this").
 class RouterDetailScreen extends ConsumerWidget {
   const RouterDetailScreen({super.key, required this.router});
 
@@ -36,11 +43,13 @@ class RouterDetailScreen extends ConsumerWidget {
 
     final tabs = <Tab>[
       if (!isClient) const Tab(text: 'Overview'),
+      if (!isClient) const Tab(text: 'Availability'),
       const Tab(text: 'Remote access'),
       const Tab(text: 'Connected now'),
     ];
     final panels = <Widget>[
       if (!isClient) RouterOverviewTab(router: router),
+      if (!isClient) RouterAvailabilityTab(router: router),
       RouterRemoteAccessScreen(router: router),
       _ConnectedNowTab(router: router),
     ];
@@ -50,7 +59,11 @@ class RouterDetailScreen extends ConsumerWidget {
       child: Scaffold(
         appBar: AppBar(
           title: Text(router.name),
-          bottom: TabBar(tabs: tabs),
+          // Scrollable, not fixed-width: 4 tabs (Overview/Availability/
+          // Remote access/Connected now for an operator viewer) no longer
+          // reliably fit a narrow phone's width without this -- "Connected
+          // now" was already visibly tight at 3 tabs.
+          bottom: TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: tabs),
         ),
         body: TabBarView(children: panels),
       ),

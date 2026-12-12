@@ -9,11 +9,13 @@ use App\Services\RemoteSshForwardService;
 use App\Services\RouterOsConnectionService;
 use App\Services\SecurityActivityService;
 use App\Support\RadiusAccountingStats;
+use App\Support\RouterAvailabilityHistory;
 use App\Support\TenantAccess;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Carbon;
 
 /**
  * The phone-facing "remote access" feature (2026-11-18) -- NOT a console
@@ -127,6 +129,59 @@ class RouterConsoleController extends Controller
                 'version' => $resource['version'],
             ] : null,
             'resource_error' => $resource['success'] ? null : ($resource['error'] ?? 'Could not reach this router.'),
+        ]);
+    }
+
+    /**
+     * "where would be the best to add timeline outage graph" (2026-12-12) --
+     * mirrors Livewire\Admin\RouterAvailability on web exactly, same
+     * range values ('today'/'7d'/'30d', default '7d') and the same
+     * RouterAvailabilityHistory::summary() this reuses rather than
+     * re-deriving online/offline windows a second way. Operator-only (no
+     * Client API equivalent), gated the same as overview() above --
+     * RouterDetailScreen never builds this tab at all for a Client viewer,
+     * per direct confirmation ("No clients don't need to see this").
+     */
+    public function availability(Request $request, Router $router, RouterAvailabilityHistory $history): JsonResponse
+    {
+        TenantAccess::assertRouter($router, $request->user());
+
+        // Tolerant, not a validation error, matching RouterAvailability's
+        // own web-side setRange() -- an unrecognized value just falls back
+        // to '7d' rather than rejecting the request.
+        $range = in_array($request->query('range'), ['today', '7d', '30d'], true)
+            ? $request->query('range')
+            : '7d';
+
+        $to = now();
+        $from = match ($range) {
+            'today' => now()->startOfDay(),
+            '30d' => now()->subDays(29)->startOfDay(),
+            default => now()->subDays(6)->startOfDay(),
+        };
+
+        $summary = $history->summary($router, Carbon::instance($from), Carbon::instance($to));
+
+        return response()->json([
+            'range' => $range,
+            'range_start' => $summary['range_start']->toIso8601String(),
+            'range_end' => $summary['range_end']->toIso8601String(),
+            'uptime_percent' => $summary['uptime_percent'],
+            'uptime_seconds' => $summary['uptime_seconds'],
+            'downtime_seconds' => $summary['downtime_seconds'],
+            'has_samples' => $summary['has_samples'],
+            'segments' => array_map(fn (array $segment): array => [
+                'status' => $segment['status'],
+                'start' => $segment['start']->toIso8601String(),
+                'end' => $segment['end']->toIso8601String(),
+                'duration_seconds' => $segment['duration_seconds'],
+            ], $summary['segments']),
+            'downtime_incidents' => array_map(fn (array $segment): array => [
+                'status' => $segment['status'],
+                'start' => $segment['start']->toIso8601String(),
+                'end' => $segment['end']->toIso8601String(),
+                'duration_seconds' => $segment['duration_seconds'],
+            ], $summary['downtime_incidents']),
         ]);
     }
 

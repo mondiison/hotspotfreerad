@@ -4,6 +4,7 @@ import '../../api/api_scope.dart';
 import '../../auth/auth_controller.dart';
 import '../../models/client_online_session.dart';
 import '../../models/mikrotik_router.dart';
+import '../../models/router_availability.dart';
 import '../../models/router_credentials.dart';
 import '../../models/router_overview.dart';
 
@@ -45,6 +46,24 @@ class RemoteAccessRepository {
       '${apiPathPrefix(_ref)}/routers/$routerId/overview',
     );
     return RouterOverview.fromJson(response);
+  }
+
+  /// "where would be the best to add timeline outage graph" (2026-12-12) --
+  /// the Availability tab's one data source, operator-only (same as
+  /// fetchOverview() above -- RouterDetailScreen never builds this tab for
+  /// a Client viewer either). [range] is 'today'/'7d'/'30d', matching the
+  /// web admin's own RouterAvailability component; an unrecognized value
+  /// is tolerated server-side (falls back to '7d'), not rejected.
+  Future<RouterAvailability> fetchAvailability(
+    int routerId, {
+    String range = '7d',
+  }) async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.get(
+      '${apiPathPrefix(_ref)}/routers/$routerId/availability',
+      query: {'range': range},
+    );
+    return RouterAvailability.fromJson(response);
   }
 
   Future<RouterCredentials> fetchCredentials(int routerId) async {
