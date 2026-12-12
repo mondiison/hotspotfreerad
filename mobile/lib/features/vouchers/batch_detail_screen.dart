@@ -363,6 +363,8 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
                   itemBuilder: (context, index) {
                     final voucher = batch.vouchers[index];
                     return ListTile(
+                      dense: true,
+                      visualDensity: VisualDensity.compact,
                       title: Text(
                         voucher.code,
                         style: const TextStyle(

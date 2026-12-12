@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -78,7 +79,7 @@ class AwaitingRedemptionScreen extends ConsumerWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
-                              icon: const Icon(Icons.chat_outlined),
+                              icon: const FaIcon(FontAwesomeIcons.whatsapp, color: Colors.green),
                               tooltip: 'WhatsApp',
                               onPressed: () => _launch(
                                 Uri.parse(

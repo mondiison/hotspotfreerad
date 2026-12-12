@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -631,7 +632,7 @@ class _PhoneActionsRow extends StatelessWidget {
 
     final buttons = [
       IconButton(
-        icon: const Icon(Icons.chat_outlined, color: Colors.green),
+        icon: const FaIcon(FontAwesomeIcons.whatsapp, color: Colors.green),
         tooltip: 'WhatsApp',
         visualDensity: VisualDensity.compact,
         onPressed: () => _launch(whatsAppUri),

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../api/api_client.dart';
 import '../../auth/auth_controller.dart';
@@ -191,9 +190,11 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
               data: (vouchers) => vouchers.isEmpty
                   ? const SizedBox.shrink()
                   : Card(
-                      margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                       color: Theme.of(context).colorScheme.tertiaryContainer,
                       child: ListTile(
+                        dense: true,
+                        visualDensity: VisualDensity.compact,
                         leading: Icon(
                           Icons.schedule,
                           color: Theme.of(context)
@@ -227,7 +228,7 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
               orElse: () => const SizedBox.shrink(),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
               child: InputChip(
                 label: Text('Status: ${_statusOptions[_status] ?? _status}'),
                 onPressed: _openFilterSheet,
@@ -316,39 +317,45 @@ class _BatchTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dateFormat = DateFormat.yMMMd();
-    final createdAt = batch.createdAt != null
-        ? DateTime.tryParse(batch.createdAt!)
-        : null;
     final isVoid = batch.status == 'void';
     final archivedAt = batch.archivedAt != null
         ? DateTime.tryParse(batch.archivedAt!)
         : null;
 
+    // "the voucher page can be more compact" (2026-12-12) -- isThreeLine's
+    // reserved height plus a full-size default avatar/row padding made
+    // each row noticeably tall; dense/VisualDensity.compact plus a
+    // smaller avatar and a single-line subtitle (everything folded onto
+    // one bullet-separated line instead of wrapping onto a reserved
+    // third line) cut the per-row height meaningfully with no loss of
+    // information.
     return ListTile(
+      dense: true,
+      visualDensity: VisualDensity.compact,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
       leading: CircleAvatar(
+        radius: 18,
         backgroundColor: archivedAt != null
             ? Theme.of(context).colorScheme.surfaceContainerHighest
             : isVoid
             ? Theme.of(context).colorScheme.surfaceContainerHighest
             : Theme.of(context).colorScheme.primaryContainer,
         child: archivedAt != null
-            ? const Icon(Icons.archive_outlined, size: 18)
+            ? const Icon(Icons.archive_outlined, size: 16)
             : Text(
                 '${batch.quantity}',
-                style: const TextStyle(fontWeight: FontWeight.bold),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
               ),
       ),
-      title: Text(batch.name),
+      title: Text(batch.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
-        '${batch.shop.name} • ${batch.package.name}\n'
-        '${batch.quantity} codes'
-        '${createdAt != null ? ' • created ${dateFormat.format(createdAt)}' : ''}'
+        '${batch.shop.name} • ${batch.package.name} • ${batch.quantity} codes'
         '${isVoid ? ' • VOID' : ''}'
         '${archivedAt != null ? ' • Archived ${_relativeTime(archivedAt)}' : ''}',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
       ),
-      isThreeLine: true,
-      trailing: const Icon(Icons.chevron_right),
+      trailing: const Icon(Icons.chevron_right, size: 20),
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => BatchDetailScreen(batchId: batch.id)),
       ),

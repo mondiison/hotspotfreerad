@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../api/api_client.dart';
@@ -69,7 +70,7 @@ class SupportScreen extends ConsumerWidget {
                                     'https://wa.me/${info.contactPhone!.replaceAll(RegExp(r'\D'), '')}',
                                   ),
                                 ),
-                                icon: const Icon(Icons.chat_outlined),
+                                icon: const FaIcon(FontAwesomeIcons.whatsapp, size: 18),
                                 label: const Text('WhatsApp'),
                               ),
                             if (info.contactPhone != null)
