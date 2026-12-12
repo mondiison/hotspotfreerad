@@ -93,6 +93,8 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     Route::get('/online-sessions', [RouterConsoleController::class, 'onlineSessions'])->name('api.router-list.online-sessions');
     Route::get('/routers/{router}/overview', [RouterConsoleController::class, 'overview'])->name('api.router-list.overview');
     Route::get('/routers/{router}/availability', [RouterConsoleController::class, 'availability'])->name('api.router-list.availability');
+    Route::get('/routers/{router}/network-clients', [RouterConsoleController::class, 'networkClients'])->name('api.router-list.network-clients');
+    Route::get('/routers/{router}/network-clients/{network}', [RouterConsoleController::class, 'networkClientDevices'])->name('api.router-list.network-client-devices');
     Route::get('/routers/{router}/credentials', [RouterConsoleController::class, 'credentials'])->name('api.routers.credentials');
     Route::post('/routers/{router}/ssid', [RouterConsoleController::class, 'updateSsid'])->name('api.routers.ssid');
     Route::post('/routers/{router}/mgmt-ssid', [RouterConsoleController::class, 'updateMgmtSsid'])->name('api.routers.mgmt-ssid');

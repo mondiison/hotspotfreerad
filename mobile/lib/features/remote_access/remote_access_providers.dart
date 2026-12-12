@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/client_online_session.dart';
 import '../../models/mikrotik_router.dart';
+import '../../models/router_network_clients.dart';
 import '../../models/router_overview.dart';
 import 'remote_access_repository.dart';
 
@@ -47,4 +48,30 @@ final routerOnlineSessionsProvider =
       return ref
           .read(remoteAccessRepositoryProvider)
           .fetchOnlineSessions(routerId: routerId);
+    });
+
+/// "Under router We should be able to see no of clients connected to
+/// management network and hotspot or pppoe/pos/staff base on the tenant
+/// plans" (2026-12-12) -- the Overview tab's new per-network breakdown,
+/// same `.family` keyed-on-routerId shape as every other per-router
+/// provider above.
+final routerNetworkClientsProvider =
+    FutureProvider.autoDispose.family<RouterNetworkSummary, int>((
+      ref,
+      routerId,
+    ) {
+      return ref
+          .read(remoteAccessRepositoryProvider)
+          .fetchNetworkClients(routerId);
+    });
+
+/// Drill-down sibling of [routerNetworkClientsProvider] -- keyed on both
+/// routerId and the tapped network, so switching networks on the same
+/// router re-fetches independently rather than sharing one cached list.
+final routerNetworkClientDevicesProvider = FutureProvider.autoDispose
+    .family<List<RouterNetworkDevice>, (int, String)>((ref, args) {
+      final (routerId, network) = args;
+      return ref
+          .read(remoteAccessRepositoryProvider)
+          .fetchNetworkClientDevices(routerId, network);
     });

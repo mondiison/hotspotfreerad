@@ -6,6 +6,7 @@ import '../../models/client_online_session.dart';
 import '../../models/mikrotik_router.dart';
 import '../../models/router_availability.dart';
 import '../../models/router_credentials.dart';
+import '../../models/router_network_clients.dart';
 import '../../models/router_overview.dart';
 
 final remoteAccessRepositoryProvider = Provider<RemoteAccessRepository>((ref) {
@@ -64,6 +65,36 @@ class RemoteAccessRepository {
       query: {'range': range},
     );
     return RouterAvailability.fromJson(response);
+  }
+
+  /// "Under router We should be able to see no of clients connected to
+  /// management network and hotspot or pppoe/pos/staff base on the tenant
+  /// plans" (2026-12-12) -- operator-only, same reasoning as
+  /// fetchOverview()/fetchAvailability() above.
+  Future<RouterNetworkSummary> fetchNetworkClients(int routerId) async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.get(
+      '${apiPathPrefix(_ref)}/routers/$routerId/network-clients',
+    );
+    return RouterNetworkSummary.fromJson(response);
+  }
+
+  /// Drill-down sibling of [fetchNetworkClients] above -- "when the stat
+  /// is clicked it should also pull list/details of the devices."
+  Future<List<RouterNetworkDevice>> fetchNetworkClientDevices(
+    int routerId,
+    String network,
+  ) async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.get(
+      '${apiPathPrefix(_ref)}/routers/$routerId/network-clients/$network',
+    );
+    final data = response['devices'] as List<dynamic>;
+    return data
+        .map(
+          (row) => RouterNetworkDevice.fromJson(row as Map<String, dynamic>),
+        )
+        .toList();
   }
 
   Future<RouterCredentials> fetchCredentials(int routerId) async {

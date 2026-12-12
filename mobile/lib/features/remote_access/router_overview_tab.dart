@@ -3,8 +3,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/api_client.dart';
 import '../../models/mikrotik_router.dart';
+import '../../models/router_network_clients.dart';
 import '../../models/router_overview.dart';
+import 'network_client_devices_screen.dart';
 import 'remote_access_providers.dart';
+
+const _networkIcons = <String, IconData>{
+  'mgmt': Icons.admin_panel_settings_outlined,
+  'hotspot': Icons.wifi,
+  'staff': Icons.badge_outlined,
+  'pos': Icons.point_of_sale_outlined,
+  'pppoe': Icons.cable_outlined,
+};
+
+/// Fixed display order -- matches
+/// App\Support\RouterNetworkClients::NETWORK_LABELS on the backend.
+const _networkOrder = ['mgmt', 'hotspot', 'staff', 'pos', 'pppoe'];
 
 /// "if a router is clicked, the first tab should [be] details of the
 /// router, resources, uptime, topology, heart beat graphics, model,
@@ -48,8 +62,153 @@ class RouterOverviewTab extends ConsumerWidget {
           children: [
             _HeartbeatCard(router: router, overview: overview),
             const SizedBox(height: 16),
+            _NetworkClientsSection(routerId: router.id),
+            const SizedBox(height: 16),
             _ResourceSection(overview: overview),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Under router We should be able to see no of clients connected to
+/// management network and hotspot or pppoe/pos/staff base on the tenant
+/// plans. when the stat is clicked it should also pull list/details of the
+/// devices" (2026-12-12) -- a disabled tile (plan doesn't support it, or
+/// the router's own toggle is off) still renders, dimmed and non-tappable,
+/// with a small "Not available on your plan" note, rather than just
+/// vanishing -- the same "visible but disallowed" habit this app already
+/// uses elsewhere (e.g. the router-feature-gating entries in CLAUDE.md)
+/// rather than silently hiding a tile a tenant might reasonably look for.
+class _NetworkClientsSection extends ConsumerWidget {
+  const _NetworkClientsSection({required this.routerId});
+
+  final int routerId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final summaryAsync = ref.watch(routerNetworkClientsProvider(routerId));
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Connected Clients',
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 12),
+            summaryAsync.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: LinearProgressIndicator(),
+              ),
+              error: (error, _) => Text(
+                error is ApiException
+                    ? error.displayMessage
+                    : 'Could not load connected clients: $error',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              data: (summary) => Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final network in _networkOrder)
+                    if (summary.networks[network] != null)
+                      _NetworkTile(
+                        routerId: routerId,
+                        network: network,
+                        data: summary.networks[network]!,
+                      ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NetworkTile extends StatelessWidget {
+  const _NetworkTile({
+    required this.routerId,
+    required this.network,
+    required this.data,
+  });
+
+  final int routerId;
+  final String network;
+  final RouterNetworkCount data;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = data.enabled;
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Opacity(
+      opacity: enabled ? 1 : 0.5,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: enabled
+            ? () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => NetworkClientDevicesScreen(
+                    routerId: routerId,
+                    network: network,
+                    label: data.label,
+                  ),
+                ),
+              )
+            : null,
+        child: Container(
+          width: 100,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                _networkIcons[network] ?? Icons.devices_other,
+                size: 18,
+                color: enabled ? colorScheme.primary : colorScheme.outline,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                enabled ? '${data.count}' : '—',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
+              ),
+              Text(
+                data.label,
+                style: Theme.of(context).textTheme.bodySmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              if (!enabled)
+                Text(
+                  // Could be plan-restricted OR the router's own enable_*
+                  // toggle being off -- the backend summary doesn't
+                  // distinguish the two reasons, so this stays neutral
+                  // rather than claiming a plan restriction that might not
+                  // be the real cause.
+                  'Unavailable',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelSmall?.copyWith(color: colorScheme.outline),
+                ),
+            ],
+          ),
         ),
       ),
     );

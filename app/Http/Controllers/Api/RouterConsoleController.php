@@ -10,6 +10,7 @@ use App\Services\RouterOsConnectionService;
 use App\Services\SecurityActivityService;
 use App\Support\RadiusAccountingStats;
 use App\Support\RouterAvailabilityHistory;
+use App\Support\RouterNetworkClients;
 use App\Support\TenantAccess;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
@@ -287,6 +288,58 @@ class RouterConsoleController extends Controller
                 'shop_name' => $session->shop_name,
                 'started_at' => $session->acctstarttime,
                 'total_bytes' => $session->total_bytes,
+            ])->values(),
+        ]);
+    }
+
+    /**
+     * "Under router We should be able to see no of clients connected to
+     * management network and hotspot or pppoe/pos/staff base on the
+     * tenant plans" (2026-12-12) -- the per-network breakdown this app's
+     * single mixed "Connected now" list never had. RouterNetworkClients
+     * classifies each currently-open radacct session by cross-referencing
+     * its username against whichever management table (TrustedWifiDevice/
+     * Subscription/PosDevice/PppoeSubscriber) actually owns that identity;
+     * `enabled` reflects both the router's own enable_staff/pos/pppoe
+     * toggle AND BillingPlanLimits::planSupportsFeature() for those three,
+     * so a tenant whose plan doesn't include (say) PPPoE sees that tile
+     * explicitly marked unavailable rather than just a confusing zero.
+     */
+    public function networkClients(Request $request, Router $router, RouterNetworkClients $networkClients): JsonResponse
+    {
+        $user = $request->user();
+        TenantAccess::assertRouter($router, $user);
+
+        return response()->json(['networks' => $networkClients->summary($router, $user)]);
+    }
+
+    /**
+     * Drill-down sibling of networkClients() above -- "when the stat is
+     * clicked it should also pull list/details of the devices." A network
+     * key that isn't currently enabled (plan-gated off, or the router's own
+     * toggle is off) still returns an empty list rather than an error --
+     * the summary endpoint already told the caller it's unavailable, so
+     * this just has nothing to show, the same as a genuinely empty network.
+     */
+    public function networkClientDevices(Request $request, Router $router, string $network, RouterNetworkClients $networkClients): JsonResponse
+    {
+        TenantAccess::assertRouter($router, $request->user());
+
+        $validated = validator(['network' => $network], [
+            'network' => ['required', 'string', 'in:'.implode(',', array_keys(RouterNetworkClients::NETWORK_LABELS))],
+        ])->validate();
+
+        $devices = $networkClients->devices($router, $validated['network']);
+
+        return response()->json([
+            'network' => $validated['network'],
+            'label' => RouterNetworkClients::NETWORK_LABELS[$validated['network']],
+            'devices' => $devices->map(fn (array $device): array => [
+                'identifier' => $device['identifier'],
+                'name' => $device['name'],
+                'owner_name' => $device['owner_name'],
+                'connected_since' => $device['connected_since'],
+                'total_bytes' => $device['total_bytes'],
             ])->values(),
         ]);
     }
