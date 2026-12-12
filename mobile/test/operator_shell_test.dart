@@ -20,8 +20,12 @@ import 'package:mobile/main.dart';
 /// out mid-render.
 class _FakeApiClient extends ApiClient {
   final Map<String, dynamic> meResponse;
+  // 2026-12-12: lets a test stub a specific non-/me path's response
+  // (e.g. /dashboard/attention) instead of every unlisted path silently
+  // getting the generic empty-list fallback below.
+  final Map<String, Map<String, dynamic>> extraResponses;
 
-  _FakeApiClient(this.meResponse);
+  _FakeApiClient(this.meResponse, {this.extraResponses = const {}});
 
   @override
   Future<String?> readToken() async => 'fake-token';
@@ -32,6 +36,7 @@ class _FakeApiClient extends ApiClient {
     Map<String, dynamic>? query,
   }) async {
     if (path == '/me') return meResponse;
+    if (extraResponses.containsKey(path)) return extraResponses[path]!;
     return {'data': <dynamic>[]};
   }
 }
@@ -450,4 +455,68 @@ void main() {
     expect(find.text('POS Devices'), findsNothing);
     expect(find.text('Customer Contacts'), findsNothing);
   });
+
+  testWidgets(
+    'Home shows a Needs your attention card with real figures for a tenant_admin',
+    (tester) async {
+      // 2026-12-12: "the kpi and stats on the mobile app have not
+      // change" -- confirms the Home screen's new _AttentionCard
+      // actually renders DashboardAttention figures from
+      // GET /api/dashboard/attention, not just that it fails silently
+      // (every other path a plain _FakeApiClient doesn't know about
+      // returns an empty {data: []}, which DashboardAttention.fromJson
+      // would otherwise just as happily parse into an all-zero,
+      // nothing-to-show state -- a false negative this test is meant to
+      // catch).
+      final fakeClient = _FakeApiClient(
+        {
+          'data': {
+            'id': 10,
+            'name': 'Tunde Admin',
+            'email': 'tunde@example.com',
+            'role': 'tenant_admin',
+            'permissions': null,
+            'tenant': {
+              'id': 1,
+              'company_name': 'Tunde ISP',
+              'brand_color': null,
+              'logo_url': null,
+            },
+          },
+        },
+        extraResponses: {
+          '/dashboard/attention': {
+            'hotspot_due_soon': 3,
+            'pppoe_due_soon': 0,
+            'pos_due_soon': 0,
+            'vouchers_awaiting_redemption': 2,
+            'vouchers_awaiting_redemption_value': 1000,
+            'payment_attention_count': 0,
+            'payment_attention_rate': null,
+            'router_count': 5,
+            'offline_router_count': 0,
+          },
+        },
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [apiClientProvider.overrideWith((ref) => fakeClient)],
+          child: const HotspotFreeRadApp(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Needs your attention'), findsOneWidget);
+      expect(find.text('Hotspot expiring (24h)'), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('Vouchers unclaimed'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+      // Zero-count figures don't get their own row at all.
+      expect(find.text('PPPoE due soon (7d)'), findsNothing);
+    },
+  );
 }

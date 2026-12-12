@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CustomerContactController;
+use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\ExpenseController;
 use App\Http\Controllers\Api\HotspotTemplateController;
 use App\Http\Controllers\Api\MeController;
@@ -32,6 +33,11 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     Route::post('/logout', [AuthController::class, 'logout'])->name('api.logout');
     Route::get('/me', [MeController::class, 'show'])->name('api.me');
     Route::get('/shops', [ShopController::class, 'index'])->name('api.shops.index');
+
+    // "the kpi and stats on the mobile app have not change" (2026-12-12) --
+    // the Home screen's own window onto the same "Needs Your Attention"
+    // oversight figures the web admin dashboard already shows.
+    Route::get('/dashboard/attention', [DashboardController::class, 'attention'])->name('api.dashboard.attention');
 
     // "report section with statistic of expenses, income per shop filter
     // available" (2026-12-11) -- the operator app's own window onto the

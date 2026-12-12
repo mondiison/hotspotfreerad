@@ -4,18 +4,37 @@ import 'package:intl/intl.dart';
 
 import '../../auth/auth_controller.dart';
 import '../../models/client_sales_report.dart';
+import '../../models/dashboard_attention.dart';
 import '../billing/billing_providers.dart';
 import '../billing/billing_status_screen.dart';
+import '../customers/customer_access_screen.dart';
 import '../packages/package_form_screen.dart';
 import '../packages/package_providers.dart';
+import '../payments/operator_payments_screen.dart';
+import '../pos/pos_devices_screen.dart';
+import '../pppoe/pppoe_subscribers_screen.dart';
 import '../remote_access/remote_access_providers.dart';
 import '../reports/reports_repository.dart';
 import '../reports/reports_screen.dart';
 import '../router_setup/add_router_screen.dart';
 import '../shops/shops_screen.dart';
+import '../vouchers/awaiting_redemption_screen.dart';
 import '../vouchers/create_voucher_screen.dart';
 import '../vouchers/voucher_providers.dart';
+import 'dashboard_repository.dart';
 import 'online_sessions_screen.dart';
+
+/// "the kpi and stats on the mobile app have not change" (2026-12-12) --
+/// the web admin dashboard's own "Needs Your Attention" oversight figures
+/// were built web-only and never reached the mobile Home screen. Operator
+/// -only (!isClient) -- a Client has its own, completely separate
+/// reporting concept (ClientSalesReport), not this tenant-wide hotspot/
+/// PPPoE/POS/voucher/payment/router oversight view.
+final _attentionSummaryProvider = FutureProvider.autoDispose<DashboardAttention>((
+  ref,
+) {
+  return ref.read(dashboardRepositoryProvider).fetchAttention();
+});
 
 /// Client-only (both the backend endpoint and this widget) -- a compact
 /// "this month" revenue snapshot, reusing ClientSalesReportService (the
@@ -89,6 +108,8 @@ class HomeScreen extends ConsumerWidget {
           if (isClient) {
             ref.invalidate(onlineSessionsProvider);
             ref.invalidate(_financeSummaryProvider);
+          } else {
+            ref.invalidate(_attentionSummaryProvider);
           }
         },
         child: ListView(
@@ -111,6 +132,7 @@ class HomeScreen extends ConsumerWidget {
           const SizedBox(height: 16),
           if (canManageBilling) const _BillingBanner(),
           if (isClient) const _FinanceCard(),
+          if (!isClient) const _AttentionCard(),
           GridView(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -286,6 +308,168 @@ class _FinanceCard extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "the kpi and stats on the mobile app have not change" (2026-12-12) --
+/// a compact, tappable list of the same forward-looking figures the web
+/// admin dashboard's "Needs Your Attention" section shows: whatever is
+/// non-zero renders as its own row (so the card is never a wall of
+/// zeroes), each tapping straight into the matching feature screen,
+/// mirroring each web tile's own destination exactly. Renders nothing at
+/// all while loading/erroring (same "fail quiet" shape _FinanceCard/
+/// _BillingBanner already use for this kind of best-effort Home-screen
+/// summary) or once loaded with genuinely nothing to flag.
+class _AttentionCard extends ConsumerWidget {
+  const _AttentionCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final attentionAsync = ref.watch(_attentionSummaryProvider);
+
+    return attentionAsync.when(
+      loading: () => const SizedBox.shrink(),
+      error: (_, _) => const SizedBox.shrink(),
+      data: (attention) {
+        if (!attention.hasAnyAttentionItem) return const SizedBox.shrink();
+
+        final rows = <_AttentionRow>[
+          if (attention.hotspotDueSoon > 0)
+            _AttentionRow(
+              icon: Icons.wifi,
+              label: 'Hotspot expiring (24h)',
+              count: attention.hotspotDueSoon,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const CustomerAccessScreen()),
+              ),
+            ),
+          if (attention.pppoeDueSoon > 0)
+            _AttentionRow(
+              icon: Icons.cable_outlined,
+              label: 'PPPoE due soon (7d)',
+              count: attention.pppoeDueSoon,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const PppoeSubscribersScreen()),
+              ),
+            ),
+          if (attention.posDueSoon > 0)
+            _AttentionRow(
+              icon: Icons.point_of_sale_outlined,
+              label: 'POS due soon (7d)',
+              count: attention.posDueSoon,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const PosDevicesScreen()),
+              ),
+            ),
+          if (attention.vouchersAwaitingRedemption > 0)
+            _AttentionRow(
+              icon: Icons.confirmation_number_outlined,
+              label: 'Vouchers unclaimed',
+              count: attention.vouchersAwaitingRedemption,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const AwaitingRedemptionScreen(),
+                ),
+              ),
+            ),
+          if (attention.paymentAttentionCount > 0)
+            _AttentionRow(
+              icon: Icons.receipt_outlined,
+              label: 'Payment issues (24h)',
+              count: attention.paymentAttentionCount,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const OperatorPaymentsScreen()),
+              ),
+            ),
+          if (attention.offlineRouterCount > 0)
+            _AttentionRow(
+              icon: Icons.router_outlined,
+              label: 'Routers offline',
+              count: attention.offlineRouterCount,
+              onTap: null,
+            ),
+        ];
+
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.notifications_active_outlined,
+                        size: 18,
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Needs your attention',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  ...rows,
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _AttentionRow extends StatelessWidget {
+  const _AttentionRow({
+    required this.icon,
+    required this.label,
+    required this.count,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final int count;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      visualDensity: VisualDensity.compact,
+      leading: Icon(icon, size: 18),
+      title: Text(label, style: Theme.of(context).textTheme.bodyMedium),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.errorContainer,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              '$count',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: Theme.of(context).colorScheme.onErrorContainer,
+              ),
+            ),
+          ),
+          if (onTap != null) ...[
+            const SizedBox(width: 4),
+            const Icon(Icons.chevron_right, size: 18),
+          ],
+        ],
+      ),
+      onTap: onTap,
     );
   }
 }

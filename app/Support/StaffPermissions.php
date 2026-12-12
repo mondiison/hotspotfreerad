@@ -92,6 +92,7 @@ class StaffPermissions
         'api.logout' => true,
         'api.me' => true,
         'api.shops' => true,
+        'api.dashboard' => true,
         'api.voucher-batches' => self::VOUCHERS,
         'api.vouchers' => self::VOUCHERS,
         'api.expenses' => self::EXPENSES,
