@@ -12,6 +12,7 @@ import '../remote_access/remote_access_providers.dart';
 import '../reports/reports_repository.dart';
 import '../reports/reports_screen.dart';
 import '../router_setup/add_router_screen.dart';
+import '../shops/shops_screen.dart';
 import '../vouchers/create_voucher_screen.dart';
 import '../vouchers/voucher_providers.dart';
 import 'online_sessions_screen.dart';
@@ -66,6 +67,7 @@ class HomeScreen extends ConsumerWidget {
     final canManageVouchers = user?.canManageVouchers ?? false;
     final canManagePackages = user?.canManagePackages ?? false;
     final canManageBilling = user?.canManageBilling ?? false;
+    final canManageShops = user?.canManageShops ?? false;
     final canSeeRouters =
         (user?.canProvisionRouters ?? false) ||
         (user?.canManageRemoteAccess ?? false);
@@ -126,7 +128,13 @@ class HomeScreen extends ConsumerWidget {
               mainAxisExtent: 100,
             ),
             children: [
-              _ShopsStatCard(),
+              _ShopsStatCard(
+                onTap: canManageShops
+                    ? () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const ShopsScreen()),
+                      )
+                    : null,
+              ),
               if (canSeeRouters) _RoutersStatCard(onTap: onOpenRouters),
               if (canManageVouchers) _VoucherStatCard(onTap: onOpenVouchers),
               if (canManagePackages) _PackagesStatCard(onTap: onOpenPackages),
@@ -310,6 +318,17 @@ class _UsersOnlineStatCard extends ConsumerWidget {
 }
 
 class _ShopsStatCard extends ConsumerWidget {
+  const _ShopsStatCard({this.onTap});
+
+  // "Fix the shop tile on home don't link to anything when clicked"
+  // (2026-12-12) -- this was the one stat card with no onTap at all.
+  // Deliberately null for anyone without canManageShops (ShopsScreen's
+  // own "Add shop" FAB is never gated internally, since it was only ever
+  // reached before via More -> Team & shops' identical canManageShops
+  // guard -- this tile has to preserve that same invariant rather than
+  // opening a new unguarded path to it).
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final shopsAsync = ref.watch(shopsProvider);
@@ -317,6 +336,7 @@ class _ShopsStatCard extends ConsumerWidget {
     return _StatCard(
       icon: Icons.store_outlined,
       label: 'Shops',
+      onTap: onTap,
       value: shopsAsync.when(
         data: (shops) => '${shops.length}',
         loading: () => '…',
