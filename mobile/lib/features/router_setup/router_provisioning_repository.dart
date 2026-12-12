@@ -93,6 +93,16 @@ class RouterProvisioningRepository {
     bool enableStaff = false,
     bool enablePos = false,
     bool enablePppoe = false,
+    // 2026-12-13, direct live report ("when a feature is checked it
+    // should appear to be mapped to a port before proceeding"): enabling
+    // one of the four networks above used to carry no port of its own at
+    // all -- WifiAndPortsScreen now collects one and requires it before
+    // _submit() ever reaches this call, mirroring extraHotspotPorts' own
+    // shape exactly.
+    List<String>? extraLanPorts,
+    List<String>? extraStaffPorts,
+    List<String>? extraPosPorts,
+    List<String>? extraPppoePorts,
   }) async {
     final client = _ref.read(apiClientProvider);
     final response = await client.post(
@@ -120,6 +130,10 @@ class RouterProvisioningRepository {
         'enable_staff': enableStaff,
         'enable_pos': enablePos,
         'enable_pppoe': enablePppoe,
+        if (extraLanPorts != null) 'extra_lan_ports': extraLanPorts,
+        if (extraStaffPorts != null) 'extra_staff_ports': extraStaffPorts,
+        if (extraPosPorts != null) 'extra_pos_ports': extraPosPorts,
+        if (extraPppoePorts != null) 'extra_pppoe_ports': extraPppoePorts,
       },
     );
     return RouterProvisioningResult.fromJson(response);

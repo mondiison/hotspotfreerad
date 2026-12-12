@@ -159,6 +159,82 @@ class RouterProvisioningTest extends TestCase
         $this->assertTrue($router->provisioning_settings['enable_pppoe']);
     }
 
+    /**
+     * "when a feature is checked it should appear to be mapped to a port
+     * before proceeding" (2026-12-13, direct live report) -- enabling a
+     * network from the mobile wizard used to leave it with zero wired
+     * access ports attached (no extra_{role}_ports field existed on this
+     * endpoint at all), completely non-functional until fixed through the
+     * full web wizard later. Confirms both the raw port-name CSV and the
+     * derived port-number CSV land correctly, mirroring extra_hotspot_ports'
+     * own already-tested shape.
+     */
+    public function test_tenant_admin_can_assign_extra_ports_to_optional_networks_from_the_mobile_wizard(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/router-provisioning', [
+                'shop_id' => $shop->id,
+                'name' => 'Ported Networks Router',
+                'enable_lan' => true,
+                'extra_lan_ports' => ['ether5'],
+                'enable_staff' => true,
+                'extra_staff_ports' => ['ether6'],
+                'enable_pos' => true,
+                'extra_pos_ports' => ['ether7'],
+                'enable_pppoe' => true,
+                'extra_pppoe_ports' => ['ether8'],
+            ])
+            ->assertCreated();
+
+        $router = Router::where('shop_id', $shop->id)->firstOrFail();
+        $settings = $router->provisioning_settings;
+
+        $this->assertSame('ether5', $settings['extra_lan_ports']);
+        $this->assertSame('5', $settings['extra_lan_port_numbers']);
+        $this->assertSame('ether6', $settings['extra_staff_ports']);
+        $this->assertSame('6', $settings['extra_staff_port_numbers']);
+        $this->assertSame('ether7', $settings['extra_pos_ports']);
+        $this->assertSame('7', $settings['extra_pos_port_numbers']);
+        $this->assertSame('ether8', $settings['extra_pppoe_ports']);
+        $this->assertSame('8', $settings['extra_pppoe_port_numbers']);
+    }
+
+    /**
+     * A port only ever matters while its network is actually enabled --
+     * mirrors how extra_hotspot_ports has no equivalent enable flag to
+     * begin with (hotspot is always on), but these four do. Submitting a
+     * port for a disabled network should simply never surface in the
+     * saved settings, the same "prohibited while disabled" boundary
+     * RouterManagementService::rules() enforces for the web wizard.
+     */
+    public function test_extra_ports_for_a_disabled_network_are_not_saved(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/router-provisioning', [
+                'shop_id' => $shop->id,
+                'name' => 'Disabled Lan With Port Router',
+                'enable_lan' => false,
+                'extra_lan_ports' => ['ether5'],
+            ])
+            ->assertCreated();
+
+        // RouterManagementService's own normalize() step always merges in
+        // defaultProvisioningSettings()'s baseline (every extra-port key
+        // present as '' by default), so the key itself isn't absent --
+        // what matters is that the submitted port never actually landed.
+        $router = Router::where('shop_id', $shop->id)->firstOrFail();
+        $this->assertSame('', $router->provisioning_settings['extra_lan_ports'] ?? '');
+        $this->assertSame('', $router->provisioning_settings['extra_lan_port_numbers'] ?? '');
+    }
+
     public function test_omitting_the_optional_network_toggles_leaves_them_disabled(): void
     {
         [$tenant, $shop] = $this->fixture();

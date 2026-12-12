@@ -64,6 +64,16 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
   bool _enablePos = false;
   bool _enablePppoe = false;
 
+  // "when a feature is checked it should appear to be mapped to a port
+  // before proceeding" (2026-12-13, direct live report) -- each of these
+  // four networks needs at least one physical port before it can do
+  // anything on the router; _submit() blocks on an enabled-but-unmapped
+  // one rather than silently creating a non-functional network.
+  final Set<String> _extraLanPorts = {};
+  final Set<String> _extraStaffPorts = {};
+  final Set<String> _extraPosPorts = {};
+  final Set<String> _extraPppoePorts = {};
+
   bool _submitting = false;
   String? _error;
 
@@ -102,12 +112,26 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
     ).join();
   }
 
-  /// Every detected port name minus whichever single-select role(s) are
-  /// currently claiming one, so a dropdown never offers a port another
-  /// role already has.
+  /// Every port claimed by any role on this screen, singular or
+  /// multi-select alike -- the one shared source of truth for "is this
+  /// port already spoken for," so a port can never be double-assigned
+  /// across WAN/trunk/management/hotspot/LAN/Staff/POS/PPPoE.
+  Set<String> _allAssignedPorts() => {
+    if (_wan1Port != null) _wan1Port!,
+    if (_trunkPort != null) _trunkPort!,
+    if (_piPort != null) _piPort!,
+    ..._extraHotspotPorts,
+    ..._extraLanPorts,
+    ..._extraStaffPorts,
+    ..._extraPosPorts,
+    ..._extraPppoePorts,
+  };
+
+  /// Every detected port name minus whichever role(s) are currently
+  /// claiming one, so a dropdown never offers a port another role
+  /// already has.
   List<String> _availableFor(String? excludingCurrent) {
-    final taken = {_wan1Port, _trunkPort, _piPort, ..._extraHotspotPorts}
-      ..remove(excludingCurrent);
+    final taken = _allAssignedPorts()..remove(excludingCurrent);
 
     return widget.hardware.ports
         .map((p) => p.name)
@@ -115,7 +139,41 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
         .toList();
   }
 
+  /// Shared by every multi-select port-chip group (hotspot/LAN/Staff/
+  /// POS/PPPoE) -- toggles [portName] in [assigned], refusing to add one
+  /// already claimed by a different role.
+  void _toggleExtraPort(Set<String> assigned, String portName, bool selected) {
+    setState(() {
+      if (selected) {
+        if (!_allAssignedPorts().contains(portName)) assigned.add(portName);
+      } else {
+        assigned.remove(portName);
+      }
+    });
+  }
+
+  /// "when a feature is checked it should appear to be mapped to a port
+  /// before proceeding" -- blocks _submit() outright rather than letting
+  /// a network reach the backend enabled with nothing actually carrying
+  /// its traffic.
+  String? _missingPortsError() {
+    final missing = <String>[
+      if (_enableLan && _extraLanPorts.isEmpty) 'LAN',
+      if (_enableStaff && _extraStaffPorts.isEmpty) 'Staff & Management',
+      if (_enablePos && _extraPosPorts.isEmpty) 'POS',
+      if (_enablePppoe && _extraPppoePorts.isEmpty) 'PPPoE',
+    ];
+    if (missing.isEmpty) return null;
+    return 'Assign at least one port to: ${missing.join(', ')} before continuing.';
+  }
+
   Future<void> _submit() async {
+    final missingPortsError = _missingPortsError();
+    if (missingPortsError != null) {
+      setState(() => _error = missingPortsError);
+      return;
+    }
+
     setState(() {
       _submitting = true;
       _error = null;
@@ -151,6 +209,10 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
             enableStaff: _enableStaff,
             enablePos: _enablePos,
             enablePppoe: _enablePppoe,
+            extraLanPorts: _extraLanPorts.toList(),
+            extraStaffPorts: _extraStaffPorts.toList(),
+            extraPosPorts: _extraPosPorts.toList(),
+            extraPppoePorts: _extraPppoePorts.toList(),
           );
 
       if (!mounted) return;
@@ -252,14 +314,11 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                       (port) => FilterChip(
                         label: Text(port.name),
                         selected: _extraHotspotPorts.contains(port.name),
-                        onSelected: (selected) => setState(() {
-                          final taken = {_wan1Port, _trunkPort, _piPort};
-                          if (selected && !taken.contains(port.name)) {
-                            _extraHotspotPorts.add(port.name);
-                          } else {
-                            _extraHotspotPorts.remove(port.name);
-                          }
-                        }),
+                        onSelected: (selected) => _toggleExtraPort(
+                          _extraHotspotPorts,
+                          port.name,
+                          selected,
+                        ),
                       ),
                     )
                     .toList(),
@@ -341,6 +400,7 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                 ),
               const SizedBox(height: 24),
               _AdditionalNetworksSection(
+                ports: hardware.ports.map((p) => p.name).toList(),
                 enableLan: _enableLan,
                 enableStaff: _enableStaff,
                 enablePos: _enablePos,
@@ -349,6 +409,11 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                 onStaffChanged: (v) => setState(() => _enableStaff = v),
                 onPosChanged: (v) => setState(() => _enablePos = v),
                 onPppoeChanged: (v) => setState(() => _enablePppoe = v),
+                extraLanPorts: _extraLanPorts,
+                extraStaffPorts: _extraStaffPorts,
+                extraPosPorts: _extraPosPorts,
+                extraPppoePorts: _extraPppoePorts,
+                onToggleExtraPort: _toggleExtraPort,
               ),
               if (_error != null) ...[
                 const SizedBox(height: 16),
@@ -421,6 +486,7 @@ class _PortDropdown extends StatelessWidget {
 /// rejected by RouterManagementService::create() on submit.
 class _AdditionalNetworksSection extends ConsumerWidget {
   const _AdditionalNetworksSection({
+    required this.ports,
     required this.enableLan,
     required this.enableStaff,
     required this.enablePos,
@@ -429,8 +495,14 @@ class _AdditionalNetworksSection extends ConsumerWidget {
     required this.onStaffChanged,
     required this.onPosChanged,
     required this.onPppoeChanged,
+    required this.extraLanPorts,
+    required this.extraStaffPorts,
+    required this.extraPosPorts,
+    required this.extraPppoePorts,
+    required this.onToggleExtraPort,
   });
 
+  final List<String> ports;
   final bool enableLan;
   final bool enableStaff;
   final bool enablePos;
@@ -439,6 +511,17 @@ class _AdditionalNetworksSection extends ConsumerWidget {
   final ValueChanged<bool> onStaffChanged;
   final ValueChanged<bool> onPosChanged;
   final ValueChanged<bool> onPppoeChanged;
+
+  // "when a feature is checked it should appear to be mapped to a port
+  // before proceeding" (2026-12-13) -- each network's own currently
+  // assigned ports, plus a shared toggle callback (the parent owns the
+  // cross-role conflict check via _allAssignedPorts()).
+  final Set<String> extraLanPorts;
+  final Set<String> extraStaffPorts;
+  final Set<String> extraPosPorts;
+  final Set<String> extraPppoePorts;
+  final void Function(Set<String> assigned, String portName, bool selected)
+  onToggleExtraPort;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -488,7 +571,7 @@ class _AdditionalNetworksSection extends ConsumerWidget {
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
-        if (features.lan)
+        if (features.lan) ...[
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('LAN'),
@@ -498,7 +581,15 @@ class _AdditionalNetworksSection extends ConsumerWidget {
             value: enableLan,
             onChanged: onLanChanged,
           ),
-        if (features.staffWifi)
+          if (enableLan)
+            _ExtraPortsPicker(
+              keyPrefix: 'lan',
+              ports: ports,
+              assigned: extraLanPorts,
+              onToggle: onToggleExtraPort,
+            ),
+        ],
+        if (features.staffWifi) ...[
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Staff & Management network'),
@@ -508,7 +599,15 @@ class _AdditionalNetworksSection extends ConsumerWidget {
             value: enableStaff,
             onChanged: onStaffChanged,
           ),
-        if (features.pos)
+          if (enableStaff)
+            _ExtraPortsPicker(
+              keyPrefix: 'staff',
+              ports: ports,
+              assigned: extraStaffPorts,
+              onToggle: onToggleExtraPort,
+            ),
+        ],
+        if (features.pos) ...[
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('POS'),
@@ -518,7 +617,15 @@ class _AdditionalNetworksSection extends ConsumerWidget {
             value: enablePos,
             onChanged: onPosChanged,
           ),
-        if (features.pppoe)
+          if (enablePos)
+            _ExtraPortsPicker(
+              keyPrefix: 'pos',
+              ports: ports,
+              assigned: extraPosPorts,
+              onToggle: onToggleExtraPort,
+            ),
+        ],
+        if (features.pppoe) ...[
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('PPPoE'),
@@ -528,7 +635,78 @@ class _AdditionalNetworksSection extends ConsumerWidget {
             value: enablePppoe,
             onChanged: onPppoeChanged,
           ),
+          if (enablePppoe)
+            _ExtraPortsPicker(
+              keyPrefix: 'pppoe',
+              ports: ports,
+              assigned: extraPppoePorts,
+              onToggle: onToggleExtraPort,
+            ),
+        ],
       ],
+    );
+  }
+}
+
+/// Shown right under a just-enabled network's own toggle -- the direct
+/// answer to "when a feature is checked it should appear to be mapped to
+/// a port before proceeding." A port already assigned to another role
+/// (WAN/trunk/management, the customer hotspot, or a different one of
+/// these four) still renders its own chip here, just can't be selected
+/// into *this* set too -- onToggle (WifiAndPortsScreen._toggleExtraPort)
+/// is what actually refuses the cross-role conflict.
+class _ExtraPortsPicker extends StatelessWidget {
+  const _ExtraPortsPicker({
+    required this.keyPrefix,
+    required this.ports,
+    required this.assigned,
+    required this.onToggle,
+  });
+
+  /// Disambiguates this picker's chips from every other port-picker on
+  /// the same screen (the hotspot-extra-ports chips, and the other three
+  /// of these four) that would otherwise share identical FilterChip
+  /// labels -- 'lan'/'staff'/'pos'/'pppoe'.
+  final String keyPrefix;
+  final List<String> ports;
+  final Set<String> assigned;
+  final void Function(Set<String> assigned, String portName, bool selected)
+  onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            assigned.isEmpty
+                ? 'Pick at least one port for this network'
+                : 'Port(s) assigned',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: assigned.isEmpty
+                  ? Theme.of(context).colorScheme.error
+                  : null,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 8,
+            children: ports
+                .map(
+                  (port) => FilterChip(
+                    key: Key('extra_port_chip_${keyPrefix}_$port'),
+                    label: Text(port),
+                    selected: assigned.contains(port),
+                    onSelected: (selected) =>
+                        onToggle(assigned, port, selected),
+                  ),
+                )
+                .toList(),
+          ),
+        ],
+      ),
     );
   }
 }

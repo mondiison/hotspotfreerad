@@ -17,6 +17,7 @@ use App\Support\RouterPortLayout;
 use App\Support\TenantAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -283,6 +284,24 @@ class RouterProvisioningController extends Controller
             'enable_staff' => ['nullable', 'boolean'],
             'enable_pos' => ['nullable', 'boolean'],
             'enable_pppoe' => ['nullable', 'boolean'],
+            // 2026-12-13, direct live report ("when a feature is checked
+            // it should appear to be mapped to a port before proceeding"):
+            // enabling one of the four networks above never actually gave
+            // it a physical port on this endpoint -- enable_lan/staff/pos/
+            // pppoe reached provisioningSettingsFrom() with no matching
+            // extra_{role}_ports field to read at all, so the resulting
+            // router's VLAN existed with zero wired access ports attached,
+            // completely non-functional until someone later fixed it
+            // through the full web wizard. Mirrors extra_hotspot_ports'
+            // own shape exactly.
+            'extra_lan_ports' => ['nullable', 'array'],
+            'extra_lan_ports.*' => ['string', 'max:40'],
+            'extra_staff_ports' => ['nullable', 'array'],
+            'extra_staff_ports.*' => ['string', 'max:40'],
+            'extra_pos_ports' => ['nullable', 'array'],
+            'extra_pos_ports.*' => ['string', 'max:40'],
+            'extra_pppoe_ports' => ['nullable', 'array'],
+            'extra_pppoe_ports.*' => ['string', 'max:40'],
         ];
     }
 
@@ -314,6 +333,22 @@ class RouterProvisioningController extends Controller
             ->filter()
             ->values();
 
+        // 2026-12-13, direct live report ("when a feature is checked it
+        // should appear to be mapped to a port before proceeding"): each
+        // of these only ever matters -- and is only ever sent by a current
+        // mobile build -- while its matching enable_{role} flag is also
+        // true, mirroring RouterManagementService::rules()'s own
+        // Rule::prohibitedIf(! enable_{role}) constraint on the equivalent
+        // web-wizard fields, even though this endpoint's create() call
+        // never actually re-runs that validation itself.
+        $extraPortsFor = fn (string $key, bool $enabled): Collection => $enabled
+            ? collect($validated[$key] ?? [])->filter()->values()
+            : collect();
+        $extraLanPorts = $extraPortsFor('extra_lan_ports', (bool) ($validated['enable_lan'] ?? false));
+        $extraStaffPorts = $extraPortsFor('extra_staff_ports', (bool) ($validated['enable_staff'] ?? false));
+        $extraPosPorts = $extraPortsFor('extra_pos_ports', (bool) ($validated['enable_pos'] ?? false));
+        $extraPppoePorts = $extraPortsFor('extra_pppoe_ports', (bool) ($validated['enable_pppoe'] ?? false));
+
         return array_filter([
             'ros_version' => $validated['ros_version'] ?? null,
             'enable_builtin_wifi' => (bool) ($validated['enable_builtin_wifi'] ?? false),
@@ -336,6 +371,26 @@ class RouterProvisioningController extends Controller
             'enable_staff' => (bool) ($validated['enable_staff'] ?? false),
             'enable_pos' => (bool) ($validated['enable_pos'] ?? false),
             'enable_pppoe' => (bool) ($validated['enable_pppoe'] ?? false),
+            'extra_lan_port_numbers' => $extraLanPorts
+                ->map(fn (string $name) => RouterPortLayout::portNumberFromInterfaceName($name))
+                ->filter()
+                ->implode(','),
+            'extra_lan_ports' => $extraLanPorts->implode(','),
+            'extra_staff_port_numbers' => $extraStaffPorts
+                ->map(fn (string $name) => RouterPortLayout::portNumberFromInterfaceName($name))
+                ->filter()
+                ->implode(','),
+            'extra_staff_ports' => $extraStaffPorts->implode(','),
+            'extra_pos_port_numbers' => $extraPosPorts
+                ->map(fn (string $name) => RouterPortLayout::portNumberFromInterfaceName($name))
+                ->filter()
+                ->implode(','),
+            'extra_pos_ports' => $extraPosPorts->implode(','),
+            'extra_pppoe_port_numbers' => $extraPppoePorts
+                ->map(fn (string $name) => RouterPortLayout::portNumberFromInterfaceName($name))
+                ->filter()
+                ->implode(','),
+            'extra_pppoe_ports' => $extraPppoePorts->implode(','),
             // enable_mgmt_wifi defaults to true (fresh generated password)
             // for the same reason and via the same "new-router-only, never
             // the shared update-merge defaults" scoping as the port default
