@@ -198,6 +198,38 @@ class MobileApiTest extends TestCase
             ->assertJsonPath('data.vouchers.0.code', 'ABC12345');
     }
 
+    /**
+     * "when a voucher batch is open the top rows should be the unused not
+     * redeemed" (2026-12-12) -- codes used to sort purely alphabetically
+     * by their own code, mixing used/void codes in among the unused ones
+     * a tenant is actually looking for. Voucher::scopeOrderedForDisplay()
+     * fixes this for every caller (this endpoint, the Client-facing
+     * sibling, and the web admin inspect modal) at once.
+     */
+    public function test_batch_detail_lists_unused_vouchers_before_used_or_void_ones(): void
+    {
+        [$tenant, $shop, $package] = $this->fixture();
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+        $batch = VoucherBatch::create([
+            'shop_id' => $shop->id, 'package_id' => $package->id, 'name' => 'Mixed Batch',
+            'quantity' => 4, 'code_length' => 8, 'status' => 'active',
+        ]);
+        // Deliberately created/alphabetized out of the order they should
+        // display in, so the test can't pass by accident of insert order.
+        Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'AAAA0001', 'status' => 'used']);
+        Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'BBBB0002', 'status' => 'void']);
+        Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'ZZZZ0003', 'status' => 'unused']);
+        Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'YYYY0004', 'status' => 'sold']);
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/voucher-batches/{$batch->id}")
+            ->assertOk();
+
+        $statuses = collect($response->json('data.vouchers'))->pluck('status')->all();
+        $this->assertSame(['unused', 'sold', 'used', 'void'], $statuses);
+    }
+
     public function test_a_tenant_admin_cannot_view_another_tenants_voucher_batch(): void
     {
         [$tenantOne] = $this->fixture('Tenant One', 'Shop One');

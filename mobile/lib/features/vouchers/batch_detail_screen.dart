@@ -282,12 +282,25 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
                         title: Text('Restore from archive'),
                       ),
                     )
-                  else if (batch.isExhausted)
-                    const PopupMenuItem(
+                  else
+                    // "i have not seen where to archive a voucher batch"
+                    // (2026-12-12) -- this item used to be omitted
+                    // entirely whenever the batch wasn't yet exhausted,
+                    // which looked identical to the feature not existing
+                    // at all. Always shown now, just disabled with the
+                    // reason why until every code is used or void --
+                    // matching the web admin's own gate (only an
+                    // exhausted batch can be archived at all) but making
+                    // that rule visible instead of silently invisible.
+                    PopupMenuItem(
                       value: _BatchMenuAction.archive,
+                      enabled: batch.isExhausted,
                       child: ListTile(
-                        leading: Icon(Icons.archive_outlined),
-                        title: Text('Archive batch'),
+                        leading: const Icon(Icons.archive_outlined),
+                        title: const Text('Archive batch'),
+                        subtitle: batch.isExhausted
+                            ? null
+                            : const Text('Available once every code is used or void'),
                       ),
                     ),
                 ],

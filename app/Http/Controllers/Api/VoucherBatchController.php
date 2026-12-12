@@ -87,7 +87,7 @@ class VoucherBatchController extends Controller
     {
         TenantAccess::assertVoucherBatch($voucherBatch, $request->user());
 
-        return new VoucherBatchResource($voucherBatch->load(['shop', 'package', 'vouchers' => fn ($query) => $query->orderBy('code')]));
+        return new VoucherBatchResource($voucherBatch->load(['shop', 'package', 'vouchers' => fn ($query) => $query->orderedForDisplay()]));
     }
 
     public function voidUnused(Request $request, VoucherBatch $voucherBatch, VoucherManagementService $vouchers): JsonResponse

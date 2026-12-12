@@ -567,8 +567,7 @@ class VouchersIndex extends Component
             'package',
             'vouchers' => fn ($query) => $query
                 ->with(['subscription', 'soldBy'])
-                ->orderByRaw("case when status = 'unused' then 0 else 1 end")
-                ->orderBy('code'),
+                ->orderedForDisplay(),
         ])
             ->withCount([
                 'vouchers',
