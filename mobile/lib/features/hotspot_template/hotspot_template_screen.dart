@@ -49,7 +49,7 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
     });
   }
 
-  Future<void> _save(HotspotTemplateSettings current) async {
+  Future<void> _save() async {
     if (_shopId == null || _selectedTemplate == null) return;
 
     setState(() {
@@ -250,17 +250,6 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(height: 16),
-                      FilledButton(
-                        onPressed: _saving ? null : () => _save(settings),
-                        child: _saving
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Text('Save'),
-                      ),
                     ],
                   );
                 },
@@ -269,6 +258,32 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
           );
         },
       ),
+      // "the save button is covered by minimize control at the bottom
+      // left" (2026-12-12) -- it used to be the last item in the
+      // scrolling ListView, flush against the screen edge once scrolled
+      // all the way down, with nothing reserving space against Android's
+      // own navigation bar. A persistent bottomNavigationBar is its own
+      // Scaffold layout slot (the body is automatically laid out above
+      // it), and SafeArea here insets it below the device's own nav bar/
+      // gesture area regardless of 3-button or gesture navigation -- so
+      // Save is now always visible and never hidden behind system chrome.
+      bottomNavigationBar: _selectedTemplate == null
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                child: FilledButton(
+                  onPressed: _saving ? null : _save,
+                  child: _saving
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Save'),
+                ),
+              ),
+            ),
     );
   }
 }

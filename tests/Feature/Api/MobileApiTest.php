@@ -497,6 +497,41 @@ class MobileApiTest extends TestCase
         $this->get($url)->assertOk();
     }
 
+    /**
+     * "if i clicked preview template i get error 'The hide powered by
+     * field must be true or false'" (2026-12-12) -- Dio (the mobile app's
+     * HTTP client) serializes a Dart `bool` query parameter as the LITERAL
+     * STRING "true"/"false" when building a GET request's query string.
+     * Laravel's `boolean` validation rule only ever accepts
+     * true/false/0/1/'0'/'1' (see ValidatesAttributes::validateBoolean()),
+     * never the strings 'true'/'false' -- so every real mobile preview
+     * request was rejected outright, even though the earlier
+     * mint-a-preview-url test above never caught this (it omits
+     * hide_powered_by entirely, relying on the `nullable` rule, which
+     * never exercises what Dio actually sends on the wire). The mobile
+     * fix sends 0/1 instead; this locks in both halves -- the literal
+     * strings 'true'/'false' are confirmed rejected, 0/1 are confirmed
+     * accepted -- so this can't silently regress on either end again.
+     */
+    public function test_preview_url_minting_rejects_the_literal_strings_true_and_false_but_accepts_zero_and_one(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/shops/{$shop->id}/hotspot-template/preview-url?template=classic_dark&hide_powered_by=true")
+            ->assertStatus(422);
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/shops/{$shop->id}/hotspot-template/preview-url?template=classic_dark&hide_powered_by=1")
+            ->assertOk();
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/shops/{$shop->id}/hotspot-template/preview-url?template=classic_dark&hide_powered_by=0")
+            ->assertOk();
+    }
+
     public function test_preview_url_minting_rejects_an_unknown_template_key(): void
     {
         [$tenant, $shop] = $this->fixture();
