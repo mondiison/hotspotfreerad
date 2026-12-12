@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/api_client.dart';
 import '../../auth/auth_controller.dart';
+import '../../auth/remembered_user_storage.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -19,6 +20,40 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _passwordController = TextEditingController();
   bool _submitting = false;
   String? _error;
+
+  // Direct report (2026-12-12): "it should remember the last user ... or
+  // when the user said not me then it login as new user" -- null while
+  // this is still loading (shows the plain blank form for that one frame,
+  // same as a device with no remembered user at all) or once "Not you?"
+  // has been tapped; set once a remembered identity is actually found on
+  // disk.
+  RememberedUser? _rememberedUser;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRememberedUser();
+  }
+
+  Future<void> _loadRememberedUser() async {
+    final remembered = await ref.read(rememberedUserStorageProvider).read();
+    if (!mounted) return;
+    setState(() {
+      _rememberedUser = remembered;
+      if (remembered != null) _emailController.text = remembered.email;
+    });
+  }
+
+  Future<void> _useDifferentAccount() async {
+    await ref.read(rememberedUserStorageProvider).clear();
+    if (!mounted) return;
+    setState(() {
+      _rememberedUser = null;
+      _emailController.clear();
+      _passwordController.clear();
+      _error = null;
+    });
+  }
 
   @override
   void dispose() {
@@ -55,6 +90,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final remembered = _rememberedUser;
+
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -66,33 +103,60 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(
-                    Icons.wifi_tethering,
-                    size: 56,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
+                  if (remembered != null)
+                    CircleAvatar(
+                      radius: 32,
+                      child: Text(
+                        remembered.name.isNotEmpty
+                            ? remembered.name[0].toUpperCase()
+                            : '?',
+                        style: const TextStyle(fontSize: 24),
+                      ),
+                    )
+                  else
+                    Icon(
+                      Icons.wifi_tethering,
+                      size: 56,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                   const SizedBox(height: 16),
                   Text(
-                    'HotspotFreeRAD',
+                    remembered != null
+                        ? 'Welcome back, ${remembered.name}'
+                        : 'HotspotFreeRAD',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),
-                  const SizedBox(height: 32),
-                  TextFormField(
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                      labelText: 'Email',
-                      border: OutlineInputBorder(),
+                  if (remembered != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      remembered.email,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                    validator: (value) => (value == null || value.isEmpty)
-                        ? 'Enter your email'
-                        : null,
-                  ),
-                  const SizedBox(height: 16),
+                  ],
+                  const SizedBox(height: 32),
+                  if (remembered == null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: TextFormField(
+                        controller: _emailController,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: const InputDecoration(
+                          labelText: 'Email',
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (value) => (value == null || value.isEmpty)
+                            ? 'Enter your email'
+                            : null,
+                      ),
+                    ),
                   TextFormField(
                     controller: _passwordController,
                     obscureText: true,
+                    autofocus: remembered != null,
                     decoration: const InputDecoration(
                       labelText: 'Password',
                       border: OutlineInputBorder(),
@@ -123,8 +187,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               color: Colors.white,
                             ),
                           )
-                        : const Text('Sign in'),
+                        : Text(remembered != null ? 'Continue' : 'Sign in'),
                   ),
+                  if (remembered != null) ...[
+                    const SizedBox(height: 12),
+                    TextButton(
+                      onPressed: _submitting ? null : _useDifferentAccount,
+                      child: const Text('Not you? Use a different account'),
+                    ),
+                  ],
                 ],
               ),
             ),

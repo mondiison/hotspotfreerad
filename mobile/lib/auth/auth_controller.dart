@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../api/api_client.dart';
 import '../models/app_user.dart';
 import 'auth_state.dart';
+import 'remembered_user_storage.dart';
 
 final apiClientProvider = Provider<ApiClient>((ref) {
   final client = ApiClient();
@@ -79,9 +80,16 @@ class AuthController extends Notifier<AuthState> {
     );
 
     await client.saveToken(response['token'] as String);
-    state = AuthState.authenticated(
-      AppUser.fromJson(response['user'] as Map<String, dynamic>),
-    );
+    final user = AppUser.fromJson(response['user'] as Map<String, dynamic>);
+    // Best-effort -- a failure here should never block a successful login,
+    // it just means the next cold start shows the blank form instead of a
+    // "Welcome back" greeting.
+    try {
+      await ref
+          .read(rememberedUserStorageProvider)
+          .save(email: user.email, name: user.name);
+    } catch (_) {}
+    state = AuthState.authenticated(user);
   }
 
   Future<void> logout() async {
