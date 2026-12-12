@@ -132,6 +132,16 @@ class AppUser {
   bool get canManageHotspotTemplate =>
       isTenantAdmin || (permissions?.contains('hotspot_template') ?? false);
 
+  /// "For tenant that have pppoe client how do they handle it, is it
+  /// covered on the mobile app, lets fix the gap" (2026-12-12) -- mirrors
+  /// StaffPermissions::PPPOE exactly for tenant_staff, the same permission
+  /// key admin.pppoe-subscribers already requires on web. Never widened to
+  /// isSuperAdmin or isClient -- PPPoE subscriber management has no
+  /// super-admin-tenant-picker or Client-self-service equivalent on web
+  /// either.
+  bool get canManagePppoe =>
+      isTenantAdmin || (permissions?.contains('pppoe') ?? false);
+
   factory AppUser.fromJson(Map<String, dynamic> json) {
     return AppUser(
       id: json['id'] as int,

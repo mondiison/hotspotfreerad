@@ -9,6 +9,7 @@ import '../hotspot_template/hotspot_template_screen.dart';
 import '../payment_settings/payment_settings_shop_list_screen.dart';
 import '../payments/operator_payments_screen.dart';
 import '../payments/payments_list_screen.dart';
+import '../pppoe/pppoe_subscribers_screen.dart';
 import '../reports/operator_reports_screen.dart';
 import '../reports/reports_screen.dart';
 import '../shops/shops_screen.dart';
@@ -43,6 +44,7 @@ class AccountScreen extends ConsumerWidget {
     final canManagePaymentSettings = user?.canManagePaymentSettings ?? false;
     final canManageExpenses = user?.canManageExpenses ?? false;
     final canManagePayments = user?.canManagePayments ?? false;
+    final canManagePppoe = user?.canManagePppoe ?? false;
     final canManageReports = user?.canManageReports ?? false;
     final canManageShops = user?.canManageShops ?? false;
     final canManageUsers = user?.canManageUsers ?? false;
@@ -108,7 +110,10 @@ class AccountScreen extends ConsumerWidget {
                 ),
               ),
             ),
-          if (canManageExpenses || canManagePayments || canManageReports) ...[
+          if (canManageExpenses ||
+              canManagePayments ||
+              canManagePppoe ||
+              canManageReports) ...[
             const Divider(height: 1),
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
@@ -139,6 +144,18 @@ class AccountScreen extends ConsumerWidget {
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const ExpensesScreen()),
+                ),
+              ),
+            if (canManagePppoe)
+              ListTile(
+                leading: const Icon(Icons.wifi_outlined),
+                title: const Text('PPPoE Subscribers'),
+                subtitle: const Text('Create, renew, and track PPPoE clients'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const PppoeSubscribersScreen(),
+                  ),
                 ),
               ),
             if (canManageReports)

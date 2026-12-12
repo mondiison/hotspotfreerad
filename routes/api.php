@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\ExpenseController;
 use App\Http\Controllers\Api\HotspotTemplateController;
 use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\PppoeSubscriberController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\RouterConsoleController;
 use App\Http\Controllers\Api\RouterProvisioningController;
@@ -47,6 +48,12 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     Route::get('/shops/{shop}/hotspot-template', [HotspotTemplateController::class, 'show'])->name('api.hotspot-template.show');
     Route::post('/shops/{shop}/hotspot-template', [HotspotTemplateController::class, 'update'])->name('api.hotspot-template.update');
     Route::get('/shops/{shop}/hotspot-template/preview-url', [HotspotTemplateController::class, 'previewUrl'])->name('api.hotspot-template.preview-url');
+
+    Route::get('/pppoe-subscribers', [PppoeSubscriberController::class, 'index'])->name('api.pppoe-subscribers.index');
+    Route::post('/pppoe-subscribers', [PppoeSubscriberController::class, 'store'])->name('api.pppoe-subscribers.store');
+    Route::get('/pppoe-subscribers/packages', [PppoeSubscriberController::class, 'packages'])->name('api.pppoe-subscribers.packages');
+    Route::post('/pppoe-subscribers/{pppoeSubscriber}/renew', [PppoeSubscriberController::class, 'renew'])->name('api.pppoe-subscribers.renew');
+    Route::post('/pppoe-subscribers/{pppoeSubscriber}/sync', [PppoeSubscriberController::class, 'sync'])->name('api.pppoe-subscribers.sync');
 
     Route::get('/voucher-batches', [VoucherBatchController::class, 'index'])->name('api.voucher-batches.index');
     Route::post('/voucher-batches', [VoucherBatchController::class, 'store'])->name('api.voucher-batches.store');

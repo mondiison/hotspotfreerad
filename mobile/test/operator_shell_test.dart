@@ -321,6 +321,51 @@ void main() {
     },
   );
 
+  testWidgets(
+    'a tenant_admin sees a PPPoE Subscribers tile in More, a Client does not',
+    (tester) async {
+      // 2026-12-12: "For tenant that have pppoe client how do they handle
+      // it, is it covered on the mobile app, lets fix the gap" --
+      // AppUser.canManagePppoe, never widened to isClient (no Client
+      // equivalent on web either).
+      final fakeClient = _FakeApiClient({
+        'data': {
+          'id': 8,
+          'name': 'Hassan Admin',
+          'email': 'hassan@example.com',
+          'role': 'tenant_admin',
+          'permissions': null,
+          'tenant': {
+            'id': 1,
+            'company_name': 'Hassan ISP',
+            'brand_color': null,
+            'logo_url': null,
+          },
+        },
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [apiClientProvider.overrideWith((ref) => fakeClient)],
+          child: const HotspotFreeRadApp(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+
+      await tester.tap(find.widgetWithText(NavigationDestination, 'More'));
+      await tester.pump();
+
+      await tester.scrollUntilVisible(
+        find.text('PPPoE Subscribers'),
+        100,
+        scrollable: find.byType(Scrollable),
+      );
+      expect(find.text('PPPoE Subscribers'), findsOneWidget);
+    },
+  );
+
   testWidgets('a Client does not see an Expenses tile in More', (
     tester,
   ) async {
@@ -355,5 +400,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Expenses'), findsNothing);
+    expect(find.text('PPPoE Subscribers'), findsNothing);
   });
 }
