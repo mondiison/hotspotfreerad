@@ -385,7 +385,7 @@
         </section>
 
         <footer class="mt-auto border-t border-white/10 pt-5 text-xs text-zinc-400">
-            <p>Powered by {{ $poweredByText }}.</p>
+            <p>Powered by <a href="{{ route('home') }}" target="_blank" rel="noopener" class="text-zinc-300 underline hover:text-white">{{ $poweredByText }}</a>.</p>
         </footer>
     </main>
 
