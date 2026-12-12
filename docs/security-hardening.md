@@ -1,6 +1,6 @@
 # Security Hardening (2026-12-12 Audit)
 
-A security review of this codebase and its production VPS turned up two kinds of gaps: things fixable in the app itself (done, in the same commit this doc ships with), and things that need a direct, manual action on the production server (not done -- this session has no SSH access to the VPS, and these are deliberately not the kind of change to make unattended anyway). This doc records both halves so the server-side checklist survives past this one conversation.
+A security review of this codebase and its production VPS turned up two kinds of gaps: things fixable in the app itself (done in the same commit this doc first shipped with), and things that need a direct, manual action on the production server -- those were worked through live, together, with the admin running every command on the actual VPS (Claude Code has no standing SSH access of its own, and these are deliberately not the kind of change to make unattended anyway). This doc records both halves so the server-side checklist survives past any one conversation.
 
 ## What's already fixed in code
 
@@ -11,90 +11,43 @@ A security review of this codebase and its production VPS turned up two kinds of
 - **`SESSION_SECURE_COOKIE` had no fallback** -- an unset value in production silently shipped session cookies without the `Secure` flag. Now defaults to `true` whenever `APP_ENV=production`.
 - **`APP_DEBUG` production safety net.** `.env.example` ships `APP_DEBUG=true` with nothing stopping a production `.env` from silently inheriting it (leaking stack traces and config secrets to every visitor who triggers an error). This can't fix a misconfigured `.env` by itself, but `AppServiceProvider::warnIfDebugModeIsOnInProduction()` now logs a loud, rate-limited `CRITICAL` line if that combination is ever detected in production -- check `storage/logs/laravel.log` for it after deploying, and **confirm directly on the VPS that the real production `.env` has `APP_DEBUG=false`** regardless.
 
-## What still needs manual action on the VPS
+## VPS checklist status
 
-None of this can be done from this repository or this session -- it needs someone with SSH access to the production box (`root@189.105.54.16` per `.local-notes/infra-settings.md`) to run these directly. Treat this as a checklist, not a one-time afterthought -- re-check it after any VPS migration or major package change (the `ufw` drift below has already happened once for exactly that reason).
+**Update (2026-12-12): worked through this entire checklist live, directly on the production VPS.** Real hostnames/IPs/usernames are deliberately not repeated here (see `.local-notes/infra-settings.md`, which is git-ignored, for the actual values and exact commands used) — this section just records what's done and what, if anything, is still open, so a future reader doesn't have to re-derive it from scratch or wonder whether this checklist was ever actually acted on.
 
-### 1. Stop using root for everyday SSH access
+### 1. Stop using root for everyday SSH access — ✅ done
 
-The VPS currently has root-only SSH, no separate sudo user. If root's key or password is ever compromised, there is no account to notice or contain the breach from.
+A real non-root sudo user now exists, with SSH key-only login (confirmed: a fresh key pair generated on the admin's own machine, installed as that user's `authorized_keys`, login tested and working, `sudo` tested and working) — root SSH login and password authentication are both now fully disabled (`PermitRootLogin no`, `PasswordAuthentication no`), confirmed via `sshd -T`'s authoritative merged-config output *before* restarting sshd, and confirmed again live afterward (a root login attempt is now rejected outright with `Permission denied (publickey)`, no password prompt offered at all).
 
-```bash
-# As root, create a real admin user and give it sudo:
-adduser deploy
-usermod -aG sudo deploy
+One real gotcha hit along the way, worth remembering for any future sshd config change: this VPS's `/etc/ssh/sshd_config.d/` already had two files with **directly contradictory** values for the same setting (`PasswordAuthentication yes` in one, `no` in the other). OpenSSH uses the *first* value it encounters per directive and silently ignores later duplicates — so the fix file had to be named to sort *before* the conflicting ones alphabetically, not after (the intuitive "add a new file, it'll override the old ones" assumption is backwards for sshd_config). Always verify with `sudo sshd -T | grep -i <setting>` (the authoritative, fully-merged config) rather than reasoning about file load order by hand.
 
-# Copy your SSH public key to it, then test logging in as `deploy`
-# BEFORE touching root's own access at all:
-rsync --archive --chown=deploy:deploy ~/.ssh /home/deploy
+### 2. Install fail2ban — ✅ done
 
-# Once `ssh deploy@<vps-ip>` + `sudo` both work, disable root SSH login
-# and password auth entirely:
-sudo nano /etc/ssh/sshd_config
-#   PermitRootLogin no
-#   PasswordAuthentication no
-sudo systemctl restart sshd
-```
+Installed, enabled, and confirmed watching `sshd` (`sudo fail2ban-client status sshd`).
 
-### 2. Install fail2ban
+### 3. Audit the live `ufw` rule set against what this app actually needs — ✅ confirmed clean
 
-Nothing currently locks out an IP after repeated failed SSH login attempts.
+Checked live: the RADIUS ports (UDP 1812/1813) were already correctly scoped to the tunnel subnets only (not "Anywhere") — the earlier incident documented in `CLAUDE.md`'s "FreeRADIUS down entirely" entry had already been fixed. Standard ports (22/80/443, WireGuard's UDP port) present and accounted for. Re-run this check after any future VPS migration or major package change regardless — that's exactly how the RADIUS gap and the `iptables-persistent` incident both happened the first time.
 
-```bash
-sudo apt install -y fail2ban
-sudo systemctl enable --now fail2ban
-# sane defaults ship out of the box for sshd; confirm it's watching:
-sudo fail2ban-client status sshd
-```
+### 4. Restrict every per-router SSH-forwarded port by source IP — ✅ closed differently, and better
 
-### 3. Audit the live `ufw` rule set against what this app actually needs
+Found one such forward live and open to the entire internet with no source restriction at all. Rather than just narrowing it to one IP (the admin connects from several different, regularly-changing networks — office, home, mobile broadband — so a static IP allowlist would have broken routinely), the admin's own device was instead added as an authorized member of this project's existing self-hosted ZeroTier network (the same tunnel the affected router already uses) — confirmed working end-to-end with a real interactive login to the router over that tunnel. The public port-forward (and its NAT rule) was then removed entirely, closing the exposure completely rather than narrowing it.
 
-`ufw` has a real, confirmed history of drifting on this box -- RADIUS ports (UDP 1812/1813) were silently missing for a stretch (a real production outage, documented in `CLAUDE.md`'s own "FreeRADIUS down entirely" entry), and installing `iptables-persistent` once removed `ufw` outright and took the firewall down with it entirely. Nothing automatically catches this; it's only ever found after something breaks.
+One thing that didn't behave as the setup doc assumed: removing the forward from `/etc/ufw/before.rules` and running `ufw reload` did **not** fully clear the equivalent rule from the live kernel NAT table — it stayed present as a duplicate, with no cron job, systemd unit, or script found that would explain it reappearing. Had to be removed directly from the live table (`iptables -t nat -D ...`) as a one-off. Worth treating `ufw reload` as "reapplies what's declared, doesn't guarantee removal of a stray rule already live outside that config" rather than a guaranteed full flush, the next time a NAT rule needs to come out.
 
-Run `sudo ufw status verbose` and confirm it has, at minimum:
+Two *other* routers currently have a desired-but-never-applied forward (per `php artisan hotspot:list-ssh-forwards`) — confirmed these were never actually added to the firewall at all, so there's no live exposure there; nothing to act on unless/until that feature is actually wanted for those two.
 
-```
-22/tcp     (SSH -- or your new deploy user's own port, if changed)
-80/tcp     (HTTP -- Nginx)
-443/tcp    (HTTPS -- Nginx, if TLS terminates here)
-13231/udp  (WireGuard, see .local-notes/infra-settings.md for the real port)
-1812/udp   from 10.8.0.0/24, 10.9.0.0/24 (RADIUS auth -- tunnel subnets only, never "Anywhere")
-1813/udp   from 10.8.0.0/24, 10.9.0.0/24 (RADIUS accounting -- same scoping)
-```
+The longer-term, code-level fix suggested below (a reconciling scheduled command) is still not attempted — the ZeroTier-membership approach solves the one case that came up directly, but a future router that genuinely needs a public-facing forward (no ZeroTier/WireGuard reachability at all) would still hit this same manual, audit-by-hand process. A `routers.ssh_forward_allowed_ip` column plus a scheduled command that reconciles `ufw` rules the same way `hotspot:sync-wireguard-peers` already reconciles WireGuard peers would close that gap properly — worth a dedicated follow-up if this list of forwarded ports grows past what's comfortable to audit by hand.
 
-Plus one rule per router that's opted into the "remote access" SSH port-forwarding feature (see item 4 below). If any of these is missing, re-add it (`sudo ufw allow <port>/<proto>` or the scoped `from <subnet> to any port <port> proto <proto>` form for the RADIUS ports) and re-verify. Make this check part of any future "something stopped working" investigation on this box, not just a one-time fix.
+### 5. Check `/etc/sudoers.d/` for anything wildcarded — ✅ confirmed clean
 
-### 4. Restrict every per-router SSH-forwarded port by source IP
+Reviewed live: every existing entry (the app's own passwordless FreeRADIUS-restart/ZeroTier-permission-fix commands) names one exact binary, no wildcards. The only other entry found was a stock cloud-init `root ALL=(ALL) NOPASSWD:ALL` line — harmless on its own (root already has that power inherently; this grants nothing beyond what root already is), though it's a sign of the root-only-access era this VPS has now moved past. The new sudo user's own access is the normal password-gated `%sudo` group grant, not a NOPASSWD entry.
 
-The opt-in remote-access feature (`docs/remote-ssh-forwarding-setup.md`) opens a real public port on the VPS per router. Today, whether each one is source-IP-restricted is a manual, by-hand `ufw` edit with no code-level enforcement or audit trail -- easy for one to end up world-open without anyone noticing, since nothing in this app currently tracks or checks it.
+### 6. Confirm the real production `.env` — ✅ done, and a real live finding fixed
 
-For each forwarded port currently open, confirm it's scoped to a known source (your own office/home IP, a VPN range, etc.), not "Anywhere":
+Checked directly on the VPS and found a genuine, live misconfiguration: **`APP_DEBUG=true` with `APP_ENV=production`** — exactly the dangerous combination `AppServiceProvider::warnIfDebugModeIsOnInProduction()` exists to catch, confirmed actually present rather than theoretical. Fixed directly (`APP_DEBUG=false`), confirmed via `php artisan about` showing `Debug Mode: OFF`, and the persistent queue worker (`hotspotfreerad-worker.service`) restarted so it picks up the change too — that service caches config in memory at its own startup and does **not** re-read `.env` just because the file changed, the same gotcha this project has hit before for other long-running processes. `SESSION_SECURE_COOKIE` was already correctly set to `true`.
 
-```bash
-sudo ufw status numbered
-# For any rule like "2201 ALLOW Anywhere", replace it:
-sudo ufw delete <rule-number>
-sudo ufw allow from <your-known-ip> to any port 2201 proto tcp
-```
+### Not yet done
 
-A longer-term, code-level fix (not attempted in this pass) would be a `routers.ssh_forward_allowed_ip` column plus a scheduled command that reconciles `ufw` rules the same way `hotspot:sync-wireguard-peers` already reconciles WireGuard peers -- worth a dedicated follow-up if this list of forwarded ports grows past what's comfortable to audit by hand.
-
-### 5. Check `/etc/sudoers.d/` for anything wildcarded
-
-This app's own OS user has a few passwordless `sudo` entries by design (restarting FreeRADIUS, fixing ZeroTier's `authtoken.secret` permissions -- both documented in `docs/zerotier-fallback-setup.md`/`CLAUDE.md`), scoped to fixed, specific commands. That scoping is only as good as the actual file on disk -- a mis-scoped wildcard entry (e.g. `www-data ALL=(ALL) NOPASSWD: ALL` or a command with an unescaped glob) is a straight privilege-escalation path from any future application-level RCE.
-
-```bash
-sudo cat /etc/sudoers.d/*
-```
-
-Every line should name one exact binary with no wildcards in its arguments (e.g. `www-data ALL=(ALL) NOPASSWD: /usr/bin/systemctl restart freeradius`, never `/usr/bin/systemctl *` or a bare `ALL`). Fix any that aren't.
-
-### 6. Confirm the real production `.env`
-
-Directly on the VPS, not from this repo's `.env.example`:
-
-```bash
-grep -E '^(APP_DEBUG|APP_ENV|SESSION_SECURE_COOKIE)=' /var/www/hotspotfreerad/.env
-```
-
-Expected: `APP_ENV=production`, `APP_DEBUG=false`. `SESSION_SECURE_COOKIE` can be left unset now that it defaults correctly in production (see above), but it's fine to set it explicitly too.
+- `TRUSTED_PROXIES` wasn't set in the production `.env` at all yet — harmless once this repo's own hardening commit (which gives it a safe loopback-only default even when unset) is actually deployed to this VPS, but worth confirming that deploy has happened rather than assuming.
+- Pending OS package updates (4+, flagged on every login) and a required system restart — deferred deliberately, since a reboot deserves its own planned window, not a tail-end addition to a live security session.
