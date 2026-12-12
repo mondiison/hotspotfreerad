@@ -419,7 +419,11 @@ class MobileApiTest extends TestCase
             ->getJson('/api/vouchers/awaiting-redemption')
             ->assertOk()
             ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.code', 'MMS-UNCLAIMED3');
+            ->assertJsonPath('data.0.code', 'MMS-UNCLAIMED3')
+            ->assertJsonPath('data.0.amount', 500)
+            ->assertJsonPath('data.0.provider', 'flutterwave')
+            ->assertJsonPath('data.0.provider_label', 'Flutterwave')
+            ->assertJsonPath('data.0.tx_ref', 'VCH-UNCLAIMED3');
     }
 
     /**

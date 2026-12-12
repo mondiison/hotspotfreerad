@@ -9,16 +9,20 @@ import 'voucher_providers.dart';
 /// Shared between tenant_admin/tenant_staff and Client (2026-12-12 fix --
 /// see VoucherRepository.fetchAwaitingRedemption()'s own docblock for why
 /// this was wrongly Client-only before) -- a voucher bought online for
-/// later use that's still sitting unredeemed, with the phone number shown
-/// as plain text (direct follow-up: "it'll also be good if the awaiting
-/// redemption shows the customer phone if available... so we can reach
-/// out via phone or whatsapp") plus a Call/WhatsApp action when the
-/// buyer's phone was collected at checkout (shops.collect_customer_phone).
-/// Uses the shared PhoneActionsRow widget rather than this screen's own
-/// earlier hand-rolled version, which had a real bug: it stripped a
-/// Nigerian number's leading '0' with a naive digit-strip instead of
-/// swapping it for the '234' country code wa.me actually requires (see
-/// PhoneActionsRow's own docblock for the established convention).
+/// later use that's still sitting unredeemed.
+///
+/// "Can we have info about who purchase but did not redeem like phone and
+/// transaction" (2026-12-12, same-day follow-up) -- the API already
+/// returned amount/provider/email, this screen just never rendered any of
+/// it. Rebuilt from a ListTile (whose `isThreeLine` caps it at 3 lines,
+/// too tight for code + shop/package + amount + transaction ref + email +
+/// bought-date + phone all at once) into a plain Column per row, with the
+/// transaction's amount/gateway/reference shown as a distinct line so an
+/// operator can actually match this voucher against a real payment, not
+/// just see that one exists. Phone is shown as plain text plus a Call/
+/// WhatsApp action via the shared PhoneActionsRow widget (correct Nigerian
+/// number normalization -- see its own docblock) whenever it was collected
+/// at checkout (shops.collect_customer_phone).
 class AwaitingRedemptionScreen extends ConsumerWidget {
   const AwaitingRedemptionScreen({super.key});
 
@@ -26,6 +30,7 @@ class AwaitingRedemptionScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final vouchersAsync = ref.watch(voucherAwaitingRedemptionProvider);
     final dateFormat = DateFormat.yMMMd();
+    final amountFormat = NumberFormat('#,##0.00');
 
     return Scaffold(
       appBar: AppBar(title: const Text('Awaiting redemption')),
@@ -63,28 +68,84 @@ class AwaitingRedemptionScreen extends ConsumerWidget {
               separatorBuilder: (_, _) => const Divider(height: 1),
               itemBuilder: (context, index) {
                 final voucher = vouchers[index];
+                final theme = Theme.of(context);
 
-                return ListTile(
-                  title: Text(
-                    voucher.code,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1,
-                    ),
+                return Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
                   ),
-                  subtitle: Text(
-                    '${voucher.shopName ?? ''} • ${voucher.packageName ?? ''}'
-                    '${voucher.paidAt != null ? '\nBought ${dateFormat.format(voucher.paidAt!)}' : ''}'
-                    '${voucher.phone != null ? '\n${voucher.phone}' : ''}',
-                  ),
-                  isThreeLine: true,
-                  trailing: voucher.phone == null
-                      ? null
-                      : PhoneActionsRow(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              voucher.code,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 1,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${voucher.shopName ?? ''} • ${voucher.packageName ?? ''}',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                            if (voucher.amount != null) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                '₦${amountFormat.format(voucher.amount)}'
+                                '${voucher.providerLabel != null ? ' via ${voucher.providerLabel}' : ''}',
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                            if (voucher.txRef != null)
+                              Text(
+                                'Ref: ${voucher.txRef}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.outline,
+                                ),
+                              ),
+                            if (voucher.paidAt != null)
+                              Text(
+                                'Bought ${dateFormat.format(voucher.paidAt!)}',
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            if (voucher.email != null)
+                              Text(
+                                voucher.email!,
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            if (voucher.phone != null)
+                              Text(
+                                voucher.phone!,
+                                style: theme.textTheme.bodySmall,
+                              ),
+                            if (voucher.phone == null &&
+                                voucher.email == null)
+                              Text(
+                                'No contact info collected at checkout',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontStyle: FontStyle.italic,
+                                  color: theme.colorScheme.outline,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (voucher.phone != null)
+                        PhoneActionsRow(
                           phone: voucher.phone,
                           message:
                               'Your voucher code is ${voucher.code} -- enter it under "Have a voucher?" on the hotspot sign-in page.',
                         ),
+                    ],
+                  ),
                 );
               },
             );

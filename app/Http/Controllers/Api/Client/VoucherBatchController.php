@@ -8,6 +8,7 @@ use App\Models\Voucher;
 use App\Models\VoucherBatch;
 use App\Services\VoucherManagementService;
 use App\Support\ClientAccess;
+use App\Support\PaymentGatewayCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -60,6 +61,14 @@ class VoucherBatchController extends Controller
      * exactly -- a voucher bought online (linked to a real, successful
      * Payment via Voucher::payment()) that's still sitting unredeemed.
      */
+    /**
+     * "Can we have info about who purchase but did not redeem like phone
+     * and transaction" (2026-12-12) -- `tx_ref` plus a human-readable
+     * `provider_label` added alongside the pre-existing amount/provider/
+     * email fields, matching the operator sibling
+     * Api\VoucherBatchController::awaitingRedemption() exactly, since both
+     * read from the same shared AwaitingRedemptionScreen on mobile.
+     */
     public function awaitingRedemption(Request $request): JsonResponse
     {
         $vouchers = ClientAccess::scopeVouchers(
@@ -80,6 +89,8 @@ class VoucherBatchController extends Controller
                 'package_name' => $voucher->package?->name,
                 'amount' => $voucher->payment->amount !== null ? (float) $voucher->payment->amount : null,
                 'provider' => $voucher->payment->provider,
+                'provider_label' => PaymentGatewayCatalog::providerLabel($voucher->payment->provider),
+                'tx_ref' => $voucher->payment->tx_ref,
                 'paid_at' => ($voucher->payment->paid_at ?? $voucher->payment->created_at)?->toIso8601String(),
                 'phone' => $voucher->payment->payload['phone'] ?? null,
                 'email' => $voucher->payment->payload['email'] ?? null,

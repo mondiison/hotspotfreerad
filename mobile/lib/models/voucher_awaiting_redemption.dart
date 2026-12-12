@@ -1,6 +1,7 @@
-/// Backs GET /api/client/vouchers/awaiting-redemption -- a voucher bought
-/// online via the "buy as voucher" checkout flow, still unredeemed. See
-/// Api\Client\VoucherBatchController::awaitingRedemption() on the backend.
+/// Backs GET /api/vouchers/awaiting-redemption (and its /client/... mirror)
+/// -- a voucher bought online via the "buy as voucher" checkout flow,
+/// still unredeemed. See Api\VoucherBatchController::awaitingRedemption()
+/// on the backend.
 class VoucherAwaitingRedemption {
   final int id;
   final String code;
@@ -8,6 +9,8 @@ class VoucherAwaitingRedemption {
   final String? packageName;
   final double? amount;
   final String? provider;
+  final String? providerLabel;
+  final String? txRef;
   final DateTime? paidAt;
   final String? phone;
   final String? email;
@@ -19,6 +22,8 @@ class VoucherAwaitingRedemption {
     this.packageName,
     this.amount,
     this.provider,
+    this.providerLabel,
+    this.txRef,
     this.paidAt,
     this.phone,
     this.email,
@@ -32,6 +37,8 @@ class VoucherAwaitingRedemption {
       packageName: json['package_name'] as String?,
       amount: (json['amount'] as num?)?.toDouble(),
       provider: json['provider'] as String?,
+      providerLabel: json['provider_label'] as String?,
+      txRef: json['tx_ref'] as String?,
       paidAt: json['paid_at'] != null
           ? DateTime.tryParse(json['paid_at'] as String)
           : null,

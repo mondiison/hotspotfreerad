@@ -214,6 +214,9 @@ class ClientApiTest extends TestCase
         $this->assertSame(['AWAIT-001'], $codes->all());
         $this->assertSame('08012345678', $response->json('data.0.phone'));
         $this->assertSame('buyer@example.com', $response->json('data.0.email'));
+        $this->assertSame('AWAIT-TX-001', $response->json('data.0.tx_ref'));
+        $this->assertSame('monnify', $response->json('data.0.provider'));
+        $this->assertSame('Monnify', $response->json('data.0.provider_label'));
     }
 
     public function test_client_can_list_its_own_payments_via_the_api(): void

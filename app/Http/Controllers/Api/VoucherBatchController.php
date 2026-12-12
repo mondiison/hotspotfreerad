@@ -8,6 +8,7 @@ use App\Models\Voucher;
 use App\Models\VoucherBatch;
 use App\Services\VoucherArchiveSettingsService;
 use App\Services\VoucherManagementService;
+use App\Support\PaymentGatewayCatalog;
 use App\Support\TenantAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -104,6 +105,16 @@ class VoucherBatchController extends Controller
      * DashboardAttentionService (a genuinely paid-for voucher stays DB
      * status 'unused' right up until redeemed), just scoped via
      * TenantAccess instead of ClientAccess.
+     *
+     * "Can we have info about who purchase but did not redeem like phone
+     * and transaction" (2026-12-12, same-day follow-up once the blank
+     * screen itself was fixed) -- `tx_ref` plus a human-readable
+     * `provider_label` (PaymentGatewayCatalog::providerLabel(), e.g.
+     * "Flutterwave" instead of the raw "flutterwave" key) were added
+     * alongside the pre-existing amount/provider/email fields, which the
+     * mobile screen had never actually rendered even though the API
+     * already returned them -- see AwaitingRedemptionScreen's own
+     * docblock for the UI half of this fix.
      */
     public function awaitingRedemption(Request $request): JsonResponse
     {
@@ -125,6 +136,8 @@ class VoucherBatchController extends Controller
                 'package_name' => $voucher->package?->name,
                 'amount' => $voucher->payment->amount !== null ? (float) $voucher->payment->amount : null,
                 'provider' => $voucher->payment->provider,
+                'provider_label' => PaymentGatewayCatalog::providerLabel($voucher->payment->provider),
+                'tx_ref' => $voucher->payment->tx_ref,
                 'paid_at' => ($voucher->payment->paid_at ?? $voucher->payment->created_at)?->toIso8601String(),
                 'phone' => $voucher->payment->payload['phone'] ?? null,
                 'email' => $voucher->payment->payload['email'] ?? null,
