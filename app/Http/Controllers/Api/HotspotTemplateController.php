@@ -10,6 +10,7 @@ use App\Support\HotspotTemplateCatalog;
 use App\Support\TenantAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -43,6 +44,35 @@ class HotspotTemplateController extends Controller
         }
 
         return response()->json($this->payload($shop->fresh(), $request));
+    }
+
+    /**
+     * "can we have preview of the template on mobile" (2026-12-12) --
+     * mints a short-lived Laravel signed URL to
+     * HotspotTemplatePreviewController rather than handing the mobile app
+     * a bearer token it would have to leak into a plain web URL. The
+     * signature itself is the access control on that route (it's outside
+     * the admin auth guard entirely, since a WebView has no session
+     * cookie to carry) -- this is the one place that check actually
+     * happens, via the same TenantAccess::assertShop() every other action
+     * here already uses.
+     */
+    public function previewUrl(Request $request, Shop $shop): JsonResponse
+    {
+        TenantAccess::assertShop($shop, $request->user());
+
+        $validated = $request->validate([
+            'template' => ['required', 'string', 'in:'.implode(',', array_keys(HotspotTemplateCatalog::all()))],
+            'hide_powered_by' => ['nullable', 'boolean'],
+        ]);
+
+        $url = URL::temporarySignedRoute('hotspot-template-preview', now()->addMinutes(15), [
+            'shop' => $shop->id,
+            'template' => $validated['template'],
+            'hide_powered_by' => (int) ($validated['hide_powered_by'] ?? false),
+        ]);
+
+        return response()->json(['url' => $url]);
     }
 
     private function payload(Shop $shop, Request $request): array

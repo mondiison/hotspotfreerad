@@ -39,4 +39,22 @@ class HotspotTemplateRepository {
     );
     return HotspotTemplateSettings.fromJson(response);
   }
+
+  /// "can we have preview of the template on mobile" (2026-12-12) --
+  /// returns a short-lived Laravel signed URL (see
+  /// Api\HotspotTemplateController::previewUrl()'s own docblock for why
+  /// this is a signed URL rather than handing the WebView a bearer
+  /// token), ready to hand straight to a WebView.
+  Future<String> fetchPreviewUrl(
+    int shopId, {
+    required String template,
+    required bool hidePoweredBy,
+  }) async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.get(
+      '/shops/$shopId/hotspot-template/preview-url',
+      query: {'template': template, 'hide_powered_by': hidePoweredBy},
+    );
+    return response['url'] as String;
+  }
 }

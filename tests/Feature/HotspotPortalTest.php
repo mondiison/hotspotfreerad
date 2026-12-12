@@ -16,6 +16,7 @@ use App\Models\TenantBillingSubscription;
 use App\Models\TrialRedemption;
 use App\Models\TrustedWifiDevice;
 use App\Models\Wallet;
+use App\Support\HotspotTemplateCatalog;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -24,6 +25,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class HotspotPortalTest extends TestCase
@@ -1590,6 +1592,66 @@ class HotspotPortalTest extends TestCase
     }
 
     /**
+     * "more premium and executive templates" (2026-12-12, direct
+     * follow-up) -- widened from 1 free + 1 premium to 2 free + 4
+     * premium. A plain count check, not a render check (the render
+     * checks below cover that).
+     */
+    public function test_hotspot_template_catalog_has_two_free_and_four_premium_templates(): void
+    {
+        $templates = collect(HotspotTemplateCatalog::all());
+
+        $this->assertCount(2, $templates->where('is_premium', false));
+        $this->assertCount(4, $templates->where('is_premium', true));
+    }
+
+    /**
+     * Every free template must render with no billing plan at all -- the
+     * default, most common case for a brand-new shop.
+     */
+    public function test_portal_renders_every_free_template_with_no_billing_plan_at_all(): void
+    {
+        $fingerprints = [
+            'classic_dark' => 'min-h-screen bg-zinc-950 text-white antialiased',
+            'midnight_blue' => 'min-h-screen bg-slate-950 text-white antialiased',
+        ];
+
+        foreach ($fingerprints as $key => $fingerprint) {
+            [$router] = $this->routerWithPackageForKey($key);
+            $router->shop->update(['hotspot_template' => $key]);
+
+            $this->get('/hotspot/portal?mac=AA:BB:CC:DD:EE:FF&nasid='.$router->nas_identifier)
+                ->assertOk()
+                ->assertSee($fingerprint, false);
+        }
+    }
+
+    /**
+     * Every premium/executive template must render correctly for a
+     * tenant genuinely entitled to it -- each with its own distinct
+     * <body> class fingerprint, not just "not classic_dark".
+     */
+    public function test_portal_renders_every_premium_template_for_a_premium_tenant(): void
+    {
+        $fingerprints = [
+            'bright_minimal' => 'min-h-screen bg-zinc-50 text-zinc-900 antialiased',
+            'executive_slate' => 'min-h-screen bg-neutral-900 text-amber-50 antialiased',
+            'emerald_luxe' => 'min-h-screen bg-emerald-950 text-white antialiased',
+            'sunset_warm' => 'min-h-screen bg-orange-50 text-zinc-900 antialiased',
+        ];
+
+        foreach ($fingerprints as $key => $fingerprint) {
+            [$router] = $this->routerWithPackageForKey($key);
+            $this->subscribeTenantToAPremiumHotspotTemplatePlan($router->shop->tenant);
+            $router->shop->update(['hotspot_template' => $key]);
+
+            $this->get('/hotspot/portal?mac=AA:BB:CC:DD:EE:FF&nasid='.$router->nas_identifier)
+                ->assertOk()
+                ->assertSee($fingerprint, false);
+        }
+    }
+
+    /**
      * A tenant's plan can lapse/downgrade after they picked a premium
      * template -- the portal must still render correctly for a real
      * customer, silently falling back to the free template rather than
@@ -1604,6 +1666,79 @@ class HotspotPortalTest extends TestCase
             ->assertOk()
             ->assertSee('min-h-screen bg-zinc-950 text-white antialiased', false)
             ->assertDontSee('min-h-screen bg-zinc-50 text-zinc-900 antialiased', false);
+    }
+
+    /**
+     * "can we have preview of the template on mobile" (2026-12-12) --
+     * covers HotspotTemplatePreviewController directly (a signed-URL-only
+     * route, no admin auth guard). The mobile/API side (minting the
+     * signed URL itself) is covered separately in MobileApiTest.
+     */
+    public function test_template_preview_renders_the_requested_template_with_sample_packages(): void
+    {
+        [$router] = $this->routerWithPackage();
+        $shop = $router->shop;
+        // No real packages created for this shop at all -- the preview
+        // must still render something realistic, not an empty page.
+        $shop->packages()->delete();
+
+        $url = URL::signedRoute('hotspot-template-preview', [
+            'shop' => $shop->id,
+            'template' => 'executive_slate',
+        ]);
+
+        $this->get($url)
+            ->assertOk()
+            ->assertSee('min-h-screen bg-neutral-900 text-amber-50 antialiased', false)
+            ->assertSee('Preview mode', false)
+            ->assertSee('Daily 5GB');
+    }
+
+    public function test_template_preview_shows_a_shops_real_packages_when_any_exist(): void
+    {
+        [$router, $package] = $this->routerWithPackage();
+
+        $url = URL::signedRoute('hotspot-template-preview', [
+            'shop' => $router->shop->id,
+            'template' => 'classic_dark',
+        ]);
+
+        $this->get($url)
+            ->assertOk()
+            ->assertSee($package->name)
+            ->assertDontSee('Daily 5GB');
+    }
+
+    public function test_template_preview_rejects_a_tampered_url(): void
+    {
+        [$router] = $this->routerWithPackage();
+
+        $url = URL::signedRoute('hotspot-template-preview', [
+            'shop' => $router->shop->id,
+            'template' => 'classic_dark',
+        ]);
+
+        $this->get($url.'&tampered=1')->assertForbidden();
+    }
+
+    /**
+     * A locked (premium, not-yet-entitled) template still has to be
+     * visible in a preview -- that's the whole point, a tenant deciding
+     * whether to upgrade -- unlike the real portal, which silently falls
+     * back instead.
+     */
+    public function test_template_preview_shows_a_locked_premium_template_without_falling_back(): void
+    {
+        [$router] = $this->routerWithPackage();
+
+        $url = URL::signedRoute('hotspot-template-preview', [
+            'shop' => $router->shop->id,
+            'template' => 'sunset_warm',
+        ]);
+
+        $this->get($url)
+            ->assertOk()
+            ->assertSee('min-h-screen bg-orange-50 text-zinc-900 antialiased', false);
     }
 
     public function test_portal_hides_bank_transfer_fallback_when_disabled(): void
@@ -4007,6 +4142,39 @@ class HotspotPortalTest extends TestCase
             'shared_secret' => 'radius-secret',
         ]);
 
+        $package = Package::create([
+            'shop_id' => $shop->id,
+            'name' => 'One Hour Ultra',
+            'price' => 500,
+            'currency' => 'NGN',
+            'limit_uptime_seconds' => 3600,
+            'speed_limit_profile' => '5M/5M',
+            'is_active' => true,
+        ]);
+
+        return [$router, $package];
+    }
+
+    /**
+     * routerWithPackage()'s own hardcoded owner_email/wireguard_internal_ip
+     * collide across repeated calls in the same test -- this variant is
+     * for the template-gallery loop tests, which genuinely need a fresh
+     * tenant/shop/router/package per catalog key.
+     */
+    private function routerWithPackageForKey(string $key): array
+    {
+        $tenant = Tenant::create([
+            'company_name' => 'Demo ISP '.$key,
+            'owner_email' => "owner-{$key}@example.com",
+        ]);
+        $shop = Shop::create(['tenant_id' => $tenant->id, 'name' => 'Demo Shop']);
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Main Router',
+            'nas_identifier' => "demo-router-{$key}",
+            'wireguard_internal_ip' => '10.9.'.(crc32($key) % 250).'.10',
+            'shared_secret' => 'radius-secret',
+        ]);
         $package = Package::create([
             'shop_id' => $shop->id,
             'name' => 'One Hour Ultra',

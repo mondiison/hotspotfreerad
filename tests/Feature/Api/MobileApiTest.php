@@ -407,7 +407,7 @@ class MobileApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('hotspot_template', 'classic_dark')
             ->assertJsonPath('premium_unlocked', false)
-            ->assertJsonCount(2, 'templates');
+            ->assertJsonCount(6, 'templates');
 
         $this->withHeader('Authorization', "Bearer {$token}")
             ->postJson("/api/shops/{$shop->id}/hotspot-template", ['hotspot_template' => 'classic_dark'])
@@ -471,6 +471,41 @@ class MobileApiTest extends TestCase
         $this->withHeader('Authorization', "Bearer {$token}")
             ->getJson("/api/shops/{$shopTwo->id}/hotspot-template")
             ->assertForbidden();
+    }
+
+    /**
+     * "can we have preview of the template on mobile" (2026-12-12) -- the
+     * mint endpoint itself just needs to return a working, correctly
+     * signed URL; HotspotPortalTest's own "template_preview" tests cover
+     * what that URL actually renders.
+     */
+    public function test_tenant_admin_can_mint_a_preview_url_and_it_resolves_correctly(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/shops/{$shop->id}/hotspot-template/preview-url?template=classic_dark")
+            ->assertOk();
+
+        $url = $response->json('url');
+        $this->assertNotEmpty($url);
+        $this->assertStringContainsString('/hotspot-template-preview/'.$shop->id, $url);
+        $this->assertStringContainsString('signature=', $url);
+
+        $this->get($url)->assertOk();
+    }
+
+    public function test_preview_url_minting_rejects_an_unknown_template_key(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/shops/{$shop->id}/hotspot-template/preview-url?template=not-a-real-template")
+            ->assertStatus(422);
     }
 
     public function test_staff_without_hotspot_template_permission_cannot_reach_the_api(): void

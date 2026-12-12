@@ -368,6 +368,7 @@ class PortalController extends Controller
             'poweredByText' => config('app.name'),
             'hotspotTemplate' => $hotspotTemplate,
             'hidePoweredBy' => $isPremiumTenant && $router->shop->hide_powered_by,
+            'previewMode' => false,
             // 2026-11-09, direct request: a display-only fallback shown under
             // "Don't have a code?" -- paymentGatewaySettings() reads straight
             // off the TENANT, independent of this shop's own active gateway

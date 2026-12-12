@@ -21,12 +21,48 @@
     // silently drifting apart. Computed here, before <body>, since its
     // own class attribute needs $theme immediately.
     $theme = match ($hotspotTemplate ?? \App\Support\HotspotTemplateCatalog::DEFAULT_KEY) {
+        // "a cool, professional navy theme" -- Tailwind's slate scale is
+        // genuinely blue-tinted (unlike zinc's neutral gray), so this
+        // reads as a distinct hue family, not just "darker/lighter zinc".
+        \App\Support\HotspotTemplateCatalog::MIDNIGHT_BLUE => [
+            'body' => 'bg-slate-950 text-white',
+            'border' => 'border-indigo-400/20',
+            'surface' => 'bg-indigo-400/[0.08]',
+            'muted' => 'text-slate-300',
+            'footerLink' => 'text-slate-300 hover:text-white',
+        ],
         \App\Support\HotspotTemplateCatalog::BRIGHT_MINIMAL => [
             'body' => 'bg-zinc-50 text-zinc-900',
             'border' => 'border-zinc-200',
             'surface' => 'bg-zinc-100',
             'muted' => 'text-zinc-500',
             'footerLink' => 'text-zinc-500 hover:text-zinc-900',
+        ],
+        // "a refined charcoal theme with gold accents -- a premium,
+        // boardroom feel."
+        \App\Support\HotspotTemplateCatalog::EXECUTIVE_SLATE => [
+            'body' => 'bg-neutral-900 text-amber-50',
+            'border' => 'border-amber-400/20',
+            'surface' => 'bg-amber-400/[0.06]',
+            'muted' => 'text-neutral-400',
+            'footerLink' => 'text-amber-200/80 hover:text-amber-100',
+        ],
+        // "a deep emerald theme with warm gold highlights -- a luxury
+        // storefront look."
+        \App\Support\HotspotTemplateCatalog::EMERALD_LUXE => [
+            'body' => 'bg-emerald-950 text-white',
+            'border' => 'border-amber-300/20',
+            'surface' => 'bg-emerald-400/[0.08]',
+            'muted' => 'text-emerald-200/80',
+            'footerLink' => 'text-amber-200/80 hover:text-white',
+        ],
+        // "an inviting warm-toned light theme with amber accents."
+        \App\Support\HotspotTemplateCatalog::SUNSET_WARM => [
+            'body' => 'bg-orange-50 text-zinc-900',
+            'border' => 'border-orange-200',
+            'surface' => 'bg-orange-100/70',
+            'muted' => 'text-zinc-600',
+            'footerLink' => 'text-orange-700 hover:text-zinc-900',
         ],
         default => [
             'body' => 'bg-zinc-950 text-white',
@@ -90,6 +126,21 @@
     @endphp
 
     <main class="mx-auto flex min-h-screen w-full max-w-5xl flex-col px-3 py-4 sm:px-5 sm:py-8">
+        @if ($previewMode ?? false)
+            {{-- "can we have preview of the template on mobile" (2026-12-12)
+                 -- HotspotTemplatePreviewController renders this exact same
+                 view with real shop branding/packages but no real
+                 router/customer behind it; every submit button below is
+                 force-disabled via this same flag so a preview visit can
+                 never trigger a real payment/voucher/trial action. --}}
+            {{-- A solid, opaque pill rather than a translucent-over-body
+                 tint -- this has to stay legible against every template's
+                 body color, light or dark, not just the one being
+                 previewed right now. --}}
+            <div class="mb-3 rounded-md bg-amber-600 px-3 py-2 text-center text-xs font-medium text-white">
+                Preview mode -- this is how the page will look. Buttons are disabled here.
+            </div>
+        @endif
         <header class="flex items-start justify-between gap-3 border-b {{ $theme['border'] }} pb-4 sm:gap-4 sm:pb-5">
             <div class="flex min-w-0 gap-3 sm:gap-4">
                 @if ($logoImageUrl)
@@ -171,7 +222,7 @@
                                     <p class="mt-2 text-xs text-red-600">{{ $message }}</p>
                                 @enderror
                             </div>
-                            <button class="flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium text-white disabled:cursor-wait disabled:opacity-75" style="background-color: var(--brand)" :disabled="redeeming">
+                            <button class="flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium text-white disabled:cursor-wait disabled:opacity-75" style="background-color: var(--brand)" :disabled="redeeming || {{ ($previewMode ?? false) ? 'true' : 'false' }}">
                                 <span x-show="redeeming" class="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>
                                 <span x-text="redeeming ? 'Checking...' : 'Redeem voucher'">Redeem voucher</span>
                             </button>
@@ -344,7 +395,7 @@
                                     <span class="text-xs text-zinc-600">Buy as a voucher code instead — use it later, or give it to another device/person.</span>
                                 </label>
 
-                                <button class="flex w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-white disabled:cursor-wait disabled:opacity-75" style="background-color: var(--brand)" :disabled="paying">
+                                <button class="flex w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-white disabled:cursor-wait disabled:opacity-75" style="background-color: var(--brand)" :disabled="paying || {{ ($previewMode ?? false) ? 'true' : 'false' }}">
                                     <span x-show="paying" class="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>
                                     <span x-text="paying ? (asVoucher ? 'Generating code...' : 'Opening payment...') : (asVoucher ? 'Buy voucher code' : 'Continue to payment')">Continue to payment</span>
                                 </button>
@@ -365,7 +416,7 @@
                                     @if ($originalUrl)
                                         <input type="hidden" name="link-orig" value="{{ $originalUrl }}">
                                     @endif
-                                    <button class="flex w-full items-center justify-center gap-2 rounded-md border border-zinc-200 px-3 py-2 text-sm font-medium text-zinc-700 disabled:cursor-wait disabled:opacity-70" :disabled="testing">
+                                    <button class="flex w-full items-center justify-center gap-2 rounded-md border border-zinc-200 px-3 py-2 text-sm font-medium text-zinc-700 disabled:cursor-wait disabled:opacity-70" :disabled="testing || {{ ($previewMode ?? false) ? 'true' : 'false' }}">
                                         <span x-show="testing" class="h-4 w-4 animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-700"></span>
                                         <span x-text="testing ? 'Connecting...' : 'Start test access'">Start test access</span>
                                     </button>
@@ -399,7 +450,7 @@
                                     @if ($originalUrl)
                                         <input type="hidden" name="link-orig" value="{{ $originalUrl }}">
                                     @endif
-                                    <button class="flex w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-white disabled:cursor-wait disabled:opacity-75" style="background-color: var(--brand)" :disabled="starting">
+                                    <button class="flex w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-white disabled:cursor-wait disabled:opacity-75" style="background-color: var(--brand)" :disabled="starting || {{ ($previewMode ?? false) ? 'true' : 'false' }}">
                                         <span x-show="starting" class="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>
                                         <span x-text="starting ? 'Connecting...' : 'Start free trial'">Start free trial</span>
                                     </button>

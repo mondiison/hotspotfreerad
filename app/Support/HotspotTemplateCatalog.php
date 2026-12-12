@@ -21,11 +21,27 @@ class HotspotTemplateCatalog
 {
     public const CLASSIC_DARK = 'classic_dark';
 
+    public const MIDNIGHT_BLUE = 'midnight_blue';
+
     public const BRIGHT_MINIMAL = 'bright_minimal';
+
+    public const EXECUTIVE_SLATE = 'executive_slate';
+
+    public const EMERALD_LUXE = 'emerald_luxe';
+
+    public const SUNSET_WARM = 'sunset_warm';
 
     public const DEFAULT_KEY = self::CLASSIC_DARK;
 
     /**
+     * "more premium and executive templates... use expart ui/ux designs
+     * and light weight" (2026-12-12) -- widened from 1 free + 1 premium to
+     * 2 free + 4 premium. Every one of these is still the identical
+     * `hotspot.portal` view/forms, reskinned purely via portal.blade.php's
+     * own $theme color-token array -- genuinely zero added weight (no new
+     * images, fonts, or JS, just Tailwind utility classes the existing
+     * build already compiles), not six independently-maintained pages.
+     *
      * @return array<string, array{label: string, description: string, is_premium: bool}>
      */
     public static function all(): array
@@ -36,9 +52,29 @@ class HotspotTemplateCatalog
                 'description' => 'The original dark hotspot theme -- free on every plan.',
                 'is_premium' => false,
             ],
+            self::MIDNIGHT_BLUE => [
+                'label' => 'Midnight Blue',
+                'description' => 'A cool, professional navy theme -- also free on every plan.',
+                'is_premium' => false,
+            ],
             self::BRIGHT_MINIMAL => [
                 'label' => 'Bright Minimal',
                 'description' => 'A clean, light-themed layout for a more modern storefront look.',
+                'is_premium' => true,
+            ],
+            self::EXECUTIVE_SLATE => [
+                'label' => 'Executive Slate',
+                'description' => 'A refined charcoal theme with gold accents -- a premium, boardroom feel.',
+                'is_premium' => true,
+            ],
+            self::EMERALD_LUXE => [
+                'label' => 'Emerald Luxe',
+                'description' => 'A deep emerald theme with warm gold highlights -- a luxury storefront look.',
+                'is_premium' => true,
+            ],
+            self::SUNSET_WARM => [
+                'label' => 'Sunset Warm',
+                'description' => 'An inviting warm-toned light theme with amber accents.',
                 'is_premium' => true,
             ],
         ];

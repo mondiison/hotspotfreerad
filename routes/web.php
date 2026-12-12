@@ -48,6 +48,7 @@ use App\Http\Controllers\Client\ReportController as ClientReportController;
 use App\Http\Controllers\Client\RouterController as ClientRouterController;
 use App\Http\Controllers\Client\SupportController as ClientSupportController;
 use App\Http\Controllers\Client\VoucherController as ClientVoucherController;
+use App\Http\Controllers\Hotspot\HotspotTemplatePreviewController;
 use App\Http\Controllers\Hotspot\PortalController;
 use App\Http\Controllers\MarketingController;
 use App\Http\Controllers\PppoeRenewalController;
@@ -90,6 +91,14 @@ Route::post('/hotspot/payment/webhook', [PortalController::class, 'webhook'])
 Route::post('/hotspot/grant', [PortalController::class, 'grant'])->name('hotspot.grant');
 Route::post('/hotspot/trial/start', [PortalController::class, 'startTrial'])->name('hotspot.trial.start');
 Route::post('/hotspot/voucher/redeem', [PortalController::class, 'redeemVoucher'])->name('hotspot.voucher.redeem');
+
+// "can we have preview of the template on mobile" (2026-12-12) --
+// reachable only via a Laravel signed URL (see
+// Api\HotspotTemplateController::previewUrl()), never the admin auth
+// guard -- the mobile app has no web session cookie to carry here.
+Route::get('/hotspot-template-preview/{shop}', [HotspotTemplatePreviewController::class, 'show'])
+    ->middleware('signed')
+    ->name('hotspot-template-preview');
 
 // 2026-11-10: the "pay to renew" email link -- deliberately NOT nested
 // under /hotspot, since PPPoE has no captive-portal/router-redirect

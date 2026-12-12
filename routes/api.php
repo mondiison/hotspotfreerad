@@ -46,6 +46,7 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
 
     Route::get('/shops/{shop}/hotspot-template', [HotspotTemplateController::class, 'show'])->name('api.hotspot-template.show');
     Route::post('/shops/{shop}/hotspot-template', [HotspotTemplateController::class, 'update'])->name('api.hotspot-template.update');
+    Route::get('/shops/{shop}/hotspot-template/preview-url', [HotspotTemplateController::class, 'previewUrl'])->name('api.hotspot-template.preview-url');
 
     Route::get('/voucher-batches', [VoucherBatchController::class, 'index'])->name('api.voucher-batches.index');
     Route::post('/voucher-batches', [VoucherBatchController::class, 'store'])->name('api.voucher-batches.store');

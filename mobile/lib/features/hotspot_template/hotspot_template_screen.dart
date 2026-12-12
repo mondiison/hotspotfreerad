@@ -6,6 +6,7 @@ import '../../models/hotspot_template_settings.dart';
 import '../../models/shop.dart';
 import '../vouchers/voucher_providers.dart';
 import 'hotspot_template_repository.dart';
+import 'template_preview_webview_screen.dart';
 
 /// "custom hotspot login screen, template builder that can help tenant
 /// admin and shop staff to design customize hotspot login screen for
@@ -90,6 +91,42 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
       _error = null;
       _selectedTemplate = template.key;
     });
+  }
+
+  /// "can we have preview of the template on mobile" (2026-12-12) --
+  /// deliberately independent of _selectTemplate()'s own plan gate: a
+  /// locked premium template still needs to be previewable (it's the
+  /// comparison/upsell tool itself), the backend's own
+  /// HotspotTemplatePreviewController never falls back for an unentitled
+  /// tenant the way the real portal does.
+  Future<void> _preview(HotspotTemplateOption template) async {
+    if (_shopId == null) return;
+
+    try {
+      final url = await ref
+          .read(hotspotTemplateRepositoryProvider)
+          .fetchPreviewUrl(
+            _shopId!,
+            template: template.key,
+            hidePoweredBy: _hidePoweredBy,
+          );
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => TemplatePreviewWebViewScreen(
+            url: url,
+            templateLabel: template.label,
+          ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error is ApiException
+            ? error.displayMessage
+            : 'Could not load preview: $error';
+      });
+    }
   }
 
   @override
@@ -182,6 +219,7 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
                           premiumUnlocked: settings.premiumUnlocked,
                           onTap: () =>
                               _selectTemplate(template, settings.premiumUnlocked),
+                          onPreview: () => _preview(template),
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -288,12 +326,14 @@ class _TemplateCard extends StatelessWidget {
     required this.selected,
     required this.premiumUnlocked,
     required this.onTap,
+    required this.onPreview,
   });
 
   final HotspotTemplateOption template;
   final bool selected;
   final bool premiumUnlocked;
   final VoidCallback onTap;
+  final VoidCallback onPreview;
 
   @override
   Widget build(BuildContext context) {
@@ -347,6 +387,19 @@ class _TemplateCard extends StatelessWidget {
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                 ),
               ],
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: onPreview,
+                  icon: const Icon(Icons.visibility_outlined, size: 18),
+                  label: const Text('Preview'),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
