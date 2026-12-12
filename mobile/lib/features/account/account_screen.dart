@@ -4,11 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/auth_controller.dart';
 import '../billing/billing_status_screen.dart';
 import '../branding/branding_shop_list_screen.dart';
+import '../customers/customer_access_screen.dart';
+import '../customers/customer_contacts_screen.dart';
 import '../expenses/expenses_screen.dart';
 import '../hotspot_template/hotspot_template_screen.dart';
 import '../payment_settings/payment_settings_shop_list_screen.dart';
 import '../payments/operator_payments_screen.dart';
 import '../payments/payments_list_screen.dart';
+import '../pos/pos_devices_screen.dart';
 import '../pppoe/pppoe_subscribers_screen.dart';
 import '../reports/operator_reports_screen.dart';
 import '../reports/reports_screen.dart';
@@ -45,6 +48,8 @@ class AccountScreen extends ConsumerWidget {
     final canManageExpenses = user?.canManageExpenses ?? false;
     final canManagePayments = user?.canManagePayments ?? false;
     final canManagePppoe = user?.canManagePppoe ?? false;
+    final canManagePos = user?.canManagePos ?? false;
+    final canManageCustomers = user?.canManageCustomers ?? false;
     final canManageReports = user?.canManageReports ?? false;
     final canManageShops = user?.canManageShops ?? false;
     final canManageUsers = user?.canManageUsers ?? false;
@@ -113,6 +118,7 @@ class AccountScreen extends ConsumerWidget {
           if (canManageExpenses ||
               canManagePayments ||
               canManagePppoe ||
+              canManagePos ||
               canManageReports) ...[
             const Divider(height: 1),
             const Padding(
@@ -156,6 +162,16 @@ class AccountScreen extends ConsumerWidget {
                   MaterialPageRoute(
                     builder: (_) => const PppoeSubscribersScreen(),
                   ),
+                ),
+              ),
+            if (canManagePos)
+              ListTile(
+                leading: const Icon(Icons.point_of_sale_outlined),
+                title: const Text('POS Devices'),
+                subtitle: const Text('Register, renew, and track POS terminals'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const PosDevicesScreen()),
                 ),
               ),
             if (canManageReports)
@@ -212,6 +228,36 @@ class AccountScreen extends ConsumerWidget {
                   MaterialPageRoute(builder: (_) => const HotspotTemplateScreen()),
                 ),
               ),
+          ],
+          if (canManageCustomers) ...[
+            const Divider(height: 1),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+              child: Text(
+                'Customers',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.key_outlined),
+              title: const Text('Access'),
+              subtitle: const Text(
+                'Hotspot device access, and fixing a changed MAC address',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const CustomerAccessScreen()),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.contacts_outlined),
+              title: const Text('Customer Contacts'),
+              subtitle: const Text('Every collected phone number, for WhatsApp follow-up'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const CustomerContactsScreen()),
+              ),
+            ),
           ],
           if (isClient) ...[
             const Divider(height: 1),

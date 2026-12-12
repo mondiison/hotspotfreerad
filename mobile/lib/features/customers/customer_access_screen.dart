@@ -1,0 +1,316 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../api/api_client.dart';
+import '../../models/customer_subscription_access.dart';
+import 'customer_repository.dart';
+
+const _statusOptions = <String, String>{
+  '': 'All',
+  'active': 'Active',
+  'expiring_soon': 'Expiring soon',
+  'expired': 'Expired',
+};
+
+/// "Customer/subscription management" mobile gap (2026-12-12) -- mirrors
+/// Livewire\Admin\SubscriptionsIndex's "Access" table: which devices are
+/// currently provisioned, and the "Change device" action for when a
+/// phone's randomized MAC breaks its own paid access (the exact same
+/// scenario the Transactions screen's own "Send recovery code" action
+/// already covers from the payment side).
+class CustomerAccessScreen extends ConsumerStatefulWidget {
+  const CustomerAccessScreen({super.key});
+
+  @override
+  ConsumerState<CustomerAccessScreen> createState() =>
+      _CustomerAccessScreenState();
+}
+
+class _CustomerAccessScreenState extends ConsumerState<CustomerAccessScreen> {
+  String _status = '';
+  String _search = '';
+  bool _searching = false;
+  final _searchController = TextEditingController();
+  late Future<List<CustomerSubscriptionAccess>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _load() {
+    _future = ref
+        .read(customerRepositoryProvider)
+        .fetchSubscriptions(status: _status, search: _search);
+  }
+
+  Future<void> _openFilterSheet() async {
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Filter by status',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _statusOptions.entries
+                    .map(
+                      (entry) => ChoiceChip(
+                        label: Text(entry.value),
+                        selected: _status == entry.key,
+                        onSelected: (_) => Navigator.of(context).pop(entry.key),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (chosen != null) {
+      setState(() {
+        _status = chosen;
+        _load();
+      });
+    }
+  }
+
+  void _toggleSearch() {
+    setState(() {
+      _searching = !_searching;
+      if (!_searching) {
+        _searchController.clear();
+        _search = '';
+        _load();
+      }
+    });
+  }
+
+  void _onSearchChanged(String value) {
+    setState(() {
+      _search = value;
+      _load();
+    });
+  }
+
+  Future<void> _changeDevice(CustomerSubscriptionAccess subscription) async {
+    final controller = TextEditingController(text: subscription.macAddress);
+    final newMac = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Change device'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'New MAC address',
+            helperText: 'E.g. AA:BB:CC:DD:EE:FF',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(controller.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (newMac == null || newMac.isEmpty) return;
+
+    try {
+      await ref
+          .read(customerRepositoryProvider)
+          .changeMacAddress(subscription.id, newMac);
+      if (!mounted) return;
+      setState(_load);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Device MAC address updated -- access has moved to the new device.',
+          ),
+        ),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.displayMessage)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: _searching
+            ? TextField(
+                controller: _searchController,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  hintText: 'Search MAC, shop, package...',
+                  border: InputBorder.none,
+                ),
+                onChanged: _onSearchChanged,
+              )
+            : const Text('Access'),
+        actions: [
+          IconButton(
+            icon: Icon(_searching ? Icons.close : Icons.search),
+            tooltip: _searching ? 'Close search' : 'Search',
+            onPressed: _toggleSearch,
+          ),
+          IconButton(
+            icon: Badge(
+              isLabelVisible: _status.isNotEmpty,
+              child: const Icon(Icons.filter_list),
+            ),
+            tooltip: 'Filter',
+            onPressed: _openFilterSheet,
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: () async => setState(_load),
+        child: ListView(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: InputChip(
+                label: Text('Status: ${_statusOptions[_status] ?? _status}'),
+                onPressed: _openFilterSheet,
+                onDeleted: _status.isEmpty
+                    ? null
+                    : () => setState(() {
+                        _status = '';
+                        _load();
+                      }),
+              ),
+            ),
+            FutureBuilder<List<CustomerSubscriptionAccess>>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Padding(
+                    padding: EdgeInsets.all(48),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                if (snapshot.hasError) {
+                  final error = snapshot.error;
+                  return Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      error is ApiException && error.statusCode == 403
+                          ? 'Your account does not have permission to manage customer access. Ask an admin to grant it.'
+                          : 'Could not load access records: $error',
+                      textAlign: TextAlign.center,
+                    ),
+                  );
+                }
+
+                final subscriptions = snapshot.data!;
+                if (subscriptions.isEmpty) {
+                  return const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text(
+                      'No access records here.',
+                      textAlign: TextAlign.center,
+                    ),
+                  );
+                }
+
+                return ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: subscriptions.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  itemBuilder: (context, index) => _AccessTile(
+                    subscription: subscriptions[index],
+                    onChangeDevice: () => _changeDevice(subscriptions[index]),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AccessTile extends StatelessWidget {
+  const _AccessTile({required this.subscription, required this.onChangeDevice});
+
+  final CustomerSubscriptionAccess subscription;
+  final VoidCallback onChangeDevice;
+
+  @override
+  Widget build(BuildContext context) {
+    final expiresAt = subscription.expiresAt;
+    final dateFormat = DateFormat.yMMMd().add_jm();
+    final isActive = subscription.isActive;
+
+    return ListTile(
+      dense: true,
+      visualDensity: VisualDensity.compact,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      leading: CircleAvatar(
+        radius: 18,
+        backgroundColor: isActive
+            ? Theme.of(context).colorScheme.primaryContainer
+            : Theme.of(context).colorScheme.surfaceContainerHighest,
+        child: Icon(
+          isActive ? Icons.wifi : Icons.wifi_off,
+          size: 16,
+          color: isActive
+              ? Theme.of(context).colorScheme.onPrimaryContainer
+              : Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      ),
+      title: Text(
+        subscription.deviceHostname?.isNotEmpty == true
+            ? subscription.deviceHostname!
+            : subscription.macAddress,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Text(
+        '${subscription.macAddress} • ${subscription.shopName} • ${subscription.package.name}'
+        '${expiresAt != null ? ' • ${isActive ? 'expires' : 'expired'} ${dateFormat.format(expiresAt)}' : ''}'
+        '${!subscription.isPaid ? ' • Test access' : ''}'
+        '${subscription.isThrottled ? ' • Throttled' : ''}',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: IconButton(
+        icon: const Icon(Icons.swap_horiz),
+        tooltip: 'Change device',
+        onPressed: onChangeDevice,
+      ),
+    );
+  }
+}

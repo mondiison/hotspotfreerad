@@ -142,6 +142,23 @@ class AppUser {
   bool get canManagePppoe =>
       isTenantAdmin || (permissions?.contains('pppoe') ?? false);
 
+  /// "another gap left... POS devices" (2026-12-12) -- mirrors
+  /// canManagePppoe's exact shape (StaffPermissions::POS, the same
+  /// permission key admin.pos-devices already requires on web), for the
+  /// identical reasoning -- no super-admin-tenant-picker or Client-self-
+  /// service equivalent on web either.
+  bool get canManagePos =>
+      isTenantAdmin || (permissions?.contains('pos') ?? false);
+
+  /// "Customer/subscription management" mobile gap (2026-12-12) -- gates
+  /// both the Access (hotspot subscription/MAC-change) and Customer
+  /// Contacts screens, mirroring StaffPermissions::CUSTOMERS exactly (the
+  /// same permission key admin.subscriptions/admin.customer-contacts
+  /// already require on web -- two separate web pages, one shared
+  /// permission).
+  bool get canManageCustomers =>
+      isTenantAdmin || (permissions?.contains('customers') ?? false);
+
   factory AppUser.fromJson(Map<String, dynamic> json) {
     return AppUser(
       id: json['id'] as int,

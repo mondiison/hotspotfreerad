@@ -1,0 +1,329 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../api/api_client.dart';
+import '../../auth/auth_controller.dart';
+import '../../models/pos_device.dart';
+import 'create_pos_device_screen.dart';
+import 'pos_repository.dart';
+
+const _statusOptions = <String, String>{
+  '': 'All',
+  'active': 'Active',
+  'expiring_soon': 'Expiring soon',
+  'expired': 'Expired',
+  'disabled': 'Disabled',
+};
+
+/// "another gap left... POS devices" (2026-12-12) -- mirrors
+/// PppoeSubscribersScreen's own search + filter-sheet shape, plus a
+/// per-row "Renew" action since a POS device's whole lifecycle revolves
+/// around repeatedly extending one device's expiry, not generating a
+/// fresh batch.
+class PosDevicesScreen extends ConsumerStatefulWidget {
+  const PosDevicesScreen({super.key});
+
+  @override
+  ConsumerState<PosDevicesScreen> createState() => _PosDevicesScreenState();
+}
+
+class _PosDevicesScreenState extends ConsumerState<PosDevicesScreen> {
+  String _status = '';
+  String _search = '';
+  bool _searching = false;
+  final _searchController = TextEditingController();
+  late Future<List<PosDevice>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _load() {
+    _future = ref
+        .read(posRepositoryProvider)
+        .fetchDevices(status: _status, search: _search);
+  }
+
+  Future<void> _openFilterSheet() async {
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Filter by status',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _statusOptions.entries
+                    .map(
+                      (entry) => ChoiceChip(
+                        label: Text(entry.value),
+                        selected: _status == entry.key,
+                        onSelected: (_) => Navigator.of(context).pop(entry.key),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (chosen != null) {
+      setState(() {
+        _status = chosen;
+        _load();
+      });
+    }
+  }
+
+  void _toggleSearch() {
+    setState(() {
+      _searching = !_searching;
+      if (!_searching) {
+        _searchController.clear();
+        _search = '';
+        _load();
+      }
+    });
+  }
+
+  void _onSearchChanged(String value) {
+    setState(() {
+      _search = value;
+      _load();
+    });
+  }
+
+  Future<void> _renew(PosDevice device) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Renew this device?'),
+        content: Text(
+          'Extends ${device.deviceName}\'s access by the full duration of '
+          'its "${device.package.name}" package and records the payment.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Renew'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      await ref.read(posRepositoryProvider).renew(device.id);
+      if (!mounted) return;
+      setState(_load);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('${device.deviceName} renewed.')));
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.displayMessage)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = ref.watch(authControllerProvider);
+    final canManagePos = auth.user?.canManagePos ?? false;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: _searching
+            ? TextField(
+                controller: _searchController,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  hintText: 'Search devices...',
+                  border: InputBorder.none,
+                ),
+                onChanged: _onSearchChanged,
+              )
+            : const Text('POS Devices'),
+        actions: [
+          IconButton(
+            icon: Icon(_searching ? Icons.close : Icons.search),
+            tooltip: _searching ? 'Close search' : 'Search',
+            onPressed: _toggleSearch,
+          ),
+          IconButton(
+            icon: Badge(
+              isLabelVisible: _status.isNotEmpty,
+              child: const Icon(Icons.filter_list),
+            ),
+            tooltip: 'Filter',
+            onPressed: _openFilterSheet,
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: () async => setState(_load),
+        child: ListView(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: InputChip(
+                label: Text('Status: ${_statusOptions[_status] ?? _status}'),
+                onPressed: _openFilterSheet,
+                onDeleted: _status.isEmpty
+                    ? null
+                    : () => setState(() {
+                        _status = '';
+                        _load();
+                      }),
+              ),
+            ),
+            FutureBuilder<List<PosDevice>>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Padding(
+                    padding: EdgeInsets.all(48),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                if (snapshot.hasError) {
+                  final error = snapshot.error;
+                  return Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      error is ApiException && error.statusCode == 403
+                          ? 'Your account does not have permission to manage POS devices. Ask an admin to grant it.'
+                          : 'Could not load devices: $error',
+                      textAlign: TextAlign.center,
+                    ),
+                  );
+                }
+
+                final devices = snapshot.data!;
+                if (devices.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      canManagePos
+                          ? 'No POS devices here.\nTap + to register one, or try a different filter.'
+                          : 'No POS devices here.',
+                      textAlign: TextAlign.center,
+                    ),
+                  );
+                }
+
+                return ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: devices.length,
+                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  itemBuilder: (context, index) => _DeviceTile(
+                    device: devices[index],
+                    canRenew: canManagePos,
+                    onRenew: () => _renew(devices[index]),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+      floatingActionButton: canManagePos
+          ? FloatingActionButton(
+              heroTag: 'pos-fab',
+              onPressed: () async {
+                final created = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute(
+                    builder: (_) => const CreatePosDeviceScreen(),
+                  ),
+                );
+                if (created == true) setState(_load);
+              },
+              child: const Icon(Icons.add),
+            )
+          : null,
+    );
+  }
+}
+
+class _DeviceTile extends StatelessWidget {
+  const _DeviceTile({
+    required this.device,
+    required this.canRenew,
+    required this.onRenew,
+  });
+
+  final PosDevice device;
+  final bool canRenew;
+  final VoidCallback onRenew;
+
+  @override
+  Widget build(BuildContext context) {
+    final expiresAt = device.expiresAt;
+    final dateFormat = DateFormat.yMMMd();
+    final isActive = device.isCurrentlyActive;
+
+    return ListTile(
+      dense: true,
+      visualDensity: VisualDensity.compact,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      leading: CircleAvatar(
+        radius: 18,
+        backgroundColor: isActive
+            ? Theme.of(context).colorScheme.primaryContainer
+            : Theme.of(context).colorScheme.surfaceContainerHighest,
+        child: Icon(
+          Icons.point_of_sale,
+          size: 16,
+          color: isActive
+              ? Theme.of(context).colorScheme.onPrimaryContainer
+              : Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      ),
+      title: Text(
+        device.deviceName,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Text(
+        '${device.shopName} • ${device.package.name}'
+        '${expiresAt != null ? ' • expires ${dateFormat.format(expiresAt)}' : ''}'
+        '${!device.isActive ? ' • Disabled' : ''}',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: canRenew
+          ? IconButton(
+              icon: const Icon(Icons.autorenew),
+              tooltip: 'Renew',
+              onPressed: onRenew,
+            )
+          : null,
+    );
+  }
+}

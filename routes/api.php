@@ -1,15 +1,18 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CustomerContactController;
 use App\Http\Controllers\Api\ExpenseController;
 use App\Http\Controllers\Api\HotspotTemplateController;
 use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\PosDeviceController;
 use App\Http\Controllers\Api\PppoeSubscriberController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\RouterConsoleController;
 use App\Http\Controllers\Api\RouterProvisioningController;
 use App\Http\Controllers\Api\ShopController;
+use App\Http\Controllers\Api\SubscriptionController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\VoucherBatchController;
 use App\Http\Middleware\AuthorizeTenantStaff;
@@ -54,6 +57,15 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     Route::get('/pppoe-subscribers/packages', [PppoeSubscriberController::class, 'packages'])->name('api.pppoe-subscribers.packages');
     Route::post('/pppoe-subscribers/{pppoeSubscriber}/renew', [PppoeSubscriberController::class, 'renew'])->name('api.pppoe-subscribers.renew');
     Route::post('/pppoe-subscribers/{pppoeSubscriber}/sync', [PppoeSubscriberController::class, 'sync'])->name('api.pppoe-subscribers.sync');
+
+    Route::get('/pos-devices', [PosDeviceController::class, 'index'])->name('api.pos-devices.index');
+    Route::post('/pos-devices', [PosDeviceController::class, 'store'])->name('api.pos-devices.store');
+    Route::post('/pos-devices/{posDevice}/renew', [PosDeviceController::class, 'renew'])->name('api.pos-devices.renew');
+    Route::post('/pos-devices/{posDevice}/sync', [PosDeviceController::class, 'sync'])->name('api.pos-devices.sync');
+
+    Route::get('/subscriptions', [SubscriptionController::class, 'index'])->name('api.subscriptions.index');
+    Route::post('/subscriptions/{subscription}/change-mac', [SubscriptionController::class, 'changeMac'])->name('api.subscriptions.change-mac');
+    Route::get('/customer-contacts', [CustomerContactController::class, 'index'])->name('api.customer-contacts.index');
 
     Route::get('/voucher-batches', [VoucherBatchController::class, 'index'])->name('api.voucher-batches.index');
     Route::post('/voucher-batches', [VoucherBatchController::class, 'store'])->name('api.voucher-batches.store');

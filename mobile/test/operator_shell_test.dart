@@ -366,6 +366,52 @@ void main() {
     },
   );
 
+  testWidgets(
+    'a tenant_admin sees POS Devices and Access tiles in More, a Client does not',
+    (tester) async {
+      // 2026-12-12: "another gap left... POS devices" and "Customer/
+      // subscription management" -- AppUser.canManagePos/canManageCustomers,
+      // neither widened to isClient (no Client equivalent on web either).
+      final fakeClient = _FakeApiClient({
+        'data': {
+          'id': 9,
+          'name': 'Ifeoma Admin',
+          'email': 'ifeoma@example.com',
+          'role': 'tenant_admin',
+          'permissions': null,
+          'tenant': {
+            'id': 1,
+            'company_name': 'Ifeoma ISP',
+            'brand_color': null,
+            'logo_url': null,
+          },
+        },
+      });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [apiClientProvider.overrideWith((ref) => fakeClient)],
+          child: const HotspotFreeRadApp(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+
+      await tester.tap(find.widgetWithText(NavigationDestination, 'More'));
+      await tester.pump();
+
+      await tester.scrollUntilVisible(
+        find.text('Customer Contacts'),
+        100,
+        scrollable: find.byType(Scrollable),
+      );
+      expect(find.text('POS Devices'), findsOneWidget);
+      expect(find.text('Access'), findsOneWidget);
+      expect(find.text('Customer Contacts'), findsOneWidget);
+    },
+  );
+
   testWidgets('a Client does not see an Expenses tile in More', (
     tester,
   ) async {
@@ -401,5 +447,7 @@ void main() {
 
     expect(find.text('Expenses'), findsNothing);
     expect(find.text('PPPoE Subscribers'), findsNothing);
+    expect(find.text('POS Devices'), findsNothing);
+    expect(find.text('Customer Contacts'), findsNothing);
   });
 }

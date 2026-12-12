@@ -97,6 +97,9 @@ class StaffPermissions
         'api.expenses' => self::EXPENSES,
         'api.payments' => self::PAYMENTS,
         'api.pppoe-subscribers' => self::PPPOE,
+        'api.pos-devices' => self::POS,
+        'api.subscriptions' => self::CUSTOMERS,
+        'api.customer-contacts' => self::CUSTOMERS,
         // 2026-12-11: "tenant admin should be able to register shop, and
         // add register/assigned user to a shop" -- both are tenant_admin
         // (+ super_admin) only on web too (admin.shops/admin.users are
