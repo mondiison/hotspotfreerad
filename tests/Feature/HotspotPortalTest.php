@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Jobs\VerifyHotspotPaymentWebhook;
+use App\Models\BillingPlan;
 use App\Models\Package;
 use App\Models\Payment;
 use App\Models\PlatformSetting;
@@ -11,6 +12,7 @@ use App\Models\Router;
 use App\Models\Shop;
 use App\Models\Subscription;
 use App\Models\Tenant;
+use App\Models\TenantBillingSubscription;
 use App\Models\TrialRedemption;
 use App\Models\TrustedWifiDevice;
 use App\Models\Wallet;
@@ -1505,6 +1507,103 @@ class HotspotPortalTest extends TestCase
             ->assertSee('GTBank')
             ->assertSee('0123456789')
             ->assertSee('Message us your reference on WhatsApp.');
+    }
+
+    /**
+     * "custom hotspot login screen, template builder... those with basic
+     * plan would help us advertise the app at the footer" (2026-12-12) --
+     * a shop with no platform billing plan at all is the default/most
+     * common case and must always show the footer ad on the free
+     * template, link included.
+     */
+    public function test_portal_shows_powered_by_footer_link_by_default(): void
+    {
+        [$router] = $this->routerWithPackage();
+
+        $this->get('/hotspot/portal?mac=AA:BB:CC:DD:EE:FF&nasid='.$router->nas_identifier)
+            ->assertOk()
+            ->assertSee('Powered by', false)
+            ->assertSee('href="'.route('home').'"', false);
+    }
+
+    private function subscribeTenantToAPremiumHotspotTemplatePlan(Tenant $tenant): void
+    {
+        $plan = BillingPlan::create([
+            'name' => 'Premium Templates',
+            'slug' => 'premium-templates-'.$tenant->id,
+            'monthly_price' => 10000,
+            'currency' => 'NGN',
+            'supports_premium_hotspot_templates' => true,
+            'is_active' => true,
+        ]);
+
+        TenantBillingSubscription::create([
+            'tenant_id' => $tenant->id,
+            'billing_plan_id' => $plan->id,
+            'status' => 'active',
+            'amount' => $plan->monthly_price,
+            'currency' => $plan->currency,
+            'current_period_starts_at' => now(),
+            'current_period_ends_at' => now()->addMonth(),
+        ]);
+    }
+
+    public function test_portal_hides_powered_by_footer_only_for_a_premium_tenant_that_opted_out(): void
+    {
+        [$router] = $this->routerWithPackage();
+        $this->subscribeTenantToAPremiumHotspotTemplatePlan($router->shop->tenant);
+        $router->shop->update(['hide_powered_by' => true]);
+
+        $this->get('/hotspot/portal?mac=AA:BB:CC:DD:EE:FF&nasid='.$router->nas_identifier)
+            ->assertOk()
+            ->assertDontSee('Powered by');
+    }
+
+    public function test_portal_ignores_hide_powered_by_for_a_non_premium_tenant(): void
+    {
+        [$router] = $this->routerWithPackage();
+        // No billing plan at all -- the self-heal must hold even if the
+        // column itself somehow still has `true` stored (e.g. the
+        // tenant's plan lapsed/downgraded after they turned this on).
+        $router->shop->update(['hide_powered_by' => true]);
+
+        $this->get('/hotspot/portal?mac=AA:BB:CC:DD:EE:FF&nasid='.$router->nas_identifier)
+            ->assertOk()
+            ->assertSee('Powered by', false);
+    }
+
+    public function test_portal_renders_the_bright_minimal_template_for_a_premium_tenant(): void
+    {
+        [$router] = $this->routerWithPackage();
+        $this->subscribeTenantToAPremiumHotspotTemplatePlan($router->shop->tenant);
+        $router->shop->update(['hotspot_template' => 'bright_minimal']);
+
+        $this->get('/hotspot/portal?mac=AA:BB:CC:DD:EE:FF&nasid='.$router->nas_identifier)
+            ->assertOk()
+            // A precise fingerprint, not a bare "bg-zinc-50" substring --
+            // several unrelated, un-themed inner cards already use
+            // bg-zinc-50 regardless of which outer theme is active, so
+            // only the exact <body> class combination actually
+            // discriminates between the two templates.
+            ->assertSee('min-h-screen bg-zinc-50 text-zinc-900 antialiased', false)
+            ->assertDontSee('min-h-screen bg-zinc-950 text-white antialiased', false);
+    }
+
+    /**
+     * A tenant's plan can lapse/downgrade after they picked a premium
+     * template -- the portal must still render correctly for a real
+     * customer, silently falling back to the free template rather than
+     * ever failing the whole page.
+     */
+    public function test_portal_falls_back_to_classic_dark_when_a_premium_template_is_no_longer_entitled(): void
+    {
+        [$router] = $this->routerWithPackage();
+        $router->shop->update(['hotspot_template' => 'bright_minimal']);
+
+        $this->get('/hotspot/portal?mac=AA:BB:CC:DD:EE:FF&nasid='.$router->nas_identifier)
+            ->assertOk()
+            ->assertSee('min-h-screen bg-zinc-950 text-white antialiased', false)
+            ->assertDontSee('min-h-screen bg-zinc-50 text-zinc-900 antialiased', false);
     }
 
     public function test_portal_hides_bank_transfer_fallback_when_disabled(): void

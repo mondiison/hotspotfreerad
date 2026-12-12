@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\DocsController;
 use App\Http\Controllers\Admin\DowntimeCompensationController;
 use App\Http\Controllers\Admin\ExpenseCategoryController;
 use App\Http\Controllers\Admin\ExpenseController;
+use App\Http\Controllers\Admin\HotspotTemplateController;
 use App\Http\Controllers\Admin\PackageController;
 use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\PaymentSettingsController;
@@ -199,6 +200,7 @@ Route::middleware(['auth', AuthorizeTenantStaff::class])->prefix('admin')->name(
     Route::get('trusted-wifi-devices', [TrustedWifiDeviceController::class, 'index'])->name('trusted-wifi-devices.index');
     Route::get('customer-contacts-export', [CustomerContactController::class, 'export'])->name('customer-contacts.export');
     Route::get('customer-contacts', [CustomerContactController::class, 'index'])->name('customer-contacts.index');
+    Route::get('hotspot-template', [HotspotTemplateController::class, 'index'])->name('hotspot-template.index');
     Route::get('pppoe-subscribers-export', [PppoeSubscriberController::class, 'export'])->name('pppoe-subscribers.export');
     Route::get('pppoe-subscribers', [PppoeSubscriberController::class, 'index'])->name('pppoe-subscribers.index');
     Route::get('payments-export', [PaymentController::class, 'export'])->name('payments.export');

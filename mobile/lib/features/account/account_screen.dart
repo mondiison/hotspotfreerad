@@ -5,6 +5,7 @@ import '../../auth/auth_controller.dart';
 import '../billing/billing_status_screen.dart';
 import '../branding/branding_shop_list_screen.dart';
 import '../expenses/expenses_screen.dart';
+import '../hotspot_template/hotspot_template_screen.dart';
 import '../payment_settings/payment_settings_shop_list_screen.dart';
 import '../payments/operator_payments_screen.dart';
 import '../payments/payments_list_screen.dart';
@@ -45,6 +46,7 @@ class AccountScreen extends ConsumerWidget {
     final canManageReports = user?.canManageReports ?? false;
     final canManageShops = user?.canManageShops ?? false;
     final canManageUsers = user?.canManageUsers ?? false;
+    final canManageHotspotTemplate = user?.canManageHotspotTemplate ?? false;
     // Branding/Reports/Support are Client-only too, same as Billing/Payment
     // settings -- there's no web equivalent for tenant_admin/tenant_staff
     // either, so all five share one gate.
@@ -152,7 +154,7 @@ class AccountScreen extends ConsumerWidget {
                 ),
               ),
           ],
-          if (canManageShops || canManageUsers) ...[
+          if (canManageShops || canManageUsers || canManageHotspotTemplate) ...[
             const Divider(height: 1),
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
@@ -182,6 +184,16 @@ class AccountScreen extends ConsumerWidget {
                 onTap: () => Navigator.of(
                   context,
                 ).push(MaterialPageRoute(builder: (_) => const UsersScreen())),
+              ),
+            if (canManageHotspotTemplate)
+              ListTile(
+                leading: const Icon(Icons.palette_outlined),
+                title: const Text('Hotspot Template'),
+                subtitle: const Text('Customize your hotspot login screen'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const HotspotTemplateScreen()),
+                ),
               ),
           ],
           if (isClient) ...[

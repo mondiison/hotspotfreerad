@@ -20,6 +20,8 @@ class StaffPermissions
 
     public const REPORTS = 'reports';
 
+    public const HOTSPOT_TEMPLATE = 'hotspot_template';
+
     /**
      * @return array<string, string> permission key => human label, in the order shown on the staff form
      */
@@ -40,6 +42,7 @@ class StaffPermissions
             self::PAYMENTS => 'Payments',
             self::EXPENSES => 'Expenses',
             self::REPORTS => 'Reports',
+            self::HOTSPOT_TEMPLATE => 'Hotspot login template',
         ];
     }
 
@@ -125,6 +128,8 @@ class StaffPermissions
         'admin.expenses' => self::EXPENSES,
         'admin.expense-categories' => self::EXPENSES,
         'admin.reports' => self::REPORTS,
+        'admin.hotspot-template' => self::HOTSPOT_TEMPLATE,
+        'api.hotspot-template' => self::HOTSPOT_TEMPLATE,
     ];
 
     /**

@@ -390,6 +390,105 @@ class MobileApiTest extends TestCase
             ->assertForbidden();
     }
 
+    /**
+     * "custom hotspot login screen, template builder... web admin AND
+     * mobile from day one" (2026-12-12) -- the mobile sibling of
+     * AdminHotspotTemplateTest, same HotspotTemplateService/
+     * HotspotTemplateCatalog underneath.
+     */
+    public function test_tenant_admin_can_view_and_save_the_free_hotspot_template(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/shops/{$shop->id}/hotspot-template")
+            ->assertOk()
+            ->assertJsonPath('hotspot_template', 'classic_dark')
+            ->assertJsonPath('premium_unlocked', false)
+            ->assertJsonCount(2, 'templates');
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/shops/{$shop->id}/hotspot-template", ['hotspot_template' => 'classic_dark'])
+            ->assertOk()
+            ->assertJsonPath('hotspot_template', 'classic_dark');
+    }
+
+    public function test_tenant_admin_without_a_premium_plan_cannot_save_a_premium_template_via_the_api(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/shops/{$shop->id}/hotspot-template", ['hotspot_template' => 'bright_minimal'])
+            ->assertStatus(422);
+
+        $this->assertSame('classic_dark', $shop->fresh()->hotspot_template);
+    }
+
+    public function test_tenant_admin_with_a_premium_plan_can_save_a_premium_template_via_the_api(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $premiumPlan = BillingPlan::create([
+            'name' => 'Premium Templates',
+            'slug' => 'premium-templates-'.$tenant->id,
+            'monthly_price' => 20000,
+            'currency' => 'NGN',
+            'supports_premium_hotspot_templates' => true,
+            'is_active' => true,
+        ]);
+        TenantBillingSubscription::create([
+            'tenant_id' => $tenant->id,
+            'billing_plan_id' => $premiumPlan->id,
+            'status' => 'active',
+            'amount' => $premiumPlan->monthly_price,
+            'currency' => $premiumPlan->currency,
+            'current_period_starts_at' => now(),
+            'current_period_ends_at' => now()->addMonth(),
+        ]);
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/shops/{$shop->id}/hotspot-template", [
+                'hotspot_template' => 'bright_minimal',
+                'hide_powered_by' => true,
+            ])
+            ->assertOk()
+            ->assertJsonPath('hotspot_template', 'bright_minimal')
+            ->assertJsonPath('hide_powered_by', true);
+    }
+
+    public function test_a_tenant_admin_cannot_view_another_tenants_hotspot_template(): void
+    {
+        [$tenantOne] = $this->fixture('Tenant One', 'Shop One');
+        [$tenantTwo, $shopTwo] = $this->fixture('Tenant Two', 'Shop Two');
+        $user = User::factory()->create(['tenant_id' => $tenantOne->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/shops/{$shopTwo->id}/hotspot-template")
+            ->assertForbidden();
+    }
+
+    public function test_staff_without_hotspot_template_permission_cannot_reach_the_api(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $staff = User::factory()->create([
+            'tenant_id' => $tenant->id,
+            'role' => 'tenant_staff',
+            'is_active' => true,
+            'permissions' => ['vouchers'],
+        ]);
+        $token = $staff->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/shops/{$shop->id}/hotspot-template")
+            ->assertForbidden();
+    }
+
     private function fixture(string $tenantName = 'Demo Tenant', string $shopName = 'Demo Shop'): array
     {
         $tenant = Tenant::create(['company_name' => $tenantName, 'owner_email' => fake()->unique()->safeEmail()]);

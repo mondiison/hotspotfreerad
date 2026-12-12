@@ -8,8 +8,37 @@
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>[x-cloak] { display: none !important; }</style>
+@php
+    // "custom hotspot login screen, template builder... template gallery
+    // + config panel" (2026-12-12) -- every template reuses this exact
+    // same markup/forms/Alpine state, reskinned purely via these tokens
+    // (the inner accordion card is already a light panel regardless of
+    // theme, so only the outer shell -- body/header/hero/trial-banner/
+    // footer -- actually needs one). A second, independently-duplicated
+    // page was deliberately rejected: the captive portal's payment/
+    // voucher/trial forms have to keep working correctly no matter which
+    // template a tenant picks, and two copies of that logic risks them
+    // silently drifting apart. Computed here, before <body>, since its
+    // own class attribute needs $theme immediately.
+    $theme = match ($hotspotTemplate ?? \App\Support\HotspotTemplateCatalog::DEFAULT_KEY) {
+        \App\Support\HotspotTemplateCatalog::BRIGHT_MINIMAL => [
+            'body' => 'bg-zinc-50 text-zinc-900',
+            'border' => 'border-zinc-200',
+            'surface' => 'bg-zinc-100',
+            'muted' => 'text-zinc-500',
+            'footerLink' => 'text-zinc-500 hover:text-zinc-900',
+        ],
+        default => [
+            'body' => 'bg-zinc-950 text-white',
+            'border' => 'border-white/10',
+            'surface' => 'bg-white/[0.04]',
+            'muted' => 'text-zinc-300',
+            'footerLink' => 'text-zinc-300 hover:text-white',
+        ],
+    };
+@endphp
 </head>
-<body class="min-h-screen bg-zinc-950 text-white antialiased" style="--brand: {{ $shop->tenant->brand_color ?? '#10b981' }}">
+<body class="min-h-screen {{ $theme['body'] }} antialiased" style="--brand: {{ $shop->tenant->brand_color ?? '#10b981' }}">
     @php
         $tenant = $shop->tenant;
         // 2026-11-13: a shop's own Client-set portal banner (Phase 2 self-
@@ -61,32 +90,32 @@
     @endphp
 
     <main class="mx-auto flex min-h-screen w-full max-w-5xl flex-col px-3 py-4 sm:px-5 sm:py-8">
-        <header class="flex items-start justify-between gap-3 border-b border-white/10 pb-4 sm:gap-4 sm:pb-5">
+        <header class="flex items-start justify-between gap-3 border-b {{ $theme['border'] }} pb-4 sm:gap-4 sm:pb-5">
             <div class="flex min-w-0 gap-3 sm:gap-4">
                 @if ($logoImageUrl)
-                    <img src="{{ $logoImageUrl }}" alt="{{ $tenant->company_name }} logo" class="h-11 w-11 shrink-0 rounded-lg border border-white/10 bg-white object-cover sm:h-14 sm:w-14">
+                    <img src="{{ $logoImageUrl }}" alt="{{ $tenant->company_name }} logo" class="h-11 w-11 shrink-0 rounded-lg border {{ $theme['border'] }} bg-white object-cover sm:h-14 sm:w-14">
                 @else
                     <span class="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-base font-semibold text-white sm:h-14 sm:w-14 sm:text-lg" style="background-color: var(--brand)">{{ str($tenant->company_name)->substr(0, 1)->upper() }}</span>
                 @endif
                 <div class="min-w-0">
                     <p class="truncate text-sm font-medium" style="color: var(--brand)">{{ $tenant->company_name }}</p>
                     <h1 class="mt-1 truncate text-xl font-semibold sm:text-3xl">{{ $shop->name }}</h1>
-                    <p class="mt-1 max-w-2xl text-xs text-zinc-300 sm:mt-2 sm:text-sm">{{ $shop->portal_welcome_message ?: ($tenant->public_site_tagline ?: 'Choose an internet plan for this device.') }}</p>
-                    <p class="mt-1 text-xs text-zinc-400 sm:mt-2 sm:text-sm">Device {{ $macAddress }}</p>
+                    <p class="mt-1 max-w-2xl text-xs {{ $theme['muted'] }} sm:mt-2 sm:text-sm">{{ $shop->portal_welcome_message ?: ($tenant->public_site_tagline ?: 'Choose an internet plan for this device.') }}</p>
+                    <p class="mt-1 text-xs {{ $theme['muted'] }} sm:mt-2 sm:text-sm">Device {{ $macAddress }}</p>
                 </div>
             </div>
-            <div class="hidden rounded-md border border-white/10 px-3 py-2 text-right text-xs text-zinc-300 sm:block">
+            <div class="hidden rounded-md border {{ $theme['border'] }} px-3 py-2 text-right text-xs {{ $theme['muted'] }} sm:block">
                 <p>{{ $router->nas_identifier }}</p>
                 <p>{{ $router->wireguard_internal_ip }}</p>
             </div>
         </header>
 
         @if ($heroImageUrl || $flyerImageUrl || $slideImageUrls->isNotEmpty())
-            <section class="grid gap-3 border-b border-white/10 py-4 sm:gap-4 sm:py-6 lg:grid-cols-[1.4fr_0.8fr]">
+            <section class="grid gap-3 border-b {{ $theme['border'] }} py-4 sm:gap-4 sm:py-6 lg:grid-cols-[1.4fr_0.8fr]">
                 @if ($heroImageUrl)
-                    <img src="{{ $heroImageUrl }}" alt="{{ $tenant->company_name }} hero" class="h-28 w-full rounded-lg border border-white/10 object-cover sm:h-64">
+                    <img src="{{ $heroImageUrl }}" alt="{{ $tenant->company_name }} hero" class="h-28 w-full rounded-lg border {{ $theme['border'] }} object-cover sm:h-64">
                 @else
-                    <div class="rounded-lg border border-white/10 bg-white/[0.04] p-4 sm:p-6">
+                    <div class="rounded-lg border {{ $theme['border'] }} {{ $theme['surface'] }} p-4 sm:p-6">
                         <p class="text-sm font-medium" style="color: var(--brand)">Welcome</p>
                         <p class="mt-2 text-lg font-semibold sm:mt-3 sm:text-2xl">{{ $tenant->public_site_tagline ?: 'Internet access for this hotspot.' }}</p>
                     </div>
@@ -94,13 +123,13 @@
 
                 <div class="grid gap-3 sm:gap-4">
                     @if ($flyerImageUrl)
-                        <img src="{{ $flyerImageUrl }}" alt="{{ $tenant->company_name }} flyer" class="h-28 w-full rounded-lg border border-white/10 object-cover sm:h-64">
+                        <img src="{{ $flyerImageUrl }}" alt="{{ $tenant->company_name }} flyer" class="h-28 w-full rounded-lg border {{ $theme['border'] }} object-cover sm:h-64">
                     @endif
 
                     @if ($slideImageUrls->isNotEmpty())
                         <div class="grid gap-3 {{ $flyerImageUrl ? 'grid-cols-2' : 'grid-cols-3' }}">
                             @foreach ($slideImageUrls->take($flyerImageUrl ? 2 : 3) as $slideImageUrl)
-                                <img src="{{ $slideImageUrl }}" alt="{{ $tenant->company_name }} offer {{ $loop->iteration }}" class="h-16 w-full rounded-lg border border-white/10 object-cover sm:h-24">
+                                <img src="{{ $slideImageUrl }}" alt="{{ $tenant->company_name }} offer {{ $loop->iteration }}" class="h-16 w-full rounded-lg border {{ $theme['border'] }} object-cover sm:h-24">
                             @endforeach
                         </div>
                     @endif
@@ -109,9 +138,9 @@
         @endif
 
         @if ($activeTrialSubscription)
-            <section class="mt-4 rounded-lg border border-white/10 bg-white/[0.04] px-4 py-3 sm:mt-6">
+            <section class="mt-4 rounded-lg border {{ $theme['border'] }} {{ $theme['surface'] }} px-4 py-3 sm:mt-6">
                 <p class="text-sm font-medium" style="color: var(--brand)">Free trial active — ends {{ $activeTrialSubscription->expires_at->diffForHumans() }}</p>
-                <p class="mt-1 text-xs text-zinc-300 sm:text-sm">Pick a package below any time to continue seamlessly once your trial ends — no need to disconnect or wait.</p>
+                <p class="mt-1 text-xs {{ $theme['muted'] }} sm:text-sm">Pick a package below any time to continue seamlessly once your trial ends — no need to disconnect or wait.</p>
             </section>
         @endif
 
@@ -384,9 +413,11 @@
             </flux:accordion>
         </section>
 
-        <footer class="mt-auto border-t border-white/10 pt-5 text-xs text-zinc-400">
-            <p>Powered by <a href="{{ route('home') }}" target="_blank" rel="noopener" class="text-zinc-300 underline hover:text-white">{{ $poweredByText }}</a>.</p>
-        </footer>
+        @unless ($hidePoweredBy ?? false)
+            <footer class="mt-auto border-t {{ $theme['border'] }} pt-5 text-xs {{ $theme['muted'] }}">
+                <p>Powered by <a href="{{ route('home') }}" target="_blank" rel="noopener" class="{{ $theme['footerLink'] }} underline">{{ $poweredByText }}</a>.</p>
+            </footer>
+        @endunless
     </main>
 
     @fluxScripts

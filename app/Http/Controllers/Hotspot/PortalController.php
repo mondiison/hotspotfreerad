@@ -22,6 +22,8 @@ use App\Services\MikroTikProvisioningService;
 use App\Services\Payments\HotspotHostedCheckoutManager;
 use App\Services\RadiusProvisioningService;
 use App\Services\VoucherManagementService;
+use App\Support\BillingPlanLimits;
+use App\Support\HotspotTemplateCatalog;
 use App\Support\PaymentCommission;
 use App\Support\PaymentGatewayCatalog;
 use App\Support\QrCodeSvg;
@@ -341,6 +343,17 @@ class PortalController extends Controller
             ]);
         }
 
+        // "custom hotspot login screen, template builder... access to
+        // templates should also be plan based" (2026-12-12) --
+        // resolveForTenant() is what keeps this safe against a tenant
+        // picking a premium template and then letting their platform
+        // plan lapse/downgrade: the portal still renders, just silently
+        // back on the free template, never a broken/blank page for a
+        // real customer. hidePoweredBy is likewise only ever honored for
+        // a tenant currently entitled to it, regardless of what's stored.
+        $isPremiumTenant = BillingPlanLimits::tenantSupportsFeature($router->shop->tenant, 'premium_hotspot_templates');
+        $hotspotTemplate = HotspotTemplateCatalog::resolveForTenant($router->shop->hotspot_template, $isPremiumTenant);
+
         return view('hotspot.portal', [
             'router' => $router,
             'shop' => $router->shop,
@@ -353,6 +366,8 @@ class PortalController extends Controller
                 : null,
             'activeTrialSubscription' => $activeTrialSubscription,
             'poweredByText' => config('app.name'),
+            'hotspotTemplate' => $hotspotTemplate,
+            'hidePoweredBy' => $isPremiumTenant && $router->shop->hide_powered_by,
             // 2026-11-09, direct request: a display-only fallback shown under
             // "Don't have a code?" -- paymentGatewaySettings() reads straight
             // off the TENANT, independent of this shop's own active gateway

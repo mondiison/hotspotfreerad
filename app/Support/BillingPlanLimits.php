@@ -210,7 +210,20 @@ class BillingPlanLimits
     private static function activePlanFor(User $user): ?BillingPlan
     {
         $tenant = Tenant::query()->with('currentBillingSubscription.billingPlan')->find($user->tenant_id);
-        $subscription = $tenant?->currentBillingSubscription;
+
+        return $tenant ? self::activePlanForTenant($tenant) : null;
+    }
+
+    /**
+     * The tenant-based sibling of activePlanFor() above -- needed for any
+     * caller with no acting User at all, e.g. an anonymous hotspot
+     * customer's own portal page (PortalController::renderForMac()),
+     * which still has to know whether the shop's tenant is on a plan
+     * that unlocks a premium feature like a hotspot template.
+     */
+    public static function activePlanForTenant(Tenant $tenant): ?BillingPlan
+    {
+        $subscription = $tenant->currentBillingSubscription;
         $plan = $subscription?->billingPlan;
 
         if (! $subscription || ! $plan || ! in_array($subscription->status, ['active', 'trialing'], true)) {
@@ -225,6 +238,20 @@ class BillingPlanLimits
         }
 
         return $plan;
+    }
+
+    /**
+     * The tenant-based sibling of planSupportsFeature() below -- same
+     * generic supports_{$feature} column read, just resolved from a
+     * Tenant directly rather than through an acting User (and with no
+     * super_admin bypass, since there's no acting admin in this context
+     * at all).
+     */
+    public static function tenantSupportsFeature(Tenant $tenant, string $feature): bool
+    {
+        $plan = self::activePlanForTenant($tenant);
+
+        return $plan ? (bool) ($plan->{"supports_{$feature}"} ?? false) : false;
     }
 
     public static function usageSummary(User $user, string $resource): ?array

@@ -38,6 +38,7 @@ class BillingPlanManagementService
             'supports_staff_wifi' => ['nullable', 'boolean'],
             'supports_pos' => ['nullable', 'boolean'],
             'supports_pppoe' => ['nullable', 'boolean'],
+            'supports_premium_hotspot_templates' => ['nullable', 'boolean'],
         ];
     }
 
@@ -51,6 +52,7 @@ class BillingPlanManagementService
             'supports_staff_wifi' => false,
             'supports_pos' => false,
             'supports_pppoe' => false,
+            'supports_premium_hotspot_templates' => false,
         ]);
     }
 
@@ -97,6 +99,7 @@ class BillingPlanManagementService
         $data['supports_staff_wifi'] = (bool) ($data['supports_staff_wifi'] ?? false);
         $data['supports_pos'] = (bool) ($data['supports_pos'] ?? false);
         $data['supports_pppoe'] = (bool) ($data['supports_pppoe'] ?? false);
+        $data['supports_premium_hotspot_templates'] = (bool) ($data['supports_premium_hotspot_templates'] ?? false);
         $features = is_array($data['features'] ?? null)
             ? $data['features']
             : preg_split('/\r\n|\r|\n/', (string) ($data['features'] ?? ''));

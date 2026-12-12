@@ -50,6 +50,9 @@
                 @if ($plan->supports_client_reselling)
                     <flux:badge color="purple" size="sm" class="mt-3">Client reselling{{ $plan->default_client_commission_rate !== null ? ' · '.number_format((float) $plan->default_client_commission_rate, 2).'%' : '' }}</flux:badge>
                 @endif
+                @if ($plan->supports_premium_hotspot_templates)
+                    <flux:badge color="indigo" size="sm" class="mt-3">Premium hotspot templates</flux:badge>
+                @endif
                 @php
                     $restrictedFeatures = collect([
                         'LAN' => $plan->supports_lan,
@@ -194,6 +197,15 @@
                             <flux:checkbox wire:model.live="supports_staff_wifi" label="Staff / Management Wi-Fi" />
                             <flux:checkbox wire:model.live="supports_pos" label="POS network" />
                             <flux:checkbox wire:model.live="supports_pppoe" label="PPPoE" />
+                        </div>
+                    </section>
+
+                    <section class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 p-4 md:col-span-2">
+                        <h2 class="text-sm font-semibold text-zinc-950 dark:text-zinc-100">Hotspot login templates</h2>
+                        <p class="mt-1 text-sm leading-6 text-zinc-600 dark:text-zinc-400">Every tenant gets the free "Classic Dark" template with a mandatory "Powered by" footer link. This unlocks every other template and lets a tenant remove that footer link.</p>
+
+                        <div class="mt-4">
+                            <flux:checkbox wire:model.live="supports_premium_hotspot_templates" label="Premium hotspot templates" />
                         </div>
                     </section>
 

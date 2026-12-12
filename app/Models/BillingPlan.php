@@ -24,6 +24,7 @@ class BillingPlan extends Model
             'supports_staff_wifi' => 'boolean',
             'supports_pos' => 'boolean',
             'supports_pppoe' => 'boolean',
+            'supports_premium_hotspot_templates' => 'boolean',
         ];
     }
 

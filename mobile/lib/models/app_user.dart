@@ -126,6 +126,12 @@ class AppUser {
   /// listed in StaffPermissions::ROUTE_PERMISSIONS either).
   bool get canManageUsers => isTenantAdmin;
 
+  /// "custom hotspot login screen, template builder... tenant admin and
+  /// shop staff" (2026-12-12) -- mirrors StaffPermissions::HOTSPOT_TEMPLATE
+  /// exactly for tenant_staff, same shape as canManagePayments above.
+  bool get canManageHotspotTemplate =>
+      isTenantAdmin || (permissions?.contains('hotspot_template') ?? false);
+
   factory AppUser.fromJson(Map<String, dynamic> json) {
     return AppUser(
       id: json['id'] as int,
