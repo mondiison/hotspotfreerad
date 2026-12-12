@@ -23,6 +23,7 @@
         @foreach ([
             ['label' => 'Access records', 'value' => number_format($summary['count']), 'hint' => 'Matching current filters', 'status' => '', 'source' => '', 'throttled' => ''],
             ['label' => 'Active now', 'value' => number_format($summary['active_count']), 'hint' => 'Expiry time is still in the future', 'status' => 'active', 'source' => '', 'throttled' => ''],
+            ['label' => 'Expiring soon', 'value' => number_format($summary['expiring_soon_count']), 'hint' => 'Expires within 24 hours', 'status' => 'expiring_soon', 'source' => '', 'throttled' => ''],
             ['label' => 'Expired', 'value' => number_format($summary['expired_count']), 'hint' => 'No longer valid by time limit', 'status' => 'expired', 'source' => '', 'throttled' => ''],
             ['label' => 'Paid access', 'value' => number_format($summary['paid_count']), 'hint' => 'Created from confirmed payment', 'status' => '', 'source' => 'paid', 'throttled' => ''],
             ['label' => 'Test access', 'value' => number_format($summary['test_count']), 'hint' => 'Manual or trial provisioning', 'status' => '', 'source' => 'test', 'throttled' => ''],
@@ -72,7 +73,12 @@
             $subscriptionsActiveFilters[] = ['label' => 'Search: "'.$search.'"', 'clear' => "\$set('search', '')"];
         }
         if (filled($status)) {
-            $subscriptionsActiveFilters[] = ['label' => 'Status: '.($status === 'active' ? 'Active now' : 'Expired'), 'clear' => "\$set('status', '')"];
+            $statusLabel = match ($status) {
+                'active' => 'Active now',
+                'expiring_soon' => 'Expiring soon',
+                default => 'Expired',
+            };
+            $subscriptionsActiveFilters[] = ['label' => 'Status: '.$statusLabel, 'clear' => "\$set('status', '')"];
         }
         if (filled($source)) {
             $subscriptionsActiveFilters[] = ['label' => 'Source: '.($source === 'paid' ? 'Paid access' : 'Test access'), 'clear' => "\$set('source', '')"];
@@ -97,6 +103,7 @@
         <flux:select wire:model.live="status">
             <flux:select.option value="">All statuses</flux:select.option>
             <flux:select.option value="active">Active now</flux:select.option>
+            <flux:select.option value="expiring_soon">Expiring within 24 hours</flux:select.option>
             <flux:select.option value="expired">Expired</flux:select.option>
         </flux:select>
         <flux:select wire:model.live="source">

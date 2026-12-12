@@ -83,6 +83,42 @@ class AdminSubscriptionIndexTest extends TestCase
             ->assertDontSee($expiredSubscription->mac_address);
     }
 
+    /**
+     * "churn/at-risk signal... count of hotspot subscriptions expiring in
+     * the next 24h" (2026-12-12 dashboard oversight pass) -- the new
+     * expiring_soon status value this feeds the Dashboard's "Needs Your
+     * Attention" tile through.
+     */
+    public function test_access_report_can_filter_by_expiring_soon_status(): void
+    {
+        $tenant = Tenant::create(['company_name' => 'Soon Tenant', 'owner_email' => 'soon@example.com']);
+        $shop = Shop::create(['tenant_id' => $tenant->id, 'name' => 'Soon Shop']);
+        $package = Package::create([
+            'shop_id' => $shop->id, 'name' => 'Daily', 'price' => 500, 'currency' => 'NGN',
+            'limit_uptime_seconds' => 86400, 'speed_limit_profile' => '5M/5M', 'is_active' => true,
+        ]);
+        $dueSoon = Subscription::create([
+            'shop_id' => $shop->id, 'package_id' => $package->id, 'mac_address' => 'AA:BB:CC:DD:EE:20',
+            'starts_at' => now()->subHour(), 'expires_at' => now()->addHours(2),
+        ]);
+        $notYetDue = Subscription::create([
+            'shop_id' => $shop->id, 'package_id' => $package->id, 'mac_address' => 'AA:BB:CC:DD:EE:21',
+            'starts_at' => now(), 'expires_at' => now()->addDays(3),
+        ]);
+        $alreadyExpired = Subscription::create([
+            'shop_id' => $shop->id, 'package_id' => $package->id, 'mac_address' => 'AA:BB:CC:DD:EE:22',
+            'starts_at' => now()->subDays(2), 'expires_at' => now()->subHour(),
+        ]);
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+
+        $this->actingAs($user)
+            ->get(route('admin.subscriptions.index', ['status' => 'expiring_soon']))
+            ->assertOk()
+            ->assertSee($dueSoon->mac_address)
+            ->assertDontSee($notYetDue->mac_address)
+            ->assertDontSee($alreadyExpired->mac_address);
+    }
+
     public function test_access_report_can_filter_by_start_date_presets_and_custom_range(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-07-19 12:00:00'));

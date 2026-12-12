@@ -25,6 +25,33 @@
         $billingUsageNeedsAttention = $tenantBillingSummary
             ? collect($tenantBillingSummary['usage'])->contains(fn (array $usage): bool => $usage['is_limited'] && $usage['percent'] >= 90)
             : false;
+
+        // "revenue trend... a 7-day sparkline next to 'Gross Sales'"
+        // (2026-12-12) -- a tiny inline SVG polyline, no JS charting
+        // library needed for 7 points. Kept inside this file's one
+        // existing raw-PHP block deliberately -- a second such block
+        // elsewhere in this file risked the exact Blade directive-matching
+        // compiler bug already documented and fixed in
+        // vouchers-index.blade.php (never spell out the directive's own
+        // literal name inside a comment either -- that alone was enough
+        // to trip the same bug there).
+        $salesSparklinePoints = function (array $trend): string {
+            $values = array_column($trend, 'total');
+            $max = max(max($values), 1);
+            $count = count($values);
+            $width = 120;
+            $height = 28;
+            $step = $count > 1 ? $width / ($count - 1) : 0;
+
+            return collect($values)
+                ->map(function (float $value, int $index) use ($max, $height, $step): string {
+                    $x = round($index * $step, 1);
+                    $y = round($height - (($value / $max) * $height), 1);
+
+                    return "{$x},{$y}";
+                })
+                ->implode(' ');
+        };
     @endphp
 
     @if ($tenantWorkspaceSummary)
@@ -102,7 +129,14 @@
                 <a href="{{ $stat['href'] }}" wire:navigate class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-sm transition hover:border-zinc-400 dark:hover:border-zinc-500">
                     <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">{{ $stat['label'] }}</p>
                     <p class="mt-3 text-3xl font-semibold">{{ is_numeric($stat['value']) ? number_format($stat['value']) : $stat['value'] }}</p>
-                    <p class="mt-2 text-xs leading-5 text-zinc-500 dark:text-zinc-400">{{ $stat['hint'] }}</p>
+                    @if ($stat['label'] === 'Gross Sales' && count($dailySalesTrend) > 1)
+                        <svg viewBox="0 0 120 28" preserveAspectRatio="none" class="mt-2 h-7 w-full text-emerald-500">
+                            <polyline fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="{{ $salesSparklinePoints($dailySalesTrend) }}" />
+                        </svg>
+                        <p class="mt-1 text-xs leading-5 text-zinc-500 dark:text-zinc-400">{{ $stat['hint'] }} - last 7 days</p>
+                    @else
+                        <p class="mt-2 text-xs leading-5 text-zinc-500 dark:text-zinc-400">{{ $stat['hint'] }}</p>
+                    @endif
                 </a>
             @else
                 <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-sm">
@@ -114,13 +148,52 @@
         @endforeach
     </section>
 
+    {{--
+        "Needs Your Attention" (2026-12-12 dashboard oversight pass) --
+        deliberately always-visible, not inside the collapsed accordion
+        below: every number here is a forward-looking/early-warning signal
+        (who's about to lapse, what's stuck) rather than a point-in-time
+        snapshot, so it's exactly the kind of thing a tenant would
+        otherwise only discover from a customer complaint.
+    --}}
+    <section class="mt-6 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-sm">
+        <h2 class="text-base font-semibold">Needs Your Attention</h2>
+        <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Expiring access, unredeemed vouchers, and payment issues worth a look before a customer complains.</p>
+
+        <div class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+            @foreach ([
+                ['label' => 'Hotspot Expiring', 'value' => $hotspotDueSoonCount, 'hint' => 'Access expires within 24 hours', 'href' => route('admin.subscriptions.index', ['status' => 'expiring_soon'])],
+                ['label' => 'PPPoE Due Soon', 'value' => $pppoeSummary['due_soon'], 'hint' => 'Subscriber expires within 7 days', 'href' => route('admin.pppoe-subscribers.index', ['status' => 'expiring_soon'])],
+                ['label' => 'POS Due Soon', 'value' => $posSummary['due_soon'], 'hint' => 'Device expires within 7 days', 'href' => route('admin.pos-devices.index', ['status' => 'expiring_soon'])],
+                ['label' => 'Vouchers Unclaimed', 'value' => $awaitingRedemptionSummary['count'], 'hint' => 'NGN '.number_format($awaitingRedemptionSummary['total_value'], 2).' paid, not yet redeemed', 'href' => route('admin.vouchers.index', ['status' => 'awaiting_redemption'])],
+                ['label' => 'Payment Issues (24h)', 'value' => $paymentHealth24h['attention_count'], 'hint' => $paymentHealth24h['attention_rate'] !== null ? $paymentHealth24h['attention_rate'].'% of last 24h attempts' : 'No payment attempts in the last 24h', 'href' => route('admin.payments.index', ['status' => 'attention', 'preset' => 'today'])],
+            ] as $stat)
+                <a href="{{ $stat['href'] }}" wire:navigate class="rounded-lg border p-4 transition {{ $stat['value'] > 0 ? 'border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20 hover:border-amber-400' : 'border-zinc-200 dark:border-zinc-700 hover:border-zinc-400 dark:hover:border-zinc-500' }}">
+                    <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">{{ $stat['label'] }}</p>
+                    <p class="mt-3 text-2xl font-semibold">{{ number_format($stat['value']) }}</p>
+                    <p class="mt-2 text-xs leading-5 text-zinc-500 dark:text-zinc-400">{{ $stat['hint'] }}</p>
+                </a>
+            @endforeach
+        </div>
+    </section>
+
     <section class="mt-6 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-sm">
         <div class="flex items-center justify-between gap-4">
             <div>
-                <h2 class="text-base font-semibold">Router Health</h2>
-                <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Status combines a 5-minute heartbeat ping with recent FreeRADIUS accounting activity.</p>
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="text-base font-semibold">Router Health</h2>
+                    @if ($offlineRouterCount > 0)
+                        <flux:badge color="amber">{{ $offlineRouterCount }} need{{ $offlineRouterCount === 1 ? 's' : '' }} attention</flux:badge>
+                    @endif
+                </div>
+                <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Status combines a 5-minute heartbeat ping with recent FreeRADIUS accounting activity. Routers needing attention are sorted first below.</p>
             </div>
-            <a href="{{ route('admin.routers.index') }}" wire:navigate class="rounded-md border border-zinc-200 dark:border-zinc-700 px-3 py-2 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800">View all</a>
+            <div class="flex shrink-0 gap-2">
+                @if ($offlineRouterCount > 0)
+                    <a href="{{ route('admin.routers.index', ['status' => 'offline']) }}" wire:navigate class="rounded-md border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20 px-3 py-2 text-sm hover:border-amber-400">View offline</a>
+                @endif
+                <a href="{{ route('admin.routers.index') }}" wire:navigate class="rounded-md border border-zinc-200 dark:border-zinc-700 px-3 py-2 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800">View all</a>
+            </div>
         </div>
 
         <div class="mt-5 overflow-x-auto overflow-y-hidden rounded-lg border border-zinc-200 dark:border-zinc-700">

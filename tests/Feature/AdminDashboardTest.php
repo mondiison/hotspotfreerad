@@ -15,6 +15,8 @@ use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\TenantBillingSubscription;
 use App\Models\User;
+use App\Models\Voucher;
+use App\Models\VoucherBatch;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -1279,5 +1281,137 @@ class AdminDashboardTest extends TestCase
             ->assertSee('Overdue upstream internet')
             ->assertSee('Review overdue')
             ->assertSee(route('admin.expenses.index', ['schedule' => 'overdue']), false);
+    }
+
+    /**
+     * "what kpi or stats would you add to the dashboard to give better
+     * oversight" / "build all, but 1 can also be useful for pppoe client
+     * expiring" (2026-12-12) -- the new always-visible "Needs Your
+     * Attention" section: hotspot (24h window, deliberately shorter than
+     * POS/PPPoE's own 7-day one -- see DashboardController's own
+     * docblock for why), PPPoE/POS due-soon reusing the existing
+     * pppoeSummary()/posSummary() figures, vouchers paid-for-but-
+     * unredeemed, and a rolling-24h payment-attention count distinct from
+     * the existing month-to-date Payment Health figure.
+     */
+    public function test_dashboard_shows_needs_your_attention_section(): void
+    {
+        $tenant = Tenant::create(['company_name' => 'Attention Tenant', 'owner_email' => 'attention@example.com']);
+        $shop = Shop::create(['tenant_id' => $tenant->id, 'name' => 'Attention Shop']);
+        $hotspotPackage = Package::create([
+            'shop_id' => $shop->id, 'name' => 'Daily', 'service_type' => 'hotspot',
+            'price' => 500, 'currency' => 'NGN', 'limit_uptime_seconds' => 86400, 'speed_limit_profile' => '5M/5M', 'is_active' => true,
+        ]);
+        $pppoePackage = Package::create([
+            'shop_id' => $shop->id, 'name' => 'Home PPPoE', 'service_type' => 'pppoe',
+            'price' => 12000, 'currency' => 'NGN', 'limit_uptime_seconds' => 2592000, 'speed_limit_profile' => '10M/10M', 'is_active' => true,
+        ]);
+
+        // Hotspot: one due within 24h, one not due for days -- only the
+        // first should count toward the new 24h tile.
+        Subscription::create([
+            'shop_id' => $shop->id, 'package_id' => $hotspotPackage->id, 'mac_address' => 'AA:BB:CC:DD:EE:30',
+            'starts_at' => now()->subHour(), 'expires_at' => now()->addHours(2),
+        ]);
+        Subscription::create([
+            'shop_id' => $shop->id, 'package_id' => $hotspotPackage->id, 'mac_address' => 'AA:BB:CC:DD:EE:31',
+            'starts_at' => now(), 'expires_at' => now()->addDays(3),
+        ]);
+
+        PppoeSubscriber::create([
+            'shop_id' => $shop->id, 'package_id' => $pppoePackage->id, 'username' => 'due-soon-sub', 'password' => 'secret123',
+            'starts_at' => now()->subDays(25), 'expires_at' => now()->addDays(3), 'is_active' => true,
+        ]);
+
+        // A voucher genuinely paid for online, still unused -- the
+        // "awaiting redemption" signal.
+        $batch = VoucherBatch::create([
+            'shop_id' => $shop->id, 'package_id' => $hotspotPackage->id, 'name' => 'Online Sales',
+            'quantity' => 1, 'code_length' => 8, 'status' => 'active',
+        ]);
+        $voucher = Voucher::create([
+            'voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $hotspotPackage->id,
+            'code' => 'MMS-UNCLAIMED1', 'status' => 'unused',
+        ]);
+        Payment::create([
+            'shop_id' => $shop->id, 'package_id' => $hotspotPackage->id, 'voucher_id' => $voucher->id,
+            'provider' => 'flutterwave', 'tx_ref' => 'VCH-UNCLAIMED1', 'amount' => 500, 'currency' => 'NGN',
+            'status' => 'successful', 'paid_at' => now()->subDays(2),
+        ]);
+
+        // A failed payment attempt in the last 24h -- the rolling payment-
+        // health signal.
+        Payment::create([
+            'shop_id' => $shop->id, 'package_id' => $hotspotPackage->id,
+            'provider' => 'flutterwave', 'tx_ref' => 'FAILED-ATTEMPT-1', 'amount' => 500, 'currency' => 'NGN',
+            'status' => 'failed',
+        ]);
+
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+
+        $this->actingAs($user)
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Needs Your Attention')
+            ->assertSee('Hotspot Expiring')
+            ->assertSee('PPPoE Due Soon')
+            ->assertSee('POS Due Soon')
+            ->assertSee('Vouchers Unclaimed')
+            ->assertSee('Payment Issues (24h)')
+            ->assertSee(route('admin.subscriptions.index', ['status' => 'expiring_soon']), false)
+            ->assertSee(route('admin.pppoe-subscribers.index', ['status' => 'expiring_soon']), false)
+            ->assertSee(route('admin.vouchers.index', ['status' => 'awaiting_redemption']), false)
+            // Blade's {{ }} HTML-escapes the href attribute, turning this
+            // URL's `&` into `&amp;` -- assertSee()'s default $escape=true
+            // runs the same e() escaping on the needle, so this (unlike
+            // every other assertSee above, whose single-param URLs have no
+            // `&` to escape in the first place) deliberately omits the
+            // `false` argument.
+            ->assertSee(route('admin.payments.index', ['status' => 'attention', 'preset' => 'today']))
+            ->assertSee('<svg', false);
+    }
+
+    /**
+     * Router Health used to sort purely by last_seen_at descending, which
+     * could bury a dead router (often the OLDEST last_seen_at) off the
+     * bottom of the 6-row table -- the exact opposite of what an oversight
+     * view needs. The fix prioritizes any non-"Online" router first.
+     */
+    public function test_dashboard_router_health_flags_offline_routers_first(): void
+    {
+        $tenant = Tenant::create(['company_name' => 'Fleet Tenant', 'owner_email' => 'fleet@example.com']);
+        $shop = Shop::create(['tenant_id' => $tenant->id, 'name' => 'Fleet Shop']);
+        $healthyRouter = Router::create([
+            'shop_id' => $shop->id, 'name' => 'Healthy Router', 'nas_identifier' => 'healthy-router',
+            'wireguard_internal_ip' => '10.8.0.80', 'shared_secret' => 'radius-secret',
+        ]);
+        Router::create([
+            'shop_id' => $shop->id, 'name' => 'Dead Router', 'nas_identifier' => 'dead-router',
+            'wireguard_internal_ip' => '10.8.0.81', 'shared_secret' => 'radius-secret',
+        ]);
+        // refreshRouterHealth() derives detected_status fresh from live
+        // signals (an open radacct session, or a heartbeat sample) --
+        // it never trusts the stored is_online/last_seen_at columns
+        // directly, so an open accounting session is what actually makes
+        // "Healthy Router" compute to detected_status='Online' here.
+        // "Dead Router" gets neither, so it stays non-Online.
+        DB::table('radacct')->insert([
+            'acctsessionid' => 'healthy-session', 'acctuniqueid' => 'healthy-unique',
+            'username' => 'AA:BB:CC:DD:EE:99', 'nasipaddress' => $healthyRouter->wireguard_internal_ip,
+            'acctstarttime' => now()->subMinutes(2), 'acctupdatetime' => now(), 'acctstoptime' => null,
+        ]);
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+
+        $response = $this->actingAs($user)->get(route('admin.dashboard'))->assertOk();
+        $response->assertSee('1 needs attention')
+            ->assertSee('View offline')
+            ->assertSee(route('admin.routers.index', ['status' => 'offline']), false);
+
+        $content = $response->getContent();
+        $this->assertLessThan(
+            strpos($content, 'Healthy Router'),
+            strpos($content, 'Dead Router'),
+            'Dead Router should render before Healthy Router in the Router Health table.'
+        );
     }
 }

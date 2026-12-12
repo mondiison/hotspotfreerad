@@ -31,7 +31,7 @@ class SubscriptionReportService
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
             'search' => ['nullable', 'string', 'max:255'],
-            'status' => ['nullable', 'in:active,expired'],
+            'status' => ['nullable', 'in:active,expired,expiring_soon'],
             'source' => ['nullable', 'in:paid,test'],
             'throttled' => ['nullable', 'in:1'],
         ])->validate();
@@ -84,6 +84,14 @@ class SubscriptionReportService
             })
             ->when($filters['status'] === 'active', fn ($query) => $query->where('expires_at', '>', now()))
             ->when($filters['status'] === 'expired', fn ($query) => $query->where('expires_at', '<=', now()))
+            // "churn/at-risk signal... count of hotspot subscriptions
+            // expiring in the next 24h" (2026-12-12 dashboard oversight
+            // pass) -- deliberately a shorter window than POS/PPPoE's own
+            // 7-day "due_soon", since hotspot packages are typically
+            // hourly/daily, where a 7-day window would trivially match
+            // nearly every active subscription and stop being a useful
+            // early-warning signal.
+            ->when($filters['status'] === 'expiring_soon', fn ($query) => $query->where('expires_at', '>', now())->where('expires_at', '<=', now()->addHours(24)))
             ->when($filters['source'] === 'paid', fn ($query) => $query->whereNotNull('payment_id'))
             ->when($filters['source'] === 'test', fn ($query) => $query->whereNull('payment_id'))
             ->when($filters['throttled'] === '1', fn ($query) => $query->where('is_throttled', true));
@@ -97,6 +105,7 @@ class SubscriptionReportService
             'count' => (clone $summaryQuery)->count(),
             'active_count' => (clone $summaryQuery)->where('expires_at', '>', now())->count(),
             'expired_count' => (clone $summaryQuery)->where('expires_at', '<=', now())->count(),
+            'expiring_soon_count' => (clone $summaryQuery)->where('expires_at', '>', now())->where('expires_at', '<=', now()->addHours(24))->count(),
             'paid_count' => (clone $summaryQuery)->whereNotNull('payment_id')->count(),
             'test_count' => (clone $summaryQuery)->whereNull('payment_id')->count(),
             'throttled_count' => (clone $summaryQuery)->where('is_throttled', true)->count(),

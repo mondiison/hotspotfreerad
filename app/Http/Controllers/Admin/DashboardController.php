@@ -16,6 +16,7 @@ use App\Models\Subscription;
 use App\Models\Tenant;
 use App\Models\TenantBillingSubscription;
 use App\Models\User;
+use App\Models\Voucher;
 use App\Services\SecurityActivityReportService;
 use App\Support\RadiusAccountingStats;
 use App\Support\SchedulerHealth;
@@ -41,6 +42,25 @@ class DashboardController extends Controller
             ->whereIn('shop_id', $shopIds)
             ->where('expires_at', '>', now())
             ->count();
+        // "churn/at-risk signal... count of hotspot subscriptions expiring
+        // in the next 24h" (2026-12-12 dashboard oversight pass) --
+        // deliberately a shorter window than POS/PPPoE's own 7-day
+        // "due_soon" below, since hotspot packages are typically hourly/
+        // daily, where a 7-day window would trivially match nearly every
+        // active subscription and stop being a useful early-warning
+        // signal. Mirrors SubscriptionReportService's own identical
+        // 'expiring_soon' status window so the dashboard tile and the
+        // page it links to can never disagree.
+        $hotspotDueSoonQuery = fn () => Subscription::query()
+            ->whereIn('shop_id', $shopIds)
+            ->where('expires_at', '>', now())
+            ->where('expires_at', '<=', now()->addHours(24));
+        $hotspotDueSoonCount = $hotspotDueSoonQuery()->count();
+        $hotspotRenewalQueue = $hotspotDueSoonQuery()
+            ->with(['shop.tenant', 'package'])
+            ->orderBy('expires_at')
+            ->take(5)
+            ->get();
         $shops = (clone $shopQuery)->get();
         $paidRevenue = Payment::query()
             ->whereIn('shop_id', $shopIds)
@@ -133,6 +153,23 @@ class DashboardController extends Controller
             ->take(6)
             ->get();
 
+        // "Under router We should be able to see no of clients..." style
+        // oversight pass (2026-12-12): routers currently needing attention
+        // used to be buried wherever they happened to fall by last_seen_at
+        // among the 6 shown -- since a dead router often has the OLDEST
+        // last_seen_at, it was exactly the row most likely to fall off the
+        // bottom of a 6-row table. Collection::sortBy()/sortByDesc() are
+        // both stable sorts (PHP's uasort(), stable since 8.0), so sorting
+        // by last_seen_at first and then by attention-priority second
+        // keeps "most recently seen first" as the tiebreak *within* each
+        // status bucket, while guaranteeing every non-Online router sorts
+        // ahead of every Online one.
+        $routerStatusPriority = ['Online' => 2, 'Recently seen' => 1];
+        $routerHealth = $routers
+            ->sortByDesc('last_seen_at')
+            ->sortBy(fn (Router $router) => $routerStatusPriority[$router->detected_status] ?? 0)
+            ->take(6);
+
         return view('admin.dashboard', [
             'tenantCount' => $user->isSuperAdmin() ? Tenant::count() : 1,
             'shopCount' => $shopIds->count(),
@@ -189,8 +226,14 @@ class DashboardController extends Controller
                 ->latest()
                 ->take(6)
                 ->get(),
-            'routerHealth' => $routers->sortByDesc('last_seen_at')->take(6),
+            'routerHealth' => $routerHealth,
+            'offlineRouterCount' => $routers->count() - $routers->where('detected_status', 'Online')->count(),
             'securityAttention' => $this->securityAttention($user, $securityActivities),
+            'hotspotDueSoonCount' => $hotspotDueSoonCount,
+            'hotspotRenewalQueue' => $hotspotRenewalQueue,
+            'dailySalesTrend' => $this->dailySalesTrend($shopIds),
+            'paymentHealth24h' => $this->paymentHealth24h($shopIds),
+            'awaitingRedemptionSummary' => $this->awaitingRedemptionSummary($shopIds),
             'setupSteps' => [
                 [
                     'label' => 'Create tenant profile',
@@ -447,6 +490,110 @@ class DashboardController extends Controller
                 ];
             })
             ->all();
+    }
+
+    /**
+     * "revenue trend, not just a snapshot -- a 7-day sparkline next to
+     * 'Gross Sales' so a tenant can see at a glance whether today's number
+     * is a dip or normal" (2026-12-12 dashboard oversight pass). Daily
+     * granularity, deliberately separate from financeTrend()'s own
+     * 6-month view above -- that one answers "how's the business doing
+     * this year," this one answers "is today/this week normal," a
+     * genuinely different question needing a shorter window.
+     *
+     * @return list<array{date: string, total: float}>
+     */
+    private function dailySalesTrend($shopIds): array
+    {
+        $from = now()->subDays(6)->startOfDay();
+        $to = now()->endOfDay();
+
+        $dailyTotals = Payment::query()
+            ->whereIn('shop_id', $shopIds)
+            ->where('status', 'successful')
+            ->where(function ($query) use ($from, $to): void {
+                $query->whereBetween('paid_at', [$from, $to])
+                    ->orWhere(function ($query) use ($from, $to): void {
+                        $query->whereNull('paid_at')
+                            ->whereBetween('created_at', [$from, $to]);
+                    });
+            })
+            ->get()
+            ->groupBy(fn (Payment $payment) => ($payment->paid_at ?? $payment->created_at)->toDateString())
+            ->map(fn ($payments) => $payments->sum(fn (Payment $payment) => (float) ($payment->gross_amount ?: $payment->amount)));
+
+        return collect(range(6, 0))
+            ->map(function (int $daysAgo) use ($dailyTotals): array {
+                $date = now()->subDays($daysAgo)->toDateString();
+
+                return [
+                    'date' => $date,
+                    'total' => (float) ($dailyTotals->get($date) ?? 0),
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * "failed/pending payment rate -- not just a count, but failed-as-a-
+     * percentage-of-attempts over the last 24h, which is the earliest
+     * signal of a broken gateway/walled-garden entry" (2026-12-12
+     * dashboard oversight pass). Deliberately separate from
+     * paymentHealth()'s own month-to-date figure below -- a rolling 24h
+     * window is what actually catches "the gateway broke an hour ago,"
+     * which a month-to-date rate would dilute into invisibility for days.
+     */
+    private function paymentHealth24h($shopIds): array
+    {
+        $payments = Payment::query()
+            ->whereIn('shop_id', $shopIds)
+            ->whereBetween('created_at', [now()->subHours(24), now()])
+            ->get();
+
+        $successful = $payments->where('status', 'successful');
+        $pending = $payments->where('status', 'pending');
+        $failed = $payments->filter(fn (Payment $payment) => in_array($payment->status, ['failed', 'verification_failed'], true));
+        $totalAttempts = $payments->count();
+        $attentionCount = $pending->count() + $failed->count();
+
+        return [
+            'total_attempts' => $totalAttempts,
+            'successful_count' => $successful->count(),
+            'pending_count' => $pending->count(),
+            'failed_count' => $failed->count(),
+            'attention_count' => $attentionCount,
+            'attention_rate' => $totalAttempts > 0 ? round(($attentionCount / $totalAttempts) * 100, 1) : null,
+        ];
+    }
+
+    /**
+     * "voucher-sold-but-unredeemed aging -- how many vouchers were paid
+     * for 48h+ ago and never redeemed" (2026-12-12 dashboard oversight
+     * pass). Mirrors VouchersIndex::scopeAwaitingRedemption()'s exact
+     * query shape (a genuinely paid-for voucher is still DB status
+     * 'unused' right up until redeemed -- see that method's own docblock
+     * for why this is a payment-join check, not a new status value) --
+     * small, intentional duplication rather than extracting a shared
+     * method a Livewire component and a plain controller would both have
+     * to reach into, matching this codebase's own established precedent
+     * for a query this short.
+     */
+    private function awaitingRedemptionSummary($shopIds): array
+    {
+        $vouchers = Voucher::query()
+            ->with(['shop.tenant', 'package', 'payment'])
+            ->whereIn('shop_id', $shopIds)
+            ->where('status', 'unused')
+            ->whereHas('payment', fn ($payment) => $payment->where('status', 'successful'))
+            ->get()
+            ->sortBy(fn (Voucher $voucher) => $voucher->payment?->paid_at ?? $voucher->payment?->created_at ?? $voucher->created_at);
+
+        return [
+            'count' => $vouchers->count(),
+            'total_value' => (float) $vouchers->sum(fn (Voucher $voucher) => (float) ($voucher->payment?->amount ?? 0)),
+            'queue' => $vouchers->take(5)->values(),
+        ];
     }
 
     private function financeTrend(User $user, $shopIds): array
