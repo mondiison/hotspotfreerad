@@ -27,6 +27,7 @@ class ProvisioningScreen extends ConsumerStatefulWidget {
     super.key,
     required this.provisioningResult,
     required this.routerAdminPassword,
+    this.primaryWirelessInterfaceName,
   });
 
   final RouterProvisioningResult provisioningResult;
@@ -34,6 +35,14 @@ class ProvisioningScreen extends ConsumerStatefulWidget {
   /// The router's factory admin password, as typed on the previous screen
   /// -- may be blank for older boards. See WifiConnectScreen's docblock.
   final String routerAdminPassword;
+
+  /// The one wireless interface meant to stay active (the customer
+  /// hotspot radio) -- null when built-in Wi-Fi was turned off entirely,
+  /// or the board has no radio at all. Every OTHER detected wireless
+  /// interface gets disabled in this screen's own local-REST push, see
+  /// RouterProvisioningRepository.disableOtherWirelessInterfaces()'s own
+  /// docblock for why.
+  final String? primaryWirelessInterfaceName;
 
   @override
   ConsumerState<ProvisioningScreen> createState() => _ProvisioningScreenState();
@@ -71,6 +80,18 @@ class _ProvisioningScreenState extends ConsumerState<ProvisioningScreen> {
         widget.provisioningResult.bootstrapScript,
         widget.routerAdminPassword,
       );
+
+      // Best-effort: a stray second radio left on factory settings is a
+      // real security hole (see that method's own docblock), but failing
+      // to close it should never turn an already-successful bootstrap
+      // push into a reported failure -- the web admin's own live console
+      // is the fallback if this doesn't land.
+      try {
+        await repository.disableOtherWirelessInterfaces(
+          widget.routerAdminPassword,
+          widget.primaryWirelessInterfaceName,
+        );
+      } catch (_) {}
 
       // Best-effort: this step's whole purpose is to save a manual,
       // SSH-requiring detour an admin would otherwise have to do later --

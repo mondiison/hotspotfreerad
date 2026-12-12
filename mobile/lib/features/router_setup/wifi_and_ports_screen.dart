@@ -221,6 +221,9 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
           builder: (_) => ProvisioningScreen(
             provisioningResult: result,
             routerAdminPassword: widget.routerAdminPassword,
+            primaryWirelessInterfaceName: _enableBuiltinWifi
+                ? widget.hardware.wirelessInterfaceName
+                : null,
           ),
         ),
       );

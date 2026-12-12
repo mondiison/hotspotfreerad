@@ -488,6 +488,64 @@ class RouterProvisioningRepository {
     }
   }
 
+  /// Direct live report, confirmed on a real hAP ax²: this board's second
+  /// wireless radio (dual-band -- a 2.4GHz and a 5GHz interface) was still
+  /// fully on factory settings after zero-touch provisioning completed --
+  /// its original open SSID, factory default password, bound to the
+  /// factory bridge/LAN (192.168.88.x) -- because nothing in this flow
+  /// ever touches any wireless interface beyond the single one
+  /// [_firstWirelessInterfaceName] picks. That's a genuine security hole,
+  /// not just a cosmetic gap: an open path straight to the router's own
+  /// factory network, bypassing every VLAN/firewall/hotspot protection
+  /// the rest of this flow just set up.
+  ///
+  /// Disables every OTHER detected wireless interface outright, rather
+  /// than attempting to configure a second customer-facing network (a
+  /// materially bigger feature, not what this fix is scoped to).
+  /// [primaryInterfaceName] is null when the admin turned built-in Wi-Fi
+  /// off entirely (or the board has none) -- in that case every detected
+  /// radio gets disabled, since none of them is supposed to be active.
+  /// Addresses each row by its own `.id` (re-read fresh here, not reused
+  /// from an earlier detection pass) rather than guessing whether RouterOS
+  /// 7's REST API accepts a plain interface name in a PATCH path -- `.id`
+  /// is the one unambiguous, universally-documented way to address an
+  /// existing object. Best-effort per interface and per driver menu, same
+  /// as [_firstWirelessInterfaceName]'s own tolerance -- one radio (or one
+  /// wireless driver generation) failing to disable should never block the
+  /// others or the rest of provisioning.
+  Future<void> disableOtherWirelessInterfaces(
+    String adminPassword,
+    String? primaryInterfaceName,
+  ) async {
+    final dio = _localRouterDio(adminPassword);
+
+    for (final path in ['/rest/interface/wifi', '/rest/interface/wireless']) {
+      try {
+        final response = await dio.get(path);
+        final rows = (response.data as List<dynamic>)
+            .whereType<Map<String, dynamic>>()
+            .toList();
+
+        for (final row in rows) {
+          final name = row['name'] as String?;
+          final id = row['.id'] as String?;
+          if (name == null || id == null || name == primaryInterfaceName) {
+            continue;
+          }
+
+          try {
+            await dio.patch('$path/$id', data: {'disabled': 'true'});
+          } on DioException {
+            // Best-effort per interface -- see this method's own docblock.
+          }
+        }
+      } on DioException {
+        // This RouterOS build/package doesn't have this menu at all --
+        // same tolerance _firstWirelessInterfaceName() already has.
+      }
+    }
+  }
+
   String _describeConnectionFailure(DioException e) {
     if (e.type == DioExceptionType.connectionTimeout ||
         e.type == DioExceptionType.connectionError) {
