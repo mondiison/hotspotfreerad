@@ -11,6 +11,7 @@ use App\Models\Voucher;
 use App\Services\HotspotPaymentConfirmationService;
 use App\Services\PaymentReportService;
 use App\Services\VoucherManagementService;
+use App\Support\PaymentGatewayCatalog;
 use App\Support\TenantAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -33,9 +34,17 @@ use Illuminate\Validation\ValidationException;
  * "no, fix it" (reprovisionPayment, for a successful payment with
  * nothing linked at all) and "yes, but send the customer a fresh code"
  * (recoverAccess, for an already-linked subscription whose device
- * changed MAC). confirmManualTransfer()/verifyPayment()/the abandoned-
- * checkout cleanup actions on the web stay web-only for now -- secondary
- * admin housekeeping, not what this request was about.
+ * changed MAC). confirmManualTransfer()/the abandoned-checkout cleanup
+ * actions on the web stay web-only for now -- secondary admin
+ * housekeeping, not what this request was about.
+ *
+ * verify() (2026-12-12, direct report: "pending transaction don't have
+ * verify button on mobile app") was the one real gap in that scoping --
+ * a pending/unconfirmed payment the webhook/callback never settled is
+ * exactly the common case this app's own stuck-customer support calls
+ * hit, and the web admin already had a "Verify" action for it
+ * (PaymentsIndex::verifyPayment()) that simply never made it to mobile
+ * in the first pass.
  */
 class PaymentController extends Controller
 {
@@ -110,5 +119,59 @@ class PaymentController extends Controller
         }
 
         return response()->json(['voucher_code' => $voucher->code]);
+    }
+
+    /**
+     * Mirrors PaymentsIndex::verifyPayment() exactly -- re-queries the
+     * gateway via the payment's own already-stored provider_reference,
+     * for a pending/unconfirmed payment whose webhook/callback round trip
+     * never arrived. A successful or manual-bank payment has nothing to
+     * verify (manual transfers are confirmed by an admin reading a bank
+     * statement, not a gateway API call).
+     */
+    public function verify(Request $request, int $paymentId, HotspotPaymentConfirmationService $payments): JsonResponse
+    {
+        $payment = TenantAccess::scopePayments(
+            Payment::query()->with(['shop.tenant', 'package', 'subscription']),
+            $request->user()
+        )->findOrFail($paymentId);
+
+        if ($payment->provider === PaymentGatewayCatalog::MANUAL_BANK || $payment->status === 'successful') {
+            return response()->json(['message' => 'Nothing to verify for this payment.'], 422);
+        }
+
+        if (blank($payment->provider_reference)) {
+            return response()->json([
+                'message' => PaymentGatewayCatalog::gatewayName($payment->provider).' has not returned a provider reference for this payment yet.',
+            ], 422);
+        }
+
+        try {
+            $result = $payments->verifyAndGrant(
+                $payment,
+                (string) $payment->provider_reference,
+                $this->paymentResourceType((string) $payment->provider_reference)
+            );
+        } catch (\Throwable $exception) {
+            return response()->json(['message' => 'Could not verify this payment: '.$exception->getMessage()], 422);
+        }
+
+        if (! $result) {
+            return response()->json([
+                'message' => 'Checked '.PaymentGatewayCatalog::gatewayName($payment->provider).' again, but this payment still isn\'t confirmed.',
+            ], 422);
+        }
+
+        return response()->json([
+            'message' => 'Payment verified and access provisioned.',
+            'voucher_code' => $result instanceof Voucher ? $result->code : null,
+            'subscription_mac' => $result instanceof Subscription ? $result->mac_address : null,
+            'pppoe_renewed' => $result instanceof PppoeSubscriber,
+        ]);
+    }
+
+    private function paymentResourceType(string $providerReference): string
+    {
+        return str_starts_with(strtolower($providerReference), 'chg') ? 'charge' : 'order';
     }
 }

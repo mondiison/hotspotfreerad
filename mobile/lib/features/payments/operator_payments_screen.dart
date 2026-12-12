@@ -245,6 +245,35 @@ class _OperatorPaymentsScreenState
     }
   }
 
+  // "Pending transaction don't have verify button on mobile app"
+  // (2026-12-12, direct report) -- the web admin's "Verify" action
+  // (re-query the gateway via this payment's own stored reference) never
+  // made it to the operator app's first pass, even though a stuck-pending
+  // payment is exactly the common support-call case this screen exists
+  // for.
+  Future<void> _verify(ClientPayment payment) async {
+    setState(() => _busy = true);
+    try {
+      final voucherCode = await ref
+          .read(paymentRepositoryProvider)
+          .verify(payment.id);
+      setState(_load);
+      if (voucherCode != null) {
+        await _showCodeDialog(
+          title: 'Payment verified',
+          code: voucherCode,
+          phone: payment.customerPhone,
+        );
+      } else {
+        _notify('Payment verified and access provisioned.');
+      }
+    } on ApiException catch (e) {
+      _notify(e.displayMessage);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _showCodeDialog({
     required String title,
     required String code,
@@ -367,6 +396,7 @@ class _OperatorPaymentsScreenState
                 busy: _busy,
                 onReprovision: () => _reprovision(payments[index]),
                 onRecoverAccess: () => _recoverAccess(payments[index]),
+                onVerify: () => _verify(payments[index]),
               ),
             );
           },
@@ -384,6 +414,7 @@ class _PaymentTile extends StatelessWidget {
     required this.busy,
     required this.onReprovision,
     required this.onRecoverAccess,
+    required this.onVerify,
   });
 
   final ClientPayment payment;
@@ -392,6 +423,66 @@ class _PaymentTile extends StatelessWidget {
   final bool busy;
   final VoidCallback onReprovision;
   final VoidCallback onRecoverAccess;
+  final VoidCallback onVerify;
+
+  /// Three independent conditions, not mutually exclusive by construction
+  /// (though in practice "verify" only ever applies to a non-successful
+  /// payment, and the other two only to a successful one) -- building
+  /// this as one combined list rather than if/else-if lets a future
+  /// fourth action join without having to re-derive which earlier branch
+  /// it should chain off of.
+  List<PopupMenuEntry<String>> get _menuActions {
+    final items = <PopupMenuEntry<String>>[];
+
+    if (payment.hasAccessRecord == false && payment.status == 'successful') {
+      items.add(
+        const PopupMenuItem(
+          value: 'reprovision',
+          child: ListTile(
+            leading: Icon(Icons.build_outlined),
+            title: Text('Fix access'),
+          ),
+        ),
+      );
+    }
+
+    // "Send recovery code" calls generateRecoveryVoucher(), which the
+    // backend rejects outright once a payment already has a voucher_id --
+    // a voucher-purchase payment already has its own code shown directly
+    // below instead (no menu action needed, the code is already known,
+    // never regenerated).
+    if (payment.status == 'successful' &&
+        payment.voucherCode == null &&
+        payment.subscriptionMac != null) {
+      items.add(
+        const PopupMenuItem(
+          value: 'recover',
+          child: ListTile(
+            leading: Icon(Icons.vpn_key_outlined),
+            title: Text('Send recovery code'),
+          ),
+        ),
+      );
+    }
+
+    // Mirrors PaymentsIndex::verifyPayment()'s own gate -- an online
+    // gateway's payment that hasn't already succeeded is the one case
+    // worth re-checking; a manual/voucher/POS payment has no gateway to
+    // query, and an already-successful one has nothing left to verify.
+    if (payment.isOnline && payment.status != 'successful') {
+      items.add(
+        const PopupMenuItem(
+          value: 'verify',
+          child: ListTile(
+            leading: Icon(Icons.refresh),
+            title: Text('Verify payment'),
+          ),
+        ),
+      );
+    }
+
+    return items;
+  }
 
   Color _statusColor(BuildContext context) {
     return switch (payment.status) {
@@ -435,48 +526,16 @@ class _PaymentTile extends StatelessWidget {
                 backgroundColor: _statusColor(context).withValues(alpha: 0.15),
                 side: BorderSide.none,
               ),
-              if (payment.hasAccessRecord == false &&
-                  payment.status == 'successful')
+              if (_menuActions.isNotEmpty)
                 PopupMenuButton<String>(
                   enabled: !busy,
                   icon: const Icon(Icons.more_vert),
                   onSelected: (action) {
                     if (action == 'reprovision') onReprovision();
                     if (action == 'recover') onRecoverAccess();
+                    if (action == 'verify') onVerify();
                   },
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(
-                      value: 'reprovision',
-                      child: ListTile(
-                        leading: Icon(Icons.build_outlined),
-                        title: Text('Fix access'),
-                      ),
-                    ),
-                  ],
-                )
-              // "Send recovery code" calls generateRecoveryVoucher(), which
-              // the backend rejects outright once a payment already has a
-              // voucher_id -- a voucher-purchase payment already has its
-              // own code shown directly below instead (no menu action
-              // needed, the code is already known, never regenerated).
-              else if (payment.status == 'successful' &&
-                  payment.voucherCode == null &&
-                  payment.subscriptionMac != null)
-                PopupMenuButton<String>(
-                  enabled: !busy,
-                  icon: const Icon(Icons.more_vert),
-                  onSelected: (action) {
-                    if (action == 'recover') onRecoverAccess();
-                  },
-                  itemBuilder: (context) => const [
-                    PopupMenuItem(
-                      value: 'recover',
-                      child: ListTile(
-                        leading: Icon(Icons.vpn_key_outlined),
-                        title: Text('Send recovery code'),
-                      ),
-                    ),
-                  ],
+                  itemBuilder: (context) => _menuActions,
                 ),
             ],
           ),

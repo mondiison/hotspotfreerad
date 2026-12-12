@@ -146,4 +146,5 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     Route::get('/payments', [PaymentController::class, 'index'])->name('api.payments.index');
     Route::post('/payments/{paymentId}/reprovision', [PaymentController::class, 'reprovision'])->name('api.payments.reprovision');
     Route::post('/payments/{paymentId}/recover-access', [PaymentController::class, 'recoverAccess'])->name('api.payments.recover-access');
+    Route::post('/payments/{paymentId}/verify', [PaymentController::class, 'verify'])->name('api.payments.verify');
 });

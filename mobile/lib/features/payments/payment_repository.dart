@@ -78,4 +78,16 @@ class PaymentRepository {
     final response = await client.post('/payments/$paymentId/recover-access');
     return response['voucher_code'] as String;
   }
+
+  /// Mirrors PaymentsIndex::verifyPayment() -- re-queries the gateway via
+  /// this payment's own stored reference, for a pending/unconfirmed
+  /// payment the webhook/callback never settled. Returns the voucher code
+  /// when the result was a voucher purchase, or null when a hotspot
+  /// subscription/PPPoE renewal was granted directly instead (nothing to
+  /// hand the customer in that case).
+  Future<String?> verify(int paymentId) async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.post('/payments/$paymentId/verify');
+    return response['voucher_code'] as String?;
+  }
 }

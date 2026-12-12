@@ -13,6 +13,7 @@ use App\Models\Voucher;
 use App\Services\RadiusProvisioningService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
@@ -107,6 +108,100 @@ class PaymentApiTest extends TestCase
         $payment->refresh();
         $this->assertNotNull($payment->voucher_id);
         $this->assertSame('unused', Voucher::findOrFail($payment->voucher_id)->status);
+    }
+
+    /**
+     * "Pending transaction don't have verify button on mobile app"
+     * (2026-12-12, direct report) -- mirrors AdminPaymentIndexTest::
+     * test_tenant_admin_can_manually_verify_a_pending_online_payment()
+     * exactly, just over the mobile API route instead of the web
+     * Livewire action.
+     */
+    public function test_tenant_admin_can_verify_a_pending_online_payment(): void
+    {
+        $this->createRadiusTables();
+        [$payment, $tenant] = $this->paymentFixture('Mobile Verify Tenant', 'mobile-verify@example.com', 'Mobile Verify Shop', 'HSF-MOBILE-VERIFY', 'pending');
+        $payment->update(['provider_reference' => 'ord_mobile_verify_123']);
+        $payment->shop->update([
+            'flutterwave_client_id' => 'tenant-client-id',
+            'flutterwave_client_secret' => 'tenant-client-secret',
+        ]);
+        config([
+            'services.flutterwave.auth_url' => 'https://idp.flutterwave.com/realms/flutterwave/protocol/openid-connect/token',
+            'services.flutterwave.base_url' => 'https://developersandbox-api.flutterwave.com',
+        ]);
+        Http::fake([
+            'idp.flutterwave.com/*' => Http::response([
+                'access_token' => 'FLW_V4_TOKEN',
+                'expires_in' => 600,
+            ]),
+            'developersandbox-api.flutterwave.com/orders/ord_mobile_verify_123' => Http::response([
+                'status' => 'success',
+                'data' => [
+                    'id' => 'ord_mobile_verify_123',
+                    'status' => 'succeeded',
+                    'reference' => $payment->tx_ref,
+                    'amount' => 500,
+                    'currency' => 'NGN',
+                ],
+            ]),
+        ]);
+        $user = $this->tenantAdmin($tenant);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/payments/{$payment->id}/verify")
+            ->assertOk()
+            ->assertJsonPath('message', 'Payment verified and access provisioned.');
+
+        $this->assertDatabaseHas('payments', [
+            'id' => $payment->id,
+            'status' => 'successful',
+        ]);
+    }
+
+    public function test_verify_does_nothing_for_a_manual_bank_transfer(): void
+    {
+        [$payment, $tenant] = $this->paymentFixture('Mobile Manual Guard Tenant', 'mobile-manual-guard@example.com', 'Mobile Manual Guard Shop', 'HSF-MOBILE-MANUAL-GUARD', 'pending');
+        $payment->update([
+            'provider' => 'manual_bank',
+            'provider_reference' => $payment->tx_ref,
+        ]);
+        $user = $this->tenantAdmin($tenant);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        Http::fake();
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/payments/{$payment->id}/verify")
+            ->assertStatus(422);
+
+        Http::assertNothingSent();
+        $this->assertDatabaseHas('payments', [
+            'id' => $payment->id,
+            'status' => 'pending',
+        ]);
+    }
+
+    public function test_a_tenant_admin_cannot_verify_another_tenants_payment(): void
+    {
+        [$payment] = $this->paymentFixture('Other Verify Tenant', 'other-mobile-verify@example.com', 'Other Verify Shop', 'HSF-OTHER-MOBILE-VERIFY', 'pending');
+        $payment->update(['provider_reference' => 'ord_other_mobile_verify']);
+        $actorTenant = Tenant::create([
+            'company_name' => 'Verify Actor Tenant',
+            'owner_email' => 'mobile-verify-actor@example.com',
+        ]);
+        $user = $this->tenantAdmin($actorTenant);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/payments/{$payment->id}/verify")
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('payments', [
+            'id' => $payment->id,
+            'status' => 'pending',
+        ]);
     }
 
     public function test_a_tenant_admin_cannot_reprovision_another_tenants_payment(): void
