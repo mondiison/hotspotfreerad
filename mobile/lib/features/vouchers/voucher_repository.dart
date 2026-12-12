@@ -120,13 +120,22 @@ class VoucherRepository {
     return VoucherBatch.fromJson(response['data'] as Map<String, dynamic>);
   }
 
-  /// Client-only -- no operator equivalent exists on the backend (a
-  /// tenant_admin never sells a voucher directly, only a Client does, so
-  /// this always goes to /client/... directly rather than through
-  /// apiPathPrefix()).
+  /// "vouchers unclaimed is showing 6 but when i clicked it's blank"
+  /// (2026-12-12) -- this was hardcoded to /client/... on the theory that
+  /// "a tenant_admin never sells a voucher directly, only a Client does,"
+  /// but a voucher bought online and never redeemed is about a *customer*
+  /// purchasing one through the hotspot portal, which happens on any
+  /// tenant_admin-owned shop too, not just a Client's. Every real caller
+  /// (BatchListScreen's banner, Home's "Needs your attention" card) is
+  /// reached by both roles, so this now goes through apiPathPrefix() like
+  /// every other method in this class already does -- Api\
+  /// VoucherBatchController::awaitingRedemption() is the new operator-side
+  /// mirror of the Client one, same query shape, scoped via TenantAccess.
   Future<List<VoucherAwaitingRedemption>> fetchAwaitingRedemption() async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.get('/client/vouchers/awaiting-redemption');
+    final response = await client.get(
+      '${apiPathPrefix(_ref)}/vouchers/awaiting-redemption',
+    );
     final data = response['data'] as List<dynamic>;
     return data
         .map(

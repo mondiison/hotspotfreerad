@@ -90,6 +90,48 @@ class VoucherBatchController extends Controller
         return new VoucherBatchResource($voucherBatch->load(['shop', 'package', 'vouchers' => fn ($query) => $query->orderedForDisplay()]));
     }
 
+    /**
+     * "vouchers unclaimed is showing 6 but when i clicked it's blank"
+     * (2026-12-12) -- the operator sibling of Api\Client\
+     * VoucherBatchController::awaitingRedemption(), which BatchListScreen's
+     * own banner and the new Home "Needs your attention" card were both
+     * wrongly calling via VoucherRepository::fetchAwaitingRedemption()'s
+     * hardcoded '/client/...' path -- that route's AuthorizeClientApi
+     * middleware rejects any non-Client caller outright, so every
+     * operator/staff tap into it came back empty/forbidden regardless of
+     * the real (correctly-counted) figure shown beforehand. Same query
+     * shape as VouchersIndex::scopeAwaitingRedemption()/
+     * DashboardAttentionService (a genuinely paid-for voucher stays DB
+     * status 'unused' right up until redeemed), just scoped via
+     * TenantAccess instead of ClientAccess.
+     */
+    public function awaitingRedemption(Request $request): JsonResponse
+    {
+        $vouchers = TenantAccess::scopeVouchers(
+            Voucher::with(['shop', 'package', 'payment'])
+                ->where('status', 'unused')
+                ->whereHas('payment', fn ($query) => $query->where('status', 'successful')),
+            $request->user()
+        )
+            ->get()
+            ->sortBy(fn (Voucher $voucher) => $voucher->payment->paid_at ?? $voucher->payment->created_at)
+            ->values();
+
+        return response()->json([
+            'data' => $vouchers->map(fn (Voucher $voucher): array => [
+                'id' => $voucher->id,
+                'code' => $voucher->code,
+                'shop_name' => $voucher->shop?->name,
+                'package_name' => $voucher->package?->name,
+                'amount' => $voucher->payment->amount !== null ? (float) $voucher->payment->amount : null,
+                'provider' => $voucher->payment->provider,
+                'paid_at' => ($voucher->payment->paid_at ?? $voucher->payment->created_at)?->toIso8601String(),
+                'phone' => $voucher->payment->payload['phone'] ?? null,
+                'email' => $voucher->payment->payload['email'] ?? null,
+            ]),
+        ]);
+    }
+
     public function voidUnused(Request $request, VoucherBatch $voucherBatch, VoucherManagementService $vouchers): JsonResponse
     {
         $voided = $vouchers->voidUnusedBatchVouchers($voucherBatch, $request->user());

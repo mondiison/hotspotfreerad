@@ -391,6 +391,38 @@ class MobileApiTest extends TestCase
     }
 
     /**
+     * "vouchers unclaimed is showing 6 but when i clicked it's blank"
+     * (2026-12-12) -- VoucherRepository.fetchAwaitingRedemption() was
+     * hardcoded to the Client-only /client/vouchers/awaiting-redemption
+     * route, which AuthorizeClientApi rejects for any non-Client caller.
+     * This confirms the new operator-side mirror works end to end: a
+     * genuinely paid-for-but-unredeemed voucher shows up, an already-
+     * redeemed one and a never-paid-for one don't.
+     */
+    public function test_tenant_admin_can_list_vouchers_awaiting_redemption(): void
+    {
+        [$tenant, $shop, $package] = $this->fixture();
+        $batch = VoucherBatch::create(['shop_id' => $shop->id, 'package_id' => $package->id, 'name' => 'Online Sales', 'quantity' => 3, 'code_length' => 8, 'status' => 'active']);
+
+        $unclaimed = Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'MMS-UNCLAIMED3', 'status' => 'unused']);
+        $unclaimed->payment()->create(['shop_id' => $shop->id, 'package_id' => $package->id, 'provider' => 'flutterwave', 'tx_ref' => 'VCH-UNCLAIMED3', 'amount' => 500, 'currency' => 'NGN', 'status' => 'successful', 'paid_at' => now()->subDay()]);
+
+        $alreadyRedeemed = Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'MMS-REDEEMED1', 'status' => 'used']);
+        $alreadyRedeemed->payment()->create(['shop_id' => $shop->id, 'package_id' => $package->id, 'provider' => 'flutterwave', 'tx_ref' => 'VCH-REDEEMED1', 'amount' => 500, 'currency' => 'NGN', 'status' => 'successful', 'paid_at' => now()->subDay()]);
+
+        Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'MMS-NEVERPAID1', 'status' => 'unused']);
+
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson('/api/vouchers/awaiting-redemption')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.code', 'MMS-UNCLAIMED3');
+    }
+
+    /**
      * "custom hotspot login screen, template builder... web admin AND
      * mobile from day one" (2026-12-12) -- the mobile sibling of
      * AdminHotspotTemplateTest, same HotspotTemplateService/

@@ -1,22 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../api/api_client.dart';
+import '../../widgets/phone_actions_row.dart';
 import 'voucher_providers.dart';
 
-/// Client-only -- a voucher bought online for later use that's still sitting
-/// unredeemed, with a direct Call/WhatsApp action when the buyer's phone was
-/// collected at checkout (shops.collect_customer_phone). Mirrors
-/// SupportScreen's own launchUrl(..., mode: externalApplication) pattern.
+/// Shared between tenant_admin/tenant_staff and Client (2026-12-12 fix --
+/// see VoucherRepository.fetchAwaitingRedemption()'s own docblock for why
+/// this was wrongly Client-only before) -- a voucher bought online for
+/// later use that's still sitting unredeemed, with the phone number shown
+/// as plain text (direct follow-up: "it'll also be good if the awaiting
+/// redemption shows the customer phone if available... so we can reach
+/// out via phone or whatsapp") plus a Call/WhatsApp action when the
+/// buyer's phone was collected at checkout (shops.collect_customer_phone).
+/// Uses the shared PhoneActionsRow widget rather than this screen's own
+/// earlier hand-rolled version, which had a real bug: it stripped a
+/// Nigerian number's leading '0' with a naive digit-strip instead of
+/// swapping it for the '234' country code wa.me actually requires (see
+/// PhoneActionsRow's own docblock for the established convention).
 class AwaitingRedemptionScreen extends ConsumerWidget {
   const AwaitingRedemptionScreen({super.key});
-
-  Future<void> _launch(Uri uri) async {
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -70,30 +74,16 @@ class AwaitingRedemptionScreen extends ConsumerWidget {
                   ),
                   subtitle: Text(
                     '${voucher.shopName ?? ''} • ${voucher.packageName ?? ''}'
-                    '${voucher.paidAt != null ? '\nBought ${dateFormat.format(voucher.paidAt!)}' : ''}',
+                    '${voucher.paidAt != null ? '\nBought ${dateFormat.format(voucher.paidAt!)}' : ''}'
+                    '${voucher.phone != null ? '\n${voucher.phone}' : ''}',
                   ),
                   isThreeLine: true,
                   trailing: voucher.phone == null
                       ? null
-                      : Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              icon: const FaIcon(FontAwesomeIcons.whatsapp, color: Colors.green),
-                              tooltip: 'WhatsApp',
-                              onPressed: () => _launch(
-                                Uri.parse(
-                                  'https://wa.me/${voucher.phone!.replaceAll(RegExp(r'\D'), '')}',
-                                ),
-                              ),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.call_outlined),
-                              tooltip: 'Call',
-                              onPressed: () =>
-                                  _launch(Uri.parse('tel:${voucher.phone}')),
-                            ),
-                          ],
+                      : PhoneActionsRow(
+                          phone: voucher.phone,
+                          message:
+                              'Your voucher code is ${voucher.code} -- enter it under "Have a voucher?" on the hotspot sign-in page.',
                         ),
                 );
               },

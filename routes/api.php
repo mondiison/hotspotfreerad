@@ -80,6 +80,7 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     Route::post('/voucher-batches/{voucherBatch}/archive', [VoucherBatchController::class, 'archiveBatch'])->name('api.voucher-batches.archive');
     Route::post('/voucher-batches/{voucherBatch}/restore', [VoucherBatchController::class, 'restoreBatch'])->name('api.voucher-batches.restore');
     Route::post('/vouchers/{voucher}/mark-sold', [VoucherBatchController::class, 'markVoucherSold'])->name('api.vouchers.mark-sold');
+    Route::get('/vouchers/awaiting-redemption', [VoucherBatchController::class, 'awaitingRedemption'])->name('api.vouchers.awaiting-redemption');
 
     // Reseller model Phase 3 (2026-11-14): zero-touch router provisioning.
     // Deliberately NOT added to StaffPermissions::ROUTE_PERMISSIONS -- that
