@@ -55,10 +55,10 @@ class ClientPayment {
       shopName: json['shop_name'] as String?,
       packageName: json['package_name'] as String?,
       paidAt: json['paid_at'] != null
-          ? DateTime.tryParse(json['paid_at'] as String)
+          ? DateTime.tryParse(json['paid_at'] as String)?.toLocal()
           : null,
       createdAt: json['created_at'] != null
-          ? DateTime.tryParse(json['created_at'] as String)
+          ? DateTime.tryParse(json['created_at'] as String)?.toLocal()
           : null,
       customerPhone: json['customer_phone'] as String?,
       hasAccessRecord: json['has_access_record'] as bool?,

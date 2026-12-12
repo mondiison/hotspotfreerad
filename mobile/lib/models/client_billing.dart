@@ -81,10 +81,11 @@ class ClientBillingStatus {
           : null,
       currency: json['currency'] as String?,
       trialEndsAt: json['trial_ends_at'] != null
-          ? DateTime.tryParse(json['trial_ends_at'] as String)
+          ? DateTime.tryParse(json['trial_ends_at'] as String)?.toLocal()
           : null,
       currentPeriodEndsAt: json['current_period_ends_at'] != null
           ? DateTime.tryParse(json['current_period_ends_at'] as String)
+                ?.toLocal()
           : null,
       needsPayment: json['needs_payment'] as bool? ?? false,
     );

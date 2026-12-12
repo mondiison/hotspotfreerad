@@ -57,7 +57,7 @@ class MikrotikRouter {
       shopName: json['shop_name'] as String?,
       isOnline: json['is_online'] as bool? ?? false,
       lastSeenAt: json['last_seen_at'] != null
-          ? DateTime.tryParse(json['last_seen_at'] as String)
+          ? DateTime.tryParse(json['last_seen_at'] as String)?.toLocal()
           : null,
       detectedStatus: json['detected_status'] as String?,
       hasBuiltinWifi: json['has_builtin_wifi'] as bool? ?? false,
@@ -107,10 +107,10 @@ class RouterProvisioningStatus {
   factory RouterProvisioningStatus.fromJson(Map<String, dynamic> json) {
     return RouterProvisioningStatus(
       bootstrapPushedAt: json['bootstrap_pushed_at'] != null
-          ? DateTime.tryParse(json['bootstrap_pushed_at'] as String)
+          ? DateTime.tryParse(json['bootstrap_pushed_at'] as String)?.toLocal()
           : null,
       autoProvisionedAt: json['auto_provisioned_at'] != null
-          ? DateTime.tryParse(json['auto_provisioned_at'] as String)
+          ? DateTime.tryParse(json['auto_provisioned_at'] as String)?.toLocal()
           : null,
       isOnline: json['is_online'] as bool? ?? false,
     );

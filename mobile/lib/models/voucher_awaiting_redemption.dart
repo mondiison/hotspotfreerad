@@ -40,7 +40,7 @@ class VoucherAwaitingRedemption {
       providerLabel: json['provider_label'] as String?,
       txRef: json['tx_ref'] as String?,
       paidAt: json['paid_at'] != null
-          ? DateTime.tryParse(json['paid_at'] as String)
+          ? DateTime.tryParse(json['paid_at'] as String)?.toLocal()
           : null,
       phone: json['phone'] as String?,
       email: json['email'] as String?,

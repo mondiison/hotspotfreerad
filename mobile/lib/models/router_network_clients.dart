@@ -66,7 +66,7 @@ class RouterNetworkDevice {
       name: json['name'] as String?,
       ownerName: json['owner_name'] as String?,
       connectedSince: json['connected_since'] != null
-          ? DateTime.tryParse(json['connected_since'] as String)
+          ? DateTime.tryParse(json['connected_since'] as String)?.toLocal()
           : null,
       totalBytes: json['total_bytes'] as int? ?? 0,
     );

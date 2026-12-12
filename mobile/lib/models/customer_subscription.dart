@@ -20,7 +20,7 @@ class CustomerSubscription {
   bool get isHotspot => type == 'hotspot';
 
   DateTime? get expiresAtDate =>
-      expiresAt != null ? DateTime.tryParse(expiresAt!) : null;
+      expiresAt != null ? DateTime.tryParse(expiresAt!)?.toLocal() : null;
 
   bool get isExpired {
     final expiry = expiresAtDate;

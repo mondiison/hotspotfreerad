@@ -33,17 +33,23 @@ class RouterAvailability {
   factory RouterAvailability.fromJson(Map<String, dynamic> json) {
     return RouterAvailability(
       range: json['range'] as String? ?? '7d',
-      rangeStart: DateTime.parse(json['range_start'] as String),
-      rangeEnd: DateTime.parse(json['range_end'] as String),
+      rangeStart: DateTime.parse(json['range_start'] as String).toLocal(),
+      rangeEnd: DateTime.parse(json['range_end'] as String).toLocal(),
       uptimePercent: (json['uptime_percent'] as num?)?.toDouble(),
       uptimeSeconds: json['uptime_seconds'] as int? ?? 0,
       downtimeSeconds: json['downtime_seconds'] as int? ?? 0,
       hasSamples: json['has_samples'] as bool? ?? false,
       segments: (json['segments'] as List<dynamic>? ?? [])
-          .map((row) => RouterAvailabilitySegment.fromJson(row as Map<String, dynamic>))
+          .map(
+            (row) =>
+                RouterAvailabilitySegment.fromJson(row as Map<String, dynamic>),
+          )
           .toList(),
       downtimeIncidents: (json['downtime_incidents'] as List<dynamic>? ?? [])
-          .map((row) => RouterAvailabilitySegment.fromJson(row as Map<String, dynamic>))
+          .map(
+            (row) =>
+                RouterAvailabilitySegment.fromJson(row as Map<String, dynamic>),
+          )
           .toList(),
     );
   }
@@ -65,8 +71,8 @@ class RouterAvailabilitySegment {
   factory RouterAvailabilitySegment.fromJson(Map<String, dynamic> json) {
     return RouterAvailabilitySegment(
       status: json['status'] as String? ?? 'no_data',
-      start: DateTime.parse(json['start'] as String),
-      end: DateTime.parse(json['end'] as String),
+      start: DateTime.parse(json['start'] as String).toLocal(),
+      end: DateTime.parse(json['end'] as String).toLocal(),
       durationSeconds: json['duration_seconds'] as int? ?? 0,
     );
   }

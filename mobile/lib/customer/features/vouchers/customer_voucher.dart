@@ -32,10 +32,10 @@ class CustomerVoucher {
       shop: json['shop'] as String?,
       package: json['package'] as String?,
       purchasedAt: json['purchased_at'] != null
-          ? DateTime.tryParse(json['purchased_at'] as String)
+          ? DateTime.tryParse(json['purchased_at'] as String)?.toLocal()
           : null,
       usedAt: json['used_at'] != null
-          ? DateTime.tryParse(json['used_at'] as String)
+          ? DateTime.tryParse(json['used_at'] as String)?.toLocal()
           : null,
     );
   }

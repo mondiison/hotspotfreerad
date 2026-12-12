@@ -31,7 +31,7 @@ class RouterOverview {
       isOnline: json['is_online'] as bool? ?? false,
       detectedStatus: json['detected_status'] as String?,
       lastSeenAt: json['last_seen_at'] != null
-          ? DateTime.tryParse(json['last_seen_at'] as String)
+          ? DateTime.tryParse(json['last_seen_at'] as String)?.toLocal()
           : null,
       shopName: json['shop_name'] as String?,
       tunnelMode: json['tunnel_mode'] as String? ?? 'wireguard',

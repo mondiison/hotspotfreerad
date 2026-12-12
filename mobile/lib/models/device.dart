@@ -22,10 +22,10 @@ class Device {
       id: json['id'] as int,
       name: json['name'] as String,
       createdAt: json['created_at'] != null
-          ? DateTime.tryParse(json['created_at'] as String)
+          ? DateTime.tryParse(json['created_at'] as String)?.toLocal()
           : null,
       lastUsedAt: json['last_used_at'] != null
-          ? DateTime.tryParse(json['last_used_at'] as String)
+          ? DateTime.tryParse(json['last_used_at'] as String)?.toLocal()
           : null,
       isCurrent: json['is_current'] as bool,
     );

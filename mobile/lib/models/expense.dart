@@ -39,7 +39,7 @@ class Expense {
       amount: (json['amount'] as num).toDouble(),
       currency: json['currency'] as String,
       incurredOn: json['incurred_on'] != null
-          ? DateTime.tryParse(json['incurred_on'] as String)
+          ? DateTime.tryParse(json['incurred_on'] as String)?.toLocal()
           : null,
       vendor: json['vendor'] as String?,
       categoryId: json['category_id'] as int?,
@@ -47,7 +47,7 @@ class Expense {
       isRecurring: json['is_recurring'] as bool? ?? false,
       recurringFrequency: json['recurring_frequency'] as String?,
       nextDueOn: json['next_due_on'] != null
-          ? DateTime.tryParse(json['next_due_on'] as String)
+          ? DateTime.tryParse(json['next_due_on'] as String)?.toLocal()
           : null,
       notes: json['notes'] as String?,
       hasReceipt: json['has_receipt'] as bool? ?? false,

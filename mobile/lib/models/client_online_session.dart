@@ -53,7 +53,7 @@ class OnlineSession {
       routerName: json['router_name'] as String?,
       shopName: json['shop_name'] as String?,
       startedAt: json['started_at'] != null
-          ? DateTime.tryParse(json['started_at'] as String)
+          ? DateTime.tryParse(json['started_at'] as String)?.toLocal()
           : null,
       totalBytes: json['total_bytes'] as int? ?? 0,
     );

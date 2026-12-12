@@ -319,7 +319,7 @@ class _BatchTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final isVoid = batch.status == 'void';
     final archivedAt = batch.archivedAt != null
-        ? DateTime.tryParse(batch.archivedAt!)
+        ? DateTime.tryParse(batch.archivedAt!)?.toLocal()
         : null;
 
     // "the voucher page can be more compact" (2026-12-12) -- isThreeLine's
@@ -344,7 +344,10 @@ class _BatchTile extends StatelessWidget {
             ? const Icon(Icons.archive_outlined, size: 16)
             : Text(
                 '${batch.quantity}',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                ),
               ),
       ),
       title: Text(batch.name, maxLines: 1, overflow: TextOverflow.ellipsis),

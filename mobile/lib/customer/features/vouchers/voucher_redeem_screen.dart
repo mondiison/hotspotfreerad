@@ -126,7 +126,9 @@ class _CustomerVoucherRedeemScreenState
             const SizedBox(height: 24),
             const Divider(),
             const SizedBox(height: 24),
-            result != null ? _buildSuccess(context, result) : _buildForm(context),
+            result != null
+                ? _buildSuccess(context, result)
+                : _buildForm(context),
           ],
         ),
       ),
@@ -209,7 +211,7 @@ class _CustomerVoucherRedeemScreenState
 
   Widget _buildSuccess(BuildContext context, VoucherRedeemResult result) {
     final expiry = result.expiresAt != null
-        ? DateTime.tryParse(result.expiresAt!)
+        ? DateTime.tryParse(result.expiresAt!)?.toLocal()
         : null;
 
     return Column(
@@ -281,10 +283,7 @@ class _MyVouchersSection extends ConsumerWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'My vouchers',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            Text('My vouchers', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 4),
             Text(
               'Codes you\'ve bought through this app -- kept here until you use them.',

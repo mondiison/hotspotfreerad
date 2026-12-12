@@ -44,10 +44,10 @@ class PppoeSubscriber {
       isActive: json['is_active'] as bool? ?? false,
       isCurrentlyActive: json['is_currently_active'] as bool? ?? false,
       startsAt: json['starts_at'] != null
-          ? DateTime.tryParse(json['starts_at'] as String)
+          ? DateTime.tryParse(json['starts_at'] as String)?.toLocal()
           : null,
       expiresAt: json['expires_at'] != null
-          ? DateTime.tryParse(json['expires_at'] as String)
+          ? DateTime.tryParse(json['expires_at'] as String)?.toLocal()
           : null,
       shopId: shop['id'] as int,
       shopName: shop['name'] as String,
