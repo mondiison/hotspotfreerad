@@ -14,7 +14,9 @@ use App\Models\VoucherBatch;
 use App\Support\BillingPlanLimits;
 use App\Support\PaymentCommission;
 use App\Support\TenantAccess;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -441,19 +443,50 @@ class VoucherManagementService
     }
 
     /**
+     * 2026-12-14, direct follow-up: re-typing the batch's own (potentially
+     * long, multi-word) name was awkward and overflowed the confirmation
+     * dialog on both web and mobile -- replaced with a short, fixed-length
+     * "what you see" challenge instead, the same CAPTCHA-style pattern
+     * used elsewhere for a deliberate speed-bump against a misclick (this
+     * was never a security boundary -- TenantAccess already gates whether
+     * this actor can archive this batch at all; re-typing something is
+     * purely to make sure the admin looked at what they're about to do).
+     * Deliberately stateless (no server-side cache/session to clean up):
+     * the code and a Crypt-encrypted token (encoding the batch id, the
+     * code, and a short expiry) are generated together and handed back to
+     * the caller, which re-submits both to archiveBatch() below --
+     * Laravel's encrypter already gives this tamper-evidence for free, so
+     * there's nothing here a client could forge by editing the request.
+     */
+    public function generateArchiveChallenge(VoucherBatch $batch): array
+    {
+        $code = Str::upper(Str::random(6));
+
+        return [
+            'code' => $code,
+            'token' => Crypt::encryptString(json_encode([
+                'batch_id' => $batch->id,
+                'code' => $code,
+                'expires_at' => now()->addMinutes(10)->timestamp,
+            ])),
+        ];
+    }
+
+    /**
      * 2026-12-11, direct request ("how do we handle voucher batches that
      * have been used completely, it should be deleted with confirmation
      * and typing something on screen to confirm... archived for maximum of
      * set days by superadmin then it'll be deleted"): a soft archive, not
      * a real delete -- hotspot:prune-archived-voucher-batches permanently
      * deletes it later, once VoucherArchiveSettingsService's retention
-     * window has passed. $confirmationName must match the batch's own
-     * name exactly (case-sensitive) -- the typed-confirmation step this
-     * was directly asked for, checked here rather than trusted to the
-     * caller, since this is also reachable from a future API surface, not
-     * just one Livewire form.
+     * window has passed. The typed-confirmation step this was directly
+     * asked for is now the random challenge code from
+     * generateArchiveChallenge() above, not the batch's own name (see that
+     * method's docblock) -- verified here, not trusted to the caller,
+     * since this is also reachable from a future API surface, not just
+     * one Livewire form.
      */
-    public function archiveBatch(VoucherBatch $batch, User $user, string $confirmationName): VoucherBatch
+    public function archiveBatch(VoucherBatch $batch, User $user, string $confirmationCode, string $confirmationToken): VoucherBatch
     {
         TenantAccess::assertVoucherBatch($batch, $user);
 
@@ -469,11 +502,7 @@ class VoucherManagementService
             ]);
         }
 
-        if ($confirmationName !== $batch->name) {
-            throw ValidationException::withMessages([
-                'confirmation' => 'The typed name does not match this batch\'s name.',
-            ]);
-        }
+        $this->assertArchiveChallengeMatches($batch, $confirmationCode, $confirmationToken);
 
         $batch->forceFill(['archived_at' => now()])->save();
 
@@ -485,6 +514,36 @@ class VoucherManagementService
         );
 
         return $batch;
+    }
+
+    /**
+     * A tampered/garbled token, a token minted for a different batch, an
+     * expired one, or a code that just doesn't match all collapse to the
+     * same generic "confirmation" error key the old batch-name check used
+     * -- neither the web form's <flux:error name="confirmation"> nor a
+     * mobile API consumer's error handling needed to change when this
+     * mechanism was swapped out underneath them.
+     */
+    private function assertArchiveChallengeMatches(VoucherBatch $batch, string $confirmationCode, string $confirmationToken): void
+    {
+        try {
+            $payload = json_decode(Crypt::decryptString($confirmationToken), true);
+        } catch (DecryptException) {
+            throw ValidationException::withMessages([
+                'confirmation' => 'This confirmation code has expired. Please try again.',
+            ]);
+        }
+
+        $valid = is_array($payload)
+            && ($payload['batch_id'] ?? null) === $batch->id
+            && ($payload['expires_at'] ?? 0) >= now()->timestamp
+            && Str::upper($confirmationCode) === ($payload['code'] ?? null);
+
+        if (! $valid) {
+            throw ValidationException::withMessages([
+                'confirmation' => 'The code you typed does not match. Please try again.',
+            ]);
+        }
     }
 
     /**

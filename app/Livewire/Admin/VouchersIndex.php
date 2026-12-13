@@ -70,7 +70,18 @@ class VouchersIndex extends Component
 
     public string $restoreBatchName = '';
 
-    public string $archiveConfirmationName = '';
+    // 2026-12-14: replaced the old "re-type the batch's own name" box
+    // (long batch names overflowed the dialog) with a short, random
+    // "what you see" challenge -- see VoucherManagementService::
+    // generateArchiveChallenge()'s own docblock. archiveChallengeToken
+    // never renders as visible text; it's just carried in this
+    // component's own (already tamper-evident) Livewire state between
+    // confirmArchive() and archiveBatch() below.
+    public string $archiveChallengeCode = '';
+
+    public string $archiveChallengeToken = '';
+
+    public string $archiveConfirmationCode = '';
 
     public string $archive_retention_days = '30';
 
@@ -296,7 +307,7 @@ class VouchersIndex extends Component
      * later via a scheduled command, tenant_admin restore in the
      * meantime).
      */
-    public function confirmArchive(int $batchId): void
+    public function confirmArchive(int $batchId, VoucherManagementService $vouchers): void
     {
         $batch = VoucherBatch::findOrFail($batchId);
         TenantAccess::assertVoucherBatch($batch, auth()->user());
@@ -309,7 +320,10 @@ class VouchersIndex extends Component
 
         $this->archiveBatchId = $batch->id;
         $this->archiveBatchName = $batch->name;
-        $this->archiveConfirmationName = '';
+        $challenge = $vouchers->generateArchiveChallenge($batch);
+        $this->archiveChallengeCode = $challenge['code'];
+        $this->archiveChallengeToken = $challenge['token'];
+        $this->archiveConfirmationCode = '';
         $this->showArchiveModal = true;
         $this->resetValidation(['archive', 'confirmation']);
     }
@@ -321,12 +335,12 @@ class VouchersIndex extends Component
         }
 
         $batch = VoucherBatch::findOrFail($this->archiveBatchId);
-        $vouchers->archiveBatch($batch, auth()->user(), $this->archiveConfirmationName);
+        $vouchers->archiveBatch($batch, auth()->user(), $this->archiveConfirmationCode, $this->archiveChallengeToken);
 
         $this->savedMessage = "\"{$batch->name}\" archived. It will be permanently deleted after the retention window unless restored.";
         $this->showArchiveModal = false;
         $this->archiveBatchId = null;
-        $this->archiveConfirmationName = '';
+        $this->archiveConfirmationCode = '';
 
         if ($this->selectedBatchId === $batch->id) {
             $this->selectedBatchId = null;

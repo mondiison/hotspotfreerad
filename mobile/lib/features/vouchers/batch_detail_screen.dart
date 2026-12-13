@@ -157,14 +157,30 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
   }
 
   /// "I also did not see option to archived voucher batch and how to
-  /// recover it" (2026-12-11) -- requires the exact batch name re-typed
-  /// before the button enables, mirroring the web admin's own typed-
-  /// confirmation dialog exactly (and enforced server-side regardless, so
-  /// this client-side gate is a UX convenience, not the real guard).
+  /// recover it" (2026-12-11) -- requires a short, randomly-generated
+  /// "what you see" code re-typed before the button enables (2026-12-14:
+  /// swapped out from re-typing the batch's own name, which overflowed
+  /// this dialog for a long name -- see VoucherRepository.
+  /// fetchArchiveChallenge()'s own docblock), mirroring the web admin's
+  /// own confirmation dialog exactly (and enforced server-side
+  /// regardless, so this client-side gate is a UX convenience, not the
+  /// real guard).
   Future<void> _archive(VoucherBatch batch) async {
+    final ({String code, String token}) challenge;
+    try {
+      challenge = await ref
+          .read(voucherRepositoryProvider)
+          .fetchArchiveChallenge(batch.id);
+    } catch (e) {
+      _notify(e is ApiException ? e.displayMessage : 'Something went wrong: $e');
+
+      return;
+    }
+
+    if (!mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => _ArchiveConfirmDialog(batchName: batch.name),
+      builder: (context) => _ArchiveConfirmDialog(challengeCode: challenge.code),
     );
     if (confirmed != true) return;
 
@@ -172,7 +188,7 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
     try {
       await ref
           .read(voucherRepositoryProvider)
-          .archiveBatch(batch.id, batch.name);
+          .archiveBatch(batch.id, challenge.code, challenge.token);
       _reload();
       ref.invalidate(voucherBatchesProvider);
       _notify('Batch archived.');
@@ -553,9 +569,9 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
 /// own "re-type the exact batch name before the button enables" dialog
 /// (see CLAUDE.md's "Voucher batch archive/restore lifecycle" entry).
 class _ArchiveConfirmDialog extends StatefulWidget {
-  const _ArchiveConfirmDialog({required this.batchName});
+  const _ArchiveConfirmDialog({required this.challengeCode});
 
-  final String batchName;
+  final String challengeCode;
 
   @override
   State<_ArchiveConfirmDialog> createState() => _ArchiveConfirmDialogState();
@@ -575,33 +591,48 @@ class _ArchiveConfirmDialogState extends State<_ArchiveConfirmDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: const Text('Archive this batch?'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'This batch is fully exhausted (every code used or voided). '
-            'It will be hidden from the normal list and permanently deleted '
-            'after the retention window -- a tenant admin can restore it any '
-            'time before then. Type the batch name to confirm:',
-          ),
-          const SizedBox(height: 12),
-          Text(
-            widget.batchName,
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _controller,
-            autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'Batch name',
-              border: OutlineInputBorder(),
+      // 2026-12-14, direct report ("the box also is overflow"): a plain
+      // Column with no scroll wrapper could overflow on a small phone --
+      // a SingleChildScrollView is cheap insurance regardless of how
+      // short the content is, matching this codebase's own established
+      // "a fixed-height non-scrollable body is never safe once its
+      // content can grow" lesson from elsewhere in the app.
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'This batch is fully exhausted (every code used or voided). '
+              'It will be hidden from the normal list and permanently deleted '
+              'after the retention window -- a tenant admin can restore it any '
+              'time before then. Type the code below to confirm:',
             ),
-            onChanged: (value) =>
-                setState(() => _matches = value == widget.batchName),
-          ),
-        ],
+            const SizedBox(height: 12),
+            Text(
+              widget.challengeCode,
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 20,
+                fontFamily: 'monospace',
+                letterSpacing: 2,
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              maxLength: 6,
+              decoration: const InputDecoration(
+                labelText: 'Code',
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (value) => setState(
+                () => _matches = value.toUpperCase() == widget.challengeCode,
+              ),
+            ),
+          ],
+        ),
       ),
       actions: [
         TextButton(

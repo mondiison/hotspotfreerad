@@ -208,8 +208,23 @@ class VoucherBatchController extends Controller
     }
 
     /**
+     * 2026-12-14: mints the random 6-character "what you see" challenge
+     * code + its signed token -- see VoucherManagementService::
+     * generateArchiveChallenge()'s own docblock. TenantAccess::
+     * assertVoucherBatch() is the real gate on whether this actor can
+     * archive this batch at all; this endpoint doesn't need its own
+     * separate authorization logic beyond that.
+     */
+    public function archiveChallenge(Request $request, VoucherBatch $voucherBatch, VoucherManagementService $vouchers): JsonResponse
+    {
+        TenantAccess::assertVoucherBatch($voucherBatch, $request->user());
+
+        return response()->json($vouchers->generateArchiveChallenge($voucherBatch));
+    }
+
+    /**
      * Mobile sibling of VouchersIndex::archiveBatch() -- requires the
-     * batch's own name re-typed as `confirmation_name`, the same typed-
+     * challenge code/token minted by archiveChallenge() above, the same
      * confirmation VoucherManagementService::archiveBatch() enforces
      * server-side regardless of caller (a client-side-only check would be
      * trivial to bypass with a direct API call).
@@ -217,16 +232,17 @@ class VoucherBatchController extends Controller
     public function archiveBatch(Request $request, VoucherBatch $voucherBatch, VoucherManagementService $vouchers): JsonResponse
     {
         $data = $request->validate([
-            'confirmation_name' => ['required', 'string'],
+            'confirmation_code' => ['required', 'string'],
+            'confirmation_token' => ['required', 'string'],
         ]);
 
-        // A mismatched name / not-yet-exhausted batch throws
-        // ValidationException from inside the service -- left to
+        // A mismatched code / expired token / not-yet-exhausted batch
+        // throws ValidationException from inside the service -- left to
         // propagate naturally (Laravel's own JSON exception handler turns
         // it into the standard {message, errors} 422 shape ApiClient
         // already expects), matching every other action in this
         // controller rather than hand-rolling the same response shape.
-        $batch = $vouchers->archiveBatch($voucherBatch, $request->user(), $data['confirmation_name']);
+        $batch = $vouchers->archiveBatch($voucherBatch, $request->user(), $data['confirmation_code'], $data['confirmation_token']);
 
         return (new VoucherBatchResource($batch->load(['shop', 'package'])))->response();
     }

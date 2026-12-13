@@ -444,8 +444,17 @@ class MobileApiTest extends TestCase
         ]);
         Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'USED-999', 'status' => 'used']);
 
+        $challenge = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/voucher-batches/{$batch->id}/archive-challenge")
+            ->assertOk()
+            ->json();
+        $this->assertSame(6, strlen($challenge['code']));
+
         $response = $this->withHeader('Authorization', "Bearer {$token}")
-            ->postJson("/api/voucher-batches/{$batch->id}/archive", ['confirmation_name' => 'Exhausted Batch']);
+            ->postJson("/api/voucher-batches/{$batch->id}/archive", [
+                'confirmation_code' => $challenge['code'],
+                'confirmation_token' => $challenge['token'],
+            ]);
 
         $response->assertOk()
             ->assertJsonPath('data.is_exhausted', true)
@@ -455,19 +464,26 @@ class MobileApiTest extends TestCase
         $this->assertNotNull($batch->archived_at);
     }
 
-    public function test_archiving_rejects_a_mismatched_confirmation_name(): void
+    public function test_archiving_rejects_a_mismatched_confirmation_code(): void
     {
         [$tenant, $shop, $package] = $this->fixture();
         $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
         $token = $user->createToken('Test Device')->plainTextToken;
         $batch = VoucherBatch::create([
-            'shop_id' => $shop->id, 'package_id' => $package->id, 'name' => 'Needs Exact Name',
+            'shop_id' => $shop->id, 'package_id' => $package->id, 'name' => 'Needs Exact Code',
             'quantity' => 1, 'code_length' => 8, 'status' => 'active',
         ]);
         Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'USED-998', 'status' => 'used']);
 
+        $challenge = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/voucher-batches/{$batch->id}/archive-challenge")
+            ->json();
+
         $this->withHeader('Authorization', "Bearer {$token}")
-            ->postJson("/api/voucher-batches/{$batch->id}/archive", ['confirmation_name' => 'Wrong Name'])
+            ->postJson("/api/voucher-batches/{$batch->id}/archive", [
+                'confirmation_code' => 'WRONG1',
+                'confirmation_token' => $challenge['token'],
+            ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('confirmation');
 
@@ -487,7 +503,10 @@ class MobileApiTest extends TestCase
         Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'UNUSED-998', 'status' => 'unused']);
 
         $this->withHeader('Authorization', "Bearer {$token}")
-            ->postJson("/api/voucher-batches/{$batch->id}/archive", ['confirmation_name' => 'Still Active'])
+            ->postJson("/api/voucher-batches/{$batch->id}/archive", [
+                'confirmation_code' => 'ANYTHING',
+                'confirmation_token' => 'anything',
+            ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('archive');
     }
@@ -536,8 +555,18 @@ class MobileApiTest extends TestCase
         $user = User::factory()->create(['tenant_id' => $tenantOne->id, 'role' => 'tenant_admin', 'is_active' => true]);
         $token = $user->createToken('Test Device')->plainTextToken;
 
+        // Already rejected at the challenge-fetch step -- TenantAccess::
+        // assertVoucherBatch() gates archiveChallenge() too, so a
+        // cross-tenant attempt never even gets a real code/token pair.
         $this->withHeader('Authorization', "Bearer {$token}")
-            ->postJson("/api/voucher-batches/{$batch->id}/archive", ['confirmation_name' => 'Other Tenant Batch'])
+            ->getJson("/api/voucher-batches/{$batch->id}/archive-challenge")
+            ->assertForbidden();
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/voucher-batches/{$batch->id}/archive", [
+                'confirmation_code' => 'ANYTHING',
+                'confirmation_token' => 'anything',
+            ])
             ->assertForbidden();
     }
 

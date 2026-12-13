@@ -89,6 +89,7 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     Route::post('/voucher-batches', [VoucherBatchController::class, 'store'])->name('api.voucher-batches.store');
     Route::get('/voucher-batches/{voucherBatch}', [VoucherBatchController::class, 'show'])->name('api.voucher-batches.show');
     Route::post('/voucher-batches/{voucherBatch}/void-unused', [VoucherBatchController::class, 'voidUnused'])->name('api.voucher-batches.void-unused');
+    Route::get('/voucher-batches/{voucherBatch}/archive-challenge', [VoucherBatchController::class, 'archiveChallenge'])->name('api.voucher-batches.archive-challenge');
     Route::post('/voucher-batches/{voucherBatch}/archive', [VoucherBatchController::class, 'archiveBatch'])->name('api.voucher-batches.archive');
     Route::post('/voucher-batches/{voucherBatch}/restore', [VoucherBatchController::class, 'restoreBatch'])->name('api.voucher-batches.restore');
     Route::post('/vouchers/{voucher}/mark-sold', [VoucherBatchController::class, 'markVoucherSold'])->name('api.vouchers.mark-sold');

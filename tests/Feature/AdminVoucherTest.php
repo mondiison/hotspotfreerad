@@ -1232,7 +1232,7 @@ class AdminVoucherTest extends TestCase
      * set days by superadmin then it'll be deleted. tenant admin should be
      * able to restore archived batch").
      */
-    public function test_tenant_admin_can_archive_an_exhausted_batch_with_matching_confirmation_name(): void
+    public function test_tenant_admin_can_archive_an_exhausted_batch_with_matching_confirmation_code(): void
     {
         [$tenant, $shop, $package] = $this->fixture();
         $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
@@ -1245,20 +1245,23 @@ class AdminVoucherTest extends TestCase
             'code' => 'MMS-USED1', 'status' => 'used', 'used_at' => now(),
         ]);
 
-        Livewire::actingAs($user)
+        $component = Livewire::actingAs($user)
             ->test(VouchersIndex::class)
             ->call('confirmArchive', $batch->id)
-            ->assertSet('showArchiveModal', true)
-            ->set('archiveConfirmationName', 'wrong name')
+            ->assertSet('showArchiveModal', true);
+
+        $this->assertNotEmpty($component->get('archiveChallengeCode'));
+        $this->assertSame(6, strlen($component->get('archiveChallengeCode')));
+
+        $component
+            ->set('archiveConfirmationCode', 'wrong1')
             ->call('archiveBatch')
             ->assertHasErrors('confirmation');
 
         $this->assertNull($batch->refresh()->archived_at);
 
-        Livewire::actingAs($user)
-            ->test(VouchersIndex::class)
-            ->call('confirmArchive', $batch->id)
-            ->set('archiveConfirmationName', 'Exhausted Batch')
+        $component
+            ->set('archiveConfirmationCode', $component->get('archiveChallengeCode'))
             ->call('archiveBatch')
             ->assertSet('showArchiveModal', false);
 
@@ -1267,6 +1270,31 @@ class AdminVoucherTest extends TestCase
             'user_id' => $user->id,
             'action' => 'voucher_batch_archived',
         ]);
+    }
+
+    public function test_archive_confirmation_code_is_case_insensitive(): void
+    {
+        [$tenant, $shop, $package] = $this->fixture();
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $batch = VoucherBatch::create([
+            'shop_id' => $shop->id, 'package_id' => $package->id, 'name' => 'Case Batch',
+            'quantity' => 1, 'code_length' => 8, 'status' => 'active',
+        ]);
+        Voucher::create([
+            'voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id,
+            'code' => 'MMS-USED2', 'status' => 'used', 'used_at' => now(),
+        ]);
+
+        $component = Livewire::actingAs($user)
+            ->test(VouchersIndex::class)
+            ->call('confirmArchive', $batch->id);
+
+        $component
+            ->set('archiveConfirmationCode', strtolower($component->get('archiveChallengeCode')))
+            ->call('archiveBatch')
+            ->assertHasNoErrors();
+
+        $this->assertNotNull($batch->refresh()->archived_at);
     }
 
     public function test_a_batch_with_unused_or_sold_vouchers_cannot_be_archived(): void

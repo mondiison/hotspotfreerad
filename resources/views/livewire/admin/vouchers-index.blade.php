@@ -579,8 +579,8 @@
     {{-- 2026-12-11: the voucher batch archive lifecycle's own modals. --}}
     <flux:modal wire:model.self="showArchiveModal" class="md:w-lg" :dismissible="false">
         <div class="space-y-5">
-            <div>
-                <flux:heading size="lg">Delete "{{ $archiveBatchName }}"?</flux:heading>
+            <div class="min-w-0">
+                <flux:heading size="lg" class="break-words">Delete "{{ $archiveBatchName }}"?</flux:heading>
                 <flux:text class="mt-2 text-sm text-zinc-500 dark:text-zinc-400">
                     This batch is fully exhausted (every code used or void) -- deleting it archives it instead of
                     removing it immediately. It will be permanently deleted after {{ $archiveRetentionDays }} day(s)
@@ -588,11 +588,22 @@
                 </flux:text>
             </div>
 
+            {{--
+                2026-12-14, direct follow-up: re-typing the batch's own
+                (potentially long) name overflowed this box -- replaced
+                with a short, fixed-length random code instead, the same
+                "type what you see" pattern as a CAPTCHA. This was never a
+                real security boundary (TenantAccess already gates whether
+                this admin can archive this batch at all), just a speed
+                bump against a misclick, so a short code serves that
+                purpose just as well while never risking overflow.
+            --}}
             <div class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-900">
-                Type the batch name below to confirm: <span class="font-mono font-semibold">{{ $archiveBatchName }}</span>
+                Type the code below to confirm:
+                <span class="font-mono text-lg font-semibold tracking-widest">{{ $archiveChallengeCode }}</span>
             </div>
 
-            <flux:input wire:model="archiveConfirmationName" placeholder="{{ $archiveBatchName }}" />
+            <flux:input wire:model="archiveConfirmationCode" placeholder="Type the code above" maxlength="6" />
             <flux:error name="confirmation" />
             <flux:error name="archive" />
 
@@ -605,7 +616,7 @@
                     wire:click="archiveBatch"
                     wire:loading.attr="disabled"
                     wire:target="archiveBatch"
-                    :disabled="$archiveConfirmationName !== $archiveBatchName"
+                    :disabled="strtoupper($archiveConfirmationCode) !== $archiveChallengeCode"
                 >
                     <span wire:loading.remove wire:target="archiveBatch">Delete (archive)</span>
                     <span wire:loading wire:target="archiveBatch">Deleting...</span>

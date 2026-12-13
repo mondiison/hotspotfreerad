@@ -150,6 +150,26 @@ class VoucherRepository {
     await client.post('${apiPathPrefix(_ref)}/vouchers/$voucherId/mark-sold');
   }
 
+  /// 2026-12-14, direct follow-up: re-typing the batch's own (potentially
+  /// long) name overflowed the confirm dialog -- mints a short, random
+  /// "what you see" challenge instead (see VoucherManagementService::
+  /// generateArchiveChallenge()'s own docblock for why this is still a
+  /// genuine server-side check, not just a client-side convenience,
+  /// despite being purely a misclick speed bump rather than a real
+  /// security boundary).
+  Future<({String code, String token})> fetchArchiveChallenge(
+    int batchId,
+  ) async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.get(
+      '${apiPathPrefix(_ref)}/voucher-batches/$batchId/archive-challenge',
+    );
+    return (
+      code: response['code'] as String,
+      token: response['token'] as String,
+    );
+  }
+
   /// "I also did not see option to archived voucher batch and how to
   /// recover it" (2026-12-11) -- tenant_admin/tenant_staff-only, no
   /// Client equivalent (mirrors the web admin's own scope exactly, see
@@ -160,12 +180,16 @@ class VoucherRepository {
   /// already established for the opposite (Client-only) case.
   Future<VoucherBatch> archiveBatch(
     int batchId,
-    String confirmationName,
+    String confirmationCode,
+    String confirmationToken,
   ) async {
     final client = _ref.read(apiClientProvider);
     final response = await client.post(
       '${apiPathPrefix(_ref)}/voucher-batches/$batchId/archive',
-      data: {'confirmation_name': confirmationName},
+      data: {
+        'confirmation_code': confirmationCode,
+        'confirmation_token': confirmationToken,
+      },
     );
     return VoucherBatch.fromJson(response['data'] as Map<String, dynamic>);
   }
