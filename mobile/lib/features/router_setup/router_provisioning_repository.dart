@@ -439,32 +439,46 @@ class RouterProvisioningRepository {
     }
   }
 
-  /// Every detected wireless-capable interface's own name, in REST row
-  /// order -- widened from "just the first one" (2026-12-13, direct live
-  /// report on a dual-band hAP ax²) so a board with a second radio can
-  /// actually be offered a choice for it instead of that radio being
-  /// silently disabled outright.
+  /// Every detected wireless-capable interface's own name, across BOTH
+  /// wireless driver menus -- widened from "just the first one" (2026-12-13,
+  /// direct live report on a dual-band hAP ax²) so a board with a second
+  /// radio can actually be offered a choice for it instead of that radio
+  /// being silently disabled outright.
+  ///
+  /// Confirmed live 2026-12-13, a second time, on the exact same board:
+  /// merely widening the *count* of rows read from one menu wasn't enough --
+  /// the dual-band switch still never appeared at all, meaning detection
+  /// was still only ever finding ONE radio. The original version stopped
+  /// probing the moment the FIRST menu ([wifi]) returned any rows, on the
+  /// assumption (stated in detectHardware()'s own older comment, since
+  /// corrected) that "a board only ever has rows under one of them." That
+  /// assumption doesn't hold for every board -- some genuinely split their
+  /// radios across both driver generations at once (e.g. an older-chip
+  /// 2.4GHz radio still on the legacy /interface/wireless menu alongside a
+  /// newer wifiwave2 5GHz radio on /interface/wifi). This now probes BOTH
+  /// menus unconditionally and merges every row found across them, so a
+  /// radio on either side is never silently missed just because the other
+  /// menu happened to answer first with something.
   Future<List<String>> _detectedWirelessInterfaceNames(Dio dio) async {
+    final names = <String>[];
+
     for (final path in ['/rest/interface/wifi', '/rest/interface/wireless']) {
       try {
         final response = await dio.get(path);
         final rows = (response.data as List<dynamic>)
             .whereType<Map<String, dynamic>>()
             .toList();
-        if (rows.isNotEmpty) {
-          return rows
-              .map((row) => row['name'] as String?)
-              .whereType<String>()
-              .toList();
-        }
+        names.addAll(
+          rows.map((row) => row['name'] as String?).whereType<String>(),
+        );
       } on DioException {
         // This RouterOS build/package doesn't have this menu at all --
-        // not an error, just "nothing here," same as the other wireless
-        // driver's own path might instead.
+        // not an error, just "nothing here," the other wireless driver's
+        // own path may still answer.
       }
     }
 
-    return [];
+    return names;
   }
 
   /// Mirrors RouterOsConnectionService::pushFreshInfrastructureScript()'s
