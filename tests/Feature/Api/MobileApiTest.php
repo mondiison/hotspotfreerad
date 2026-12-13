@@ -328,6 +328,34 @@ class MobileApiTest extends TestCase
     /**
      * @return array{0: Tenant, 1: Shop, 2: Package}
      */
+    /**
+     * "if it's 20 voucher batch it should show 1 of 20 used" (2026-12-14,
+     * direct request) -- the list endpoint's own withCount() aliases,
+     * surfaced through VoucherBatchResource.
+     */
+    public function test_voucher_batch_list_includes_per_batch_status_counts(): void
+    {
+        [$tenant, $shop, $package] = $this->fixture();
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $batch = VoucherBatch::create(['shop_id' => $shop->id, 'package_id' => $package->id, 'name' => 'Mixed batch', 'quantity' => 4, 'code_length' => 8, 'status' => 'active']);
+        Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'USED-A', 'status' => 'used']);
+        Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'UNUSED-A', 'status' => 'unused']);
+        Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'UNUSED-B', 'status' => 'unused']);
+        Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'VOID-A', 'status' => 'void']);
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson('/api/voucher-batches')
+            ->assertOk();
+
+        $data = collect($response->json('data'))->firstWhere('id', $batch->id);
+        $this->assertSame(1, $data['used_vouchers_count']);
+        $this->assertSame(2, $data['unused_vouchers_count']);
+        $this->assertSame(0, $data['sold_vouchers_count']);
+        $this->assertSame(1, $data['void_vouchers_count']);
+    }
+
     public function test_tenant_admin_can_filter_voucher_batches_by_voucher_status(): void
     {
         // Direct live report, 2026-12: this status filter (unused/sold/

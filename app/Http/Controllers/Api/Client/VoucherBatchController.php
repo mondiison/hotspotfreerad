@@ -44,6 +44,17 @@ class VoucherBatchController extends Controller
 
         $batches = ClientAccess::scopeVoucherBatches(VoucherBatch::query(), $request->user())
             ->with(['shop', 'package'])
+            // "if it's 20 voucher batch it should show 1 of 20 used"
+            // (2026-12-14) -- mirrors the operator sibling's identical
+            // withCount() shape exactly, which this controller never had
+            // at all before now.
+            ->withCount([
+                'vouchers',
+                'vouchers as used_vouchers_count' => fn ($query) => $query->where('status', 'used'),
+                'vouchers as unused_vouchers_count' => fn ($query) => $query->where('status', 'unused'),
+                'vouchers as sold_vouchers_count' => fn ($query) => $query->where('status', 'sold'),
+                'vouchers as void_vouchers_count' => fn ($query) => $query->where('status', 'void'),
+            ])
             ->when($validated['shop_id'] ?? null, fn ($query, $shopId) => $query->where('shop_id', $shopId))
             ->when(in_array($status, ['active', 'void'], true), fn ($query) => $query->where('status', $status))
             ->when(

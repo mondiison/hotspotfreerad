@@ -50,10 +50,16 @@ class VoucherBatchController extends Controller
 
         $batches = TenantAccess::scopeVoucherBatches(VoucherBatch::query(), $request->user())
             ->with(['shop', 'package'])
+            // "if it's 20 voucher batch it should show 1 of 20 used"
+            // (2026-12-14) -- used/void added alongside the pre-existing
+            // unused/sold counts, mirroring the web admin's own four-count
+            // withCount() shape (vouchers-index.blade.php) exactly.
             ->withCount([
                 'vouchers',
+                'vouchers as used_vouchers_count' => fn ($query) => $query->where('status', 'used'),
                 'vouchers as unused_vouchers_count' => fn ($query) => $query->where('status', 'unused'),
                 'vouchers as sold_vouchers_count' => fn ($query) => $query->where('status', 'sold'),
+                'vouchers as void_vouchers_count' => fn ($query) => $query->where('status', 'void'),
             ])
             ->when(
                 $status === 'archived',

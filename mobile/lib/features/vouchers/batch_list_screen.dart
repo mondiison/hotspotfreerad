@@ -510,7 +510,7 @@ class _BatchTile extends StatelessWidget {
       ),
       title: Text(batch.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
-        '${batch.shop.name} • ${batch.package.name} • ${batch.quantity} codes'
+        '${batch.shop.name} • ${batch.package.name} • ${batch.usedCount} of ${batch.quantity} used'
         '${isVoid ? ' • VOID' : ''}'
         '${archivedAt != null ? ' • Archived ${_relativeTime(archivedAt)}' : ''}',
         maxLines: 1,

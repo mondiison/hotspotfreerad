@@ -29,6 +29,13 @@ class VoucherBatch {
   final VoucherBatchShop shop;
   final PackagePlan package;
   final List<Voucher> vouchers;
+  // "if it's 20 voucher batch it should show 1 of 20 used" (2026-12-14) --
+  // mirrors the web admin's own per-batch Sold/Used/Unused/Voided table
+  // columns (vouchers-index.blade.php), never surfaced on mobile before.
+  final int usedCount;
+  final int unusedCount;
+  final int soldCount;
+  final int voidCount;
 
   VoucherBatch({
     required this.id,
@@ -44,6 +51,10 @@ class VoucherBatch {
     required this.shop,
     required this.package,
     required this.vouchers,
+    this.usedCount = 0,
+    this.unusedCount = 0,
+    this.soldCount = 0,
+    this.voidCount = 0,
   });
 
   bool get isArchived => archivedAt != null;
@@ -65,6 +76,10 @@ class VoucherBatch {
       vouchers: (json['vouchers'] as List<dynamic>? ?? [])
           .map((e) => Voucher.fromJson(e as Map<String, dynamic>))
           .toList(),
+      usedCount: json['used_vouchers_count'] as int? ?? 0,
+      unusedCount: json['unused_vouchers_count'] as int? ?? 0,
+      soldCount: json['sold_vouchers_count'] as int? ?? 0,
+      voidCount: json['void_vouchers_count'] as int? ?? 0,
     );
   }
 }

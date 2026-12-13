@@ -28,6 +28,21 @@ class VoucherBatchResource extends JsonResource
             'is_exhausted' => $this->vouchers_count !== null
                 ? ($this->vouchers_count > 0 && $this->unused_vouchers_count === 0 && $this->sold_vouchers_count === 0)
                 : $this->isExhausted(),
+            // "if it's 20 voucher batch it should show 1 of 20 used"
+            // (2026-12-14, direct request) -- the web admin's own per-batch
+            // Sold/Used/Unused/Voided table columns (vouchers-index.blade.php)
+            // never had a mobile equivalent at all. Same "use the
+            // withCount() alias when present (index()), otherwise count the
+            // eager-loaded vouchers relation directly (show())" shape as
+            // is_exhausted just above.
+            'used_vouchers_count' => $this->used_vouchers_count
+                ?? $this->whenLoaded('vouchers', fn () => $this->vouchers->where('status', 'used')->count(), 0),
+            'unused_vouchers_count' => $this->unused_vouchers_count
+                ?? $this->whenLoaded('vouchers', fn () => $this->vouchers->where('status', 'unused')->count(), 0),
+            'sold_vouchers_count' => $this->sold_vouchers_count
+                ?? $this->whenLoaded('vouchers', fn () => $this->vouchers->where('status', 'sold')->count(), 0),
+            'void_vouchers_count' => $this->void_vouchers_count
+                ?? $this->whenLoaded('vouchers', fn () => $this->vouchers->where('status', 'void')->count(), 0),
             'shop' => [
                 'id' => $this->shop->id,
                 'name' => $this->shop->name,
