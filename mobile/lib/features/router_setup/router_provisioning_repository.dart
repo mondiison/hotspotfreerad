@@ -503,12 +503,25 @@ class RouterProvisioningRepository {
   /// customer hotspot stays silently broken, exactly what happened on a
   /// real hAP ax².
   ///
-  /// Tolerant, fail-open parsing: a board with no `/system device-mode`
-  /// menu at all (an older RouterOS build, or a higher-tier board this
-  /// restriction was never applied to) reports `true` here rather than a
-  /// parse failure blocking the rest of setup over a feature that was
-  /// never actually restricted to begin with.
-  Future<bool> deviceModeAllowsHotspot(String adminPassword) async {
+  /// [failOpen] (default `true`) governs what a connection failure
+  /// reports: `true` for the original use case -- a board with no
+  /// `/system device-mode` menu at all (an older RouterOS build, or a
+  /// higher-tier board this restriction was never applied to), where a
+  /// parse/connection failure should never block the rest of setup over
+  /// a feature that was never actually restricted to begin with.
+  ///
+  /// `failOpen: false` is for the opposite case (2026-12-13, direct live
+  /// report): re-checking this right after asking an admin to restart
+  /// the router -- the phone can genuinely still be mid-reconnect to the
+  /// router's own Wi-Fi at that exact moment, and a connection failure
+  /// there must read as "not verified yet," not as "allowed," or the
+  /// whole point of asking for a restart first is defeated. See
+  /// HardwareDetectionScreen._resolveDeviceModeRestriction()'s own
+  /// docblock for the full incident this closes.
+  Future<bool> deviceModeAllowsHotspot(
+    String adminPassword, {
+    bool failOpen = true,
+  }) async {
     final dio = _localRouterDio(adminPassword);
 
     try {
@@ -523,7 +536,7 @@ class RouterProvisioningRepository {
       final text = hotspot.toString().toLowerCase();
       return text == 'yes' || text == 'true';
     } on DioException {
-      return true;
+      return failOpen;
     }
   }
 

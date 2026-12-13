@@ -328,6 +328,22 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                         '${hardware.ports.length} Ethernet port(s) found'
                         '${_wirelessSummary(hardware.wirelessInterfaceNames)}',
                       ),
+                      // 2026-12-13, direct follow-up live report: when
+                      // device-mode already allows Hotspot, no dialog is
+                      // needed at all (the one in _resolveDeviceModeRestriction
+                      // never even runs for this case) -- just a passive
+                      // confirmation here, matching the self-diagnosing
+                      // style _wirelessSummary() already established. A
+                      // restricted board is still surfaced here too, since
+                      // by the time this screen renders the admin has
+                      // already been through that dialog flow -- this is a
+                      // plain status recap, not a second warning.
+                      Text(
+                        hardware.deviceModeAllowsHotspot
+                            ? ' • device mode: OK'
+                            : ' • device mode: still restricts Hotspot',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                       if (hasSwitchChip) ...[
                         const SizedBox(height: 6),
                         Text(

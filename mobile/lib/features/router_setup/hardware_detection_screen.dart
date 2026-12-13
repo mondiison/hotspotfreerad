@@ -88,63 +88,43 @@ class _HardwareDetectionScreenState
   /// "completes successfully" over a silently-broken hotspot. Attempts
   /// the fix automatically first (harmless to try), then lets the admin
   /// decide how to proceed based on whether it actually took effect.
+  ///
+  /// Direct live report (2026-12-13), on the very first restricted board
+  /// this screen ever actually ran against: the original version of this
+  /// method re-checked [RouterProvisioningRepository.deviceModeAllowsHotspot]
+  /// immediately after the switch and, if it already reported "allowed,"
+  /// showed a plain "unlocked, continue" dialog -- but RouterOS accepting
+  /// the mode change is not the same as it having taken effect. The
+  /// router still needs to actually restart before Hotspot genuinely
+  /// works, and `/system device-mode` can report the new mode as already
+  /// allowed before that restart has happened, so an admin trusting that
+  /// immediate check and continuing right away hit further errors later
+  /// in setup. This never shows a bare "unlocked" message any more -- it
+  /// always asks for a restart first, and only confirms success once a
+  /// re-check genuinely runs *after* the admin says they've done it.
   Future<void> _resolveDeviceModeRestriction(
     DetectedRouterHardware hardware,
   ) async {
     final repository = ref.read(routerProvisioningRepositoryProvider);
 
     await repository.enableAdvancedDeviceMode(widget.routerAdminPassword);
-    var nowAllowed = await repository.deviceModeAllowsHotspot(
-      widget.routerAdminPassword,
-    );
 
-    if (!mounted) return;
-
-    if (nowAllowed) {
-      await showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Hotspot support unlocked'),
-          content: const Text(
-            'This router\'s hardware mode was restricting Hotspot support. '
-            'It has been switched to advanced mode automatically, and '
-            'Hotspot is now allowed.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Continue'),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
-
-    // The automatic switch didn't take effect immediately -- some boards
-    // need a further physical confirmation (a button press or
-    // power-cycle, per MikroTik's own documented design) that a REST
-    // call alone can't perform. Let the admin re-check after doing
-    // whatever the router's own console shows, or proceed anyway and
-    // deal with it later.
-    while (!nowAllowed) {
+    while (true) {
       if (!mounted) return;
       final action = await showDialog<String>(
         context: context,
         barrierDismissible: false,
         builder: (context) => AlertDialog(
-          title: const Text('Hotspot may not work on this router'),
+          title: const Text('Restart the router to apply this'),
           content: const Text(
-            'This router\'s hardware mode currently blocks Hotspot support. '
-            'We tried switching it to advanced mode automatically, but it '
-            'did not take effect yet -- some routers need a physical '
-            'confirmation (a button press or a power-cycle, shown on the '
-            'router\'s own console right after the mode change) within a '
-            'short window.\n\n'
-            'If you\'ve just confirmed it on the router, check again. '
-            'Otherwise you can continue setup now and fix this later -- '
-            'everything else will still work, just not the customer '
-            'hotspot sign-in page.',
+            'This router\'s hardware mode was restricting Hotspot support. '
+            'We\'ve switched it to advanced mode, but the router has to '
+            'restart before this actually takes effect -- continuing '
+            'before that happens can lead to errors later in setup.\n\n'
+            'Power-cycle the router now (unplug it and plug it back in, '
+            'or use its power switch), wait for it to fully come back '
+            'online and its Wi-Fi network to reappear, then reconnect '
+            'your phone to that network before tapping below.',
           ),
           actions: [
             TextButton(
@@ -153,7 +133,7 @@ class _HardwareDetectionScreenState
             ),
             FilledButton(
               onPressed: () => Navigator.of(context).pop('recheck'),
-              child: const Text('Check again'),
+              child: const Text('I\'ve restarted it'),
             ),
           ],
         ),
@@ -161,9 +141,42 @@ class _HardwareDetectionScreenState
 
       if (action != 'recheck') return;
 
-      nowAllowed = await repository.deviceModeAllowsHotspot(
+      // failOpen: false -- the phone may still be mid-reconnect to the
+      // router's Wi-Fi at the exact moment this is tapped, and a genuine
+      // connection failure here must read as "not verified yet," not as
+      // "allowed," or the whole point of asking for a restart first is
+      // defeated.
+      final nowAllowed = await repository.deviceModeAllowsHotspot(
         widget.routerAdminPassword,
+        failOpen: false,
       );
+
+      if (!mounted) return;
+
+      if (nowAllowed) {
+        await showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Hotspot support confirmed'),
+            content: const Text(
+              'The router is back online and now allows Hotspot support.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Continue'),
+              ),
+            ],
+          ),
+        );
+        return;
+      }
+
+      // Still restricted (or couldn't be reached) -- loop back to the
+      // same restart-instruction dialog, e.g. the router hasn't finished
+      // restarting yet, the phone hasn't reconnected to its Wi-Fi yet,
+      // or this board needs a further physical confirmation step on top
+      // of a plain restart.
     }
   }
 

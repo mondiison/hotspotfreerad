@@ -70,7 +70,10 @@ class _FakeRepository extends RouterProvisioningRepository {
   }
 
   @override
-  Future<bool> deviceModeAllowsHotspot(String adminPassword) async {
+  Future<bool> deviceModeAllowsHotspot(
+    String adminPassword, {
+    bool failOpen = true,
+  }) async {
     recheckCallCount++;
     return recheckResult;
   }
@@ -135,8 +138,13 @@ void main() {
   );
 
   testWidgets(
-    'a restricted board that the automatic fix resolves shows a success dialog, then continues',
+    'a restricted board always asks for a restart first, never an immediate unlocked message',
     (tester) async {
+      // recheckResult: true on purpose -- this is exactly the gap a direct
+      // live report caught: RouterOS can report the mode change as
+      // already allowed before the router has actually restarted to
+      // apply it, so even a "would pass if checked right now" board must
+      // never see an immediate "unlocked, continue" message.
       final fake = await _pump(
         tester,
         detectedHardware: _restrictedHardware,
@@ -145,7 +153,33 @@ void main() {
       await _drain(tester);
 
       expect(fake.enableAdvancedCallCount, 1);
-      expect(find.text('Hotspot support unlocked'), findsOneWidget);
+      expect(find.text('Restart the router to apply this'), findsOneWidget);
+      expect(find.text('I\'ve restarted it'), findsOneWidget);
+      expect(find.text('Continue anyway'), findsOneWidget);
+      expect(find.textContaining('unlocked'), findsNothing);
+      expect(find.textContaining('confirmed'), findsNothing);
+      // No re-check has happened yet -- only tapping "I've restarted it"
+      // should ever trigger one.
+      expect(fake.recheckCallCount, 0);
+      expect(find.byType(WifiAndPortsScreen), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'tapping "I\'ve restarted it" once the router genuinely allows Hotspot shows a confirmation, then continues',
+    (tester) async {
+      final fake = await _pump(
+        tester,
+        detectedHardware: _restrictedHardware,
+        recheckResult: true,
+      );
+      await _drain(tester);
+
+      await tester.tap(find.text('I\'ve restarted it'));
+      await _drain(tester);
+
+      expect(fake.recheckCallCount, 1);
+      expect(find.text('Hotspot support confirmed'), findsOneWidget);
       expect(find.byType(WifiAndPortsScreen), findsNothing);
 
       await tester.tap(find.text('Continue'));
@@ -156,7 +190,7 @@ void main() {
   );
 
   testWidgets(
-    'a restricted board the automatic fix does not resolve offers continue-anyway or check-again',
+    'tapping "Continue anyway" skips verification entirely and proceeds immediately',
     (tester) async {
       final fake = await _pump(
         tester,
@@ -165,39 +199,47 @@ void main() {
       );
       await _drain(tester);
 
-      expect(fake.enableAdvancedCallCount, 1);
-      expect(find.text('Hotspot may not work on this router'), findsOneWidget);
-      expect(find.text('Continue anyway'), findsOneWidget);
-      expect(find.text('Check again'), findsOneWidget);
-      expect(find.byType(WifiAndPortsScreen), findsNothing);
-
       await tester.tap(find.text('Continue anyway'));
       await _drain(tester);
 
       expect(find.byType(WifiAndPortsScreen), findsOneWidget);
+      // Choosing to skip never even attempts a re-check.
+      expect(fake.recheckCallCount, 0);
     },
   );
 
-  testWidgets('tapping "Check again" re-queries and proceeds once resolved', (
-    tester,
-  ) async {
-    final fake = await _pump(
-      tester,
-      detectedHardware: _restrictedHardware,
-      recheckResult: false,
-    );
-    await _drain(tester);
+  testWidgets(
+    'tapping "I\'ve restarted it" while still restricted loops back, and succeeds once the admin actually restarts it',
+    (tester) async {
+      final fake = await _pump(
+        tester,
+        detectedHardware: _restrictedHardware,
+        recheckResult: false,
+      );
+      await _drain(tester);
 
-    expect(find.text('Hotspot may not work on this router'), findsOneWidget);
+      await tester.tap(find.text('I\'ve restarted it'));
+      await _drain(tester);
 
-    // Simulate the admin fixing it on the router's own console in between
-    // the first failed check and tapping "Check again".
-    fake.recheckResult = true;
+      // Still restricted -- the same restart-instruction dialog reappears,
+      // not the confirmation one.
+      expect(find.text('Restart the router to apply this'), findsOneWidget);
+      expect(find.text('Hotspot support confirmed'), findsNothing);
 
-    await tester.tap(find.text('Check again'));
-    await _drain(tester);
+      // Simulate the admin actually restarting the router in between the
+      // first failed check and tapping the button again.
+      fake.recheckResult = true;
 
-    expect(find.byType(WifiAndPortsScreen), findsOneWidget);
-    expect(fake.recheckCallCount, greaterThanOrEqualTo(2));
-  });
+      await tester.tap(find.text('I\'ve restarted it'));
+      await _drain(tester);
+
+      expect(find.text('Hotspot support confirmed'), findsOneWidget);
+
+      await tester.tap(find.text('Continue'));
+      await _drain(tester);
+
+      expect(find.byType(WifiAndPortsScreen), findsOneWidget);
+      expect(fake.recheckCallCount, 2);
+    },
+  );
 }
