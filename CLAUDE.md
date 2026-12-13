@@ -1821,6 +1821,8 @@ Separately confirmed during the same live investigation, purely a router-hardwar
 
 With cable, adapter, and config all independently cleared, the only variable left is the router's own Ethernet port/switch-chip hardware -- a genuine fault, most likely traceable to the earlier confirmed unclean power-loss reboot. Wireless interfaces on the same board are unaffected, since they're virtual bridge members that never touch the damaged switch-chip data path at all -- which is also why "wireless works, every wired port doesn't" is itself a meaningful diagnostic signal on this class of board, worth checking for early on a similar future report.
 
+One more avenue was ruled out before fully concluding this: a RouterOS/firmware update was installed (`7.20.7` long-term, `wifi-qcom` package in sync with `routeros` core, `bad-blocks: 0%`), in case this was a known PHY/switch-driver bug rather than physical damage. Made zero difference -- the exact same signature reproduced identically afterward (link still negotiating down to 100Mbps instead of the supported 1Gbps, every received frame still failing FCS/alignment, `driver-rx-packet`/`rx-bytes` still stuck at 0). With a firmware update now also eliminated, every software-side avenue has been tried -- this is confirmed physical hardware damage, not fixable from RouterOS config or any update, and the only path forward for this specific unit's wired ports is replacement/RMA.
+
 ## Known environment quirk
 
 Local XAMPP MariaDB has previously hung due to a crashed `mysql.db` table; if the app hangs on load, check MySQL first and repair with `aria_chk` before assuming an app bug (see `docs/current-project-status.md`).
