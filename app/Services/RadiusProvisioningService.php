@@ -306,7 +306,23 @@ class RadiusProvisioningService
         DB::table('radusergroup')->where('username', $macAddress)->delete();
     }
 
-    private function macStillClaimedElsewhere(string $macAddress, ?int $exceptPosDeviceId, ?int $exceptTrustedWifiDeviceId): bool
+    /**
+     * Widened from private (2026-12-13, direct live report: a scheduled
+     * hotspot:sync-expired-hotspot run was repeatedly ripping out a
+     * management-network device's own current, legitimate DHCP lease) --
+     * RouterOsConnectionService::disconnectHotspotUser() matches purely by
+     * MAC address across a router's entire /ip/hotspot/active and
+     * /ip/dhcp-server/lease tables, with no awareness of whether that mac
+     * is also a currently-active TrustedWifiDevice/PosDevice/other
+     * Subscription, the exact same collision this guard already prevents
+     * for the RADIUS-table side via revokeMacAccess() above. A mac whose
+     * hotspot Subscription just expired but that's also a legitimate
+     * Trusted Wi-Fi Device (or still has an active PosDevice/Subscription)
+     * must never have its current session/lease torn down just because
+     * the unrelated hotspot record expired -- see the console command's
+     * own call site for the full reasoning.
+     */
+    public function macStillClaimedElsewhere(string $macAddress, ?int $exceptPosDeviceId = null, ?int $exceptTrustedWifiDeviceId = null): bool
     {
         $hasActiveSubscription = Subscription::query()
             ->where('mac_address', $macAddress)

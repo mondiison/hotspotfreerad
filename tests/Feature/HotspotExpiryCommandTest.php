@@ -7,6 +7,8 @@ use App\Models\Router;
 use App\Models\Shop;
 use App\Models\Subscription;
 use App\Models\Tenant;
+use App\Models\TrustedWifiDevice;
+use App\Services\RouterOsConnectionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -80,6 +82,56 @@ class HotspotExpiryCommandTest extends TestCase
             ->assertExitCode(0);
 
         $this->assertDatabaseMissing('radcheck', ['username' => 'AA:BB:CC:DD:EE:09']);
+    }
+
+    /**
+     * Direct live report (2026-12-13): a management-network test laptop
+     * had its own current, legitimate DHCP lease repeatedly torn out by
+     * this exact command, because that same mac also had an old, already-
+     * expired hotspot Subscription from earlier testing. disconnectHotspotUser()
+     * matches purely by MAC with no awareness of other legitimate claims
+     * on it -- this confirms the fix: a mac that's still a currently-active
+     * Trusted Wi-Fi Device must never have its live router session/lease
+     * touched just because an unrelated hotspot record expired, mirroring
+     * revokeMacAccess()'s own pre-existing macStillClaimedElsewhere()
+     * protection on the RADIUS-table side.
+     */
+    public function test_expired_hotspot_sync_never_disconnects_a_mac_still_claimed_by_an_active_trusted_wifi_device(): void
+    {
+        [$shop, $package] = $this->fixture();
+        $macAddress = '14:18:C3:43:F7:88';
+        $subscription = $this->subscription($shop, $package, $macAddress, now()->subMinute());
+        $this->grantRadiusRows($subscription, $package);
+
+        TrustedWifiDevice::create([
+            'shop_id' => $shop->id,
+            'network' => TrustedWifiDevice::NETWORK_MGMT,
+            'device_name' => 'Admin Laptop',
+            'mac_address' => $macAddress,
+            'is_active' => true,
+        ]);
+
+        Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Guarded Router',
+            'nas_identifier' => 'guarded-router',
+            'wireguard_internal_ip' => '192.0.2.66',
+            'shared_secret' => 'radius-secret',
+        ]);
+
+        $this->mock(RouterOsConnectionService::class, function ($mock): void {
+            $mock->shouldNotReceive('disconnectHotspotUser');
+        });
+
+        $this->artisan('hotspot:sync-expired-hotspot')
+            ->expectsOutput('Revoked 1 expired hotspot device(s) from RADIUS; disconnected 0 active router session/lease check(s).')
+            ->assertExitCode(0);
+
+        // Neither the RADIUS rows (already guarded before this fix) nor a
+        // live router disconnect attempt (the actual bug) ever touch this
+        // mac, since the Trusted Wi-Fi Device still legitimately claims it.
+        $this->assertDatabaseHas('radcheck', ['username' => $macAddress]);
+        $this->assertDatabaseHas('radusergroup', ['username' => $macAddress]);
     }
 
     private function fixture(): array

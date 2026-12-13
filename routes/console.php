@@ -414,6 +414,24 @@ Artisan::command('hotspot:sync-expired-hotspot {--dry-run}', function (RadiusPro
     $expiredByMac->each(function ($rows, string $macAddress) use ($radius, $routerOs, &$disconnected): void {
         $radius->revokeMacAccess($macAddress);
 
+        // Confirmed live 2026-12-13, direct report: disconnectHotspotUser()
+        // below matches purely by MAC across a router's entire
+        // /ip/hotspot/active and /ip/dhcp-server/lease tables, with no
+        // awareness of which network a lease actually belongs to -- a
+        // management-network test laptop had its own current, legitimate
+        // DHCP lease repeatedly torn out every cycle, because that same mac
+        // also had an old, already-expired hotspot Subscription row from
+        // earlier testing. revokeMacAccess() above already independently
+        // no-ops for exactly this reason on the RADIUS-table side (see
+        // macStillClaimedElsewhere()'s own docblock) -- this mirrors that
+        // same guard here, so a mac that's still a legitimate Trusted
+        // Wi-Fi Device/PosDevice/other active Subscription never has its
+        // real, currently-in-use session kicked just because an unrelated
+        // hotspot record expired.
+        if ($radius->macStillClaimedElsewhere($macAddress)) {
+            return;
+        }
+
         // Confirmed live 2026-09-28: revoking RADIUS access alone leaves an
         // already-authenticated hotspot session completely untouched --
         // RouterOS only consults RADIUS at login/session-renewal time, not
