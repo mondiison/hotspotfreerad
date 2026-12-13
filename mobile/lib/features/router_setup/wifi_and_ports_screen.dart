@@ -179,6 +179,19 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
     return 'Assign at least one port to: ${missing.join(', ')} before continuing.';
   }
 
+  /// Shows exactly what detection found, by name -- 2026-12-13, direct live
+  /// report on a hAP ax²: the dual-band switch never appeared even though
+  /// two real radios existed on the board, and there was no way to tell
+  /// from this screen alone whether detection genuinely only found one
+  /// radio or something else went wrong. Self-diagnosing going forward:
+  /// the next report of "no dual-band switch" can be settled by reading
+  /// this one line instead of guessing at REST response shapes.
+  String _wirelessSummary(List<String> names) {
+    if (names.isEmpty) return ' • no built-in wireless radio';
+    if (names.length == 1) return ' • wireless radio detected: ${names[0]}';
+    return ' • ${names.length} wireless radios detected: ${names.join(', ')}';
+  }
+
   /// A dual-band router's second radio always gets used once built-in
   /// Wi-Fi is on (either merged into the primary SSID or given its own
   /// name) -- "separate" mode just needs that second name typed in before
@@ -313,7 +326,7 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                       ),
                       Text(
                         '${hardware.ports.length} Ethernet port(s) found'
-                        '${hardware.hasBuiltinWireless ? ' • built-in wireless radio detected' : ' • no built-in wireless radio'}',
+                        '${_wirelessSummary(hardware.wirelessInterfaceNames)}',
                       ),
                       if (hasSwitchChip) ...[
                         const SizedBox(height: 6),
