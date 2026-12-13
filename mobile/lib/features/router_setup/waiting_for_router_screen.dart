@@ -204,9 +204,20 @@ class _StatusPoller extends ConsumerWidget {
           Text('Could not check status: $error', textAlign: TextAlign.center),
       data: (status) {
         if (status.autoProvisionedAt != null) {
+          // Direct live report (2026-12-13): this kept counting up even
+          // after the router showed "online and ready," for as long as
+          // the admin stayed on this screen -- DateTime.now() was being
+          // re-evaluated on every rebuild, and this widget keeps
+          // rebuilding every 5 seconds forever (deliberate for the
+          // "waiting" state's own live counter above, but that also kept
+          // driving this one). autoProvisionedAt is a real, stable
+          // server-side timestamp -- set once, by the backend, and never
+          // changed again -- so using it instead gives a single, frozen
+          // tally that reflects the true completion moment, not whatever
+          // instant the phone happens to be rendering this frame.
           final totalTime = flowStartedAt != null
               ? formatZeroTouchElapsed(
-                  DateTime.now().difference(flowStartedAt!),
+                  status.autoProvisionedAt!.difference(flowStartedAt!),
                 )
               : null;
 

@@ -130,6 +130,61 @@ void main() {
     },
   );
 
+  /// Direct live report (2026-12-13): "even when the router shows ready
+  /// on the mobile app the global time kept going" -- the tally used to
+  /// recompute DateTime.now().difference(startedAt) on every rebuild,
+  /// and this screen rebuilds every 5 seconds forever (the "waiting"
+  /// state's own live counter deliberately does this, but it was also
+  /// driving the "done" state's tally). Uses a real Future.delayed (not
+  /// tester.pump(duration), which only advances Flutter's own frame
+  /// clock, not real wall time DateTime.now() reads) to prove the
+  /// rendered tally is identical before and after real time passes --
+  /// the whole point of the fix is that it no longer depends on
+  /// DateTime.now() at all once autoProvisionedAt is set.
+  testWidgets(
+    'the "Setup completed in..." tally is frozen to the server timestamp, not the phone\'s own clock',
+    (tester) async {
+      final startedAt = DateTime(2026, 12, 13, 9, 0, 0);
+      final autoProvisionedAt = startedAt.add(const Duration(minutes: 1, seconds: 30));
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            routerProvisioningRepositoryProvider.overrideWith(
+              (ref) => _FakeRouterProvisioningRepository(ref),
+            ),
+            routerProvisioningStatusProvider(_router.id).overrideWith(
+              (ref) => Stream.value(
+                RouterProvisioningStatus(
+                  bootstrapPushedAt: startedAt,
+                  autoProvisionedAt: autoProvisionedAt,
+                  isOnline: true,
+                ),
+              ),
+            ),
+          ],
+          child: MaterialApp(
+            home: WaitingForRouterScreen(router: _router, startedAt: startedAt),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Setup completed in 1m 30s'), findsOneWidget);
+
+      // Let real wall-clock time actually pass, then force a rebuild --
+      // with the bug, this would have made the tally grow past 1m 30s.
+      await tester.runAsync(
+        () => Future.delayed(const Duration(seconds: 2)),
+      );
+      await tester.pump();
+
+      expect(find.text('Setup completed in 1m 30s'), findsOneWidget);
+    },
+  );
+
   /// "the flier should be like a summary card for the zero touch
   /// provision, it should be auto generated once setp is complete. with
   /// share or proceed to router" (2026-12-13) -- an entitled tenant sees
