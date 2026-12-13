@@ -69,6 +69,7 @@ Route::middleware(['auth:sanctum', AuthorizeClientApi::class])->group(function (
     Route::post('/router-provisioning/{router}/mark-pushed', [RouterProvisioningController::class, 'markBootstrapPushed'])->name('api.client.router-provisioning.mark-pushed');
     Route::post('/router-provisioning/{router}/zerotier-node-id', [RouterProvisioningController::class, 'saveZeroTierNodeId'])->name('api.client.router-provisioning.zerotier-node-id');
     Route::get('/router-provisioning/{router}/status', [RouterProvisioningController::class, 'status'])->name('api.client.router-provisioning.status');
+    Route::get('/router-provisioning/{router}/setup-flyer', [RouterProvisioningController::class, 'setupFlyer'])->name('api.client.router-provisioning.setup-flyer');
 
     Route::get('/billing/plans', [BillingController::class, 'plans'])->name('api.client.billing.plans');
     Route::get('/billing/status', [BillingController::class, 'status'])->name('api.client.billing.status');

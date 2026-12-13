@@ -71,6 +71,15 @@ class BillingPlansManager extends Component
      */
     public bool $supports_premium_hotspot_templates = false;
 
+    /**
+     * "refine the idea of flier at the end to premium marketing tool but
+     * optional and can be skipped" (2026-12-13) -- the mobile zero-touch
+     * flow's shareable setup-complete flyer. Defaults false for the same
+     * "brand-new premium upsell being ADDED" reason as
+     * supports_premium_hotspot_templates above.
+     */
+    public bool $supports_setup_flyer = false;
+
     public ?string $savedMessage = null;
 
     public function mount(BillingPlanManagementService $plans): void
@@ -110,6 +119,7 @@ class BillingPlansManager extends Component
         $this->supports_pos = (bool) $plan->supports_pos;
         $this->supports_pppoe = (bool) $plan->supports_pppoe;
         $this->supports_premium_hotspot_templates = (bool) $plan->supports_premium_hotspot_templates;
+        $this->supports_setup_flyer = (bool) $plan->supports_setup_flyer;
         $this->savedMessage = null;
         $this->showFormModal = true;
     }
@@ -137,6 +147,7 @@ class BillingPlansManager extends Component
             'supports_pos' => $this->supports_pos,
             'supports_pppoe' => $this->supports_pppoe,
             'supports_premium_hotspot_templates' => $this->supports_premium_hotspot_templates,
+            'supports_setup_flyer' => $this->supports_setup_flyer,
         ], $plans->rules($plan))->validate();
 
         if ($plan) {
@@ -206,6 +217,7 @@ class BillingPlansManager extends Component
             'supports_pos',
             'supports_pppoe',
             'supports_premium_hotspot_templates',
+            'supports_setup_flyer',
         ]);
         $this->monthly_price = '0';
         $this->currency = 'NGN';

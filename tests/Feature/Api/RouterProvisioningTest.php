@@ -567,6 +567,92 @@ class RouterProvisioningTest extends TestCase
     }
 
     /**
+     * "refine the idea of flier at the end to premium marketing tool but
+     * optional and can be skipped" (2026-12-13) -- a tenant with no
+     * supports_setup_flyer plan gets a plain {allowed: false} with no
+     * content at all, never a partial/guessable payload.
+     */
+    public function test_setup_flyer_endpoint_reports_not_allowed_without_the_plan_feature(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $token = $user->createToken('Test Device')->plainTextToken;
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Flyer Router',
+            'nas_identifier' => 'flyer-router',
+            'wireguard_internal_ip' => '10.8.0.70',
+            'shared_secret' => 'radius-secret',
+        ]);
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/router-provisioning/{$router->id}/setup-flyer")
+            ->assertOk()
+            ->assertExactJson(['allowed' => false]);
+    }
+
+    public function test_setup_flyer_endpoint_returns_real_content_with_the_plan_feature(): void
+    {
+        [$tenant, $shop] = $this->fixture('Flyer Tenant', 'Flyer Shop');
+        $premiumPlan = BillingPlan::create([
+            'name' => 'Premium Flyer Plan',
+            'slug' => 'premium-flyer-'.$tenant->id,
+            'monthly_price' => 25000,
+            'currency' => 'NGN',
+            'supports_setup_flyer' => true,
+            'is_active' => true,
+        ]);
+        TenantBillingSubscription::create([
+            'tenant_id' => $tenant->id,
+            'billing_plan_id' => $premiumPlan->id,
+            'status' => 'active',
+            'amount' => $premiumPlan->monthly_price,
+            'currency' => $premiumPlan->currency,
+            'current_period_starts_at' => now(),
+            'current_period_ends_at' => now()->addMonth(),
+        ]);
+        $user = $this->tenantAdmin($tenant);
+        $token = $user->createToken('Test Device')->plainTextToken;
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Flyer Router',
+            'nas_identifier' => 'flyer-router-2',
+            'wireguard_internal_ip' => '10.8.0.71',
+            'shared_secret' => 'radius-secret',
+            'provisioning_settings' => ['enable_staff' => true, 'enable_pos' => false, 'enable_pppoe' => true, 'enable_lan' => false],
+        ]);
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/router-provisioning/{$router->id}/setup-flyer")
+            ->assertOk()
+            ->assertJsonPath('allowed', true)
+            ->assertJsonPath('data.client_name', 'Flyer Tenant')
+            ->assertJsonPath('data.shop_name', 'Flyer Shop')
+            ->assertJsonPath('data.router_name', 'Flyer Router')
+            ->assertJsonPath('data.features', ['Hotspot Wi-Fi', 'Staff Wi-Fi', 'PPPoE'])
+            ->assertJsonPath('data.website_url', route('home'));
+    }
+
+    public function test_tenant_admin_cannot_view_another_tenants_setup_flyer(): void
+    {
+        [, $shopOne] = $this->fixture('Tenant One', 'Shop One');
+        [$tenantTwo] = $this->fixture('Tenant Two', 'Shop Two');
+        $router = Router::create([
+            'shop_id' => $shopOne->id,
+            'name' => 'Tenant One Router',
+            'nas_identifier' => 'tenant-one-router',
+            'wireguard_internal_ip' => '10.8.0.72',
+            'shared_secret' => 'radius-secret',
+        ]);
+        $user = $this->tenantAdmin($tenantTwo);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/router-provisioning/{$router->id}/setup-flyer")
+            ->assertForbidden();
+    }
+
+    /**
      * @return array{0: Tenant, 1: Shop}
      */
     private function fixture(string $tenantName = 'Demo Tenant', string $shopName = 'Demo Shop'): array

@@ -104,6 +104,7 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     Route::post('/router-provisioning/{router}/mark-pushed', [RouterProvisioningController::class, 'markBootstrapPushed'])->name('api.router-provisioning.mark-pushed');
     Route::post('/router-provisioning/{router}/zerotier-node-id', [RouterProvisioningController::class, 'saveZeroTierNodeId'])->name('api.router-provisioning.zerotier-node-id');
     Route::get('/router-provisioning/{router}/status', [RouterProvisioningController::class, 'status'])->name('api.router-provisioning.status');
+    Route::get('/router-provisioning/{router}/setup-flyer', [RouterProvisioningController::class, 'setupFlyer'])->name('api.router-provisioning.setup-flyer');
 
     // Remote access (2026-11-18): hands tenant_admin the router's tunnel IP
     // plus a dedicated, read-only RouterOS login for their own Winbox/SSH/

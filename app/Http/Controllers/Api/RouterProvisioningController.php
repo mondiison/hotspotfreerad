@@ -204,6 +204,68 @@ class RouterProvisioningController extends Controller
     }
 
     /**
+     * "refine the idea of flier at the end to premium marketing tool but
+     * optional and can be skipped" (2026-12-13) -- the mobile zero-touch
+     * flow's shareable "setup complete" card. Plan-gated via
+     * BillingPlanLimits::planSupportsFeature($user, 'setup_flyer'), the
+     * same generic supports_{feature} mechanism every other plan toggle
+     * in this app already uses -- `supports_setup_flyer` defaults false
+     * on `billing_plans` since this is a brand-new premium upsell, not an
+     * existing feature being restricted.
+     *
+     * Deliberately returns data only, never a rendered image -- the
+     * actual branded PNG is built client-side in Flutter (a widget tree
+     * captured via RenderRepaintBoundary, then shared through the native
+     * share sheet), matching this endpoint's one real job: answer "is
+     * this tenant entitled" and, if so, hand back the plain content this
+     * one specific router's flyer needs. `website_url` always points at
+     * the platform's own marketing home page (route('home')) -- the
+     * entire point, per the direct request that prompted this feature,
+     * is that a shared flyer drives more signups back to the platform
+     * itself, not anywhere tenant-specific.
+     */
+    public function setupFlyer(Request $request, Router $router): JsonResponse
+    {
+        TenantAccess::assertRouter($router, $request->user());
+
+        return response()->json(self::setupFlyerPayload($request->user(), $router));
+    }
+
+    /**
+     * Shared with Api\Client\RouterProvisioningController -- same
+     * delegation shape as planFeaturesPayload() above, so the two callers
+     * can never silently drift on what a flyer actually contains.
+     */
+    public static function setupFlyerPayload(User $user, Router $router): array
+    {
+        if (! BillingPlanLimits::planSupportsFeature($user, 'setup_flyer')) {
+            return ['allowed' => false];
+        }
+
+        $router->loadMissing('shop.tenant');
+        $settings = (array) $router->provisioning_settings;
+
+        $features = collect([
+            'Hotspot Wi-Fi',
+            ($settings['enable_staff'] ?? false) ? 'Staff Wi-Fi' : null,
+            ($settings['enable_pos'] ?? false) ? 'POS Network' : null,
+            ($settings['enable_pppoe'] ?? false) ? 'PPPoE' : null,
+            ($settings['enable_lan'] ?? false) ? 'LAN' : null,
+        ])->filter()->values();
+
+        return [
+            'allowed' => true,
+            'data' => [
+                'client_name' => $router->shop->tenant->company_name,
+                'shop_name' => $router->shop->name,
+                'router_name' => $router->name,
+                'features' => $features,
+                'website_url' => route('home'),
+            ],
+        ];
+    }
+
+    /**
      * 2026-12-11, direct follow-up once "router provisioning features
      * gated per platform billing plan" landed on the web wizard -- the
      * mobile zero-touch flow had no equivalent toggles for LAN/Staff/POS/

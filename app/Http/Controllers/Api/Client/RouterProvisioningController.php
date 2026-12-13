@@ -152,4 +152,16 @@ class RouterProvisioningController extends Controller
     {
         return response()->json(OperatorRouterProvisioningController::planFeaturesPayload($request->user()));
     }
+
+    /**
+     * See the operator controller's own setupFlyerPayload() docblock --
+     * same "Client carries tenant_id the same way, needs no extra
+     * scoping beyond assertRouter()" reasoning as planFeatures() above.
+     */
+    public function setupFlyer(Request $request, Router $router): JsonResponse
+    {
+        ClientAccess::assertRouter($router, $request->user());
+
+        return response()->json(OperatorRouterProvisioningController::setupFlyerPayload($request->user(), $router));
+    }
 }

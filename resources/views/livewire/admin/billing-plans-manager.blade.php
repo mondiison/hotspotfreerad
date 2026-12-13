@@ -53,6 +53,9 @@
                 @if ($plan->supports_premium_hotspot_templates)
                     <flux:badge color="indigo" size="sm" class="mt-3">Premium hotspot templates</flux:badge>
                 @endif
+                @if ($plan->supports_setup_flyer)
+                    <flux:badge color="pink" size="sm" class="mt-3">Setup flyer</flux:badge>
+                @endif
                 @php
                     $restrictedFeatures = collect([
                         'LAN' => $plan->supports_lan,
@@ -206,6 +209,15 @@
 
                         <div class="mt-4">
                             <flux:checkbox wire:model.live="supports_premium_hotspot_templates" label="Premium hotspot templates" />
+                        </div>
+                    </section>
+
+                    <section class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 p-4 md:col-span-2">
+                        <h2 class="text-sm font-semibold text-zinc-950 dark:text-zinc-100">Zero-touch setup flyer</h2>
+                        <p class="mt-1 text-sm leading-6 text-zinc-600 dark:text-zinc-400">A shareable, branded "setup complete" card (client/shop/router name, enabled features, a link to the platform's own marketing site) offered -- always optional, never forced -- right after a mobile zero-touch router setup finishes.</p>
+
+                        <div class="mt-4">
+                            <flux:checkbox wire:model.live="supports_setup_flyer" label="Zero-touch setup flyer" />
                         </div>
                     </section>
 

@@ -375,6 +375,40 @@ class ClientApiTest extends TestCase
         $this->assertTrue($router->provisioning_settings['enable_lan']);
     }
 
+    /**
+     * "refine the idea of flier at the end to premium marketing tool but
+     * optional and can be skipped" (2026-12-13) -- a Client's own
+     * zero-touch onboarding reuses the identical plan-gated endpoint the
+     * operator flow already has, reading entitlement off the tenant's
+     * own platform plan (not any Client-specific billing concept).
+     */
+    public function test_client_setup_flyer_endpoint_respects_the_tenants_platform_plan(): void
+    {
+        [$tenant, $shop, $clientUser] = $this->tenantShopAndClientUser();
+        $token = $this->loginAs($clientUser);
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Client Flyer Router',
+            'nas_identifier' => 'client-flyer-router',
+            'wireguard_internal_ip' => '10.8.0.80',
+            'shared_secret' => 'radius-secret',
+        ]);
+
+        $this->withToken($token)
+            ->getJson("/api/client/router-provisioning/{$router->id}/setup-flyer")
+            ->assertOk()
+            ->assertExactJson(['allowed' => false]);
+
+        $tenant->currentBillingSubscription->billingPlan->update(['supports_setup_flyer' => true]);
+
+        $this->withToken($token)
+            ->getJson("/api/client/router-provisioning/{$router->id}/setup-flyer")
+            ->assertOk()
+            ->assertJsonPath('allowed', true)
+            ->assertJsonPath('data.client_name', 'MMS Tenant')
+            ->assertJsonPath('data.router_name', 'Client Flyer Router');
+    }
+
     public function test_client_with_a_lapsed_subscription_cannot_reach_the_api_at_all(): void
     {
         [, , $clientUser, , $subscription] = $this->tenantShopAndClientUser();
