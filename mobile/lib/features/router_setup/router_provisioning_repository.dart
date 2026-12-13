@@ -420,12 +420,22 @@ class RouterProvisioningRepository {
           )
           .toList();
 
-      // Two separate menus across RouterOS 7's two wireless driver
-      // generations (legacy /interface/wireless, current wifiwave2
-      // /interface/wifi) -- a board only ever has rows under one of them,
-      // matching detectHardware()'s own has_builtin_wireless check.
+      // Probed across both of RouterOS 7's wireless driver generations --
+      // see _detectedWirelessInterfaceNames()'s own docblock for why a
+      // board can genuinely have radios split across both at once, not
+      // just under one of them.
       final wirelessInterfaceNames = await _detectedWirelessInterfaceNames(
         dio,
+      );
+
+      // 2026-12-13, direct live report on the same hAP ax²: the customer
+      // hotspot SSID gave full internet access with no sign-in page at
+      // all, even though its own VLAN/pool/profile config was entirely
+      // correct -- RouterOS's own device-mode restriction had Hotspot
+      // disabled outright on this board. See
+      // [deviceModeAllowsHotspot]'s own docblock.
+      final deviceModeAllowsHotspot = await this.deviceModeAllowsHotspot(
+        adminPassword,
       );
 
       return DetectedRouterHardware(
@@ -433,6 +443,7 @@ class RouterProvisioningRepository {
         version: version,
         ports: ports,
         wirelessInterfaceNames: wirelessInterfaceNames,
+        deviceModeAllowsHotspot: deviceModeAllowsHotspot,
       );
     } on DioException catch (e) {
       throw LocalRouterException(_describeConnectionFailure(e));
@@ -479,6 +490,73 @@ class RouterProvisioningRepository {
     }
 
     return names;
+  }
+
+  /// Reads whether this board's own RouterOS `device-mode` restriction
+  /// currently allows the Hotspot feature at all -- see CLAUDE.md's "The
+  /// customer hotspot's silent-full-internet-access bug" entry
+  /// (2026-12-13) for the live incident this closes: a restricted board's
+  /// hotspot object looks completely correct (profile/VLAN/pool all
+  /// right) but RouterOS silently never activates it -- `I` (INVALID) in
+  /// `/ip hotspot print`, "not allowed by device-mode" -- so a zero-touch
+  /// setup that never checks this can "complete successfully" while the
+  /// customer hotspot stays silently broken, exactly what happened on a
+  /// real hAP ax².
+  ///
+  /// Tolerant, fail-open parsing: a board with no `/system device-mode`
+  /// menu at all (an older RouterOS build, or a higher-tier board this
+  /// restriction was never applied to) reports `true` here rather than a
+  /// parse failure blocking the rest of setup over a feature that was
+  /// never actually restricted to begin with.
+  Future<bool> deviceModeAllowsHotspot(String adminPassword) async {
+    final dio = _localRouterDio(adminPassword);
+
+    try {
+      final response = await dio.get('/rest/system/device-mode');
+      final data = response.data;
+      final row = data is List
+          ? (data.isEmpty ? null : data.first as Map<String, dynamic>?)
+          : data as Map<String, dynamic>?;
+      final hotspot = row?['hotspot'];
+      if (hotspot == null) return true;
+      if (hotspot is bool) return hotspot;
+      final text = hotspot.toString().toLowerCase();
+      return text == 'yes' || text == 'true';
+    } on DioException {
+      return true;
+    }
+  }
+
+  /// Attempts to lift the restriction [deviceModeAllowsHotspot] reports,
+  /// by switching this board's device-mode to `advanced` -- MikroTik's
+  /// own documented unlock mode for the restricted home/CPE feature set
+  /// (confirmed live 2026-12-13 against a real hAP ax², the only one of
+  /// the Tab-completable values -- `advanced`/`basic`/`home`/`rose` --
+  /// confirmed to actually do this).
+  ///
+  /// Some boards/firmware combinations need a further physical
+  /// confirmation action (a button press or power-cycle within a short
+  /// window, per MikroTik's own documented design) that this REST call
+  /// alone cannot perform -- the exact mechanism this specific board
+  /// needed was never captured live, since its mode had already flipped
+  /// to `advanced` by the time it was re-checked. The caller re-checks
+  /// [deviceModeAllowsHotspot] straight after this to see whether it
+  /// actually took effect immediately, the way it did on that board.
+  ///
+  /// Best-effort: swallows a failure rather than throwing -- an attempted
+  /// convenience on top of an already-successful hardware detection, not
+  /// something that should block the rest of setup.
+  Future<void> enableAdvancedDeviceMode(String adminPassword) async {
+    final dio = _localRouterDio(adminPassword);
+    try {
+      await dio.post(
+        '/rest/system/device-mode/update',
+        data: {'mode': 'advanced'},
+      );
+    } on DioException {
+      // Swallowed -- the caller re-checks deviceModeAllowsHotspot()
+      // afterward regardless, which is what actually matters here.
+    }
   }
 
   /// Mirrors RouterOsConnectionService::pushFreshInfrastructureScript()'s

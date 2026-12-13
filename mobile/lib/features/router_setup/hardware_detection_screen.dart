@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../models/detected_router_hardware.dart';
 import 'router_provisioning_repository.dart';
 import 'wifi_and_ports_screen.dart';
 
@@ -55,6 +56,12 @@ class _HardwareDetectionScreenState
           .detectRouterHardware(widget.routerAdminPassword);
 
       if (!mounted) return;
+
+      if (!hardware.deviceModeAllowsHotspot) {
+        await _resolveDeviceModeRestriction(hardware);
+        if (!mounted) return;
+      }
+
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
           builder: (_) => WifiAndPortsScreen(
@@ -72,6 +79,91 @@ class _HardwareDetectionScreenState
         _detecting = false;
         _error = e.message;
       });
+    }
+  }
+
+  /// Shown whenever RouterOS's own device-mode restriction currently has
+  /// Hotspot disabled on this board -- see CLAUDE.md's dated entry on the
+  /// 2026-12-13 live incident this exists to catch before setup
+  /// "completes successfully" over a silently-broken hotspot. Attempts
+  /// the fix automatically first (harmless to try), then lets the admin
+  /// decide how to proceed based on whether it actually took effect.
+  Future<void> _resolveDeviceModeRestriction(
+    DetectedRouterHardware hardware,
+  ) async {
+    final repository = ref.read(routerProvisioningRepositoryProvider);
+
+    await repository.enableAdvancedDeviceMode(widget.routerAdminPassword);
+    var nowAllowed = await repository.deviceModeAllowsHotspot(
+      widget.routerAdminPassword,
+    );
+
+    if (!mounted) return;
+
+    if (nowAllowed) {
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Hotspot support unlocked'),
+          content: const Text(
+            'This router\'s hardware mode was restricting Hotspot support. '
+            'It has been switched to advanced mode automatically, and '
+            'Hotspot is now allowed.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Continue'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
+    // The automatic switch didn't take effect immediately -- some boards
+    // need a further physical confirmation (a button press or
+    // power-cycle, per MikroTik's own documented design) that a REST
+    // call alone can't perform. Let the admin re-check after doing
+    // whatever the router's own console shows, or proceed anyway and
+    // deal with it later.
+    while (!nowAllowed) {
+      if (!mounted) return;
+      final action = await showDialog<String>(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => AlertDialog(
+          title: const Text('Hotspot may not work on this router'),
+          content: const Text(
+            'This router\'s hardware mode currently blocks Hotspot support. '
+            'We tried switching it to advanced mode automatically, but it '
+            'did not take effect yet -- some routers need a physical '
+            'confirmation (a button press or a power-cycle, shown on the '
+            'router\'s own console right after the mode change) within a '
+            'short window.\n\n'
+            'If you\'ve just confirmed it on the router, check again. '
+            'Otherwise you can continue setup now and fix this later -- '
+            'everything else will still work, just not the customer '
+            'hotspot sign-in page.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop('continue'),
+              child: const Text('Continue anyway'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop('recheck'),
+              child: const Text('Check again'),
+            ),
+          ],
+        ),
+      );
+
+      if (action != 'recheck') return;
+
+      nowAllowed = await repository.deviceModeAllowsHotspot(
+        widget.routerAdminPassword,
+      );
     }
   }
 

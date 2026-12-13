@@ -34,11 +34,20 @@ class DetectedRouterHardware {
     required this.version,
     required this.ports,
     required this.wirelessInterfaceNames,
+    this.deviceModeAllowsHotspot = true,
   });
 
   final String boardName;
   final String version;
   final List<DetectedPort> ports;
+
+  /// False when RouterOS's own `device-mode` restriction currently has
+  /// Hotspot disabled outright on this board (2026-12-13, see
+  /// RouterProvisioningRepository.deviceModeAllowsHotspot()'s own
+  /// docblock for the live incident this surfaces). Defaults `true` so
+  /// every pre-existing fixture/call site that never set this stays
+  /// exactly as it was.
+  final bool deviceModeAllowsHotspot;
 
   /// Every detected wireless-capable interface's own name (e.g. "wifi1",
   /// "wifi2"), in the order RouterOS's own REST API returned them. Empty
