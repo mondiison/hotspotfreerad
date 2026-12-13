@@ -9,7 +9,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:mobile/auth/auth_controller.dart';
 import 'package:mobile/features/router_setup/router_provisioning_providers.dart';
 import 'package:mobile/features/router_setup/router_provisioning_repository.dart';
 import 'package:mobile/features/router_setup/waiting_for_router_screen.dart';
