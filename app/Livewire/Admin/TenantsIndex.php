@@ -69,6 +69,8 @@ class TenantsIndex extends Component
 
     public bool $require_two_factor = false;
 
+    public bool $online_payments_enabled = true;
+
     public bool $public_site_enabled = true;
 
     public string $brand_color = '#0f766e';
@@ -167,6 +169,7 @@ class TenantsIndex extends Component
         $this->trial_ends_at = $tenant->trial_ends_at?->format('Y-m-d\TH:i') ?? '';
         $this->is_active = (bool) $tenant->is_active;
         $this->require_two_factor = (bool) $tenant->require_two_factor;
+        $this->online_payments_enabled = (bool) $tenant->online_payments_enabled;
         $this->public_site_enabled = (bool) $tenant->public_site_enabled;
         $this->brand_color = (string) ($tenant->brand_color ?: '#0f766e');
         $this->public_site_tagline = (string) $tenant->public_site_tagline;
@@ -419,6 +422,7 @@ class TenantsIndex extends Component
             'trial_ends_at' => $this->trial_ends_at,
             'is_active' => $this->is_active,
             'require_two_factor' => $this->require_two_factor,
+            'online_payments_enabled' => $this->online_payments_enabled,
             'public_site_enabled' => $this->public_site_enabled,
             'brand_color' => $this->brand_color,
             'public_site_tagline' => $this->public_site_tagline,
@@ -453,6 +457,7 @@ class TenantsIndex extends Component
         $this->clientCommissionSubaccountError = null;
         $this->is_active = true;
         $this->require_two_factor = false;
+        $this->online_payments_enabled = true;
         $this->public_site_enabled = true;
         $this->brand_color = '#0f766e';
         $this->subaccount_settlement_gateway = '';

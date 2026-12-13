@@ -8,9 +8,11 @@ use App\Models\Router;
 use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\PaymentSettingsService;
 use App\Support\PaymentGatewayCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -70,6 +72,58 @@ class AdminPaymentSettingsTest extends TestCase
         $this->assertSame('tenant-client-secret', $shop->flutterwave_client_secret);
         $this->assertSame('FLWSECK_TEST-tenant-secret-key', $shop->flutterwave_secret_key);
         $this->assertSame('tenant-webhook-secret', $shop->flutterwave_webhook_secret);
+    }
+
+    /**
+     * 2026-12-14: a super admin can turn off online payments for a
+     * cash/voucher-only tenant -- the nav link already hides this page
+     * (see NavGroupsTest), this confirms the real backstop if the route
+     * is still reached directly (a bookmark, a stale tab).
+     */
+    public function test_payment_settings_page_is_forbidden_when_the_tenants_online_payments_are_off(): void
+    {
+        [$tenant] = $this->tenants();
+        $tenant->update(['online_payments_enabled' => false]);
+        $shop = $this->shop($tenant, 'Main Shop', false);
+        $user = User::factory()->create([
+            'tenant_id' => $tenant->id,
+            'role' => 'tenant_admin',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('admin.payment-settings.index'))
+            ->assertForbidden();
+
+        $this->actingAs($user)
+            ->put(route('admin.payment-settings.update', $shop), [
+                'payment_gateway' => 'flutterwave',
+            ])
+            ->assertForbidden();
+    }
+
+    /**
+     * updateBankTransferFallback() is reached only via PaymentSettingsCard's
+     * own Livewire action, never PaymentSettingsController -- a genuinely
+     * separate entry point from the test above, so it needs its own
+     * direct confirmation that the service-layer guard actually covers it.
+     */
+    public function test_bank_transfer_fallback_update_is_rejected_when_the_tenants_online_payments_are_off(): void
+    {
+        [$tenant] = $this->tenants();
+        $tenant->update(['online_payments_enabled' => false]);
+        $shop = $this->shop($tenant, 'Main Shop', false);
+        $user = User::factory()->create([
+            'tenant_id' => $tenant->id,
+            'role' => 'tenant_admin',
+            'is_active' => true,
+        ]);
+
+        $this->expectException(ValidationException::class);
+
+        app(PaymentSettingsService::class)->updateBankTransferFallback($shop, [
+            'show_bank_transfer_fallback' => true,
+        ], $user);
     }
 
     public function test_tenant_admin_cannot_update_another_tenants_shop_payment_settings(): void

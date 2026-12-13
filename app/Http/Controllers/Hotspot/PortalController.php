@@ -369,6 +369,13 @@ class PortalController extends Controller
             'hotspotTemplate' => $hotspotTemplate,
             'hidePoweredBy' => $isPremiumTenant && $router->shop->hide_powered_by,
             'previewMode' => false,
+            // 2026-12-14, direct request: a super admin can turn off
+            // online payments for a cash/voucher-only tenant -- when off,
+            // the portal replaces every online "pay now" mechanism with
+            // call/SMS/WhatsApp icons to request a code, keeping the
+            // package list (informational) and the voucher-redeem box
+            // (explicitly asked to stay).
+            'onlinePaymentsEnabled' => (bool) ($router->shop->tenant->online_payments_enabled ?? true),
             // 2026-11-09, direct request: a display-only fallback shown under
             // "Don't have a code?" -- paymentGatewaySettings() reads straight
             // off the TENANT, independent of this shop's own active gateway
@@ -498,6 +505,12 @@ class PortalController extends Controller
             ]);
         }
 
+        // 2026-12-14: same reasoning as startTrial()'s own guard -- test
+        // access is a free, admin-mediation-free path that would
+        // undercut forcing customers through a call/WhatsApp request
+        // once online payments are off for the tenant.
+        abort_unless((bool) ($router->shop?->tenant?->online_payments_enabled ?? true), 403);
+
         // Guards the route itself, not just the portal button -- a shop with test
         // access off must reject a direct POST here too, since the button being
         // hidden alone wouldn't stop anyone who already knows this endpoint.
@@ -581,6 +594,14 @@ class PortalController extends Controller
         }
 
         $shop = $router->shop;
+
+        // 2026-12-14: the portal hides this whole accordion item when
+        // online payments are off for the tenant (trial/test-access are
+        // "free access, no admin mediation" paths that would otherwise
+        // undercut forcing customers through a call/WhatsApp request) --
+        // guards the route itself, not just the button, for the same
+        // reason the allow_test_access guard below exists.
+        abort_unless((bool) ($shop?->tenant?->online_payments_enabled ?? true), 403);
 
         // Guards the route itself, not just the portal button -- a shop with
         // the free trial off must reject a direct POST here too, matching
@@ -746,6 +767,13 @@ class PortalController extends Controller
                 'nasIdentifier' => $validated['nasid'],
             ]);
         }
+
+        // 2026-12-14: a super admin can turn off online payments for a
+        // cash/voucher-only tenant -- the portal hides every "pay now"
+        // form when off, this guards the route itself against a direct
+        // POST bypassing that, matching grant()/startTrial()'s own
+        // identical guard for the same reason.
+        abort_unless((bool) ($router->shop?->tenant?->online_payments_enabled ?? true), 403);
 
         $package = Package::query()
             ->where('shop_id', $router->shop_id)

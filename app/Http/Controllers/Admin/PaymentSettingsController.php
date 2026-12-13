@@ -15,6 +15,13 @@ class PaymentSettingsController extends Controller
 {
     public function index(Request $request): View
     {
+        // 2026-12-14: a super admin can turn off online payments for a
+        // cash/voucher-only tenant -- NavGroups::linkVisibleFor() already
+        // hides the nav link, this is the real backstop if the route is
+        // reached directly (a bookmark, a stale tab). A super admin's own
+        // `tenant` is always null, so this never blocks them.
+        abort_unless($request->user()->tenant?->online_payments_enabled ?? true, 403);
+
         $shops = TenantAccess::scopeShops(
             Shop::query()->with('tenant')->withCount('payments')->orderBy('name'),
             $request->user()
@@ -37,6 +44,8 @@ class PaymentSettingsController extends Controller
 
     public function update(Request $request, Shop $shop, PaymentSettingsService $settings): RedirectResponse
     {
+        abort_unless($request->user()->tenant?->online_payments_enabled ?? true, 403);
+
         $settings->update($shop, $settings->validated($request), $request->user());
 
         return redirect()->route('admin.payment-settings.index')->with('status', 'Payment settings updated for '.$shop->name.'.');

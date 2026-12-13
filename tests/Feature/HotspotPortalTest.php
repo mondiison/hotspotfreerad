@@ -15,6 +15,8 @@ use App\Models\Tenant;
 use App\Models\TenantBillingSubscription;
 use App\Models\TrialRedemption;
 use App\Models\TrustedWifiDevice;
+use App\Models\Voucher;
+use App\Models\VoucherBatch;
 use App\Models\Wallet;
 use App\Support\HotspotTemplateCatalog;
 use Illuminate\Database\Schema\Blueprint;
@@ -114,7 +116,8 @@ class HotspotPortalTest extends TestCase
         $this->get('/hotspot/portal?mac=AA:BB:CC:DD:EE:FF&nasid='.$router->nas_identifier)
             ->assertOk()
             ->assertSee('tel:+2348000000000', false)
-            ->assertSee('Call +2348000000000 to get one.');
+            ->assertSee('sms:+2348000000000', false)
+            ->assertSee('Reach us to get one');
     }
 
     public function test_portal_hides_the_call_to_get_a_voucher_link_when_tenant_has_no_contact_phone(): void
@@ -124,6 +127,148 @@ class HotspotPortalTest extends TestCase
         $this->get('/hotspot/portal?mac=AA:BB:CC:DD:EE:FF&nasid='.$router->nas_identifier)
             ->assertOk()
             ->assertDontSee('to get one.');
+    }
+
+    /**
+     * 2026-12-14, direct request: a super admin can switch off online
+     * payments for a cash/voucher-only tenant. The customer-facing portal
+     * still shows every package (so customers know what's on offer/priced)
+     * and the voucher-redeem box, but the actual "pay now" mechanism is
+     * replaced with a call/SMS/WhatsApp request-a-code prompt -- the
+     * free-trial box and the debug test-access button are also hidden,
+     * since both are "free access, no admin mediation" paths that would
+     * otherwise undercut the point of forcing a call/WhatsApp request.
+     */
+    public function test_portal_shows_packages_and_voucher_box_but_no_pay_form_when_online_payments_disabled(): void
+    {
+        [$router, $package] = $this->routerWithPackage([
+            'online_payments_enabled' => false,
+            'contact_phone' => '+2348000000000',
+        ]);
+        $router->shop->update([
+            'allow_test_access' => true,
+            'trial_enabled' => true,
+        ]);
+
+        $this->get('/hotspot/portal?mac=AA:BB:CC:DD:EE:FF&nasid='.$router->nas_identifier)
+            ->assertOk()
+            ->assertSee('One Hour Ultra')
+            ->assertSee('Have a voucher?')
+            ->assertSee('Contact us to get a code for this package')
+            ->assertSee('tel:+2348000000000', false)
+            ->assertSee('sms:+2348000000000', false)
+            ->assertDontSee(route('hotspot.pay'), false)
+            ->assertDontSee('Start test access')
+            ->assertDontSee('Free trial');
+    }
+
+    public function test_pay_is_blocked_when_online_payments_disabled(): void
+    {
+        [$router, $package] = $this->routerWithPackage([
+            'online_payments_enabled' => false,
+        ]);
+
+        $this->post(route('hotspot.pay'), [
+            'mac' => 'AA:BB:CC:DD:EE:FF',
+            'nasid' => $router->nas_identifier,
+            'package_id' => $package->id,
+        ])->assertForbidden();
+
+        $this->assertDatabaseMissing('payments', [
+            'shop_id' => $router->shop_id,
+            'package_id' => $package->id,
+        ]);
+    }
+
+    public function test_grant_is_blocked_when_online_payments_disabled(): void
+    {
+        [$router, $package] = $this->routerWithPackage([
+            'online_payments_enabled' => false,
+        ]);
+        $router->shop->update(['allow_test_access' => true]);
+
+        $this->post('/hotspot/grant', [
+            'mac' => 'AA:BB:CC:DD:EE:FF',
+            'nasid' => $router->nas_identifier,
+            'package_id' => $package->id,
+        ])->assertForbidden();
+
+        $this->assertDatabaseMissing('subscriptions', [
+            'shop_id' => $router->shop_id,
+            'mac_address' => 'AA:BB:CC:DD:EE:FF',
+        ]);
+    }
+
+    public function test_start_trial_is_blocked_when_online_payments_disabled(): void
+    {
+        [$router, $package] = $this->routerWithPackage([
+            'online_payments_enabled' => false,
+        ]);
+        $router->shop->update(['trial_enabled' => true]);
+
+        $this->post('/hotspot/trial/start', [
+            'mac' => 'AA:BB:CC:DD:EE:FF',
+            'nasid' => $router->nas_identifier,
+        ])->assertForbidden();
+
+        $this->assertDatabaseMissing('subscriptions', [
+            'shop_id' => $router->shop_id,
+            'mac_address' => 'AA:BB:CC:DD:EE:FF',
+        ]);
+    }
+
+    public function test_voucher_redemption_still_works_when_online_payments_disabled(): void
+    {
+        [$router, $package] = $this->routerWithPackage([
+            'online_payments_enabled' => false,
+        ]);
+        // Voucher redemption separately requires a usable platform billing
+        // subscription (BillingPlanLimits::tenantHasUsableBillingAccess()) --
+        // unrelated to this feature's own online_payments_enabled flag, but
+        // routerWithPackage()'s tenant has neither by default.
+        $plan = BillingPlan::create([
+            'name' => 'Growth',
+            'slug' => 'growth-'.$router->shop->tenant_id,
+            'monthly_price' => 10000,
+            'currency' => 'NGN',
+            'is_active' => true,
+        ]);
+        TenantBillingSubscription::create([
+            'tenant_id' => $router->shop->tenant_id,
+            'billing_plan_id' => $plan->id,
+            'status' => 'active',
+            'amount' => $plan->monthly_price,
+            'currency' => $plan->currency,
+            'current_period_starts_at' => now(),
+            'current_period_ends_at' => now()->addMonth(),
+        ]);
+        $batch = VoucherBatch::create([
+            'shop_id' => $router->shop_id,
+            'package_id' => $package->id,
+            'name' => 'Offline Batch',
+            'quantity' => 1,
+            'code_length' => 8,
+            'status' => 'active',
+        ]);
+        $voucher = Voucher::create([
+            'voucher_batch_id' => $batch->id,
+            'shop_id' => $router->shop_id,
+            'package_id' => $package->id,
+            'code' => 'MMS-OFFLINE1',
+            'status' => 'unused',
+        ]);
+
+        $this->post(route('hotspot.voucher.redeem'), [
+            'mac' => 'AA:BB:CC:DD:EE:FF',
+            'nasid' => $router->nas_identifier,
+            'voucher_code' => 'mms-offline1',
+            'link-login' => 'http://hotspot.local/login',
+        ])
+            ->assertOk()
+            ->assertSee('Access provisioned');
+
+        $voucher->refresh();
+        $this->assertSame('used', $voucher->status);
     }
 
     /**
@@ -287,7 +432,6 @@ class HotspotPortalTest extends TestCase
         $this->get('/hotspot/portal?mac=AA:BB:CC:DD:EE:FF&nasid='.$router->nas_identifier)
             ->assertOk()
             ->assertSee('tel:+2349000000001', false)
-            ->assertSee('Call +2349000000001 to get one.')
             ->assertDontSee('+2348000000000');
     }
 

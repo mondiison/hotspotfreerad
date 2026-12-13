@@ -9,6 +9,7 @@ use App\Support\PaymentGatewayCatalog;
 use App\Support\TenantAccess;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class PaymentSettingsService
 {
@@ -65,6 +66,7 @@ class PaymentSettingsService
     {
         TenantAccess::assertShop($shop, $user);
         $shop->loadMissing('tenant');
+        $this->assertOnlinePaymentsEnabled($shop);
 
         $shopUpdated = $shop->update([
             'show_bank_transfer_fallback' => (bool) ($data['show_bank_transfer_fallback'] ?? false),
@@ -89,6 +91,7 @@ class PaymentSettingsService
     {
         TenantAccess::assertShop($shop, $user);
         $shop->loadMissing('tenant');
+        $this->assertOnlinePaymentsEnabled($shop);
 
         $previousGateway = $shop->payment_gateway;
         $updates = $this->updates($shop, $data);
@@ -116,6 +119,25 @@ class PaymentSettingsService
         }
 
         return $shopUpdated;
+    }
+
+    /**
+     * 2026-12-14: the admin UI already hides every one of the three
+     * embed points for PaymentSettingsCard when a tenant's
+     * online_payments_enabled is off (NavGroups' hidden nav link, the
+     * Shop edit screen, the Shop list's quick-edit modal) -- this is the
+     * service-layer backstop against a direct POST bypassing all three,
+     * matching this codebase's standing "UI hides it, the service
+     * independently refuses it too" pattern (e.g.
+     * RouterManagementService::assertFeaturesAllowedByPlan()).
+     */
+    private function assertOnlinePaymentsEnabled(Shop $shop): void
+    {
+        if (! ($shop->tenant?->online_payments_enabled ?? true)) {
+            throw ValidationException::withMessages([
+                'payment_gateway' => 'Online payments are turned off for this tenant -- ask your platform administrator to turn them back on first.',
+            ]);
+        }
     }
 
     private function updates(Shop $shop, array $data): array

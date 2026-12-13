@@ -106,6 +106,13 @@ class HotspotTemplatePreviewController extends Controller
             'hidePoweredBy' => $isPremiumTenant && (bool) ($validated['hide_powered_by'] ?? $shop->hide_powered_by),
             'bankTransferFallback' => (array) ($shop->paymentGatewaySettings()[PaymentGatewayCatalog::MANUAL_BANK] ?? []),
             'previewMode' => true,
+            // 2026-12-14: the preview is meant to show exactly what a real
+            // customer at this shop would see -- unlike the premium-
+            // template-locking case above (a deliberate exception so the
+            // upsell tool stays visible), online_payments_enabled isn't
+            // something to preview around, so this just mirrors the real
+            // portal's own value.
+            'onlinePaymentsEnabled' => (bool) ($shop->tenant?->online_payments_enabled ?? true),
         ]);
     }
 }

@@ -54,6 +54,7 @@ class TenantManagementService
             'trial_ends_at' => ['nullable', 'date'],
             'is_active' => ['nullable', 'boolean'],
             'require_two_factor' => ['nullable', 'boolean'],
+            'online_payments_enabled' => ['nullable', 'boolean'],
             'public_site_enabled' => ['nullable', 'boolean'],
             'brand_color' => ['required', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'public_site_tagline' => ['nullable', 'string', 'max:255'],
@@ -71,6 +72,12 @@ class TenantManagementService
         return $this->normalize($request->validate($this->rules($tenant)) + [
             'is_active' => false,
             'require_two_factor' => false,
+            // Default true to match the online_payments_enabled column's
+            // own default -- this plain-form path has no checkbox for it,
+            // and a new tenant should keep today's behavior (online
+            // payments available) unless a super admin explicitly turns
+            // it off afterward via TenantsIndex.
+            'online_payments_enabled' => true,
             'public_site_enabled' => false,
             'brand_color' => '#0f766e',
             'billing_model' => 'subscription',
@@ -593,6 +600,11 @@ class TenantManagementService
         $data['auto_void_unused_vouchers_every_cycle'] = (bool) ($data['auto_void_unused_vouchers_every_cycle'] ?? false);
         $data['is_active'] = (bool) ($data['is_active'] ?? false);
         $data['require_two_factor'] = (bool) ($data['require_two_factor'] ?? false);
+        // Defaults true (not false, unlike every other boolean here) --
+        // this is an opt-OUT toggle, matching the column's own default,
+        // so a caller that never mentions it (an older, unrelated save
+        // path) never silently switches a tenant's online payments off.
+        $data['online_payments_enabled'] = (bool) ($data['online_payments_enabled'] ?? true);
         $data['public_site_enabled'] = (bool) ($data['public_site_enabled'] ?? false);
         $data['brand_color'] = $data['brand_color'] ?? '#0f766e';
 

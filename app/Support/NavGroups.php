@@ -100,7 +100,16 @@ class NavGroups
                 'label' => 'Billing & Finance',
                 'links' => [
                     ['label' => 'Billing', 'route' => 'admin.billing.index', 'icon' => 'credit-card'],
-                    ['label' => 'Payment Setup', 'route' => 'admin.payment-settings.index', 'icon' => 'building-library', 'tenant_admin' => true],
+                    [
+                        'label' => 'Payment Setup', 'route' => 'admin.payment-settings.index', 'icon' => 'building-library', 'tenant_admin' => true,
+                        // 2026-12-14: a super admin can turn off online
+                        // payments for a cash/voucher-only tenant --
+                        // hidden_for() is the one place that check lives,
+                        // generalized here rather than special-cased to
+                        // this one link, so any future tenant-state-gated
+                        // nav entry can reuse it the same way.
+                        'hidden_for' => fn (User $user): bool => ! ($user->tenant?->online_payments_enabled ?? true),
+                    ],
                     ['label' => 'Wallet Withdrawals', 'route' => 'admin.wallet-withdrawals.index', 'icon' => 'arrow-down-tray', 'super_admin' => true],
                     ['label' => 'Downtime Compensation', 'route' => 'admin.downtime-compensation.index', 'icon' => 'clock'],
                     ['label' => 'Expenses', 'route' => 'admin.expenses.index', 'icon' => 'receipt-percent'],
@@ -148,6 +157,7 @@ class NavGroups
     {
         return ! (($link['super_admin'] ?? false) && ! $user->isSuperAdmin())
             && ! (($link['tenant_admin'] ?? false) && $user->isSuperAdmin())
+            && ! (isset($link['hidden_for']) && $link['hidden_for']($user))
             && $user->canAccessRoute($link['route']);
     }
 

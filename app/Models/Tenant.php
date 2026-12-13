@@ -36,6 +36,7 @@ class Tenant extends Model
             'trial_ends_at' => 'datetime',
             'is_active' => 'boolean',
             'require_two_factor' => 'boolean',
+            'online_payments_enabled' => 'boolean',
             'commission_rate' => 'decimal:2',
             'public_site_enabled' => 'boolean',
             'public_site_slides' => 'array',

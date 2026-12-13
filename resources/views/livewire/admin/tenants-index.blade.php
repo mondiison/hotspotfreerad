@@ -364,6 +364,13 @@
                                 </p>
                             @endif
                         </div>
+
+                        <div class="md:col-span-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 p-4">
+                            <flux:checkbox wire:model.live="online_payments_enabled" label="Online payments enabled" />
+                            <p class="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+                                Off for a cash/voucher-only tenant: "Payment Setup" disappears from their own account (sidebar, Shop edit screen, and the quick-edit modal all hide it), and their hotspot portal drops the "pay online" option -- customers see the package list, call/SMS/WhatsApp icons to request a code, and the voucher-redeem box, but no free trial or test-access button either.
+                            </p>
+                        </div>
                     </div>
                 </section>
 

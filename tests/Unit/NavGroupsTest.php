@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Models\Tenant;
 use App\Models\User;
 use App\Support\NavGroups;
 use App\Support\StaffPermissions;
@@ -69,5 +70,35 @@ class NavGroupsTest extends TestCase
         $this->assertFalse($allRoutes->contains('admin.payment-settings.index'));
         $this->assertFalse($allRoutes->contains('admin.brand.edit'));
         $this->assertTrue($allRoutes->contains('admin.tenants.index'));
+    }
+
+    /**
+     * 2026-12-14: a super admin can turn off online payments for a
+     * cash/voucher-only tenant -- Payment Setup must disappear from that
+     * tenant admin's own Settings grid, independent of the existing
+     * tenant_admin/super_admin role flags this file's other tests cover.
+     * setRelation() (rather than a real persisted Tenant) keeps this a
+     * pure unit test, matching every other test in this file.
+     */
+    public function test_payment_setup_is_hidden_when_the_tenants_own_online_payments_are_off(): void
+    {
+        $user = User::factory()->make(['role' => 'tenant_admin']);
+        $user->setRelation('tenant', new Tenant(['online_payments_enabled' => false]));
+
+        $groups = NavGroups::visibleSettingsGroups($user);
+        $allRoutes = collect($groups)->flatMap(fn (array $group) => array_column($group['links'], 'route'));
+
+        $this->assertFalse($allRoutes->contains('admin.payment-settings.index'));
+    }
+
+    public function test_payment_setup_is_visible_when_the_tenants_own_online_payments_are_on(): void
+    {
+        $user = User::factory()->make(['role' => 'tenant_admin']);
+        $user->setRelation('tenant', new Tenant(['online_payments_enabled' => true]));
+
+        $groups = NavGroups::visibleSettingsGroups($user);
+        $allRoutes = collect($groups)->flatMap(fn (array $group) => array_column($group['links'], 'route'));
+
+        $this->assertTrue($allRoutes->contains('admin.payment-settings.index'));
     }
 }

@@ -108,11 +108,15 @@
         </div>
         </form>
 
-        @if ($shop->exists)
+        @if (! $shop->exists)
+            <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 p-4 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+                Save this shop first, then reopen it here to choose the payment gateway, enter its credentials, and set Live/Test environment where the gateway supports it.
+            </div>
+        @elseif ($shop->tenant?->online_payments_enabled ?? true)
             <livewire:admin.payment-settings-card :shop="$shop" />
         @else
             <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 p-4 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
-                Save this shop first, then reopen it here to choose the payment gateway, enter its credentials, and set Live/Test environment where the gateway supports it.
+                Online payments are turned off for your account. Contact your platform administrator if you believe this is a mistake.
             </div>
         @endif
     </div>

@@ -229,9 +229,12 @@
                         </form>
 
                         @if ($shop->contactPhone())
-                            <a href="tel:{{ $shop->contactPhone() }}" class="mt-3 inline-block text-xs font-medium underline decoration-zinc-300 underline-offset-4" style="color: var(--brand)">
-                                Don't have a code? Call {{ $shop->contactPhone() }} to get one.
-                            </a>
+                            <div class="mt-3">
+                                <p class="text-xs font-medium text-zinc-500">Don't have a code? Reach us to get one:</p>
+                                <div class="mt-2">
+                                    <x-hotspot.contact-icons :phone="$shop->contactPhone()" />
+                                </div>
+                            </div>
                         @endif
 
                         {{--
@@ -320,88 +323,107 @@
                                     </div>
                                 @endif
                             </dl>
-                            <form method="POST" action="{{ route('hotspot.pay') }}" class="mt-3 space-y-2 sm:mt-5 sm:space-y-3" @submit="paying = true">
-                                @csrf
-                                <input type="hidden" name="package_id" value="{{ $package->id }}">
-                                <input type="hidden" name="mac" value="{{ $macAddress }}">
-                                <input type="hidden" name="nasid" value="{{ $router->nas_identifier }}">
-                                <fieldset>
-                                    <label for="payment_method" class="mb-2 block text-xs font-medium text-zinc-500">Pay with</label>
-                                    @if ($gatewayKey === \App\Support\PaymentGatewayCatalog::FLUTTERWAVE)
-                                        <select name="payment_method" id="payment_method" class="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-700">
-                                            @foreach ([['opay', 'OPay'], ['bank_transfer', 'Bank Transfer'], ['card', 'Card']] as [$methodValue, $methodLabel])
-                                                <option value="{{ $methodValue }}">{{ $methodLabel }}</option>
-                                            @endforeach
-                                        </select>
-                                    @else
-                                        <div class="flex items-center gap-2 rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2">
-                                            @if ($gatewayLogoUrl)
-                                                <img src="{{ $gatewayLogoUrl }}" alt="{{ $gatewayName }}" class="h-5 w-auto">
-                                            @endif
-                                            <span class="text-sm font-medium text-zinc-800">{{ $gatewayName }}</span>
+                            {{--
+                                2026-12-14, direct request: a super admin can
+                                turn off online payments for a cash/voucher-
+                                only tenant -- the package DETAILS above
+                                always stay visible (so customers still know
+                                what's on offer/priced), only the actual
+                                online "pay now" mechanism is replaced with
+                                a way to request a code by phone/SMS/
+                                WhatsApp instead.
+                            --}}
+                            @if ($onlinePaymentsEnabled)
+                                <form method="POST" action="{{ route('hotspot.pay') }}" class="mt-3 space-y-2 sm:mt-5 sm:space-y-3" @submit="paying = true">
+                                    @csrf
+                                    <input type="hidden" name="package_id" value="{{ $package->id }}">
+                                    <input type="hidden" name="mac" value="{{ $macAddress }}">
+                                    <input type="hidden" name="nasid" value="{{ $router->nas_identifier }}">
+                                    <fieldset>
+                                        <label for="payment_method" class="mb-2 block text-xs font-medium text-zinc-500">Pay with</label>
+                                        @if ($gatewayKey === \App\Support\PaymentGatewayCatalog::FLUTTERWAVE)
+                                            <select name="payment_method" id="payment_method" class="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-700">
+                                                @foreach ([['opay', 'OPay'], ['bank_transfer', 'Bank Transfer'], ['card', 'Card']] as [$methodValue, $methodLabel])
+                                                    <option value="{{ $methodValue }}">{{ $methodLabel }}</option>
+                                                @endforeach
+                                            </select>
+                                        @else
+                                            <div class="flex items-center gap-2 rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2">
+                                                @if ($gatewayLogoUrl)
+                                                    <img src="{{ $gatewayLogoUrl }}" alt="{{ $gatewayName }}" class="h-5 w-auto">
+                                                @endif
+                                                <span class="text-sm font-medium text-zinc-800">{{ $gatewayName }}</span>
+                                            </div>
+                                        @endif
+                                    </fieldset>
+                                    {{--
+                                        2026-10-16, direct request: some tenants need a way to
+                                        follow up with a customer who gets stuck mid-payment --
+                                        PortalController::pay()'s own email/phone handling was
+                                        never removed when these fields were dropped from the
+                                        view (2026-09-25), only the inputs themselves were, so
+                                        re-adding them here needed no controller change at all.
+                                        Per-shop opt-in (collect_customer_phone/email, both off
+                                        by default) and optional by default. 2026-10-22: a
+                                        separate require_customer_phone toggle can make phone
+                                        specifically block checkout when blank -- enforced in
+                                        PortalController::pay() itself (the only way to catch a
+                                        direct POST, not just this form's own `required`
+                                        attribute), with the HTML `required` here as the
+                                        friendlier first line of defense.
+                                    --}}
+                                    @if ($shop->collect_customer_phone)
+                                        <div>
+                                            <label for="phone-{{ $package->id }}" class="mb-1 block text-xs font-medium text-zinc-500">Phone number{{ $shop->require_customer_phone ? '' : ' (optional)' }}</label>
+                                            <input type="tel" name="phone" id="phone-{{ $package->id }}" value="{{ old('phone') }}" placeholder="e.g. 08012345678" maxlength="15" class="w-full rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-700" @if ($shop->require_customer_phone) required @endif>
+                                            @error('phone')
+                                                <p class="mt-2 text-xs text-red-600">{{ $message }}</p>
+                                            @enderror
                                         </div>
                                     @endif
-                                </fieldset>
-                                {{--
-                                    2026-10-16, direct request: some tenants need a way to
-                                    follow up with a customer who gets stuck mid-payment --
-                                    PortalController::pay()'s own email/phone handling was
-                                    never removed when these fields were dropped from the
-                                    view (2026-09-25), only the inputs themselves were, so
-                                    re-adding them here needed no controller change at all.
-                                    Per-shop opt-in (collect_customer_phone/email, both off
-                                    by default) and optional by default. 2026-10-22: a
-                                    separate require_customer_phone toggle can make phone
-                                    specifically block checkout when blank -- enforced in
-                                    PortalController::pay() itself (the only way to catch a
-                                    direct POST, not just this form's own `required`
-                                    attribute), with the HTML `required` here as the
-                                    friendlier first line of defense.
-                                --}}
-                                @if ($shop->collect_customer_phone)
-                                    <div>
-                                        <label for="phone-{{ $package->id }}" class="mb-1 block text-xs font-medium text-zinc-500">Phone number{{ $shop->require_customer_phone ? '' : ' (optional)' }}</label>
-                                        <input type="tel" name="phone" id="phone-{{ $package->id }}" value="{{ old('phone') }}" placeholder="e.g. 08012345678" maxlength="15" class="w-full rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-700" @if ($shop->require_customer_phone) required @endif>
-                                        @error('phone')
-                                            <p class="mt-2 text-xs text-red-600">{{ $message }}</p>
-                                        @enderror
+                                    @if ($shop->collect_customer_email)
+                                        <div>
+                                            <label for="email-{{ $package->id }}" class="mb-1 block text-xs font-medium text-zinc-500">Email (optional)</label>
+                                            <input type="email" name="email" id="email-{{ $package->id }}" value="{{ old('email') }}" placeholder="In case we need to follow up" class="w-full rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-700">
+                                        </div>
+                                    @endif
+                                    @if ($loginUrl)
+                                        <input type="hidden" name="link-login" value="{{ $loginUrl }}">
+                                    @endif
+                                    @if ($originalUrl)
+                                        <input type="hidden" name="link-orig" value="{{ $originalUrl }}">
+                                    @endif
+
+                                    {{--
+                                        2026-11-09, direct request: some customers
+                                        can't finish online checkout on this
+                                        device, or want to buy access for another
+                                        device/person to use later -- this issues
+                                        a voucher code instead of granting this
+                                        device access (see PortalController::pay()
+                                        and HotspotPaymentConfirmationService's
+                                        as_voucher branch).
+                                    --}}
+                                    <label class="flex items-start gap-2 rounded-md bg-zinc-50 px-3 py-2">
+                                        <input type="checkbox" name="as_voucher" value="1" x-model="asVoucher" class="mt-0.5 h-4 w-4 rounded border-zinc-300">
+                                        <span class="text-xs text-zinc-600">Buy as a voucher code instead — use it later, or give it to another device/person.</span>
+                                    </label>
+
+                                    <button class="flex w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-white disabled:cursor-wait disabled:opacity-75" style="background-color: var(--brand)" :disabled="paying || {{ ($previewMode ?? false) ? 'true' : 'false' }}">
+                                        <span x-show="paying" class="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>
+                                        <span x-text="paying ? (asVoucher ? 'Generating code...' : 'Opening payment...') : (asVoucher ? 'Buy voucher code' : 'Continue to payment')">Continue to payment</span>
+                                    </button>
+                                </form>
+                            @else
+                                <div class="mt-3 rounded-md bg-zinc-50 p-3 sm:mt-5">
+                                    <p class="text-xs font-medium text-zinc-600">Contact us to get a code for this package:</p>
+                                    <div class="mt-2">
+                                        <x-hotspot.contact-icons :phone="$shop->contactPhone()" />
                                     </div>
-                                @endif
-                                @if ($shop->collect_customer_email)
-                                    <div>
-                                        <label for="email-{{ $package->id }}" class="mb-1 block text-xs font-medium text-zinc-500">Email (optional)</label>
-                                        <input type="email" name="email" id="email-{{ $package->id }}" value="{{ old('email') }}" placeholder="In case we need to follow up" class="w-full rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-700">
-                                    </div>
-                                @endif
-                                @if ($loginUrl)
-                                    <input type="hidden" name="link-login" value="{{ $loginUrl }}">
-                                @endif
-                                @if ($originalUrl)
-                                    <input type="hidden" name="link-orig" value="{{ $originalUrl }}">
-                                @endif
+                                </div>
+                            @endif
 
-                                {{--
-                                    2026-11-09, direct request: some customers
-                                    can't finish online checkout on this
-                                    device, or want to buy access for another
-                                    device/person to use later -- this issues
-                                    a voucher code instead of granting this
-                                    device access (see PortalController::pay()
-                                    and HotspotPaymentConfirmationService's
-                                    as_voucher branch).
-                                --}}
-                                <label class="flex items-start gap-2 rounded-md bg-zinc-50 px-3 py-2">
-                                    <input type="checkbox" name="as_voucher" value="1" x-model="asVoucher" class="mt-0.5 h-4 w-4 rounded border-zinc-300">
-                                    <span class="text-xs text-zinc-600">Buy as a voucher code instead — use it later, or give it to another device/person.</span>
-                                </label>
-
-                                <button class="flex w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-white disabled:cursor-wait disabled:opacity-75" style="background-color: var(--brand)" :disabled="paying || {{ ($previewMode ?? false) ? 'true' : 'false' }}">
-                                    <span x-show="paying" class="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>
-                                    <span x-text="paying ? (asVoucher ? 'Generating code...' : 'Opening payment...') : (asVoucher ? 'Buy voucher code' : 'Continue to payment')">Continue to payment</span>
-                                </button>
-                            </form>
-
-                            @if ($shop->allow_test_access)
+                            @if ($shop->allow_test_access && $onlinePaymentsEnabled)
                                 {{-- Debugging-only convenience for staff (allow_test_access) -- deliberately
                                      separate from the standalone "Free trial" item below (trial_enabled),
                                      which is the real customer-facing promotion. --}}
@@ -428,7 +450,7 @@
                     <p class="py-5 text-sm text-zinc-500">No active packages are available for this hotspot yet.</p>
                 @endforelse
 
-                @if ($shop->trial_enabled)
+                @if ($shop->trial_enabled && $onlinePaymentsEnabled)
                     <flux:accordion.item heading="Free trial{{ $trialUsesRemaining > 0 ? ' — '.$trialUsesRemaining.' left today' : ' — used up for today' }}" :expanded="$errors->has('trial')">
                         <div x-data="{ starting: false }">
                             @error('trial')
