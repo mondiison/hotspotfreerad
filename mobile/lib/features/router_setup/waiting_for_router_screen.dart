@@ -38,6 +38,14 @@ class _WaitingForRouterScreenState
   bool _confirmed = false;
   String? _confirmStatus;
 
+  // Direct live report (2026-12-13): "for almost 20min the router is on
+  // step 5 of 5, maybe we need a timer on this step to know if something
+  // went wrong" -- captured once, the instant this screen first mounts
+  // (not when the backend confirmation succeeds), so the elapsed time
+  // shown always reflects how long the ADMIN has actually been staring
+  // at this screen, not just how long the status poll has been running.
+  final DateTime _waitStartedAt = DateTime.now();
+
   @override
   void initState() {
     super.initState();
@@ -91,7 +99,10 @@ class _WaitingForRouterScreenState
             Expanded(
               child: Center(
                 child: _confirmed
-                    ? _StatusPoller(router: widget.router)
+                    ? _StatusPoller(
+                        router: widget.router,
+                        waitStartedAt: _waitStartedAt,
+                      )
                     : _ConfirmingPush(status: _confirmStatus),
               ),
             ),
@@ -124,13 +135,32 @@ class _ConfirmingPush extends StatelessWidget {
 }
 
 class _StatusPoller extends ConsumerWidget {
-  const _StatusPoller({required this.router});
+  const _StatusPoller({required this.router, required this.waitStartedAt});
 
   final MikrotikRouter router;
+  final DateTime waitStartedAt;
+
+  // hotspot:auto-provision-routers retries every 5 minutes -- a healthy
+  // router's tunnel coming up should clear within one or two cycles, so
+  // two missed cycles (the same "something's probably actually wrong"
+  // threshold RadiusAccountingStats/RouterAvailabilityHistory already use
+  // elsewhere in this codebase for a heartbeat going stale) is a
+  // reasonable point to stop reassuring and start suggesting a real check.
+  static const _concernThreshold = Duration(minutes: 10);
+
+  String _formatElapsed(Duration elapsed) {
+    final minutes = elapsed.inMinutes;
+    final seconds = elapsed.inSeconds % 60;
+    return minutes > 0 ? '${minutes}m ${seconds}s' : '${seconds}s';
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final statusAsync = ref.watch(routerProvisioningStatusProvider(router.id));
+    // The 5-second poll re-emits on every tick regardless of whether the
+    // underlying status actually changed, which is what keeps this
+    // elapsed-time display moving without needing a separate ticker.
+    final elapsed = DateTime.now().difference(waitStartedAt);
 
     return statusAsync.when(
       loading: () => const CircularProgressIndicator(),
@@ -157,15 +187,73 @@ class _StatusPoller extends ConsumerWidget {
           );
         }
 
-        return const Column(
+        final takingLong = elapsed >= _concernThreshold;
+
+        return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 16),
+            const CircularProgressIndicator(),
+            const SizedBox(height: 16),
             Text(
-              'Waiting for the router to come online...\nThis can take a minute or two.',
+              'Waiting for the router to come online...',
               textAlign: TextAlign.center,
             ),
+            const SizedBox(height: 4),
+            Text(
+              _formatElapsed(elapsed),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: takingLong
+                    ? Theme.of(context).colorScheme.error
+                    : Theme.of(context).colorScheme.onSurfaceVariant,
+                fontWeight: takingLong ? FontWeight.bold : null,
+              ),
+            ),
+            if (takingLong) ...[
+              const SizedBox(height: 24),
+              Card(
+                color: Theme.of(context).colorScheme.errorContainer,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'This is taking longer than usual',
+                        style: Theme.of(context).textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        // isOnline (RadiusAccountingStats::
+                        // refreshRouterHealth()'s heartbeat/accounting
+                        // check) tells apart two genuinely different
+                        // problems: a tunnel that's up but something else
+                        // is stuck, versus a tunnel that never came up at
+                        // all.
+                        status.isOnline
+                            ? '${router.name} is reachable over its tunnel, but the final setup '
+                                  'step hasn\'t finished. This can happen if the bootstrap or '
+                                  'infrastructure script hit an error on the router\'s own console -- '
+                                  'check the router\'s page in the admin app for details, or try the '
+                                  '"Provision via API" action there directly.'
+                            : '${router.name} hasn\'t come online at all yet. Check that it has a '
+                                  'working internet connection on its WAN port, that the setup script '
+                                  'actually ran on the router (no error shown on its own terminal), '
+                                  'and that your phone was fully reconnected to the router\'s factory '
+                                  'Wi-Fi when it was sent.',
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ] else
+              const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Text(
+                  'This can take a minute or two.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
           ],
         );
       },
