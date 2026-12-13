@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Payment;
+use App\Models\Shop;
 use App\Models\User;
 use App\Support\PaymentGatewayCatalog;
 use App\Support\TenantAccess;
@@ -33,6 +34,7 @@ class PaymentReportService
             'status' => ['nullable', 'in:attention,pending,successful,failed,verification_failed'],
             'provider' => ['nullable', 'in:'.implode(',', array_keys(PaymentGatewayCatalog::paymentMethods()))],
             'channel' => ['nullable', 'in:online,offline'],
+            'shop_id' => ['nullable', 'integer'],
         ])->validate();
 
         $preset = $data['preset'] ?? null;
@@ -58,15 +60,27 @@ class PaymentReportService
             'status' => $data['status'] ?? null,
             'provider' => $data['provider'] ?? null,
             'channel' => $data['channel'] ?? null,
+            'shop_id' => filled($data['shop_id'] ?? null) ? (int) $data['shop_id'] : null,
         ];
     }
 
     public function query(User $user, array $filters)
     {
+        // 2026-12-14, direct request ("If tenant has more than one shop we
+        // should have Filter for shop in... transaction"): resolved against
+        // TenantAccess::scopeShops() rather than trusted as-submitted, the
+        // same safety SalesReportService::build() already established for
+        // its own shop_id filter -- a shop_id belonging to another tenant
+        // silently falls back to "every shop this user can see" instead of
+        // leaking or erroring.
+        $shops = TenantAccess::scopeShops(Shop::query(), $user)->pluck('id');
+        $shopId = $filters['shop_id'] && $shops->contains($filters['shop_id']) ? $filters['shop_id'] : null;
+
         return TenantAccess::scopePayments(
             Payment::query()->with(['shop.tenant', 'package', 'customer', 'subscription', 'voucher', 'pppoeSubscriber']),
             $user
         )
+            ->when($shopId, fn ($query) => $query->where('shop_id', $shopId))
             ->whereBetween('created_at', [$filters['from_date'], $filters['to_date']])
             ->when(filled($filters['search']), function ($query) use ($filters): void {
                 $search = $filters['search'];
@@ -148,6 +162,7 @@ class PaymentReportService
             'status' => $filters['status'],
             'provider' => $filters['provider'],
             'channel' => $filters['channel'],
+            'shop_id' => $filters['shop_id'],
         ], fn ($value) => filled($value));
     }
 

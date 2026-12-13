@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\VoucherBatchResource;
+use App\Models\Shop;
 use App\Models\Voucher;
 use App\Models\VoucherBatch;
 use App\Services\VoucherArchiveSettingsService;
@@ -70,7 +71,42 @@ class VoucherBatchController extends Controller
             ->paginate(20);
 
         return VoucherBatchResource::collection($batches)
-            ->additional(['meta_archive_retention_days' => $archiveSettings->retentionDays()]);
+            ->additional([
+                'meta_archive_retention_days' => $archiveSettings->retentionDays(),
+                'meta_summary' => $this->voucherSummary($request, $validated['shop_id'] ?? null),
+                'meta_shops' => TenantAccess::scopeShops(Shop::query(), $request->user())
+                    ->orderBy('name')
+                    ->get(['id', 'name']),
+            ]);
+    }
+
+    /**
+     * "On the voucher if we can show count of redeemed and unused it be
+     * great" (2026-12-14, direct request) -- the mobile sibling of
+     * VouchersIndex::summary()'s own top-of-page "Unused"/"Used" stat
+     * tiles, which the web admin already has but the operator app's own
+     * BatchListScreen never got. Scoped by the same optional shop_id this
+     * endpoint already filters batches by, so the summary always matches
+     * whatever's currently on screen rather than disagreeing with it.
+     * 'unused' excludes a voucher bought online but not yet redeemed
+     * (still DB status 'unused') -- mirrors VouchersIndex::
+     * scopeAwaitingRedemption()'s own docblock, since that's a genuinely
+     * different situation (paid for, just not claimed) covered by this
+     * app's existing "Awaiting redemption" screen instead.
+     */
+    private function voucherSummary(Request $request, ?int $shopId): array
+    {
+        $query = TenantAccess::scopeVouchers(Voucher::query(), $request->user())
+            ->when($shopId, fn ($query) => $query->where('shop_id', $shopId));
+
+        return [
+            'unused' => (clone $query)->where('status', 'unused')
+                ->whereDoesntHave('payment', fn ($payment) => $payment->where('status', 'successful'))
+                ->count(),
+            'used' => (clone $query)->where('status', 'used')->count(),
+            'sold' => (clone $query)->where('status', 'sold')->count(),
+            'void' => (clone $query)->where('status', 'void')->count(),
+        ];
     }
 
     public function store(Request $request, VoucherManagementService $vouchers): JsonResponse

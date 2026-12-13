@@ -32,7 +32,12 @@ class PaymentRepository {
   /// ::presets()'s exact keys ('today'/'last_7_days'/'this_month'/
   /// 'last_month'/'this_year'), [status] is one of 'attention'/'pending'/
   /// 'successful'/'failed'/'verification_failed', [channel] is 'online'/
-  /// 'offline'.
+  /// 'offline'. [shopId] (2026-12-14, direct request -- "If tenant has more
+  /// than one shop we should have Filter for shop in... transaction")
+  /// mirrors PaymentReportService::query()'s own TenantAccess-cross-checked
+  /// shop_id filter; the backend already validated this key before this
+  /// client-side addition, via Api\PaymentController::index()'s existing
+  /// `$reports->filters($request->all())` call.
   Future<List<ClientPayment>> fetchOperatorPayments({
     String? preset,
     String? from,
@@ -40,6 +45,7 @@ class PaymentRepository {
     String? search,
     String? status,
     String? channel,
+    String? shopId,
   }) async {
     final client = _ref.read(apiClientProvider);
     final response = await client.get(
@@ -51,6 +57,7 @@ class PaymentRepository {
         if (search != null && search.isNotEmpty) 'search': search,
         if (status != null && status.isNotEmpty) 'status': status,
         if (channel != null && channel.isNotEmpty) 'channel': channel,
+        if (shopId != null && shopId.isNotEmpty) 'shop_id': shopId,
       },
     );
     final data = response['data'] as List<dynamic>;

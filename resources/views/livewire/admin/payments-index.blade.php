@@ -18,7 +18,21 @@
         <flux:button href="{{ route('admin.payments.export', $exportQuery) }}" variant="outline" icon="arrow-down-tray">Export CSV</flux:button>
     </div>
 
-    <section class="grid gap-4 md:grid-cols-3 xl:grid-cols-7">
+    {{--
+        2026-12-14, direct request ("adjust the attached page and card/text
+        to be responsive and consistent across all pages"): a live
+        screenshot of this exact page showed its 7 stat cards cramped/
+        cut off at a common laptop width -- the old md:grid-cols-3
+        xl:grid-cols-7 jumped straight from 3 columns to 7 with nothing in
+        between, so at any width just past the xl breakpoint every card
+        got squeezed into far too little space. grid-cols-[repeat(auto-fit,
+        minmax(...))] replaces every per-page, hand-tuned breakpoint set
+        across this codebase's stat-card grids with one shared, genuinely
+        responsive rule: each card gets at least its minmax floor, however
+        many columns actually fit at the current width, with no breakpoint
+        math to keep in sync between pages ever again.
+    --}}
+    <section class="grid gap-4 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
         @foreach ([
             ['label' => 'Transactions', 'value' => number_format($summary['count']), 'hint' => 'Matching current filters', 'status' => ''],
             ['label' => 'Successful', 'value' => number_format($summary['successful_count']), 'hint' => 'Confirmed customer payments', 'status' => 'successful'],
@@ -79,6 +93,9 @@
         if (filled($channel)) {
             $paymentsActiveFilters[] = ['label' => 'Channel: '.ucfirst($channel), 'clear' => "\$set('channel', '')"];
         }
+        if (filled($shop_id)) {
+            $paymentsActiveFilters[] = ['label' => 'Shop: '.($shops->firstWhere('id', (int) $shop_id)->name ?? $shop_id), 'clear' => "\$set('shop_id', '')"];
+        }
     @endphp
 
     <x-admin.filter-bar modal-name="filters-payments" :active="$paymentsActiveFilters" class="mt-4">
@@ -111,12 +128,20 @@
             <flux:select.option value="online">Online only (gateway checkout)</flux:select.option>
             <flux:select.option value="offline">Offline only (voucher, POS, bank transfer)</flux:select.option>
         </flux:select>
-        <flux:button type="button" variant="outline" icon="x-mark" class="w-full sm:col-span-2" wire:click="clearFilters" x-on:click="$flux.modal('filters-payments').close()" wire:loading.attr="disabled" wire:target="clearFilters,from,to,search,status,provider,channel">
+        @if ($shops->count() > 1)
+            <flux:select wire:model.live="shop_id">
+                <flux:select.option value="">All shops</flux:select.option>
+                @foreach ($shops as $shopOption)
+                    <flux:select.option value="{{ $shopOption->id }}">{{ $shopOption->name }}</flux:select.option>
+                @endforeach
+            </flux:select>
+        @endif
+        <flux:button type="button" variant="outline" icon="x-mark" class="w-full sm:col-span-2" wire:click="clearFilters" x-on:click="$flux.modal('filters-payments').close()" wire:loading.attr="disabled" wire:target="clearFilters,from,to,search,status,provider,channel,shop_id">
             Reset
         </flux:button>
     </x-admin.filter-bar>
 
-    <div wire:loading.flex wire:target="from,to,search,status,provider,setPreset,useCustomRange,clearFilters" class="mt-4 hidden rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
+    <div wire:loading.flex wire:target="from,to,search,status,provider,shop_id,setPreset,useCustomRange,clearFilters" class="mt-4 hidden rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
         Updating report...
     </div>
 

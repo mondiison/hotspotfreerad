@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../api/api_client.dart';
 import '../../models/client_payment.dart';
 import '../../widgets/phone_actions_row.dart';
+import '../vouchers/voucher_providers.dart';
 import 'payment_repository.dart';
 
 const _presetOptions = <String, String>{
@@ -54,6 +55,7 @@ class _OperatorPaymentsScreenState
   String _preset = 'this_month';
   String _status = '';
   String _channel = '';
+  String _shopId = '';
   String _search = '';
   bool _searching = false;
   bool _busy = false;
@@ -61,7 +63,10 @@ class _OperatorPaymentsScreenState
   late Future<List<ClientPayment>> _future;
 
   bool get _filtersActive =>
-      _preset != 'this_month' || _status.isNotEmpty || _channel.isNotEmpty;
+      _preset != 'this_month' ||
+      _status.isNotEmpty ||
+      _channel.isNotEmpty ||
+      _shopId.isNotEmpty;
 
   @override
   void initState() {
@@ -83,6 +88,7 @@ class _OperatorPaymentsScreenState
           search: _search,
           status: _status,
           channel: _channel,
+          shopId: _shopId,
         );
   }
 
@@ -164,6 +170,59 @@ class _OperatorPaymentsScreenState
                           ),
                         )
                         .toList(),
+                  ),
+                  // "If tenant has more than one shop we should have
+                  // Filter for shop in voucher, transaction, etc.."
+                  // (2026-12-14, direct request) -- hidden entirely for a
+                  // single-shop tenant, since there's no real choice to
+                  // offer there.
+                  Consumer(
+                    builder: (context, ref, _) {
+                      final shopsAsync = ref.watch(shopsProvider);
+
+                      return shopsAsync.maybeWhen(
+                        data: (shops) {
+                          if (shops.length <= 1) return const SizedBox.shrink();
+
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const SizedBox(height: 16),
+                              Text(
+                                'Shop',
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  ChoiceChip(
+                                    label: const Text('All shops'),
+                                    selected: _shopId.isEmpty,
+                                    onSelected: (_) => setSheetState(
+                                      () => setState(() => _shopId = ''),
+                                    ),
+                                  ),
+                                  ...shops.map(
+                                    (shop) => ChoiceChip(
+                                      label: Text(shop.name),
+                                      selected: _shopId == shop.id.toString(),
+                                      onSelected: (_) => setSheetState(
+                                        () => setState(
+                                          () => _shopId = shop.id.toString(),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          );
+                        },
+                        orElse: () => const SizedBox.shrink(),
+                      );
+                    },
                   ),
                   const SizedBox(height: 20),
                   SizedBox(

@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use App\Livewire\Concerns\SortsTable;
 use App\Models\Payment;
 use App\Models\PppoeSubscriber;
+use App\Models\Shop;
 use App\Models\Subscription;
 use App\Models\Voucher;
 use App\Services\AbandonedPaymentCleanupService;
@@ -35,6 +36,8 @@ class PaymentsIndex extends Component
 
     public string $channel = '';
 
+    public string $shop_id = '';
+
     public string $sortBy = 'created_at';
 
     public string $sortDirection = 'desc';
@@ -62,6 +65,7 @@ class PaymentsIndex extends Component
         'status' => ['except' => ''],
         'provider' => ['except' => ''],
         'channel' => ['except' => ''],
+        'shop_id' => ['except' => ''],
         'sortBy' => ['except' => 'created_at'],
         'sortDirection' => ['except' => 'desc'],
     ];
@@ -75,6 +79,7 @@ class PaymentsIndex extends Component
         $this->status = (string) ($filters['status'] ?? '');
         $this->provider = (string) ($filters['provider'] ?? '');
         $this->channel = (string) ($filters['channel'] ?? '');
+        $this->shop_id = (string) ($filters['shop_id'] ?? '');
     }
 
     public function updated($property): void
@@ -83,7 +88,7 @@ class PaymentsIndex extends Component
             $this->preset = '';
         }
 
-        if (in_array($property, ['preset', 'from', 'to', 'search', 'status', 'provider', 'channel'], true)) {
+        if (in_array($property, ['preset', 'from', 'to', 'search', 'status', 'provider', 'channel', 'shop_id'], true)) {
             $this->resetPage();
         }
     }
@@ -123,6 +128,7 @@ class PaymentsIndex extends Component
         $this->status = '';
         $this->provider = '';
         $this->channel = '';
+        $this->shop_id = '';
         $this->resetPage();
     }
 
@@ -389,6 +395,7 @@ class PaymentsIndex extends Component
             'status' => $this->status,
             'provider' => $this->provider,
             'channel' => $this->channel,
+            'shop_id' => $this->shop_id,
         ]);
 
         $this->preset = (string) ($filters['preset'] ?? '');
@@ -404,6 +411,13 @@ class PaymentsIndex extends Component
             'presets' => $reports->presets(),
             'exportQuery' => $reports->queryParams($filters),
             'paymentMethods' => PaymentGatewayCatalog::paymentMethods(),
+            // 2026-12-14, direct request ("If tenant has more than one shop
+            // we should have Filter for shop in... transaction"): mirrors
+            // VouchersIndex::shops()/SalesReport's own shop-picker shape --
+            // shown unconditionally rather than gated on shop count, the
+            // same precedent those two already established (a single-shop
+            // tenant just sees one real option plus "All shops," harmless).
+            'shops' => TenantAccess::scopeShops(Shop::query(), auth()->user())->orderBy('name')->get(['id', 'name']),
             'noReferenceCount' => app(AbandonedPaymentCleanupService::class)
                 ->candidates(TenantAccess::scopePayments(Payment::query(), auth()->user()), 10)
                 ->count(),

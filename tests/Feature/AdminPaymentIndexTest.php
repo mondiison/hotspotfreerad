@@ -170,8 +170,14 @@ class AdminPaymentIndexTest extends TestCase
                 ->assertSee('Failed')
                 ->assertSee('NGN 500.00 awaiting confirmation')
                 ->assertSee('NGN 500.00 not confirmed')
-                ->assertDontSee($oldPayment->tx_ref)
-                ->assertDontSee('Old Shop');
+                // 2026-12-14: no longer asserts ->assertDontSee('Old Shop')
+                // here -- the new shop filter dropdown this page gained
+                // legitimately lists every shop the user can see regardless
+                // of the current date-range filter, so "Old Shop" can
+                // appear there even though its payment row (checked via
+                // tx_ref below, the real signal this test cares about) is
+                // correctly excluded.
+                ->assertDontSee($oldPayment->tx_ref);
 
             $this->actingAs($user)
                 ->get(route('admin.payments.index', [

@@ -4,6 +4,7 @@ namespace Tests\Feature\Api;
 
 use App\Models\BillingPlan;
 use App\Models\Package;
+use App\Models\Payment;
 use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\TenantBillingSubscription;
@@ -351,6 +352,50 @@ class MobileApiTest extends TestCase
             ->assertOk();
 
         $this->assertSame([$unusedBatch->name], collect($response->json('data'))->pluck('name')->all());
+    }
+
+    /**
+     * "On the voucher if we can show count of redeemed and unused it be
+     * great" (2026-12-14, direct request) -- mirrors VouchersIndex::
+     * summary()'s own top-of-page "Unused"/"Used" aggregate stat tiles,
+     * which the mobile app never had despite the web admin already
+     * showing them. A voucher bought online but not yet redeemed (still
+     * DB status 'unused') must not inflate "unused" -- it's a genuinely
+     * different situation (paid for, just unclaimed) already surfaced by
+     * the separate "Awaiting redemption" screen.
+     */
+    public function test_voucher_batch_list_returns_an_aggregate_unused_and_used_summary(): void
+    {
+        [$tenant, $shop, $package] = $this->fixture();
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $batch = VoucherBatch::create(['shop_id' => $shop->id, 'package_id' => $package->id, 'name' => 'Mixed batch', 'quantity' => 3, 'code_length' => 8, 'status' => 'active']);
+        Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'UNUSED-X', 'status' => 'unused']);
+        Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'USED-X', 'status' => 'used']);
+        Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'VOID-X', 'status' => 'void']);
+
+        $payment = Payment::create([
+            'shop_id' => $shop->id,
+            'package_id' => $package->id,
+            'provider' => 'flutterwave',
+            'tx_ref' => 'HSF-SUMMARY-1',
+            'status' => 'successful',
+            'amount' => 1000,
+            'currency' => 'NGN',
+        ]);
+        $boughtVoucher = Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id, 'code' => 'BOUGHT-X', 'status' => 'unused']);
+        $payment->update(['voucher_id' => $boughtVoucher->id]);
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson('/api/voucher-batches')
+            ->assertOk();
+
+        $this->assertSame(1, $response->json('meta_summary.unused'));
+        $this->assertSame(1, $response->json('meta_summary.used'));
+        $this->assertSame(0, $response->json('meta_summary.sold'));
+        $this->assertSame(1, $response->json('meta_summary.void'));
+        $this->assertSame([$shop->id], collect($response->json('meta_shops'))->pluck('id')->all());
     }
 
     /**

@@ -5,10 +5,30 @@ import '../../auth/auth_controller.dart';
 import '../../models/shop.dart';
 import '../../models/voucher_awaiting_redemption.dart';
 import '../../models/voucher_batch.dart';
+import '../../models/voucher_summary.dart';
 
 final voucherRepositoryProvider = Provider<VoucherRepository>((ref) {
   return VoucherRepository(ref);
 });
+
+/// Bundles the three things one `/voucher-batches` response already
+/// carries together (the paginated list, the aggregate unused/used/sold/
+/// void summary, and the shop list for the filter picker) -- added
+/// alongside fetchBatches() rather than changing its own return type,
+/// since voucherBatchesProvider (Home's own stat tile) is typed to the
+/// bare `List<VoucherBatch>` fetchBatches() already returns and has no
+/// use for the extra fields.
+class VoucherBatchListResult {
+  final List<VoucherBatch> batches;
+  final VoucherSummary summary;
+  final List<Shop> shops;
+
+  const VoucherBatchListResult({
+    required this.batches,
+    required this.summary,
+    required this.shops,
+  });
+}
 
 /// Shared between tenant_admin/tenant_staff and Client (Part C,
 /// 2026-12-08) -- every path is built through apiPathPrefix() so this one
@@ -44,6 +64,44 @@ class VoucherRepository {
     return data
         .map((e) => VoucherBatch.fromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  /// "On the voucher if we can show count of redeemed and unused it be
+  /// great" + "If tenant has more than one shop we should have Filter
+  /// for shop in voucher" (2026-12-14, direct request) -- the one
+  /// `/voucher-batches` request already carries the batch list, the
+  /// aggregate summary, and the shop list together (meta_summary/
+  /// meta_shops), so this reads all three off the same response rather
+  /// than firing a second request.
+  Future<VoucherBatchListResult> fetchBatchesWithSummary({
+    int? shopId,
+    String? status,
+    String? search,
+  }) async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.get(
+      '${apiPathPrefix(_ref)}/voucher-batches',
+      query: {
+        if (shopId != null) 'shop_id': shopId,
+        if (status != null && status.isNotEmpty) 'status': status,
+        if (search != null && search.isNotEmpty) 'search': search,
+      },
+    );
+    final data = response['data'] as List<dynamic>;
+    final shopsJson = response['meta_shops'] as List<dynamic>? ?? [];
+    final summaryJson = response['meta_summary'] as Map<String, dynamic>?;
+
+    return VoucherBatchListResult(
+      batches: data
+          .map((e) => VoucherBatch.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      summary: summaryJson != null
+          ? VoucherSummary.fromJson(summaryJson)
+          : VoucherSummary.empty,
+      shops: shopsJson
+          .map((e) => Shop.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
   }
 
   Future<VoucherBatch> fetchBatch(int id) async {

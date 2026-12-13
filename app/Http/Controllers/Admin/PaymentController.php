@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Shop;
 use App\Services\PaymentReportService;
 use App\Support\PaymentGatewayCatalog;
+use App\Support\TenantAccess;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -24,6 +26,7 @@ class PaymentController extends Controller
                 'status' => $filters['status'],
                 'provider' => $filters['provider'],
                 'channel' => $filters['channel'],
+                'shop_id' => $filters['shop_id'],
             ],
         ]);
     }
@@ -42,6 +45,9 @@ class PaymentController extends Controller
             fputcsv($handle, ['Status', $reports->statusLabel($filters['status'])]);
             fputcsv($handle, ['Provider', $reports->providerLabel($filters['provider'])]);
             fputcsv($handle, ['Channel', $reports->channelLabel($filters['channel'])]);
+            fputcsv($handle, ['Shop', filled($filters['shop_id'])
+                ? (TenantAccess::scopeShops(Shop::query(), $request->user())->find($filters['shop_id'])?->name ?? $filters['shop_id'])
+                : 'All']);
             fputcsv($handle, ['Search', $filters['search'] ?: '']);
             fputcsv($handle, []);
             fputcsv($handle, [

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../api/api_client.dart';
 import '../../auth/auth_controller.dart';
 import '../../models/voucher_batch.dart';
+import '../../models/voucher_summary.dart';
 import 'awaiting_redemption_screen.dart';
 import 'batch_detail_screen.dart';
 import 'create_voucher_screen.dart';
@@ -56,12 +57,35 @@ const _statusOptions = <String, String>{
   'archived': 'Archived',
 };
 
+/// What the filter sheet hands back -- either a status pick (chosen
+/// non-null) or a shop pick (shopTouched true, shopId/shopName carrying
+/// the new value, null meaning "All shops"). Never both at once, since
+/// each chip pops the sheet immediately rather than needing an "Apply"
+/// step.
+class _VoucherFilterChoice {
+  final String? status;
+  final bool shopTouched;
+  final int? shopId;
+  final String? shopName;
+
+  const _VoucherFilterChoice({this.status})
+    : shopTouched = false,
+      shopId = null,
+      shopName = null;
+
+  const _VoucherFilterChoice.shop({this.shopId, this.shopName})
+    : status = null,
+      shopTouched = true;
+}
+
 class _BatchListScreenState extends ConsumerState<BatchListScreen> {
   String _status = _defaultStatus;
   String _search = '';
+  int? _shopId;
+  String? _shopName;
   bool _searching = false;
   final _searchController = TextEditingController();
-  late Future<List<VoucherBatch>> _future;
+  late Future<VoucherBatchListResult> _future;
 
   @override
   void initState() {
@@ -78,12 +102,24 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
   void _load() {
     _future = ref
         .read(voucherRepositoryProvider)
-        .fetchBatches(status: _status, search: _search);
+        .fetchBatchesWithSummary(
+          status: _status,
+          search: _search,
+          shopId: _shopId,
+        );
   }
 
   Future<void> _openFilterSheet() async {
     final isClient = ref.read(authControllerProvider).user?.isClient ?? false;
-    final chosen = await showModalBottomSheet<String>(
+    // "If tenant has more than one shop we should have Filter for shop in
+    // voucher, transaction, etc.." (2026-12-14, direct request) -- a
+    // single-shop tenant/Client never sees this section at all, since
+    // there's no real choice to offer.
+    final shops = await ref.read(shopsProvider.future);
+
+    if (!mounted) return;
+
+    final chosen = await showModalBottomSheet<_VoucherFilterChoice>(
       context: context,
       showDragHandle: true,
       builder: (context) => SafeArea(
@@ -107,11 +143,46 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
                       (entry) => ChoiceChip(
                         label: Text(entry.value),
                         selected: _status == entry.key,
-                        onSelected: (_) => Navigator.of(context).pop(entry.key),
+                        onSelected: (_) => Navigator.of(context).pop(
+                          _VoucherFilterChoice(status: entry.key),
+                        ),
                       ),
                     )
                     .toList(),
               ),
+              if (shops.length > 1) ...[
+                const SizedBox(height: 16),
+                Text(
+                  'Shop',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ChoiceChip(
+                      label: const Text('All shops'),
+                      selected: _shopId == null,
+                      onSelected: (_) => Navigator.of(
+                        context,
+                      ).pop(const _VoucherFilterChoice.shop()),
+                    ),
+                    ...shops.map(
+                      (shop) => ChoiceChip(
+                        label: Text(shop.name),
+                        selected: _shopId == shop.id,
+                        onSelected: (_) => Navigator.of(context).pop(
+                          _VoucherFilterChoice.shop(
+                            shopId: shop.id,
+                            shopName: shop.name,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
@@ -120,7 +191,11 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
 
     if (chosen != null) {
       setState(() {
-        _status = chosen;
+        if (chosen.status != null) _status = chosen.status!;
+        if (chosen.shopTouched) {
+          _shopId = chosen.shopId;
+          _shopName = chosen.shopName;
+        }
         _load();
       });
     }
@@ -229,18 +304,34 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: InputChip(
-                label: Text('Status: ${_statusOptions[_status] ?? _status}'),
-                onPressed: _openFilterSheet,
-                onDeleted: _status == _defaultStatus
-                    ? null
-                    : () => setState(() {
-                        _status = _defaultStatus;
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  InputChip(
+                    label: Text('Status: ${_statusOptions[_status] ?? _status}'),
+                    onPressed: _openFilterSheet,
+                    onDeleted: _status == _defaultStatus
+                        ? null
+                        : () => setState(() {
+                            _status = _defaultStatus;
+                            _load();
+                          }),
+                  ),
+                  if (_shopId != null)
+                    InputChip(
+                      label: Text('Shop: ${_shopName ?? _shopId}'),
+                      onPressed: _openFilterSheet,
+                      onDeleted: () => setState(() {
+                        _shopId = null;
+                        _shopName = null;
                         _load();
                       }),
+                    ),
+                ],
               ),
             ),
-            FutureBuilder<List<VoucherBatch>>(
+            FutureBuilder<VoucherBatchListResult>(
               future: _future,
               builder: (context, snapshot) {
                 if (snapshot.connectionState != ConnectionState.done) {
@@ -269,26 +360,32 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
                   );
                 }
 
-                final batches = snapshot.data!;
-                if (batches.isEmpty) {
-                  return Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      canManageVouchers
-                          ? 'No voucher batches here.\nTap + to create one, or try a different filter.'
-                          : 'No voucher batches here.',
-                      textAlign: TextAlign.center,
-                    ),
-                  );
-                }
+                final result = snapshot.data!;
+                final batches = result.batches;
 
-                return ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: batches.length,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
-                  itemBuilder: (context, index) =>
-                      _BatchTile(batch: batches[index]),
+                return Column(
+                  children: [
+                    _VoucherSummaryRow(summary: result.summary),
+                    if (batches.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          canManageVouchers
+                              ? 'No voucher batches here.\nTap + to create one, or try a different filter.'
+                              : 'No voucher batches here.',
+                          textAlign: TextAlign.center,
+                        ),
+                      )
+                    else
+                      ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: batches.length,
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (context, index) =>
+                            _BatchTile(batch: batches[index]),
+                      ),
+                  ],
                 );
               },
             ),
@@ -306,6 +403,67 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
               child: const Icon(Icons.add),
             )
           : null,
+    );
+  }
+}
+
+/// "On the voucher if we can show count of redeemed and unused it be
+/// great" (2026-12-14, direct request) -- mirrors the web admin's own
+/// "Unused"/"Used" stat tiles (VouchersIndex, vouchers-index.blade.php).
+/// Scoped by whatever shop filter is active, but deliberately NOT by the
+/// status/search filter -- same as the web's own summary(), this is
+/// always the true aggregate for the current shop scope, not a count of
+/// what's visible in the list below it.
+class _VoucherSummaryRow extends StatelessWidget {
+  const _VoucherSummaryRow({required this.summary});
+
+  final VoucherSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final stats = <(String, int, Color)>[
+      ('Unused', summary.unused, Colors.blueGrey),
+      ('Sold', summary.sold, Colors.orange),
+      ('Used', summary.used, Colors.green),
+      ('Voided', summary.voided, Colors.redAccent),
+    ];
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Row(
+        children: stats
+            .map(
+              (stat) => Expanded(
+                child: Card(
+                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 10,
+                      horizontal: 4,
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          '${stat.$2}',
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: stat.$3,
+                              ),
+                        ),
+                        Text(
+                          stat.$1,
+                          style: Theme.of(context).textTheme.bodySmall,
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            )
+            .toList(),
+      ),
     );
   }
 }

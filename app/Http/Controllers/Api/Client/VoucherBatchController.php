@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Client;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\VoucherBatchResource;
+use App\Models\Shop;
 use App\Models\Voucher;
 use App\Models\VoucherBatch;
 use App\Services\VoucherManagementService;
@@ -53,7 +54,33 @@ class VoucherBatchController extends Controller
             ->latest()
             ->paginate(20);
 
-        return VoucherBatchResource::collection($batches);
+        return VoucherBatchResource::collection($batches)
+            ->additional([
+                'meta_summary' => $this->voucherSummary($request, $validated['shop_id'] ?? null),
+                'meta_shops' => ClientAccess::scopeShops(Shop::query(), $request->user())
+                    ->orderBy('name')
+                    ->get(['id', 'name']),
+            ]);
+    }
+
+    /**
+     * Mirrors the operator Api\VoucherBatchController::voucherSummary()
+     * exactly -- see that method's own docblock for why "unused" excludes
+     * a voucher bought online but not yet redeemed.
+     */
+    private function voucherSummary(Request $request, ?int $shopId): array
+    {
+        $query = ClientAccess::scopeVouchers(Voucher::query(), $request->user())
+            ->when($shopId, fn ($query) => $query->where('shop_id', $shopId));
+
+        return [
+            'unused' => (clone $query)->where('status', 'unused')
+                ->whereDoesntHave('payment', fn ($payment) => $payment->where('status', 'successful'))
+                ->count(),
+            'used' => (clone $query)->where('status', 'used')->count(),
+            'sold' => (clone $query)->where('status', 'sold')->count(),
+            'void' => (clone $query)->where('status', 'void')->count(),
+        ];
     }
 
     /**
