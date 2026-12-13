@@ -82,6 +82,16 @@ class RouterProvisioningRepository {
     bool enableBuiltinWifi = false,
     String? builtinWifiInterface,
     String? hotspotSsid,
+    // 2026-12-13, direct live report on a dual-band hAP ax²: the admin's
+    // merge-or-separate choice for a detected second radio. secondBuiltinWifiInterface
+    // is null whenever there's no second radio at all, or the admin chose
+    // not to use it (in which case disableOtherWirelessInterfaces()
+    // disables it outright instead -- see that method's own docblock).
+    // hotspotSsid2 is only sent when the admin chose "separate names";
+    // left null for "merge," which the backend's own script generator
+    // reads as "reuse the primary radio's own SSID."
+    String? secondBuiltinWifiInterface,
+    String? hotspotSsid2,
     String? wan1Port,
     String? trunkPort,
     String? piPort,
@@ -117,6 +127,12 @@ class RouterProvisioningRepository {
           'builtin_wifi_interface': builtinWifiInterface,
         if (hotspotSsid != null && hotspotSsid.isNotEmpty)
           'hotspot_ssid': hotspotSsid,
+        if (enableBuiltinWifi &&
+            secondBuiltinWifiInterface != null &&
+            secondBuiltinWifiInterface.isNotEmpty)
+          'second_builtin_wifi_interface': secondBuiltinWifiInterface,
+        if (enableBuiltinWifi && hotspotSsid2 != null && hotspotSsid2.isNotEmpty)
+          'hotspot_ssid_2': hotspotSsid2,
         if (wan1Port != null) 'wan1_port': wan1Port,
         if (trunkPort != null) 'trunk_port': trunkPort,
         if (piPort != null) 'pi_port': piPort,
@@ -408,21 +424,27 @@ class RouterProvisioningRepository {
       // generations (legacy /interface/wireless, current wifiwave2
       // /interface/wifi) -- a board only ever has rows under one of them,
       // matching detectHardware()'s own has_builtin_wireless check.
-      final wirelessInterfaceName = await _firstWirelessInterfaceName(dio);
+      final wirelessInterfaceNames = await _detectedWirelessInterfaceNames(
+        dio,
+      );
 
       return DetectedRouterHardware(
         boardName: (resource['board-name'] as String?) ?? 'Unknown board',
         version: version,
         ports: ports,
-        hasBuiltinWireless: wirelessInterfaceName != null,
-        wirelessInterfaceName: wirelessInterfaceName,
+        wirelessInterfaceNames: wirelessInterfaceNames,
       );
     } on DioException catch (e) {
       throw LocalRouterException(_describeConnectionFailure(e));
     }
   }
 
-  Future<String?> _firstWirelessInterfaceName(Dio dio) async {
+  /// Every detected wireless-capable interface's own name, in REST row
+  /// order -- widened from "just the first one" (2026-12-13, direct live
+  /// report on a dual-band hAP ax²) so a board with a second radio can
+  /// actually be offered a choice for it instead of that radio being
+  /// silently disabled outright.
+  Future<List<String>> _detectedWirelessInterfaceNames(Dio dio) async {
     for (final path in ['/rest/interface/wifi', '/rest/interface/wireless']) {
       try {
         final response = await dio.get(path);
@@ -430,7 +452,10 @@ class RouterProvisioningRepository {
             .whereType<Map<String, dynamic>>()
             .toList();
         if (rows.isNotEmpty) {
-          return rows.first['name'] as String?;
+          return rows
+              .map((row) => row['name'] as String?)
+              .whereType<String>()
+              .toList();
         }
       } on DioException {
         // This RouterOS build/package doesn't have this menu at all --
@@ -439,7 +464,7 @@ class RouterProvisioningRepository {
       }
     }
 
-    return null;
+    return [];
   }
 
   /// Mirrors RouterOsConnectionService::pushFreshInfrastructureScript()'s
@@ -500,22 +525,36 @@ class RouterProvisioningRepository {
   /// the rest of this flow just set up.
   ///
   /// Disables every OTHER detected wireless interface outright, rather
-  /// than attempting to configure a second customer-facing network (a
-  /// materially bigger feature, not what this fix is scoped to).
-  /// [primaryInterfaceName] is null when the admin turned built-in Wi-Fi
-  /// off entirely (or the board has none) -- in that case every detected
-  /// radio gets disabled, since none of them is supposed to be active.
+  /// than attempting to configure a second customer-facing network itself
+  /// (that part happens later, server-side, over the tunnel -- see
+  /// MikroTikProvisioningService::generateFreshInfrastructureScript()'s own
+  /// docblock on the second-radio merge/separate feature; this phone-side
+  /// local-REST window exists before the bridge/VLAN infrastructure that
+  /// configuration depends on even exists, so this method can only ever
+  /// decide which radios stay enabled, not configure them).
+  ///
+  /// [keepInterfaceNames] is empty when the admin turned built-in Wi-Fi off
+  /// entirely (or the board has none) -- in that case every detected radio
+  /// gets disabled, since none of them is supposed to be active. Widened
+  /// 2026-12-13 (direct live report on a dual-band hAP ax²) from a single
+  /// primary-interface name to a list, since a radio the admin chose to
+  /// use as a second band must stay enabled here too -- left on its
+  /// factory SSID/password for the same brief window the primary radio
+  /// already sits in until Fresh Infrastructure Script reconfigures both
+  /// (an accepted, pre-existing tradeoff this method's earlier version
+  /// already had for the primary radio alone).
+  ///
   /// Addresses each row by its own `.id` (re-read fresh here, not reused
   /// from an earlier detection pass) rather than guessing whether RouterOS
   /// 7's REST API accepts a plain interface name in a PATCH path -- `.id`
   /// is the one unambiguous, universally-documented way to address an
   /// existing object. Best-effort per interface and per driver menu, same
-  /// as [_firstWirelessInterfaceName]'s own tolerance -- one radio (or one
-  /// wireless driver generation) failing to disable should never block the
-  /// others or the rest of provisioning.
+  /// as [_detectedWirelessInterfaceNames]'s own tolerance -- one radio (or
+  /// one wireless driver generation) failing to disable should never block
+  /// the others or the rest of provisioning.
   Future<void> disableOtherWirelessInterfaces(
     String adminPassword,
-    String? primaryInterfaceName,
+    List<String> keepInterfaceNames,
   ) async {
     final dio = _localRouterDio(adminPassword);
 
@@ -529,7 +568,7 @@ class RouterProvisioningRepository {
         for (final row in rows) {
           final name = row['name'] as String?;
           final id = row['.id'] as String?;
-          if (name == null || id == null || name == primaryInterfaceName) {
+          if (name == null || id == null || keepInterfaceNames.contains(name)) {
             continue;
           }
 
@@ -541,7 +580,7 @@ class RouterProvisioningRepository {
         }
       } on DioException {
         // This RouterOS build/package doesn't have this menu at all --
-        // same tolerance _firstWirelessInterfaceName() already has.
+        // same tolerance _detectedWirelessInterfaceNames() already has.
       }
     }
   }

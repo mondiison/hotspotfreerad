@@ -692,6 +692,18 @@ SCRIPT;
         $hotspotDnsName = config('services.mikrotik.hotspot_dns_name');
         $enableBuiltinWifi = (bool) $settings['enable_builtin_wifi'];
         $builtinWifiInterface = $settings['builtin_wifi_interface'];
+        // 2026-12-13, direct live report on a dual-band hAP ax²: a second
+        // physical radio (e.g. a 2.4GHz board's 5GHz sibling) was left
+        // entirely untouched by this flow -- not just unconfigured, but
+        // never even considered -- since every setting here only ever
+        // modeled ONE physical radio. Blank for every single-radio router
+        // (the common case, no change to their script at all). Non-blank
+        // $hotspotSsid2 means "separate name" (its own SSID/configuration
+        // object); blank means "merge" (reuse the primary radio's own
+        // mms-open-hotspot-cfg, giving both bands the identical SSID so a
+        // client sees one network name and roams between them).
+        $secondBuiltinWifiInterface = (string) $settings['builtin_wifi_interface_2'];
+        $hotspotSsid2 = (string) $settings['hotspot_ssid_2'];
         $staffWifiInterface = 'wifi-staff';
         $posWifiInterface = 'wifi-pos';
         $mgmtWifiInterface = 'wifi-mgmt';
@@ -1000,6 +1012,31 @@ SCRIPT;
             $settings['enable_pos'] ? $this->guardedAdd('/interface wifi find name=$posWifiInterface', '/interface wifi add name=$posWifiInterface master-interface=$builtinWifiInterface configuration=mms-pos-cfg disabled=no') : '# POS virtual Wi-Fi is disabled because POS VLAN is disabled.',
             $settings['enable_mgmt_wifi'] ? $this->guardedAdd('/interface wifi find name=$mgmtWifiInterface', '/interface wifi add name=$mgmtWifiInterface master-interface=$builtinWifiInterface configuration=mms-mgmt-cfg disabled=no') : '# Management virtual Wi-Fi interface disabled.',
             $this->guardedBridgePortAdd('$lanBridge', '$builtinWifiInterface', '/interface bridge port add bridge=$lanBridge interface=$builtinWifiInterface pvid=$hotspotVlan comment="L009 built-in open hotspot Wi-Fi"'),
+            // Second physical radio (2026-12-13) -- same "merge or
+            // separate" shape the mobile wizard's own switch offers:
+            // :delay lines are themselves gated so a router with no
+            // second radio configured (every router before this feature,
+            // and every single-radio board) pays zero extra script
+            // runtime, not just zero extra config. Confirmed-live lesson
+            // this exact primary-radio block already carries above (see
+            // its own docblock): the inline configuration.ssid/security.*
+            // fields have to be set in the SAME command as enabling, not
+            // split across a separate disable/enable pair, or RouterOS
+            // never actually copies the named object's SSID/security into
+            // the interface's own live broadcast fields.
+            $secondBuiltinWifiInterface !== ''
+                ? ($hotspotSsid2 !== ''
+                    ? $this->guardedAdd('/interface wifi configuration find name=mms-open-hotspot-cfg-2', '/interface wifi configuration add name=mms-open-hotspot-cfg-2 mode=ap ssid="'.$this->quote($hotspotSsid2).'" security=mms-open-hotspot-sec country=Nigeria')
+                    : '# Second band merges into the primary radio\'s own mms-open-hotspot-cfg SSID.')
+                : '# No second built-in wireless radio configured for this router.',
+            $secondBuiltinWifiInterface !== '' ? ':delay 1s' : '# (no second-radio enable delay needed)',
+            $secondBuiltinWifiInterface !== ''
+                ? '/interface wifi set [find default-name=$secondBuiltinWifiInterface] configuration='.($hotspotSsid2 !== '' ? 'mms-open-hotspot-cfg-2' : 'mms-open-hotspot-cfg').' configuration.ssid="'.$this->quote($hotspotSsid2 !== '' ? $hotspotSsid2 : $settings['hotspot_ssid']).'" security.authentication-types="" disabled=no'
+                : '# No second radio to enable.',
+            $secondBuiltinWifiInterface !== '' ? ':delay 3s' : '# (no second-radio bridge-port delay needed)',
+            $secondBuiltinWifiInterface !== ''
+                ? $this->guardedBridgePortAdd('$lanBridge', '$secondBuiltinWifiInterface', '/interface bridge port add bridge=$lanBridge interface=$secondBuiltinWifiInterface pvid=$hotspotVlan comment="Second-band built-in hotspot Wi-Fi"')
+                : '# No second radio bridge port to add.',
             $settings['enable_staff'] ? $this->guardedBridgePortAdd('$lanBridge', '$staffWifiInterface', '/interface bridge port add bridge=$lanBridge interface=$staffWifiInterface pvid=$staffVlan comment="Virtual staff/admin Wi-Fi"') : '# Staff virtual bridge port disabled.',
             $settings['enable_pos'] ? $this->guardedBridgePortAdd('$lanBridge', '$posWifiInterface', '/interface bridge port add bridge=$lanBridge interface=$posWifiInterface pvid=$posVlan comment="Virtual POS Wi-Fi for terminal testing"') : '# POS virtual bridge port disabled.',
             $settings['enable_mgmt_wifi'] ? $this->guardedBridgePortAdd('$lanBridge', '$mgmtWifiInterface', '/interface bridge port add bridge=$lanBridge interface=$mgmtWifiInterface pvid=$mgmtVlan comment="Virtual management Wi-Fi for lab testing"') : '# Management virtual bridge port disabled.',
@@ -1028,6 +1065,7 @@ SCRIPT;
             ':global trunkPort "'.$settings['trunk_port'].'"',
             ':global piPort "'.$settings['pi_port'].'"',
             ':global builtinWifiInterface "'.$builtinWifiInterface.'"',
+            ':global secondBuiltinWifiInterface "'.$secondBuiltinWifiInterface.'"',
             ':global staffWifiInterface "'.$staffWifiInterface.'"',
             ':global posWifiInterface "'.$posWifiInterface.'"',
             ':global mgmtWifiInterface "'.$mgmtWifiInterface.'"',
@@ -1560,6 +1598,11 @@ HTML;
             'wan2' => $this->profileDefaults($profile)['wan2'],
             'trunk_port' => $this->profileDefaults($profile)['trunk_port'],
             'builtin_wifi_interface' => 'wifi1',
+            // See RouterManagementService::defaultProvisioningSettings()'s
+            // matching entry for the full docblock -- a dual-band router's
+            // second physical radio, blank for every single-radio router.
+            'builtin_wifi_interface_2' => '',
+            'hotspot_ssid_2' => '',
             'pi_port' => 'ether3',
             'hotspot_ssid' => 'MMS Hotspot',
             'pos_ssid' => 'MMS POS',

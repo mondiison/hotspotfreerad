@@ -235,6 +235,90 @@ class RouterProvisioningTest extends TestCase
         $this->assertSame('', $router->provisioning_settings['extra_lan_port_numbers'] ?? '');
     }
 
+    /**
+     * 2026-12-13, direct live report on a dual-band hAP ax²: "a switch to
+     * use same name for both band if on it receive on name and apply it
+     * to both band if off it get separate name from the user for each
+     * band." Merge mode (hotspot_ssid_2 blank) lands no second SSID at
+     * all -- the script generator falls back to reusing hotspot_ssid.
+     */
+    public function test_a_second_detected_radio_in_merge_mode_saves_the_interface_with_no_second_ssid(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/router-provisioning', [
+                'shop_id' => $shop->id,
+                'name' => 'Dual Band Merge Router',
+                'enable_builtin_wifi' => true,
+                'builtin_wifi_interface' => 'wifi1',
+                'hotspot_ssid' => 'MMS Hotspot',
+                'second_builtin_wifi_interface' => 'wifi2',
+            ])
+            ->assertCreated();
+
+        // RouterManagementService's own normalize() step always merges in
+        // defaultProvisioningSettings()'s baseline (the same reasoning
+        // test_extra_ports_for_a_disabled_network_are_not_saved() above
+        // already documents) -- hotspot_ssid_2 is never truly absent, just
+        // blank, which is exactly "merge" from the script generator's own
+        // point of view.
+        $router = Router::where('shop_id', $shop->id)->firstOrFail();
+        $this->assertSame('wifi2', $router->provisioning_settings['builtin_wifi_interface_2']);
+        $this->assertSame('', $router->provisioning_settings['hotspot_ssid_2'] ?? '');
+    }
+
+    public function test_a_second_detected_radio_in_separate_mode_saves_its_own_ssid(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/router-provisioning', [
+                'shop_id' => $shop->id,
+                'name' => 'Dual Band Separate Router',
+                'enable_builtin_wifi' => true,
+                'builtin_wifi_interface' => 'wifi1',
+                'hotspot_ssid' => 'MMS Hotspot',
+                'second_builtin_wifi_interface' => 'wifi2',
+                'hotspot_ssid_2' => 'MMS Hotspot 5G',
+            ])
+            ->assertCreated();
+
+        $router = Router::where('shop_id', $shop->id)->firstOrFail();
+        $this->assertSame('wifi2', $router->provisioning_settings['builtin_wifi_interface_2']);
+        $this->assertSame('MMS Hotspot 5G', $router->provisioning_settings['hotspot_ssid_2']);
+    }
+
+    /**
+     * Mirrors the extra-ports self-heal above -- a second radio submitted
+     * while built-in Wi-Fi itself is off must never land, since there's no
+     * radio to configure at all in that case.
+     */
+    public function test_a_second_radio_submitted_while_builtin_wifi_is_off_is_not_saved(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/router-provisioning', [
+                'shop_id' => $shop->id,
+                'name' => 'No Builtin Wifi Router',
+                'enable_builtin_wifi' => false,
+                'second_builtin_wifi_interface' => 'wifi2',
+                'hotspot_ssid_2' => 'MMS Hotspot 5G',
+            ])
+            ->assertCreated();
+
+        $router = Router::where('shop_id', $shop->id)->firstOrFail();
+        $this->assertSame('', $router->provisioning_settings['builtin_wifi_interface_2'] ?? '');
+        $this->assertSame('', $router->provisioning_settings['hotspot_ssid_2'] ?? '');
+    }
+
     public function test_omitting_the_optional_network_toggles_leaves_them_disabled(): void
     {
         [$tenant, $shop] = $this->fixture();

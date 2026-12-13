@@ -33,19 +33,31 @@ class DetectedRouterHardware {
     required this.boardName,
     required this.version,
     required this.ports,
-    required this.hasBuiltinWireless,
-    required this.wirelessInterfaceName,
+    required this.wirelessInterfaceNames,
   });
 
   final String boardName;
   final String version;
   final List<DetectedPort> ports;
-  final bool hasBuiltinWireless;
 
-  /// The first detected wireless-capable interface's own name (e.g.
-  /// "wifi1") -- null when [hasBuiltinWireless] is false. Used directly as
-  /// `builtin_wifi_interface` instead of asking the admin to type it.
-  final String? wirelessInterfaceName;
+  /// Every detected wireless-capable interface's own name (e.g. "wifi1",
+  /// "wifi2"), in the order RouterOS's own REST API returned them. Empty
+  /// when the board has no built-in radio at all. A dual-band board
+  /// (2026-12-13, direct live report on a hAP ax²) genuinely has two rows
+  /// here -- WifiAndPortsScreen uses index 0 as the primary radio and, when
+  /// a second one exists, offers the admin a merge-or-separate choice for
+  /// it (see RouterProvisioningRepository.disableOtherWirelessInterfaces()'s
+  /// own docblock for why a radio NOT chosen for either role still needs
+  /// disabling outright, as a security measure).
+  final List<String> wirelessInterfaceNames;
+
+  bool get hasBuiltinWireless => wirelessInterfaceNames.isNotEmpty;
+
+  /// The primary (first-detected) radio's own name -- kept for every call
+  /// site that only ever cared about a single radio before dual-band
+  /// support existed.
+  String? get wirelessInterfaceName =>
+      wirelessInterfaceNames.isEmpty ? null : wirelessInterfaceNames.first;
 
   factory DetectedRouterHardware.fromJson(Map<String, dynamic> json) {
     return DetectedRouterHardware(
@@ -54,8 +66,10 @@ class DetectedRouterHardware {
       ports: (json['ports'] as List<dynamic>)
           .map((row) => DetectedPort.fromJson(row as Map<String, dynamic>))
           .toList(),
-      hasBuiltinWireless: json['has_builtin_wireless'] as bool? ?? false,
-      wirelessInterfaceName: json['wireless_interface_name'] as String?,
+      wirelessInterfaceNames:
+          (json['wireless_interface_names'] as List<dynamic>?)
+              ?.cast<String>() ??
+          const [],
     );
   }
 }

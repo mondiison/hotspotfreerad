@@ -27,7 +27,7 @@ class ProvisioningScreen extends ConsumerStatefulWidget {
     super.key,
     required this.provisioningResult,
     required this.routerAdminPassword,
-    this.primaryWirelessInterfaceName,
+    this.keepWirelessInterfaceNames = const [],
   });
 
   final RouterProvisioningResult provisioningResult;
@@ -36,13 +36,14 @@ class ProvisioningScreen extends ConsumerStatefulWidget {
   /// -- may be blank for older boards. See WifiConnectScreen's docblock.
   final String routerAdminPassword;
 
-  /// The one wireless interface meant to stay active (the customer
-  /// hotspot radio) -- null when built-in Wi-Fi was turned off entirely,
-  /// or the board has no radio at all. Every OTHER detected wireless
-  /// interface gets disabled in this screen's own local-REST push, see
+  /// Every wireless interface meant to stay active (the customer hotspot
+  /// radio, plus a second band when the admin chose to use one) -- empty
+  /// when built-in Wi-Fi was turned off entirely, or the board has no
+  /// radio at all. Every OTHER detected wireless interface gets disabled
+  /// in this screen's own local-REST push, see
   /// RouterProvisioningRepository.disableOtherWirelessInterfaces()'s own
   /// docblock for why.
-  final String? primaryWirelessInterfaceName;
+  final List<String> keepWirelessInterfaceNames;
 
   @override
   ConsumerState<ProvisioningScreen> createState() => _ProvisioningScreenState();
@@ -89,7 +90,7 @@ class _ProvisioningScreenState extends ConsumerState<ProvisioningScreen> {
       try {
         await repository.disableOtherWirelessInterfaces(
           widget.routerAdminPassword,
-          widget.primaryWirelessInterfaceName,
+          widget.keepWirelessInterfaceNames,
         );
       } catch (_) {}
 

@@ -256,6 +256,18 @@ class RouterProvisioningController extends Controller
             'enable_builtin_wifi' => ['nullable', 'boolean'],
             'builtin_wifi_interface' => ['required_if:enable_builtin_wifi,true', 'nullable', 'string', 'max:40'],
             'hotspot_ssid' => ['nullable', 'string', 'max:32'],
+            // 2026-12-13, direct live report on a dual-band hAP ax²: a
+            // second detected wireless interface (e.g. a board's 5GHz
+            // radio alongside its 2.4GHz one) was never surfaced to this
+            // flow at all, leaving it either disabled outright
+            // (disableOtherWirelessInterfaces()) or on factory settings.
+            // second_builtin_wifi_interface is the detected interface name
+            // for that second radio; hotspot_ssid_2 is blank for "merge"
+            // (both radios broadcast the identical SSID, see
+            // MikroTikProvisioningService::generateFreshInfrastructureScript()'s
+            // own docblock) or set for "separate" (its own distinct name).
+            'second_builtin_wifi_interface' => ['nullable', 'string', 'max:40'],
+            'hotspot_ssid_2' => ['nullable', 'string', 'max:32'],
             'enable_mgmt_wifi' => ['nullable', 'boolean'],
             'mgmt_wifi_ssid' => ['nullable', 'string', 'max:32'],
             'mgmt_wifi_password' => ['nullable', 'string', 'min:8', 'max:63'],
@@ -354,6 +366,17 @@ class RouterProvisioningController extends Controller
             'enable_builtin_wifi' => (bool) ($validated['enable_builtin_wifi'] ?? false),
             'builtin_wifi_interface' => $validated['builtin_wifi_interface'] ?? null,
             'hotspot_ssid' => $validated['hotspot_ssid'] ?? null,
+            // 2026-12-13: only meaningful while built-in Wi-Fi is itself
+            // on -- the same "force-blank while the prerequisite is off"
+            // self-heal this file already applies to the extra-port
+            // fields above, so a stray value can never survive into a
+            // router that doesn't even have a radio enabled.
+            'builtin_wifi_interface_2' => ($validated['enable_builtin_wifi'] ?? false)
+                ? ($validated['second_builtin_wifi_interface'] ?? null)
+                : null,
+            'hotspot_ssid_2' => ($validated['enable_builtin_wifi'] ?? false)
+                ? ($validated['hotspot_ssid_2'] ?? null)
+                : null,
             'wan1' => $validated['wan1_port'] ?? null,
             'trunk_port' => $validated['trunk_port'] ?? null,
             'pi_port' => $validated['pi_port'] ?? null,

@@ -51,6 +51,17 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
 
   late bool _enableBuiltinWifi;
   final _hotspotSsidController = TextEditingController(text: 'MMS Hotspot');
+
+  // 2026-12-13, direct live report on a dual-band hAP ax²: "a switch to
+  // use same name for both band if on it receive on name and apply it to
+  // both band if off it get separate name from the user for each band."
+  // Only ever shown/used when the board genuinely has a second radio --
+  // see hardware.wirelessInterfaceNames. true (default) means both bands
+  // broadcast the identical SSID typed above; false asks for a second,
+  // independent name via _secondBandSsidController.
+  bool _mergeSecondBandSsid = true;
+  final _secondBandSsidController = TextEditingController();
+
   bool _enableMgmtWifi = true;
   final _mgmtSsidController = TextEditingController(text: 'MMS Mgmt');
   final _mgmtPasswordController = TextEditingController();
@@ -95,6 +106,7 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
   @override
   void dispose() {
     _hotspotSsidController.dispose();
+    _secondBandSsidController.dispose();
     _mgmtSsidController.dispose();
     _mgmtPasswordController.dispose();
     super.dispose();
@@ -167,10 +179,33 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
     return 'Assign at least one port to: ${missing.join(', ')} before continuing.';
   }
 
+  /// A dual-band router's second radio always gets used once built-in
+  /// Wi-Fi is on (either merged into the primary SSID or given its own
+  /// name) -- "separate" mode just needs that second name typed in before
+  /// continuing, the same "block, don't silently create something
+  /// half-configured" shape _missingPortsError() already established.
+  bool get _hasSecondBand =>
+      _enableBuiltinWifi && widget.hardware.wirelessInterfaceNames.length > 1;
+
+  String? _missingSecondBandSsidError() {
+    if (_hasSecondBand &&
+        !_mergeSecondBandSsid &&
+        _secondBandSsidController.text.trim().isEmpty) {
+      return 'Enter a Wi-Fi name for the second band, or switch "Use the same name on both bands" back on.';
+    }
+    return null;
+  }
+
   Future<void> _submit() async {
     final missingPortsError = _missingPortsError();
     if (missingPortsError != null) {
       setState(() => _error = missingPortsError);
+      return;
+    }
+
+    final missingSecondBandSsidError = _missingSecondBandSsidError();
+    if (missingSecondBandSsidError != null) {
+      setState(() => _error = missingSecondBandSsidError);
       return;
     }
 
@@ -193,6 +228,12 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                 : null,
             hotspotSsid: _enableBuiltinWifi
                 ? _hotspotSsidController.text.trim()
+                : null,
+            secondBuiltinWifiInterface: _hasSecondBand
+                ? widget.hardware.wirelessInterfaceNames[1]
+                : null,
+            hotspotSsid2: (_hasSecondBand && !_mergeSecondBandSsid)
+                ? _secondBandSsidController.text.trim()
                 : null,
             wan1Port: _wan1Port,
             trunkPort: _trunkPort,
@@ -221,9 +262,17 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
           builder: (_) => ProvisioningScreen(
             provisioningResult: result,
             routerAdminPassword: widget.routerAdminPassword,
-            primaryWirelessInterfaceName: _enableBuiltinWifi
-                ? widget.hardware.wirelessInterfaceName
-                : null,
+            // Only the primary radio and, when genuinely configured above,
+            // a second band -- never a third-plus radio this flow has no
+            // way to actually set up, which must still be disabled outright
+            // for the same security reason the very first version of this
+            // fix existed for.
+            keepWirelessInterfaceNames: _enableBuiltinWifi
+                ? [
+                    widget.hardware.wirelessInterfaceNames[0],
+                    if (_hasSecondBand) widget.hardware.wirelessInterfaceNames[1],
+                  ]
+                : const [],
           ),
         ),
       );
@@ -349,6 +398,47 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                     ),
                     maxLength: 32,
                   ),
+                  if (_hasSecondBand) ...[
+                    const SizedBox(height: 8),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'A second wireless radio was found '
+                              '(${hardware.wirelessInterfaceNames[1]}) alongside the '
+                              'primary one (${hardware.wirelessInterfaceNames[0]}).',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            SwitchListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: const Text(
+                                'Use the same name on both bands',
+                              ),
+                              subtitle: const Text(
+                                'On: customers see one Wi-Fi network and roam between bands. '
+                                'Off: give the second band its own name.',
+                              ),
+                              value: _mergeSecondBandSsid,
+                              onChanged: (value) =>
+                                  setState(() => _mergeSecondBandSsid = value),
+                            ),
+                            if (!_mergeSecondBandSsid)
+                              TextFormField(
+                                controller: _secondBandSsidController,
+                                decoration: const InputDecoration(
+                                  labelText: 'Second band Wi-Fi name',
+                                  border: OutlineInputBorder(),
+                                ),
+                                maxLength: 32,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,

@@ -28,6 +28,8 @@ class _FakeRouterProvisioningRepository extends RouterProvisioningRepository {
   final RouterProvisioningFeatures features;
   int createRouterCallCount = 0;
   List<String>? lastExtraLanPorts;
+  String? lastSecondBuiltinWifiInterface;
+  String? lastHotspotSsid2;
 
   @override
   Future<RouterProvisioningFeatures> fetchPlanFeatures() async => features;
@@ -41,6 +43,8 @@ class _FakeRouterProvisioningRepository extends RouterProvisioningRepository {
     bool enableBuiltinWifi = false,
     String? builtinWifiInterface,
     String? hotspotSsid,
+    String? secondBuiltinWifiInterface,
+    String? hotspotSsid2,
     String? wan1Port,
     String? trunkPort,
     String? piPort,
@@ -59,6 +63,8 @@ class _FakeRouterProvisioningRepository extends RouterProvisioningRepository {
   }) async {
     createRouterCallCount++;
     lastExtraLanPorts = extraLanPorts;
+    lastSecondBuiltinWifiInterface = secondBuiltinWifiInterface;
+    lastHotspotSsid2 = hotspotSsid2;
     throw ApiException('not relevant to this test');
   }
 }
@@ -78,14 +84,30 @@ const _hardware = DetectedRouterHardware(
     DetectedPort(name: 'ether4', hasSwitchChip: false),
     DetectedPort(name: 'ether5', hasSwitchChip: false),
   ],
-  hasBuiltinWireless: false,
-  wirelessInterfaceName: null,
+  wirelessInterfaceNames: [],
+);
+
+// 2026-12-13, direct live report on a dual-band hAP ax²: a board with two
+// detected radios should offer the merge-or-separate choice this feature
+// adds -- "wifi2" is never claimed by any port role, so it's free to use
+// as the dual-band fixture's own second radio name.
+const _dualBandHardware = DetectedRouterHardware(
+  boardName: 'Dual Band Test Board',
+  version: '7.16',
+  ports: [
+    DetectedPort(name: 'ether1', hasSwitchChip: false),
+    DetectedPort(name: 'ether2', hasSwitchChip: false),
+    DetectedPort(name: 'ether3', hasSwitchChip: false),
+    DetectedPort(name: 'ether4', hasSwitchChip: false),
+  ],
+  wirelessInterfaceNames: ['wifi1', 'wifi2'],
 );
 
 Future<_FakeRouterProvisioningRepository> _pump(
   WidgetTester tester,
-  RouterProvisioningFeatures features,
-) async {
+  RouterProvisioningFeatures features, {
+  DetectedRouterHardware hardware = _hardware,
+}) async {
   _FakeRouterProvisioningRepository? fake;
   await tester.pumpWidget(
     ProviderScope(
@@ -94,13 +116,13 @@ Future<_FakeRouterProvisioningRepository> _pump(
           (ref) => fake = _FakeRouterProvisioningRepository(ref, features),
         ),
       ],
-      child: const MaterialApp(
+      child: MaterialApp(
         home: WifiAndPortsScreen(
           shopId: 1,
           name: 'Test Router',
           tunnelMode: 'wireguard',
           routerAdminPassword: '',
-          hardware: _hardware,
+          hardware: hardware,
         ),
       ),
     ),
@@ -337,4 +359,122 @@ void main() {
       expect(fake.lastExtraLanPorts, ['ether5']);
     },
   );
+
+  // 2026-12-13, direct live report on a dual-band hAP ax²: "a switch to
+  // use same name for both band if on it receive on name and apply it to
+  // both band if off it get separate name from the user for each band."
+  group('dual-band second radio', () {
+    testWidgets('no second-band section at all for a single-radio board', (
+      tester,
+    ) async {
+      await _pump(tester, RouterProvisioningFeatures.allAllowed());
+
+      expect(find.text('Use the same name on both bands'), findsNothing);
+    });
+
+    testWidgets(
+      'merge mode is the default and sends the second interface with no second SSID',
+      (tester) async {
+        final fake = await _pump(
+          tester,
+          RouterProvisioningFeatures.allAllowed(),
+          hardware: _dualBandHardware,
+        );
+
+        expect(find.text('Use the same name on both bands'), findsOneWidget);
+        expect(find.text('Second band Wi-Fi name'), findsNothing);
+
+        // ensureVisible() rather than scrollUntilVisible() -- this screen
+        // renders several Scrollable widgets once built-in Wi-Fi is on
+        // (each TextFormField's own internal EditableText scroll view), so
+        // a single-finder scrollUntilVisible(scrollable: find.byType(...))
+        // is ambiguous here; ensureVisible() scrolls every ancestor
+        // Scrollable that actually needs it, with no such requirement.
+        await tester.ensureVisible(find.text('Create router & continue'));
+        await tester.tap(find.text('Create router & continue'));
+        await tester.pump();
+
+        expect(fake.createRouterCallCount, 1);
+        expect(fake.lastSecondBuiltinWifiInterface, 'wifi2');
+        expect(fake.lastHotspotSsid2, isNull);
+      },
+    );
+
+    testWidgets(
+      'switching off merge reveals the second SSID field and blocks submit until filled',
+      (tester) async {
+        final fake = await _pump(
+          tester,
+          RouterProvisioningFeatures.allAllowed(),
+          hardware: _dualBandHardware,
+        );
+
+        await tester.ensureVisible(
+          find.widgetWithText(
+            SwitchListTile,
+            'Use the same name on both bands',
+          ),
+        );
+        await tester.tap(
+          find.widgetWithText(
+            SwitchListTile,
+            'Use the same name on both bands',
+          ),
+        );
+        await tester.pump();
+
+        expect(find.text('Second band Wi-Fi name'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Create router & continue'));
+        await tester.tap(find.text('Create router & continue'));
+        await tester.pump();
+
+        expect(fake.createRouterCallCount, 0);
+        expect(
+          find.textContaining('Enter a Wi-Fi name for the second band'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'separate mode with a typed name sends that exact second SSID',
+      (tester) async {
+        final fake = await _pump(
+          tester,
+          RouterProvisioningFeatures.allAllowed(),
+          hardware: _dualBandHardware,
+        );
+
+        await tester.ensureVisible(
+          find.widgetWithText(
+            SwitchListTile,
+            'Use the same name on both bands',
+          ),
+        );
+        await tester.tap(
+          find.widgetWithText(
+            SwitchListTile,
+            'Use the same name on both bands',
+          ),
+        );
+        await tester.pump();
+
+        await tester.ensureVisible(
+          find.widgetWithText(TextFormField, 'Second band Wi-Fi name'),
+        );
+        await tester.enterText(
+          find.widgetWithText(TextFormField, 'Second band Wi-Fi name'),
+          'MMS Hotspot 5G',
+        );
+        await tester.ensureVisible(find.text('Create router & continue'));
+        await tester.tap(find.text('Create router & continue'));
+        await tester.pump();
+
+        expect(fake.createRouterCallCount, 1);
+        expect(fake.lastSecondBuiltinWifiInterface, 'wifi2');
+        expect(fake.lastHotspotSsid2, 'MMS Hotspot 5G');
+      },
+    );
+  });
 }

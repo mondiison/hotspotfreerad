@@ -90,6 +90,21 @@ class RouterManagementService
             'provisioning_settings.extra_pppoe_ports' => ['nullable', 'string', 'max:200'],
             'provisioning_settings.extra_lan_ports' => ['nullable', 'string', 'max:200'],
             'provisioning_settings.builtin_wifi_interface' => ['required_if:provisioning_settings.enable_builtin_wifi,true', 'nullable', 'string', 'max:40'],
+            // 2026-12-13: no web-wizard UI exists for a dual-band router's
+            // second radio (that's mobile zero-touch-only, see
+            // MikroTikProvisioningService::provisioningSettings()'s own
+            // docblock for the merge/separate feature) -- these two rules
+            // exist purely so a web-wizard edit on a router that DOES have
+            // one set doesn't silently wipe it. routerProvisioningSettings()
+            // already merges the router's full existing saved settings into
+            // this Livewire component's own state on edit-open, but
+            // Livewire's validate() only ever returns keys a rule actually
+            // covers -- without these, an uncovered key gets dropped from
+            // the validated data entirely, and normalizeProvisioningSettings()'s
+            // own array_replace(defaults, settings) would then fall back
+            // to the blank default on the very next save.
+            'provisioning_settings.builtin_wifi_interface_2' => ['nullable', 'string', 'max:40'],
+            'provisioning_settings.hotspot_ssid_2' => ['nullable', 'string', 'max:32'],
             'provisioning_settings.hotspot_ssid' => ['nullable', 'string', 'max:32'],
             'provisioning_settings.pos_ssid' => ['nullable', 'string', 'max:32'],
             'provisioning_settings.mgmt_wifi_ssid' => ['nullable', 'string', 'max:32'],
@@ -464,6 +479,15 @@ class RouterManagementService
             'extra_pppoe_ports' => '',
             'extra_lan_ports' => '',
             'builtin_wifi_interface' => 'wifi1',
+            // 2026-12-13, direct request on a dual-band hAP ax²: a second
+            // physical radio's own interface name (e.g. "wifi2") and,
+            // separate-SSID mode only, its own SSID -- blank for every
+            // existing/single-radio router (the overwhelming common case),
+            // matching MikroTikProvisioningService::provisioningSettings()'s
+            // own defaults exactly (the "two places must not disagree"
+            // precedent this file already follows for every other setting).
+            'builtin_wifi_interface_2' => '',
+            'hotspot_ssid_2' => '',
             'hotspot_ssid' => 'MMS Hotspot',
             'pos_ssid' => 'MMS POS',
             'mgmt_wifi_ssid' => 'MMS Mgmt',

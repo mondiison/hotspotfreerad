@@ -1538,6 +1538,134 @@ class MikroTikProvisioningServiceTest extends TestCase
         $this->assertStringNotContainsString('/interface wifi enable [find default-name=$builtinWifiInterface]', $script);
     }
 
+    /**
+     * 2026-12-13, direct live report on a dual-band hAP ax²: the second
+     * physical radio was left entirely untouched (never configured, never
+     * even considered) -- "merge" means both radios reuse the identical
+     * mms-open-hotspot-cfg object (and therefore the exact same SSID), so a
+     * client sees one network name and roams between bands. No second
+     * configuration object should ever be created in this mode.
+     */
+    public function test_a_second_radio_in_merge_mode_shares_the_primary_radios_ssid_and_config_object(): void
+    {
+        config([
+            'app.url' => 'https://mmsradius.com',
+            'services.radius.server_ip' => '10.8.0.1',
+            'services.wireguard.endpoint_host' => 'vpn.example.com',
+            'services.wireguard.endpoint_port' => 13231,
+            'services.wireguard.public_key' => 'server-public-key',
+            'services.mikrotik.hotspot_dns_name' => 'hotspot.local',
+        ]);
+
+        $router = new Router([
+            'nas_identifier' => 'dual-band-merge-router',
+            'wireguard_internal_ip' => '10.8.0.32',
+            'shared_secret' => 'radius-secret',
+            'provisioning_settings' => [
+                'profile' => 'small_hotspot',
+                'enable_builtin_wifi' => true,
+                'hotspot_ssid' => 'MMS Hotspot',
+                'builtin_wifi_interface_2' => 'wifi2',
+            ],
+        ]);
+
+        $script = app(MikroTikProvisioningService::class)->generateFreshInfrastructureScript($router);
+
+        $this->assertStringContainsString(':global secondBuiltinWifiInterface "wifi2"', $script);
+        $this->assertStringContainsString(
+            '/interface wifi set [find default-name=$secondBuiltinWifiInterface] configuration=mms-open-hotspot-cfg configuration.ssid="MMS Hotspot" security.authentication-types="" disabled=no',
+            $script
+        );
+        $this->assertStringContainsString(
+            '/interface bridge port add bridge=$lanBridge interface=$secondBuiltinWifiInterface pvid=$hotspotVlan',
+            $script
+        );
+        $this->assertStringNotContainsString('mms-open-hotspot-cfg-2', $script);
+    }
+
+    /**
+     * "Separate" mode: the second radio gets its own named configuration
+     * object with its own admin-chosen SSID -- reusing the same, already-open
+     * mms-open-hotspot-sec security object, since neither band needs a
+     * password either way.
+     */
+    public function test_a_second_radio_in_separate_mode_gets_its_own_ssid_and_config_object(): void
+    {
+        config([
+            'app.url' => 'https://mmsradius.com',
+            'services.radius.server_ip' => '10.8.0.1',
+            'services.wireguard.endpoint_host' => 'vpn.example.com',
+            'services.wireguard.endpoint_port' => 13231,
+            'services.wireguard.public_key' => 'server-public-key',
+            'services.mikrotik.hotspot_dns_name' => 'hotspot.local',
+        ]);
+
+        $router = new Router([
+            'nas_identifier' => 'dual-band-separate-router',
+            'wireguard_internal_ip' => '10.8.0.33',
+            'shared_secret' => 'radius-secret',
+            'provisioning_settings' => [
+                'profile' => 'small_hotspot',
+                'enable_builtin_wifi' => true,
+                'hotspot_ssid' => 'MMS Hotspot',
+                'builtin_wifi_interface_2' => 'wifi2',
+                'hotspot_ssid_2' => 'MMS Hotspot 5G',
+            ],
+        ]);
+
+        $script = app(MikroTikProvisioningService::class)->generateFreshInfrastructureScript($router);
+
+        $this->assertStringContainsString(
+            '/interface wifi configuration add name=mms-open-hotspot-cfg-2 mode=ap ssid="MMS Hotspot 5G" security=mms-open-hotspot-sec',
+            $script
+        );
+        $this->assertStringContainsString(
+            '/interface wifi set [find default-name=$secondBuiltinWifiInterface] configuration=mms-open-hotspot-cfg-2 configuration.ssid="MMS Hotspot 5G" security.authentication-types="" disabled=no',
+            $script
+        );
+        $this->assertStringContainsString(
+            '/interface bridge port add bridge=$lanBridge interface=$secondBuiltinWifiInterface pvid=$hotspotVlan',
+            $script
+        );
+    }
+
+    /**
+     * A router with no second radio configured (every router before this
+     * feature, and every single-radio board) must generate the exact same
+     * script as before -- confirmed here explicitly (every other builtin-
+     * wifi test in this file already proves this implicitly by passing
+     * unmodified, but this one asserts it directly).
+     */
+    public function test_a_single_radio_router_has_no_second_radio_lines_at_all(): void
+    {
+        config([
+            'app.url' => 'https://mmsradius.com',
+            'services.radius.server_ip' => '10.8.0.1',
+            'services.wireguard.endpoint_host' => 'vpn.example.com',
+            'services.wireguard.endpoint_port' => 13231,
+            'services.wireguard.public_key' => 'server-public-key',
+            'services.mikrotik.hotspot_dns_name' => 'hotspot.local',
+        ]);
+
+        $router = new Router([
+            'nas_identifier' => 'single-radio-router',
+            'wireguard_internal_ip' => '10.8.0.34',
+            'shared_secret' => 'radius-secret',
+            'provisioning_settings' => [
+                'profile' => 'small_hotspot',
+                'enable_builtin_wifi' => true,
+                'hotspot_ssid' => 'MMS Hotspot',
+            ],
+        ]);
+
+        $script = app(MikroTikProvisioningService::class)->generateFreshInfrastructureScript($router);
+
+        $this->assertStringContainsString(':global secondBuiltinWifiInterface ""', $script);
+        $this->assertStringContainsString('No second built-in wireless radio configured for this router.', $script);
+        $this->assertStringNotContainsString('mms-open-hotspot-cfg-2', $script);
+        $this->assertStringNotContainsString('$secondBuiltinWifiInterface pvid', $script);
+    }
+
     public function test_builtin_wifi_script_restricts_staff_and_mgmt_wifi_to_registered_devices(): void
     {
         config([
