@@ -115,8 +115,11 @@
         </section>
     @endif
 
-    {{-- Trimmed to the 6 numbers that matter at a glance; the rest live in "More KPIs" below. --}}
-    <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
+    {{-- Trimmed to the 6 numbers that matter at a glance; the rest live in "More KPIs" below.
+         2026-12-14: one shared, auto-fitting rule replaces this section's own
+         hand-tuned breakpoints -- the same rule every stat-card grid in this
+         codebase now uses, so cards never get cramped/cut off at any width. --}}
+    <section class="grid gap-4 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
         @foreach ([
             ['label' => 'Routers Online', 'value' => "{$onlineRouterCount}/{$routerCount}", 'hint' => 'Reachable on a 5-minute heartbeat ping, or with an active accounting session', 'href' => route('admin.routers.index', ['status' => 'online'])],
             ['label' => 'Active Plans', 'value' => "{$activePackageCount}/{$packageCount}", 'hint' => 'Published packages customers can select', 'href' => route('admin.packages.index', ['status' => 'active'])],
@@ -160,7 +163,7 @@
         <h2 class="text-base font-semibold">Needs Your Attention</h2>
         <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Expiring access, unredeemed vouchers, and payment issues worth a look before a customer complains.</p>
 
-        <div class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <div class="mt-5 grid gap-4 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
             @foreach ([
                 ['label' => 'Hotspot Expiring', 'value' => $hotspotDueSoonCount, 'hint' => 'Access expires within 24 hours', 'href' => route('admin.subscriptions.index', ['status' => 'expiring_soon'])],
                 ['label' => 'PPPoE Due Soon', 'value' => $pppoeSummary['due_soon'], 'hint' => 'Subscriber expires within 7 days', 'href' => route('admin.pppoe-subscribers.index', ['status' => 'expiring_soon'])],
@@ -265,7 +268,7 @@
     --}}
     <flux:accordion transition class="mt-6 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-5 shadow-sm">
         <flux:accordion.item heading="More KPIs">
-            <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div class="grid gap-4 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
                 @foreach ([
                     ['label' => 'Tenants', 'value' => $tenantCount, 'hint' => auth()->user()->isSuperAdmin() ? 'Total platform customers' : 'Your assigned tenant', 'href' => auth()->user()->isSuperAdmin() ? route('admin.tenants.index') : null],
                     ['label' => 'Locations', 'value' => $shopCount, 'hint' => 'Active hotspot shops/sites', 'href' => route('admin.shops.index')],
@@ -328,7 +331,7 @@
                 </div>
             </div>
 
-            <div class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+            <div class="mt-5 grid gap-3 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
                 @foreach ([
                     ['label' => 'Active', 'value' => $posSummary['active'], 'href' => route('admin.pos-devices.index', ['status' => 'active']), 'hint' => 'Can authenticate now'],
                     ['label' => 'Online', 'value' => is_null($posSummary['online']) ? 'Not ready' : $posSummary['online'], 'href' => route('admin.pos-devices.index', ['status' => 'active']), 'hint' => $posSummary['accounting_ready'] ? 'Open accounting sessions' : 'radacct not ready'],
@@ -396,7 +399,7 @@
                 </div>
             </div>
 
-            <div class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+            <div class="mt-5 grid gap-3 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
                 @foreach ([
                     ['label' => 'Active', 'value' => $pppoeSummary['active'], 'href' => route('admin.pppoe-subscribers.index', ['status' => 'active']), 'hint' => 'Can authenticate now'],
                     ['label' => 'Online', 'value' => is_null($pppoeSummary['online']) ? 'Not ready' : $pppoeSummary['online'], 'href' => route('admin.pppoe-subscribers.index', ['status' => 'active']), 'hint' => $pppoeSummary['accounting_ready'] ? 'Open accounting sessions' : 'radacct not ready'],
@@ -539,7 +542,7 @@
                 </div>
             </div>
 
-            <div class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
+            <div class="mt-5 grid gap-4 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
                 @foreach ([
                     ['label' => 'Gross Sales', 'value' => 'NGN '.number_format($monthFinanceSummary['gross_sales'], 2), 'hint' => 'Customer payments received this month', 'href' => route('admin.reports.sales', ['from' => $monthFinanceSummary['from'], 'to' => $monthFinanceSummary['to']])],
                     ['label' => auth()->user()->isSuperAdmin() ? 'Commission' : 'Platform Fees', 'value' => 'NGN '.number_format($monthFinanceSummary['platform_commission'], 2), 'hint' => 'Platform commission deducted this month', 'href' => route('admin.reports.sales', ['from' => $monthFinanceSummary['from'], 'to' => $monthFinanceSummary['to']])],
@@ -580,7 +583,7 @@
                 </div>
             </div>
 
-            <div class="mt-5 grid gap-4 md:grid-cols-5">
+            <div class="mt-5 grid gap-4 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
                 @foreach ([
                     ['label' => 'Attempts', 'value' => number_format($paymentHealth['total_attempts']), 'hint' => 'All checkout attempts this month', 'href' => route('admin.payments.index')],
                     ['label' => 'Success Rate', 'value' => is_null($paymentHealth['success_rate']) ? 'No attempts' : $paymentHealth['success_rate'].'%', 'hint' => 'Successful payments divided by attempts', 'href' => null],
@@ -896,7 +899,7 @@
                     </div>
                 </div>
 
-                <div class="mt-5 grid gap-4 md:grid-cols-3">
+                <div class="mt-5 grid gap-4 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
                     @foreach ($tenantBillingSummary['usage'] as $usage)
                         <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 p-4">
                             <div class="flex items-center justify-between gap-3">
@@ -920,7 +923,7 @@
 
         @if ($platformBillingSummary)
             <flux:accordion.item heading="Platform Billing Overview" :expanded="$platformBillingSummary['past_due_subscription_count'] > 0">
-                <div class="grid gap-4 md:grid-cols-4">
+                <div class="grid gap-4 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
                     @foreach ([
                         ['label' => 'Billing Plans', 'value' => $platformBillingSummary['plan_count'], 'hint' => 'Plans tenant admins can subscribe to'],
                         ['label' => 'Active Tenants', 'value' => $platformBillingSummary['active_subscription_count'], 'hint' => 'Active or trialing platform subscriptions'],

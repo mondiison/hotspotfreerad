@@ -19,7 +19,9 @@
         <flux:button href="{{ route('admin.subscriptions.export', $exportQuery) }}" variant="outline" icon="arrow-down-tray">Export CSV</flux:button>
     </div>
 
-    <section class="grid gap-4 md:grid-cols-3 xl:grid-cols-6">
+    {{-- 2026-12-14: one shared, auto-fitting rule replaces this page's own
+         hand-tuned breakpoints -- see payments-index.blade.php's comment. --}}
+    <section class="grid gap-4 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
         @foreach ([
             ['label' => 'Access records', 'value' => number_format($summary['count']), 'hint' => 'Matching current filters', 'status' => '', 'source' => '', 'throttled' => ''],
             ['label' => 'Active now', 'value' => number_format($summary['active_count']), 'hint' => 'Expiry time is still in the future', 'status' => 'active', 'source' => '', 'throttled' => ''],

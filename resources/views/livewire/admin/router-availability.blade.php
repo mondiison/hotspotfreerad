@@ -26,7 +26,10 @@
             $cumulativeSeconds = 0;
         @endphp
 
-        <div class="mt-4 grid gap-3 sm:grid-cols-3">
+        {{-- 2026-12-14: one shared, auto-fitting rule replaces this section's
+             own hand-tuned breakpoints -- see payments-index.blade.php's
+             comment. --}}
+        <div class="mt-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
             <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 p-4">
                 <p class="text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase">Uptime</p>
                 <p class="mt-2 text-2xl font-semibold {{ $uptimeColor }}">{{ $uptimePercent !== null ? number_format($uptimePercent, 2).'%' : '—' }}</p>

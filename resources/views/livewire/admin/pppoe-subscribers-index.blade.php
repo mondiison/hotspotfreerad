@@ -42,7 +42,9 @@
         </div>
     @endif
 
-    <section class="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+    {{-- 2026-12-14: one shared, auto-fitting rule replaces this page's own
+         hand-tuned breakpoints -- see payments-index.blade.php's comment. --}}
+    <section class="mb-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
         @foreach ([
             ['key' => '', 'label' => 'Customers', 'value' => $summary['total'], 'hint' => 'All matching PPPoE records'],
             ['key' => 'active', 'label' => 'Active', 'value' => $summary['active'], 'hint' => 'Can authenticate now'],

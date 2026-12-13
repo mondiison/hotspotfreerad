@@ -12,7 +12,10 @@
             Could not reach this router over the RouterOS API: {{ $liveError }}
         </div>
     @elseif ($liveResource)
-        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {{-- 2026-12-14: one shared, auto-fitting rule replaces this section's
+             own hand-tuned breakpoints -- see payments-index.blade.php's
+             comment. --}}
+        <div class="grid gap-3 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
             <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 p-4">
                 <p class="text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase">CPU</p>
                 <p class="mt-2 text-2xl font-semibold">{{ $liveResource['cpu_percent'] }}%</p>

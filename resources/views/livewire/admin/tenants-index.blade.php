@@ -60,7 +60,9 @@
         </flux:button>
     </x-admin.filter-bar>
 
-    <section class="mb-4 grid gap-4 md:grid-cols-3">
+    {{-- 2026-12-14: one shared, auto-fitting rule replaces this page's own
+         hand-tuned breakpoints -- see payments-index.blade.php's comment. --}}
+    <section class="mb-4 grid gap-4 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
         <button type="button" wire:click="$set('two_factor_status', 'required')" class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-4 text-left shadow-sm transition hover:border-zinc-300 dark:hover:border-zinc-600 hover:bg-zinc-50 dark:hover:bg-zinc-800">
             <span class="text-xs font-semibold uppercase text-zinc-500 dark:text-zinc-400">2FA policy</span>
             <span class="mt-2 block text-2xl font-semibold text-zinc-950 dark:text-zinc-100">{{ number_format($securitySummary['required']) }}</span>

@@ -23,7 +23,12 @@
         </div>
     </div>
 
-    <section class="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-8">
+    {{-- 2026-12-14: replaced the old per-breakpoint column counts with one
+         shared, auto-fitting rule every stat-card grid in this codebase
+         now uses -- see payments-index.blade.php's own comment for why.
+         NOT an inline directive, so this file's own existing compiler
+         landmine (two multi-line PHP blocks co-existing) is unaffected. --}}
+    <section class="mb-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
         @foreach ([
             ['label' => 'Vouchers', 'value' => $summary['total'], 'hint' => 'All generated codes', 'status' => ''],
             ['label' => 'Unused', 'value' => $summary['unused'], 'hint' => 'Ready to sell or print', 'status' => 'unused'],

@@ -30,7 +30,10 @@
     @if ($tab === 'categories')
         <livewire:admin.expense-categories-index :filters="request()->only(['search', 'scope', 'status', 'budget'])" />
     @else
-        <section class="grid gap-4 md:grid-cols-4">
+        {{-- 2026-12-14: one shared, auto-fitting rule replaces this page's
+             own hand-tuned breakpoints -- see payments-index.blade.php's
+             comment. --}}
+        <section class="grid gap-4 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
             @foreach ([
                 ['label' => 'Expenses', 'value' => number_format($summary['count']), 'hint' => 'Matching current filters', 'action' => "\$set('schedule', '')"],
                 ['label' => 'Total Spent', 'value' => 'NGN '.number_format($summary['total'], 2), 'hint' => 'All recorded expenses', 'action' => "\$set('schedule', '')"],

@@ -3,7 +3,9 @@
         <flux:button href="{{ route('admin.security-activity.export', $exportQuery) }}" variant="outline" icon="arrow-down-tray">Export CSV</flux:button>
     </div>
 
-    <section class="grid gap-4 md:grid-cols-4">
+    {{-- 2026-12-14: one shared, auto-fitting rule replaces this page's own
+         hand-tuned breakpoints -- see payments-index.blade.php's comment. --}}
+    <section class="grid gap-4 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
         <button type="button" wire:click="clearEventTypeFilters" wire:loading.attr="disabled" class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 text-left shadow-sm transition hover:border-zinc-400 dark:hover:border-zinc-500">
             <p class="text-sm text-zinc-500 dark:text-zinc-400">Total events</p>
             <p class="mt-2 text-3xl font-semibold">{{ number_format($summary['total']) }}</p>

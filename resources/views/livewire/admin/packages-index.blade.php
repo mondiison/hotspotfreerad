@@ -19,7 +19,9 @@
         </flux:button>
     </div>
 
-    <section class="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+    {{-- 2026-12-14: one shared, auto-fitting rule replaces this page's own
+         hand-tuned breakpoints -- see payments-index.blade.php's comment. --}}
+    <section class="mb-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
         @foreach ([
             ['label' => 'Packages', 'value' => $summary['total'], 'hint' => 'All tenant plans', 'service' => '', 'status' => ''],
             ['label' => 'Active', 'value' => $summary['active'], 'hint' => 'Visible or assignable', 'service' => '', 'status' => 'active'],
