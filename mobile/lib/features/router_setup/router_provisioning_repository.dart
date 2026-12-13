@@ -114,6 +114,16 @@ class RouterProvisioningRepository {
     List<String>? extraStaffPorts,
     List<String>? extraPosPorts,
     List<String>? extraPppoePorts,
+    // 2026-12-13, direct request: free up ports on a compact router by
+    // letting the phone opt into Wi-Fi-only management
+    // (skipWiredMgmtPort -- the backend hard-rejects this without
+    // enableMgmtWifi also true, see RouterManagementService::
+    // assertMgmtWifiFallbackExistsBeforeSkippingWiredPort()) and no VLAN
+    // trunk uplink (skipVlanTrunk -- safe only once every enabled
+    // network has its own dedicated extra-port instead, enforced the
+    // same way by assertTrunkSkipHasAlternativePaths()).
+    bool skipWiredMgmtPort = false,
+    bool skipVlanTrunk = false,
   }) async {
     final client = _ref.read(apiClientProvider);
     final response = await client.post(
@@ -151,6 +161,8 @@ class RouterProvisioningRepository {
         if (extraStaffPorts != null) 'extra_staff_ports': extraStaffPorts,
         if (extraPosPorts != null) 'extra_pos_ports': extraPosPorts,
         if (extraPppoePorts != null) 'extra_pppoe_ports': extraPppoePorts,
+        'skip_wired_mgmt_port': skipWiredMgmtPort,
+        'skip_vlan_trunk': skipVlanTrunk,
       },
     );
     return RouterProvisioningResult.fromJson(response);

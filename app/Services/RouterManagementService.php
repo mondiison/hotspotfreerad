@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class RouterManagementService
 {
@@ -157,6 +158,38 @@ class RouterManagementService
             'provisioning_settings.enable_lan' => ['nullable', 'boolean'],
             'provisioning_settings.enable_realtime_qos' => ['nullable', 'boolean'],
             'provisioning_settings.enable_second_wan' => ['nullable', 'boolean'],
+            // 2026-12-13, direct request: free up ports on a compact/small
+            // router (e.g. RB951Ui) by making the two "always-present"
+            // physical port roles -- the wired management port and the
+            // VLAN trunk port -- genuinely optional. skip_wired_mgmt_port
+            // can only ever be true alongside enable_mgmt_wifi -- both off
+            // at once would be a total admin lockout with no remote way
+            // back in, so this is a hard server-side rule, not just UI
+            // copy. skip_vlan_trunk's own safety net (every currently-
+            // enabled network must have an alternative physical/Wi-Fi path
+            // before it can be turned on) needs several sibling settings
+            // inspected together, so it's enforced in
+            // assertTrunkSkipHasAlternativePaths() below instead of a
+            // single Rule closure.
+            'provisioning_settings.skip_wired_mgmt_port' => [
+                'nullable', 'boolean',
+                // Rule::prohibitedIf() doesn't work here the way it does for
+                // the string extra-port fields above -- their "off" value is
+                // a blank string, which Laravel's own emptiness check
+                // recognizes; a boolean's "off" value is a real `false`,
+                // which that same check does NOT treat as empty, so
+                // prohibitedIf would wrongly flag every plain `false`
+                // submission (i.e. every router that's never touched this
+                // toggle at all) as a violation. A direct closure rule
+                // checking the actual submitted value sidesteps that
+                // mismatch entirely.
+                function (string $attribute, mixed $value, Closure $fail) use ($provisioningSettings): void {
+                    if ((bool) $value && ! (bool) data_get($provisioningSettings, 'enable_mgmt_wifi')) {
+                        $fail('Wi-Fi-only management needs Management Wi-Fi turned on first.');
+                    }
+                },
+            ],
+            'provisioning_settings.skip_vlan_trunk' => ['nullable', 'boolean'],
             'provisioning_settings.route_lan_through_tunnel' => [
                 'nullable', 'boolean',
                 $this->lanRoutingOverlapRule($router, $provisioningSettings ?? []),
@@ -193,6 +226,8 @@ class RouterManagementService
     {
         BillingPlanLimits::assertCanCreateRouter($user);
         $this->assertFeaturesAllowedByPlan($data, $user);
+        $this->assertMgmtWifiFallbackExistsBeforeSkippingWiredPort($data);
+        $this->assertTrunkSkipHasAlternativePaths($data);
 
         $router = Router::create($this->normalize($data));
 
@@ -236,6 +271,8 @@ class RouterManagementService
     {
         TenantAccess::assertRouter($router, $user);
         $this->assertFeaturesAllowedByPlan($data, $user, $router);
+        $this->assertMgmtWifiFallbackExistsBeforeSkippingWiredPort($data);
+        $this->assertTrunkSkipHasAlternativePaths($data);
 
         $router->update($this->normalize($data, $router));
         $this->radius->syncRouter($router);
@@ -280,6 +317,82 @@ class RouterManagementService
 
             if ($requestedOn && ! $alreadyOn) {
                 BillingPlanLimits::assertCanEnableFeature($user, $feature, $label);
+            }
+        }
+    }
+
+    /**
+     * 2026-12-13, direct request: skipping the VLAN trunk port only makes
+     * sense once every currently-enabled network has a real alternative
+     * way to physically reach this router -- its own dedicated untagged
+     * access port, or (where a Wi-Fi equivalent genuinely exists) the
+     * built-in radio. Confirmed via code reading before building this:
+     * PPPoE and "pure LAN" are both architecturally wired-only with no
+     * Wi-Fi equivalent at all, so those two are the hard failure cases --
+     * skipping the trunk with either enabled and no matching extra-port
+     * list configured would leave that whole VLAN with zero physical
+     * ingress, not just a degraded one.
+     *
+     * Checked against the SUBMITTED data, not the normalized/merged
+     * settings -- this has to run before normalizeProvisioningSettings()
+     * blanks extra_trunk_ports (irrelevant here) and reads the same raw
+     * provisioning_settings shape assertFeaturesAllowedByPlan() already
+     * does.
+     */
+    /**
+     * The hard "can't skip the wired path without the wireless one" check
+     * also lives as a closure in rules() (for the web wizard's own
+     * field-level error display), but that closure is only ever reached
+     * through THIS service's own rules()/validated() -- the mobile
+     * zero-touch endpoint (Api\RouterProvisioningController::store()) has
+     * its own, separate provisioningRules() and never calls rules() at
+     * all. Checking it again here, unconditionally inside create()/
+     * update(), is what makes it a real invariant regardless of which
+     * entry point submitted the data -- the same "enforce it at the
+     * service layer, not just one caller's form" reasoning
+     * assertFeaturesAllowedByPlan() already follows for plan gating.
+     */
+    private function assertMgmtWifiFallbackExistsBeforeSkippingWiredPort(array $data): void
+    {
+        $settings = (array) data_get($data, 'provisioning_settings', []);
+
+        if ((bool) data_get($settings, 'skip_wired_mgmt_port', false) && ! (bool) data_get($settings, 'enable_mgmt_wifi', false)) {
+            throw ValidationException::withMessages([
+                'provisioning_settings.skip_wired_mgmt_port' => 'Wi-Fi-only management needs Management Wi-Fi turned on first.',
+            ]);
+        }
+    }
+
+    private function assertTrunkSkipHasAlternativePaths(array $data): void
+    {
+        $settings = (array) data_get($data, 'provisioning_settings', []);
+
+        if (! (bool) data_get($settings, 'skip_vlan_trunk', false)) {
+            return;
+        }
+
+        $enableBuiltinWifi = (bool) data_get($settings, 'enable_builtin_wifi', false);
+
+        $checks = [
+            'the customer hotspot network' => [true, 'extra_hotspot_ports', true],
+            'PPPoE' => [(bool) data_get($settings, 'enable_pppoe', false), 'extra_pppoe_ports', false],
+            'the LAN network' => [(bool) data_get($settings, 'enable_lan', false), 'extra_lan_ports', false],
+            'the Staff Wi-Fi network' => [(bool) data_get($settings, 'enable_staff', false), 'extra_staff_ports', true],
+            'the POS network' => [(bool) data_get($settings, 'enable_pos', false), 'extra_pos_ports', true],
+        ];
+
+        foreach ($checks as $label => [$networkEnabled, $extraPortsKey, $wifiCanCover]) {
+            if (! $networkEnabled) {
+                continue;
+            }
+
+            $hasExtraPort = filled(data_get($settings, $extraPortsKey));
+            $hasWifiPath = $wifiCanCover && $enableBuiltinWifi;
+
+            if (! $hasExtraPort && ! $hasWifiPath) {
+                throw ValidationException::withMessages([
+                    'provisioning_settings.skip_vlan_trunk' => "Can't skip the VLAN trunk port while {$label} has no other way to reach this router -- add a dedicated access port for it".($wifiCanCover ? ', or turn on the built-in Wi-Fi radio' : '').' first.',
+                ]);
             }
         }
     }
@@ -546,6 +659,8 @@ class RouterManagementService
             'enable_lan' => false,
             'enable_realtime_qos' => true,
             'enable_second_wan' => false,
+            'skip_wired_mgmt_port' => false,
+            'skip_vlan_trunk' => false,
             'route_lan_through_tunnel' => false,
         ];
     }
@@ -572,12 +687,34 @@ class RouterManagementService
         $settings = $settings + ['profile' => 'starlink_plaza'];
         $settings = array_replace($this->defaultProvisioningSettings((string) $settings['profile']), $settings);
 
-        foreach (['enable_builtin_wifi', 'enable_staff', 'enable_mgmt_wifi', 'enable_mgmt_mac_auth', 'enable_pos', 'enable_pppoe', 'enable_lan', 'enable_realtime_qos', 'enable_second_wan', 'route_lan_through_tunnel', 'ports_advanced_mode'] as $field) {
+        foreach (['enable_builtin_wifi', 'enable_staff', 'enable_mgmt_wifi', 'enable_mgmt_mac_auth', 'enable_pos', 'enable_pppoe', 'enable_lan', 'enable_realtime_qos', 'enable_second_wan', 'skip_wired_mgmt_port', 'skip_vlan_trunk', 'route_lan_through_tunnel', 'ports_advanced_mode'] as $field) {
             $settings[$field] = (bool) ($settings[$field] ?? false);
         }
 
         foreach (['mgmt_vlan', 'hotspot_vlan', 'staff_vlan', 'pppoe_vlan', 'pos_vlan', 'lan_vlan'] as $field) {
             $settings[$field] = (int) $settings[$field];
+        }
+
+        // The array_replace(defaults, settings) above silently refills
+        // pi_port/trunk_port with their hardcoded ether3/ether2 defaults
+        // the moment either is blank (array_filter stripped it a few
+        // lines up) -- correct for every router that doesn't opt into
+        // either toggle, but exactly the "default-refill" this feature
+        // exists to stop once an admin has deliberately freed the port.
+        // This has to run AFTER the boolean cast above (so the toggle's
+        // own value is a clean bool, not whatever raw truthy/falsy form
+        // was submitted) and is the one place that actually makes the
+        // port disappear, rather than just hiding it in the UI.
+        if ($settings['skip_wired_mgmt_port']) {
+            $settings['pi_port'] = '';
+            $settings['pi_port_number'] = null;
+        }
+
+        if ($settings['skip_vlan_trunk']) {
+            $settings['trunk_port'] = '';
+            $settings['trunk_port_number'] = null;
+            $settings['extra_trunk_ports'] = '';
+            $settings['extra_trunk_port_numbers'] = '';
         }
 
         return $settings;
@@ -679,8 +816,8 @@ class RouterManagementService
             $roles = [
                 'WAN 1' => $provisioningSettings['wan1_port_number'] ?? null,
                 'WAN 2' => ($provisioningSettings['enable_second_wan'] ?? false) ? ($provisioningSettings['wan2_port_number'] ?? null) : null,
-                'Trunk port' => $provisioningSettings['trunk_port_number'] ?? null,
-                'Pi port' => $provisioningSettings['pi_port_number'] ?? null,
+                'Trunk port' => ($provisioningSettings['skip_vlan_trunk'] ?? false) ? null : ($provisioningSettings['trunk_port_number'] ?? null),
+                'Pi port' => ($provisioningSettings['skip_wired_mgmt_port'] ?? false) ? null : ($provisioningSettings['pi_port_number'] ?? null),
             ];
 
             // Every individual number in each "extra ports" list gets its own labeled
@@ -690,7 +827,7 @@ class RouterManagementService
             // port number regardless of label.
             foreach ([
                 'Extra management port' => $provisioningSettings['extra_mgmt_port_numbers'] ?? null,
-                'Extra trunk port' => $provisioningSettings['extra_trunk_port_numbers'] ?? null,
+                'Extra trunk port' => ($provisioningSettings['skip_vlan_trunk'] ?? false) ? null : ($provisioningSettings['extra_trunk_port_numbers'] ?? null),
                 'Extra hotspot port' => $provisioningSettings['extra_hotspot_port_numbers'] ?? null,
                 'Extra staff port' => ($provisioningSettings['enable_staff'] ?? false) ? ($provisioningSettings['extra_staff_port_numbers'] ?? null) : null,
                 'Extra POS port' => ($provisioningSettings['enable_pos'] ?? false) ? ($provisioningSettings['extra_pos_port_numbers'] ?? null) : null,
@@ -734,13 +871,13 @@ class RouterManagementService
         $roles = [
             'WAN 1' => $provisioningSettings['wan1'] ?? null,
             'WAN 2' => ($provisioningSettings['enable_second_wan'] ?? false) ? ($provisioningSettings['wan2'] ?? null) : null,
-            'Trunk port' => $provisioningSettings['trunk_port'] ?? null,
-            'Pi port' => $provisioningSettings['pi_port'] ?? null,
+            'Trunk port' => ($provisioningSettings['skip_vlan_trunk'] ?? false) ? null : ($provisioningSettings['trunk_port'] ?? null),
+            'Pi port' => ($provisioningSettings['skip_wired_mgmt_port'] ?? false) ? null : ($provisioningSettings['pi_port'] ?? null),
         ];
 
         foreach ([
             'Extra management port' => $provisioningSettings['extra_mgmt_ports'] ?? null,
-            'Extra trunk port' => $provisioningSettings['extra_trunk_ports'] ?? null,
+            'Extra trunk port' => ($provisioningSettings['skip_vlan_trunk'] ?? false) ? null : ($provisioningSettings['extra_trunk_ports'] ?? null),
             'Extra hotspot port' => $provisioningSettings['extra_hotspot_ports'] ?? null,
             'Extra staff port' => ($provisioningSettings['enable_staff'] ?? false) ? ($provisioningSettings['extra_staff_ports'] ?? null) : null,
             'Extra POS port' => ($provisioningSettings['enable_pos'] ?? false) ? ($provisioningSettings['extra_pos_ports'] ?? null) : null,

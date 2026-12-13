@@ -85,11 +85,17 @@ final class RouterPortLayout
             // router with enable_second_wan off showed its WAN2 default
             // port neither in any bucket nor in the unassigned pool.
             'wan2' => ($settings['enable_second_wan'] ?? false) ? $singular('wan2_port_number', 'wan2') : [],
-            'trunk' => array_values(array_unique(array_merge(
+            // 2026-12-13: trunk/pi were "always-present" right up until
+            // this feature -- a router that has explicitly opted out via
+            // skip_vlan_trunk/skip_wired_mgmt_port must not have either
+            // role's port show as occupied in the mapper, the same
+            // "don't show a port as occupied when its feature is off"
+            // gate wan2/extra_staff/extra_pos/extra_pppoe already use.
+            'trunk' => ($settings['skip_vlan_trunk'] ?? false) ? [] : array_values(array_unique(array_merge(
                 $singular('trunk_port_number', 'trunk_port'),
                 $plural('extra_trunk_port_numbers', 'extra_trunk_ports')
             ))),
-            'pi' => $singular('pi_port_number', 'pi_port'),
+            'pi' => ($settings['skip_wired_mgmt_port'] ?? false) ? [] : $singular('pi_port_number', 'pi_port'),
             // extra_mgmt/extra_hotspot/extra_trunk have no corresponding
             // enable_* toggle at all -- mgmt, hotspot, and the trunk port
             // are always-on concepts, matching how RouterManagementService's
@@ -146,7 +152,7 @@ final class RouterPortLayout
      * check), since the comparison is just an array-key lookup either way.
      *
      * @param  array<string, int|string|null>  $portNumbersByRole  role label => port number or interface name
-     * @return list<string>  human-readable collision descriptions, empty if none
+     * @return list<string> human-readable collision descriptions, empty if none
      */
     public static function conflictingRoles(array $portNumbersByRole): array
     {

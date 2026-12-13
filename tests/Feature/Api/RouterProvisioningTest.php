@@ -129,6 +129,117 @@ class RouterProvisioningTest extends TestCase
     }
 
     /**
+     * "if management would work on wifi not need for physical port by
+     * default" (2026-12-13, direct request) -- freeing ports on a
+     * compact/small router. Confirms the mobile wizard can opt into
+     * Wi-Fi-only management and the resulting router genuinely has no
+     * pi_port reserved.
+     */
+    public function test_tenant_admin_can_skip_the_wired_management_port_from_the_mobile_wizard(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/router-provisioning', [
+                'shop_id' => $shop->id,
+                'name' => 'Wifi Only Mgmt Router',
+                'enable_mgmt_wifi' => true,
+                'skip_wired_mgmt_port' => true,
+            ]);
+
+        $response->assertCreated();
+
+        $router = Router::where('shop_id', $shop->id)->firstOrFail();
+        $this->assertTrue($router->provisioning_settings['skip_wired_mgmt_port']);
+        $this->assertSame('', $router->provisioning_settings['pi_port']);
+        $this->assertNull($router->provisioning_settings['pi_port_number']);
+    }
+
+    /**
+     * The hard safety net lives on RouterManagementService::create() itself
+     * (assertMgmtWifiFallbackExistsBeforeSkippingWiredPort()), not just the
+     * web wizard's own field-level rule -- this endpoint has its own,
+     * separate provisioningRules() and never calls RouterManagementService::
+     * rules() at all, so this confirms the service-layer check still
+     * catches a mobile client submitting an impossible combination.
+     */
+    public function test_skipping_the_wired_management_port_without_wifi_fallback_is_rejected(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/router-provisioning', [
+                'shop_id' => $shop->id,
+                'name' => 'Locked Out Router',
+                'enable_mgmt_wifi' => false,
+                'skip_wired_mgmt_port' => true,
+            ]);
+
+        $response->assertStatus(422)
+            ->assertJsonValidationErrors(['provisioning_settings.skip_wired_mgmt_port']);
+
+        $this->assertDatabaseMissing('routers', ['name' => 'Locked Out Router']);
+    }
+
+    /**
+     * Same direct request, the trunk-port half -- skipping the VLAN trunk
+     * is only safe once every currently-enabled network has its own
+     * alternative path. PPPoE is wired-only with no Wi-Fi equivalent, so
+     * enabling it with no extra_pppoe_ports must be rejected.
+     */
+    public function test_skipping_the_vlan_trunk_without_an_alternative_path_for_pppoe_is_rejected(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/router-provisioning', [
+                'shop_id' => $shop->id,
+                'name' => 'Unreachable Pppoe Router',
+                'skip_vlan_trunk' => true,
+                'enable_pppoe' => true,
+            ]);
+
+        $response->assertStatus(422)
+            ->assertJsonValidationErrors(['provisioning_settings.skip_vlan_trunk']);
+
+        $this->assertDatabaseMissing('routers', ['name' => 'Unreachable Pppoe Router']);
+    }
+
+    /**
+     * Once PPPoE has its own dedicated extra port, skipping the trunk is
+     * genuinely safe and should save cleanly with trunk_port blanked.
+     */
+    public function test_skipping_the_vlan_trunk_is_accepted_once_every_enabled_network_has_its_own_port(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/router-provisioning', [
+                'shop_id' => $shop->id,
+                'name' => 'No Trunk Router',
+                'skip_vlan_trunk' => true,
+                'enable_pppoe' => true,
+                'extra_pppoe_ports' => ['ether6'],
+            ]);
+
+        $response->assertCreated();
+
+        $router = Router::where('shop_id', $shop->id)->firstOrFail();
+        $this->assertTrue($router->provisioning_settings['skip_vlan_trunk']);
+        $this->assertSame('', $router->provisioning_settings['trunk_port']);
+        $this->assertNull($router->provisioning_settings['trunk_port_number']);
+        $this->assertSame('ether6', $router->provisioning_settings['extra_pppoe_ports']);
+    }
+
+    /**
      * 2026-12-11, direct live report: "on the mobile app, i notice it's
      * missing in the last setup" -- LAN/Staff/POS/PPPoE never reached this
      * endpoint at all before this. fixture()'s own plan defaults every

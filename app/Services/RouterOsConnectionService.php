@@ -2762,6 +2762,23 @@ class RouterOsConnectionService
 
         $settings = $this->provisioning->provisioningSettings($router, (string) (((array) $router->provisioning_settings)['profile'] ?? 'starlink_plaza'));
 
+        // 2026-12-13: skip_vlan_trunk means this router has no trunk port
+        // at all by design -- deliberately a clean no-op rather than
+        // letting "zero desired trunk ports" fall through the normal
+        // reconciliation below, which could otherwise read as "remove
+        // whatever's physically still there." A router might still be
+        // physically wired as a trunk from before the toggle was flipped
+        // on and simply hasn't had its script re-pasted yet; this method
+        // should never be the thing that rips that out live.
+        if ($settings['skip_vlan_trunk'] ?? false) {
+            return [
+                'success' => true,
+                'steps' => [['label' => 'Sync trunk ports', 'success' => true, 'error' => 'VLAN trunk is disabled for this router (dedicated access ports/Wi-Fi only) -- nothing to sync.']],
+                'skipped_vlans' => [],
+                'drift' => $emptyDrift,
+            ];
+        }
+
         $desiredTrunkPorts = collect(explode(',', $this->provisioning->trunkPortsCsv($settings)))
             ->map(fn (string $port): string => trim($port))
             ->filter(fn (string $port): bool => $port !== '')

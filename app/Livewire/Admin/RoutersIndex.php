@@ -730,9 +730,25 @@ class RoutersIndex extends Component
             'pi_port_number' => 'pi_port',
         ];
 
+        // 2026-12-13: a router that's opted into skip_vlan_trunk/
+        // skip_wired_mgmt_port genuinely has no interface name saved for
+        // that one role -- without this, the loop below would treat a
+        // blank trunk_port/pi_port exactly like a parse failure on any
+        // OTHER role (a sign something's actually wrong) and force the
+        // whole router into advanced mode on every edit-open, even though
+        // nothing here needs guessing at.
+        $skippedRoles = array_filter([
+            'trunk_port_number' => (bool) ($settings['skip_vlan_trunk'] ?? false),
+            'pi_port_number' => (bool) ($settings['skip_wired_mgmt_port'] ?? false),
+        ]);
+
         $parsedPortNumbers = [];
 
         foreach ($roleStringKeys as $numberKey => $stringKey) {
+            if (($skippedRoles[$numberKey] ?? false) && blank($settings[$stringKey] ?? null)) {
+                continue;
+            }
+
             $portNumber = RouterPortLayout::portNumberFromInterfaceName($settings[$stringKey] ?? null);
 
             if ($portNumber === null) {
@@ -803,6 +819,7 @@ class RoutersIndex extends Component
             ],
             2 => [
                 'provisioning_settings.enable_builtin_wifi', 'provisioning_settings.enable_second_wan',
+                'provisioning_settings.skip_vlan_trunk',
                 'provisioning_settings.port_count', 'provisioning_settings.ports_advanced_mode',
                 'provisioning_settings.wan1_port_number', 'provisioning_settings.wan2_port_number',
                 'provisioning_settings.trunk_port_number', 'provisioning_settings.pi_port_number',
@@ -820,6 +837,7 @@ class RoutersIndex extends Component
             3 => [
                 'provisioning_settings.enable_staff', 'provisioning_settings.enable_pos',
                 'provisioning_settings.enable_mgmt_wifi', 'provisioning_settings.enable_mgmt_mac_auth',
+                'provisioning_settings.skip_wired_mgmt_port',
                 'provisioning_settings.enable_pppoe', 'provisioning_settings.enable_lan',
                 'provisioning_settings.enable_realtime_qos', 'provisioning_settings.download_limit',
                 'provisioning_settings.upload_limit', 'provisioning_settings.builtin_wifi_interface',

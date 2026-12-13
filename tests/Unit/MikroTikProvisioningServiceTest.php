@@ -736,6 +736,90 @@ class MikroTikProvisioningServiceTest extends TestCase
     }
 
     /**
+     * "if management would work on wifi not need for physical port by
+     * default" (2026-12-13, direct request) -- freeing ports on a
+     * compact/small router. Confirms the pi_port bridge-port-add and its
+     * MGMT-ACCESS member-add are both replaced by a plain comment --
+     * never an empty `interface=` argument reaching RouterOS live, since
+     * neither line is wrapped in wrapNonCritical()'s on-error handling
+     * and both run before the firewall rebuild.
+     */
+    public function test_skip_wired_mgmt_port_omits_the_pi_port_lines_entirely(): void
+    {
+        config([
+            'app.url' => 'https://mmsradius.com',
+            'services.radius.server_ip' => '10.8.0.1',
+            'services.radius.auth_port' => 1812,
+            'services.radius.acct_port' => 1813,
+            'services.wireguard.endpoint_host' => 'vpn.example.com',
+            'services.wireguard.endpoint_port' => 13231,
+            'services.wireguard.public_key' => 'server-public-key',
+        ]);
+
+        $router = new Router([
+            'nas_identifier' => 'compact-router-01',
+            'wireguard_internal_ip' => '10.8.0.10',
+            'shared_secret' => 'radius-secret',
+            'provisioning_settings' => [
+                'enable_mgmt_wifi' => true,
+                'skip_wired_mgmt_port' => true,
+            ],
+        ]);
+
+        $script = app(MikroTikProvisioningService::class)->generateFreshInfrastructureScript($router);
+
+        $this->assertStringNotContainsString('interface=$piPort', $script);
+        $this->assertStringContainsString('# Wired management port skipped -- management reachable over Wi-Fi only (mms-mgmt-cfg).', $script);
+        $this->assertStringContainsString('# No wired Pi/management port to add to MGMT-ACCESS', $script);
+        // The MGMT-ACCESS list and mac-server restriction still get built --
+        // only the one member-add tied to pi_port is skipped.
+        $this->assertStringContainsString('/interface list add name=MGMT-ACCESS', $script);
+        $this->assertStringContainsString('/tool mac-server set allowed-interface-list=MGMT-ACCESS', $script);
+    }
+
+    /**
+     * Same direct request, the trunk-port half -- confirms the trunk
+     * bridge-port-add is skipped, trunkPortsCsv() never leaves the
+     * physical trunk port tagged onto any VLAN, and (the real bug this
+     * feature could have introduced) the resulting tagged= lists never
+     * end in a stray trailing comma.
+     */
+    public function test_skip_vlan_trunk_omits_the_trunk_port_and_leaves_no_trailing_comma(): void
+    {
+        config([
+            'app.url' => 'https://mmsradius.com',
+            'services.radius.server_ip' => '10.8.0.1',
+            'services.radius.auth_port' => 1812,
+            'services.radius.acct_port' => 1813,
+            'services.wireguard.endpoint_host' => 'vpn.example.com',
+            'services.wireguard.endpoint_port' => 13231,
+            'services.wireguard.public_key' => 'server-public-key',
+        ]);
+
+        $router = new Router([
+            'nas_identifier' => 'compact-router-02',
+            'wireguard_internal_ip' => '10.8.0.10',
+            'shared_secret' => 'radius-secret',
+            'provisioning_settings' => [
+                'skip_vlan_trunk' => true,
+            ],
+        ]);
+
+        $script = app(MikroTikProvisioningService::class)->generateFreshInfrastructureScript($router);
+
+        $this->assertStringNotContainsString('interface=$trunkPort', $script);
+        $this->assertStringContainsString('# VLAN trunk port skipped -- every enabled network uses its own dedicated access port instead.', $script);
+        // The bridge itself still has to be a tagged member of every VLAN
+        // (that's what lets each L3 VLAN interface/IP exist at all) --
+        // only the physical trunk port's own tagged membership is gone,
+        // confirmed by "bridge-lan" never being followed by a comma
+        // (which trunkPortsCsv() would have left behind for any trunk
+        // port once appended) anywhere `tagged=` is built.
+        $this->assertStringContainsString('tagged=bridge-lan ', $script);
+        $this->assertStringNotContainsString('tagged=bridge-lan,', $script);
+    }
+
+    /**
      * Confirmed live 2026-12-09: a $wan1 port name that doesn't match a
      * specific board's real hardware threw mid-script and aborted everything
      * after it -- including the bridge-port re-attachment that used to come

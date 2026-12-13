@@ -30,6 +30,10 @@ class _FakeRouterProvisioningRepository extends RouterProvisioningRepository {
   List<String>? lastExtraLanPorts;
   String? lastSecondBuiltinWifiInterface;
   String? lastHotspotSsid2;
+  String? lastTrunkPort;
+  String? lastPiPort;
+  bool? lastSkipWiredMgmtPort;
+  bool? lastSkipVlanTrunk;
 
   @override
   Future<RouterProvisioningFeatures> fetchPlanFeatures() async => features;
@@ -60,11 +64,17 @@ class _FakeRouterProvisioningRepository extends RouterProvisioningRepository {
     List<String>? extraStaffPorts,
     List<String>? extraPosPorts,
     List<String>? extraPppoePorts,
+    bool skipWiredMgmtPort = false,
+    bool skipVlanTrunk = false,
   }) async {
     createRouterCallCount++;
     lastExtraLanPorts = extraLanPorts;
     lastSecondBuiltinWifiInterface = secondBuiltinWifiInterface;
     lastHotspotSsid2 = hotspotSsid2;
+    lastTrunkPort = trunkPort;
+    lastPiPort = piPort;
+    lastSkipWiredMgmtPort = skipWiredMgmtPort;
+    lastSkipVlanTrunk = skipVlanTrunk;
     throw ApiException('not relevant to this test');
   }
 }
@@ -85,6 +95,23 @@ const _hardware = DetectedRouterHardware(
     DetectedPort(name: 'ether5', hasSwitchChip: false),
   ],
   wirelessInterfaceNames: [],
+);
+
+// A single built-in radio, needed for the "Wi-Fi-only management"
+// (skip_wired_mgmt_port) tests below -- _hardware above has no wireless
+// at all, and _dualBandHardware's own second-band section would add
+// unrelated noise to those tests.
+const _singleRadioHardware = DetectedRouterHardware(
+  boardName: 'Wireless Test Board',
+  version: '7.16',
+  ports: [
+    DetectedPort(name: 'ether1', hasSwitchChip: false),
+    DetectedPort(name: 'ether2', hasSwitchChip: false),
+    DetectedPort(name: 'ether3', hasSwitchChip: false),
+    DetectedPort(name: 'ether4', hasSwitchChip: false),
+    DetectedPort(name: 'ether5', hasSwitchChip: false),
+  ],
+  wirelessInterfaceNames: ['wifi1'],
 );
 
 // 2026-12-13, direct live report on a dual-band hAP ax²: a board with two
@@ -474,6 +501,213 @@ void main() {
         expect(fake.createRouterCallCount, 1);
         expect(fake.lastSecondBuiltinWifiInterface, 'wifi2');
         expect(fake.lastHotspotSsid2, 'MMS Hotspot 5G');
+      },
+    );
+  });
+
+  // "if management would work on wifi not need for physical port by
+  // default" + "access ports for easy setup of access point and
+  // extending there network" (2026-12-13, direct request) -- freeing
+  // ports on a compact/small router.
+  group('skip_vlan_trunk / skip_wired_mgmt_port', () {
+    testWidgets(
+      'turning on "No VLAN trunk uplink" hides the trunk port picker',
+      (tester) async {
+        await _pump(tester, RouterProvisioningFeatures.allAllowed());
+
+        expect(
+          find.widgetWithText(DropdownButtonFormField<String>, 'Trunk / external AP uplink port'),
+          findsOneWidget,
+        );
+
+        await tester.ensureVisible(
+          find.widgetWithText(SwitchListTile, 'No VLAN trunk uplink'),
+        );
+        await tester.tap(
+          find.widgetWithText(SwitchListTile, 'No VLAN trunk uplink'),
+        );
+        await tester.pump();
+
+        expect(
+          find.widgetWithText(DropdownButtonFormField<String>, 'Trunk / external AP uplink port'),
+          findsNothing,
+        );
+      },
+    );
+
+    // PPPoE/LAN/Staff/POS all reuse the identical "enabled with an empty
+    // extra-port set" condition _missingPortsError() already checks, so
+    // that check always fires first for them regardless of the trunk --
+    // Hotspot is the one network with no enable_* toggle of its own
+    // (hence no entry in _missingPortsError() at all), making it the only
+    // case that actually exercises this new check independently.
+    // _hardware auto-assigns ether4 as a default hotspot port in
+    // initState(), so it has to be explicitly deselected first to leave
+    // Hotspot with no path at all once the trunk is also gone.
+    testWidgets(
+      'skipping the trunk with no builtin wifi and no hotspot port is blocked with an inline error',
+      (tester) async {
+        final fake = await _pump(tester, RouterProvisioningFeatures.allAllowed());
+
+        await tester.ensureVisible(find.widgetWithText(FilterChip, 'ether4'));
+        await tester.tap(find.widgetWithText(FilterChip, 'ether4'));
+        await tester.pump();
+
+        await tester.ensureVisible(
+          find.widgetWithText(SwitchListTile, 'No VLAN trunk uplink'),
+        );
+        await tester.tap(
+          find.widgetWithText(SwitchListTile, 'No VLAN trunk uplink'),
+        );
+        await tester.pump();
+
+        await tester.scrollUntilVisible(
+          find.text('Create router & continue'),
+          200,
+          scrollable: find.byType(Scrollable),
+        );
+        await tester.tap(find.text('Create router & continue'));
+        await tester.pump();
+
+        expect(
+          find.textContaining(
+            'With no VLAN trunk uplink, these networks need their own dedicated access port first: Hotspot.',
+          ),
+          findsOneWidget,
+        );
+        expect(fake.createRouterCallCount, 0);
+      },
+    );
+
+    testWidgets(
+      'skipping the trunk is accepted once pppoe has its own extra port',
+      (tester) async {
+        final fake = await _pump(tester, RouterProvisioningFeatures.allAllowed());
+
+        await tester.ensureVisible(
+          find.widgetWithText(SwitchListTile, 'No VLAN trunk uplink'),
+        );
+        await tester.tap(
+          find.widgetWithText(SwitchListTile, 'No VLAN trunk uplink'),
+        );
+        await tester.pump();
+
+        await tester.scrollUntilVisible(
+          find.widgetWithText(SwitchListTile, 'PPPoE'),
+          200,
+          scrollable: find.byType(Scrollable),
+        );
+        await tester.tap(find.widgetWithText(SwitchListTile, 'PPPoE'));
+        await tester.pump();
+
+        await tester.tap(find.byKey(const Key('extra_port_chip_pppoe_ether5')));
+        await tester.pump();
+
+        await tester.scrollUntilVisible(
+          find.text('Create router & continue'),
+          200,
+          scrollable: find.byType(Scrollable),
+        );
+        await tester.tap(find.text('Create router & continue'));
+        await tester.pump();
+
+        expect(fake.createRouterCallCount, 1);
+        expect(fake.lastSkipVlanTrunk, isTrue);
+        expect(fake.lastTrunkPort, isNull);
+      },
+    );
+
+    testWidgets(
+      'turning on "Wi-Fi-only management" hides the management port picker and sends a null pi port',
+      (tester) async {
+        final fake = await _pump(
+          tester,
+          RouterProvisioningFeatures.allAllowed(),
+          hardware: _singleRadioHardware,
+        );
+
+        expect(
+          find.widgetWithText(DropdownButtonFormField<String>, 'Management port (this phone\'s own tunnel)'),
+          findsOneWidget,
+        );
+
+        await tester.ensureVisible(
+          find.widgetWithText(SwitchListTile, 'Wi-Fi-only management'),
+        );
+        await tester.tap(
+          find.widgetWithText(SwitchListTile, 'Wi-Fi-only management'),
+        );
+        await tester.pump();
+
+        expect(
+          find.widgetWithText(DropdownButtonFormField<String>, 'Management port (this phone\'s own tunnel)'),
+          findsNothing,
+        );
+        expect(
+          find.text('Wi-Fi-only management -- no wired port reserved.'),
+          findsOneWidget,
+        );
+
+        // ensureVisible rather than scrollUntilVisible(scrollable:
+        // find.byType(Scrollable)) -- this fixture has built-in Wi-Fi on,
+        // so the on-screen TextFormFields each add their own internal
+        // Scrollable, making that finder ambiguous (the same gotcha the
+        // dual-band tests above already work around this way).
+        await tester.ensureVisible(find.text('Create router & continue'));
+        await tester.tap(find.text('Create router & continue'));
+        await tester.pump();
+
+        expect(fake.createRouterCallCount, 1);
+        expect(fake.lastSkipWiredMgmtPort, isTrue);
+        expect(fake.lastPiPort, isNull);
+      },
+    );
+
+    testWidgets(
+      'turning off the wireless radio self-heals a stale "Wi-Fi-only management" value',
+      (tester) async {
+        await _pump(
+          tester,
+          RouterProvisioningFeatures.allAllowed(),
+          hardware: _singleRadioHardware,
+        );
+
+        await tester.ensureVisible(
+          find.widgetWithText(SwitchListTile, 'Wi-Fi-only management'),
+        );
+        await tester.tap(
+          find.widgetWithText(SwitchListTile, 'Wi-Fi-only management'),
+        );
+        await tester.pump();
+
+        await tester.ensureVisible(
+          find.widgetWithText(
+            SwitchListTile,
+            'Turn on the wireless radio for customers',
+          ),
+        );
+        await tester.tap(
+          find.widgetWithText(
+            SwitchListTile,
+            'Turn on the wireless radio for customers',
+          ),
+        );
+        await tester.pump();
+
+        // Turning the radio back on should land on a clean, un-skipped
+        // state -- not resurrect the stale true value from before.
+        await tester.tap(
+          find.widgetWithText(
+            SwitchListTile,
+            'Turn on the wireless radio for customers',
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          find.widgetWithText(DropdownButtonFormField<String>, 'Management port (this phone\'s own tunnel)'),
+          findsOneWidget,
+        );
       },
     );
   });

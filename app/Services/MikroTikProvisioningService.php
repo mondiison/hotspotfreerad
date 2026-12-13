@@ -240,7 +240,12 @@ SCRIPT;
         $apiUserLines = implode("\n", $this->apiUserProvisioningLines($router));
         $settings = $this->provisioningSettings($router, $profile);
         $lanBridgeName = 'bridge-lan';
-        $taggedPorts = $lanBridgeName.','.$this->trunkPortsCsv($settings);
+        // array_filter (2026-12-13, skip_vlan_trunk) stops a blank
+        // trunkPortsCsv() from leaving a trailing comma in "tagged=" --
+        // the bridge itself still has to be a tagged member of every VLAN
+        // (that's what lets the L3 VLAN interface/IP exist at all), only
+        // the physical trunk port's own tagged membership is optional.
+        $taggedPorts = implode(',', array_filter([$lanBridgeName, $this->trunkPortsCsv($settings)]));
         $enableBuiltinWifi = (bool) $settings['enable_builtin_wifi'];
         $extraPosPorts = $this->extraPortInterfaces($settings, 'extra_pos_ports');
 
@@ -335,7 +340,12 @@ SCRIPT;
         $apiUserLines = implode("\n", $this->apiUserProvisioningLines($router));
         $settings = $this->provisioningSettings($router, $profile);
         $lanBridgeName = 'bridge-lan';
-        $taggedPorts = $lanBridgeName.','.$this->trunkPortsCsv($settings);
+        // array_filter (2026-12-13, skip_vlan_trunk) stops a blank
+        // trunkPortsCsv() from leaving a trailing comma in "tagged=" --
+        // the bridge itself still has to be a tagged member of every VLAN
+        // (that's what lets the L3 VLAN interface/IP exist at all), only
+        // the physical trunk port's own tagged membership is optional.
+        $taggedPorts = implode(',', array_filter([$lanBridgeName, $this->trunkPortsCsv($settings)]));
         $extraLanPorts = $this->extraPortInterfaces($settings, 'extra_lan_ports');
 
         $extraPortLines = array_map(
@@ -442,7 +452,12 @@ SCRIPT;
         $nasIdentifier = $router->nas_identifier;
         $settings = $this->provisioningSettings($router, $profile);
         $lanBridgeName = 'bridge-lan';
-        $taggedPorts = $lanBridgeName.','.$this->trunkPortsCsv($settings);
+        // array_filter (2026-12-13, skip_vlan_trunk) stops a blank
+        // trunkPortsCsv() from leaving a trailing comma in "tagged=" --
+        // the bridge itself still has to be a tagged member of every VLAN
+        // (that's what lets the L3 VLAN interface/IP exist at all), only
+        // the physical trunk port's own tagged membership is optional.
+        $taggedPorts = implode(',', array_filter([$lanBridgeName, $this->trunkPortsCsv($settings)]));
         $enableBuiltinWifi = (bool) $settings['enable_builtin_wifi'];
         $enableStaff = (bool) $settings['enable_staff'];
         $enableMgmtWifi = (bool) $settings['enable_mgmt_wifi'];
@@ -611,7 +626,12 @@ SCRIPT;
         $radiusLines = implode("\n", $this->radiusClientLines($router, 'ppp'));
         $settings = $this->provisioningSettings($router, $profile);
         $lanBridgeName = 'bridge-lan';
-        $taggedPorts = $lanBridgeName.','.$this->trunkPortsCsv($settings);
+        // array_filter (2026-12-13, skip_vlan_trunk) stops a blank
+        // trunkPortsCsv() from leaving a trailing comma in "tagged=" --
+        // the bridge itself still has to be a tagged member of every VLAN
+        // (that's what lets the L3 VLAN interface/IP exist at all), only
+        // the physical trunk port's own tagged membership is optional.
+        $taggedPorts = implode(',', array_filter([$lanBridgeName, $this->trunkPortsCsv($settings)]));
         $extraPppoePorts = $this->extraPortInterfaces($settings, 'extra_pppoe_ports');
         $pppoeInterface = 'vlan-pppoe';
         $pppoeLocalAddress = (string) str($settings['pppoe_gateway'])->before('/');
@@ -718,7 +738,12 @@ SCRIPT;
         ]);
 
         $lanBridgeName = 'bridge-lan';
-        $taggedPorts = $lanBridgeName.','.$this->trunkPortsCsv($settings);
+        // array_filter (2026-12-13, skip_vlan_trunk) stops a blank
+        // trunkPortsCsv() from leaving a trailing comma in "tagged=" --
+        // the bridge itself still has to be a tagged member of every VLAN
+        // (that's what lets the L3 VLAN interface/IP exist at all), only
+        // the physical trunk port's own tagged membership is optional.
+        $taggedPorts = implode(',', array_filter([$lanBridgeName, $this->trunkPortsCsv($settings)]));
 
         $extraMgmtPorts = $this->extraPortInterfaces($settings, 'extra_mgmt_ports');
         $extraTrunkPorts = $this->extraPortInterfaces($settings, 'extra_trunk_ports');
@@ -1123,9 +1148,20 @@ SCRIPT;
             // outright with "failure: device already added as bridge port"
             // on the very next push.
             $this->guardedAdd('/interface bridge find name=$lanBridge', '/interface bridge add name=$lanBridge protocol-mode=rstp vlan-filtering=no comment="MMS Radius LAN bridge"'),
-            $this->guardedBridgePortAdd('$lanBridge', '$trunkPort', '/interface bridge port add bridge=$lanBridge interface=$trunkPort frame-types=admit-only-vlan-tagged comment="AP/switch trunk carrying MMS Radius VLANs -- tagged only, untagged frames dropped"'),
+            // 2026-12-13: skip_vlan_trunk/skip_wired_mgmt_port (direct
+            // request, freeing ports on compact routers) mean $trunkPort/
+            // $piPort can now genuinely be blank -- neither of these two
+            // lines is wrapped in wrapNonCritical()'s on-error handling,
+            // and both run BEFORE the firewall rebuild below (which has
+            // already stripped RouterOS's own factory defconf rules by
+            // that point), so an unguarded trap here would abort the rest
+            // of the script and leave the router with no firewall at all.
+            // Skipping the command entirely at the PHP level -- never
+            // letting a blank interface name reach RouterOS as a live
+            // argument -- is what keeps this safe.
+            $settings['skip_vlan_trunk'] ? '# VLAN trunk port skipped -- every enabled network uses its own dedicated access port instead.' : $this->guardedBridgePortAdd('$lanBridge', '$trunkPort', '/interface bridge port add bridge=$lanBridge interface=$trunkPort frame-types=admit-only-vlan-tagged comment="AP/switch trunk carrying MMS Radius VLANs -- tagged only, untagged frames dropped"'),
             ...array_map(fn (string $p): string => $this->guardedBridgePortAdd('$lanBridge', $p, '/interface bridge port add bridge=$lanBridge interface='.$p.' frame-types=admit-only-vlan-tagged comment="Extra AP/switch trunk carrying MMS Radius VLANs -- tagged only, untagged frames dropped"'), $extraTrunkPorts),
-            $this->guardedBridgePortAdd('$lanBridge', '$piPort', '/interface bridge port add bridge=$lanBridge interface=$piPort pvid=$mgmtVlan comment="Pi/management access port, untagged VLAN 10 by default"'),
+            $settings['skip_wired_mgmt_port'] ? '# Wired management port skipped -- management reachable over Wi-Fi only (mms-mgmt-cfg).' : $this->guardedBridgePortAdd('$lanBridge', '$piPort', '/interface bridge port add bridge=$lanBridge interface=$piPort pvid=$mgmtVlan comment="Pi/management access port, untagged VLAN 10 by default"'),
             ...array_map(fn (string $p): string => $this->guardedBridgePortAdd('$lanBridge', $p, '/interface bridge port add bridge=$lanBridge interface='.$p.' pvid=$mgmtVlan comment="Extra management access port"'), $extraMgmtPorts),
             ...array_map(fn (string $p): string => $this->guardedBridgePortAdd('$lanBridge', $p, '/interface bridge port add bridge=$lanBridge interface='.$p.' pvid=$hotspotVlan comment="Extra hotspot access port"'), $extraHotspotPorts),
             ...array_map(fn (string $p): string => $this->guardedBridgePortAdd('$lanBridge', $p, '/interface bridge port add bridge=$lanBridge interface='.$p.' pvid=$staffVlan comment="Extra staff access port"'), $extraStaffPorts),
@@ -1271,7 +1307,14 @@ SCRIPT;
             // of this same script already created this interface list and
             // its member(s) before failing further down.
             $this->guardedAdd('/interface list find name=MGMT-ACCESS', '/interface list add name=MGMT-ACCESS comment="Physical ports allowed to MAC-Winbox/MAC-Telnet into this router"'),
-            $this->guardedAdd('/interface list member find list=MGMT-ACCESS interface=$piPort', '/interface list member add list=MGMT-ACCESS interface=$piPort'),
+            // 2026-12-13: skipped the same way as the bridge-port line
+            // above when there's no wired pi_port -- MAC-Telnet/Winbox
+            // "Neighbors" discovery over this list simply has nothing to
+            // allow in that case (management Wi-Fi was never a member of
+            // this list either, since it's an IP-only interface for this
+            // purpose); regular IP-based Winbox/WebFig/SSH/API access over
+            // the management Wi-Fi's own address is unaffected either way.
+            $settings['skip_wired_mgmt_port'] ? '# No wired Pi/management port to add to MGMT-ACCESS -- MAC-Telnet/Winbox "Neighbors" discovery is unavailable over Wi-Fi; use Winbox by IP/hostname instead.' : $this->guardedAdd('/interface list member find list=MGMT-ACCESS interface=$piPort', '/interface list member add list=MGMT-ACCESS interface=$piPort'),
             ...array_map(fn (string $p): string => $this->guardedAdd('/interface list member find list=MGMT-ACCESS interface='.$p, '/interface list member add list=MGMT-ACCESS interface='.$p), $extraMgmtPorts),
             '/tool mac-server set allowed-interface-list=MGMT-ACCESS',
             '/tool mac-server mac-winbox set allowed-interface-list=MGMT-ACCESS',
@@ -1647,9 +1690,30 @@ HTML;
             'enable_lan' => false,
             'enable_realtime_qos' => true,
             'enable_second_wan' => false,
+            'skip_wired_mgmt_port' => false,
+            'skip_vlan_trunk' => false,
         ];
 
-        return array_replace($defaults, $settings);
+        $merged = array_replace($defaults, $settings);
+
+        // Mirrors RouterManagementService::normalizeProvisioningSettings()'s
+        // own post-merge override exactly -- this is the "two defaults
+        // arrays must not disagree" gotcha this file already documents
+        // repeatedly: $settings above has already had pi_port/trunk_port
+        // filtered out (they're genuinely blank once skip_wired_mgmt_port/
+        // skip_vlan_trunk is on), so the array_replace() just above would
+        // otherwise silently refill them from $defaults every time a
+        // script is generated.
+        if ($merged['skip_wired_mgmt_port']) {
+            $merged['pi_port'] = '';
+        }
+
+        if ($merged['skip_vlan_trunk']) {
+            $merged['trunk_port'] = '';
+            $merged['extra_trunk_ports'] = '';
+        }
+
+        return $merged;
     }
 
     private function builtinWifiBridgeVlanLines(array $settings, string $lanBridgeName, string $taggedPorts, string $hotspotWifiInterface, string $staffWifiInterface, string $posWifiInterface, string $mgmtWifiInterface): array
@@ -1763,10 +1827,19 @@ HTML;
      */
     public function trunkPortsCsv(array $settings): string
     {
-        return implode(',', array_merge(
+        // array_filter here (2026-12-13, skip_vlan_trunk) is what lets
+        // this return a genuinely empty string once trunk_port is blanked
+        // -- without it, [''] merged with an empty extras list would
+        // implode into '' anyway on its own, but the real purpose is
+        // stopping a blank trunk_port from ever surviving INTO the merge
+        // as a stray element once extra ports ARE present (e.g. trunk
+        // skipped but somehow an extra trunk port lingers) -- consumers
+        // join this value onto the bridge name with their own comma, so
+        // a non-empty CSV here must never start with an empty segment.
+        return implode(',', array_filter(array_merge(
             [$settings['trunk_port']],
             $this->extraPortInterfaces($settings, 'extra_trunk_ports')
-        ));
+        )));
     }
 
     /**

@@ -71,6 +71,17 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
   final _mgmtSsidController = TextEditingController(text: 'MMS Mgmt');
   final _mgmtPasswordController = TextEditingController();
 
+  // "if management would work on wifi not need for physical port by
+  // default" + "access ports for easy setup of access point and
+  // extending there network" (2026-12-13, direct request) -- free up
+  // ports on a compact/small router. Both default off, matching the web
+  // wizard's own default-safe shape; _skipWiredMgmtPort can only ever be
+  // offered while _enableMgmtWifi is genuinely on (no Wi-Fi fallback, no
+  // reason to lose the wired one too), the backend's own
+  // RouterManagementService::create() enforces this regardless.
+  bool _skipWiredMgmtPort = false;
+  bool _skipVlanTrunk = false;
+
   // 2026-12-11, direct live report: "on the mobile app, i notice it's
   // missing in the last setup" -- these four optional networks were never
   // reachable from this wizard at all. All start off; routerProvisioningFeaturesProvider
@@ -135,8 +146,8 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
   /// across WAN/trunk/management/hotspot/LAN/Staff/POS/PPPoE.
   Set<String> _allAssignedPorts() => {
     if (_wan1Port != null) _wan1Port!,
-    if (_trunkPort != null) _trunkPort!,
-    if (_piPort != null) _piPort!,
+    if (!_skipVlanTrunk && _trunkPort != null) _trunkPort!,
+    if (!_skipWiredMgmtPort && _piPort != null) _piPort!,
     ..._extraHotspotPorts,
     ..._extraLanPorts,
     ..._extraStaffPorts,
@@ -184,6 +195,28 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
     return 'Assign at least one port to: ${missing.join(', ')} before continuing.';
   }
 
+  /// Client-side mirror of RouterManagementService::
+  /// assertTrunkSkipHasAlternativePaths() -- a clear in-app message
+  /// before ever hitting the server's own 422 rejection. PPPoE/LAN are
+  /// always wired-only (no Wi-Fi equivalent at all), while Hotspot/
+  /// Staff/POS can rely on the built-in radio instead of a dedicated
+  /// port.
+  String? _trunkSkipAlternativePathsError() {
+    if (!_skipVlanTrunk) return null;
+
+    final unreachable = <String>[
+      if (!_enableBuiltinWifi && _extraHotspotPorts.isEmpty) 'Hotspot',
+      if (_enablePppoe && _extraPppoePorts.isEmpty) 'PPPoE',
+      if (_enableLan && _extraLanPorts.isEmpty) 'LAN',
+      if (_enableStaff && !_enableBuiltinWifi && _extraStaffPorts.isEmpty)
+        'Staff & Management',
+      if (_enablePos && !_enableBuiltinWifi && _extraPosPorts.isEmpty) 'POS',
+    ];
+    if (unreachable.isEmpty) return null;
+    return 'With no VLAN trunk uplink, these networks need their own dedicated '
+        'access port first: ${unreachable.join(', ')}.';
+  }
+
   /// Shows exactly what detection found, by name -- 2026-12-13, direct live
   /// report on a hAP ax²: the dual-band switch never appeared even though
   /// two real radios existed on the board, and there was no way to tell
@@ -227,6 +260,12 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
       return;
     }
 
+    final trunkSkipError = _trunkSkipAlternativePathsError();
+    if (trunkSkipError != null) {
+      setState(() => _error = trunkSkipError);
+      return;
+    }
+
     setState(() {
       _submitting = true;
       _error = null;
@@ -254,8 +293,8 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                 ? _secondBandSsidController.text.trim()
                 : null,
             wan1Port: _wan1Port,
-            trunkPort: _trunkPort,
-            piPort: _piPort,
+            trunkPort: _skipVlanTrunk ? null : _trunkPort,
+            piPort: _skipWiredMgmtPort ? null : _piPort,
             extraHotspotPorts: _extraHotspotPorts.toList(),
             enableMgmtWifi: _enableBuiltinWifi && _enableMgmtWifi,
             mgmtWifiSsid: (_enableBuiltinWifi && _enableMgmtWifi)
@@ -272,6 +311,8 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
             extraStaffPorts: _extraStaffPorts.toList(),
             extraPosPorts: _extraPosPorts.toList(),
             extraPppoePorts: _extraPppoePorts.toList(),
+            skipWiredMgmtPort: _skipWiredMgmtPort,
+            skipVlanTrunk: _skipVlanTrunk,
           );
 
       if (!mounted) return;
@@ -380,19 +421,45 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                 onChanged: (v) => setState(() => _wan1Port = v),
               ),
               const SizedBox(height: 12),
-              _PortDropdown(
-                label: 'Trunk / external AP uplink port',
-                value: _trunkPort,
-                options: _availableFor(_trunkPort),
-                onChanged: (v) => setState(() => _trunkPort = v),
+              // "access ports for easy setup of access point and
+              // extending there network" (2026-12-13) -- a compact router
+              // can free this port when every enabled network instead has
+              // its own dedicated access port or the built-in radio.
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('No VLAN trunk uplink'),
+                subtitle: const Text(
+                  'Frees this port. Every enabled network needs its own dedicated '
+                  'access port or built-in Wi-Fi first.',
+                ),
+                value: _skipVlanTrunk,
+                onChanged: (value) => setState(() {
+                  _skipVlanTrunk = value;
+                  if (value) _trunkPort = null;
+                }),
               ),
+              if (!_skipVlanTrunk) ...[
+                const SizedBox(height: 4),
+                _PortDropdown(
+                  label: 'Trunk / external AP uplink port',
+                  value: _trunkPort,
+                  options: _availableFor(_trunkPort),
+                  onChanged: (v) => setState(() => _trunkPort = v),
+                ),
+              ],
               const SizedBox(height: 12),
-              _PortDropdown(
-                label: 'Management port (this phone\'s own tunnel)',
-                value: _piPort,
-                options: _availableFor(_piPort),
-                onChanged: (v) => setState(() => _piPort = v),
-              ),
+              if (!_skipWiredMgmtPort)
+                _PortDropdown(
+                  label: 'Management port (this phone\'s own tunnel)',
+                  value: _piPort,
+                  options: _availableFor(_piPort),
+                  onChanged: (v) => setState(() => _piPort = v),
+                )
+              else
+                Text(
+                  'Wi-Fi-only management -- no wired port reserved.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
               const SizedBox(height: 12),
               Text(
                 'Extra wired hotspot port(s) -- optional',
@@ -425,8 +492,15 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Turn on the wireless radio for customers'),
                   value: _enableBuiltinWifi,
-                  onChanged: (value) =>
-                      setState(() => _enableBuiltinWifi = value),
+                  onChanged: (value) => setState(() {
+                    _enableBuiltinWifi = value;
+                    // Turning the radio off hides "Wi-Fi-only management"
+                    // further down (it lives inside this section) --
+                    // self-heal so a stale `true` never silently survives
+                    // and gets rejected server-side with no visible
+                    // toggle left to explain why.
+                    if (!value) _skipWiredMgmtPort = false;
+                  }),
                 ),
                 if (_enableBuiltinWifi) ...[
                   TextFormField(
@@ -489,8 +563,12 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                       'router if its wired management port ever has an issue.',
                     ),
                     value: _enableMgmtWifi,
-                    onChanged: (value) =>
-                        setState(() => _enableMgmtWifi = value),
+                    onChanged: (value) => setState(() {
+                      _enableMgmtWifi = value;
+                      // Same self-heal as _enableBuiltinWifi above -- this
+                      // toggle hides "Wi-Fi-only management" too.
+                      if (!value) _skipWiredMgmtPort = false;
+                    }),
                   ),
                   if (_enableMgmtWifi) ...[
                     TextFormField(
@@ -516,6 +594,21 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                           ),
                         ),
                       ),
+                    ),
+                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Wi-Fi-only management'),
+                      subtitle: const Text(
+                        'Frees the wired management port -- you reach this router over '
+                        'the management Wi-Fi above instead. If that radio ever fails, '
+                        'there\'s no wired fallback short of a factory reset.',
+                      ),
+                      value: _skipWiredMgmtPort,
+                      onChanged: (value) => setState(() {
+                        _skipWiredMgmtPort = value;
+                        if (value) _piPort = null;
+                      }),
                     ),
                   ],
                 ],

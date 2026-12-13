@@ -302,6 +302,16 @@
                         </div>
 
                         <flux:field>
+                            <flux:checkbox wire:model.live="provisioning_settings.skip_vlan_trunk" label="No VLAN trunk uplink (dedicated access ports instead)" />
+                        </flux:field>
+
+                        @if ($provisioning_settings['skip_vlan_trunk'] ?? false)
+                            <div class="rounded-md border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950 p-3 text-sm text-amber-800 dark:text-amber-200">
+                                Frees the AP/switch trunk port, but every currently-enabled network needs its own way to reach this router first -- a dedicated extra access port, or the built-in Wi-Fi radio where one exists. PPPoE and the Pure LAN port are always wired-only, so each needs its own extra port before this can be saved.
+                            </div>
+                        @endif
+
+                        <flux:field>
                             <flux:checkbox wire:model.live="provisioning_settings.ports_advanced_mode" label="Advanced: type interface names manually" />
                             <flux:description>Turn on for non-standard interfaces (e.g. <code>sfp-sfpplus1</code>) instead of picking a port number.</flux:description>
                         </flux:field>
@@ -322,25 +332,29 @@
                                     </flux:field>
                                 @endif
 
-                                <flux:field>
-                                    <flux:label>AP/switch trunk</flux:label>
-                                    <flux:input wire:model.blur="provisioning_settings.trunk_port" placeholder="ether2" />
-                                    <flux:description>The visual port mapper above treats this plus "Extra AP/switch trunk ports" below as one combined "Trunk" bucket.</flux:description>
-                                    <flux:error name="provisioning_settings.trunk_port" />
-                                </flux:field>
+                                @unless ($provisioning_settings['skip_vlan_trunk'] ?? false)
+                                    <flux:field>
+                                        <flux:label>AP/switch trunk</flux:label>
+                                        <flux:input wire:model.blur="provisioning_settings.trunk_port" placeholder="ether2" />
+                                        <flux:description>The visual port mapper above treats this plus "Extra AP/switch trunk ports" below as one combined "Trunk" bucket.</flux:description>
+                                        <flux:error name="provisioning_settings.trunk_port" />
+                                    </flux:field>
 
-                                <flux:field>
-                                    <flux:label>Extra AP/switch trunk ports</flux:label>
-                                    <flux:input wire:model.blur="provisioning_settings.extra_trunk_ports" placeholder="e.g. ether6" />
-                                    <flux:description>Comma-separated interface names, for a second (or third) AP/switch -- each one carries every VLAN tagged, identically to the main trunk port above.</flux:description>
-                                    <flux:error name="provisioning_settings.extra_trunk_ports" />
-                                </flux:field>
+                                    <flux:field>
+                                        <flux:label>Extra AP/switch trunk ports</flux:label>
+                                        <flux:input wire:model.blur="provisioning_settings.extra_trunk_ports" placeholder="e.g. ether6" />
+                                        <flux:description>Comma-separated interface names, for a second (or third) AP/switch -- each one carries every VLAN tagged, identically to the main trunk port above.</flux:description>
+                                        <flux:error name="provisioning_settings.extra_trunk_ports" />
+                                    </flux:field>
+                                @endunless
 
-                                <flux:field>
-                                    <flux:label>Pi/management port</flux:label>
-                                    <flux:input wire:model.blur="provisioning_settings.pi_port" placeholder="ether3" />
-                                    <flux:error name="provisioning_settings.pi_port" />
-                                </flux:field>
+                                @unless ($provisioning_settings['skip_wired_mgmt_port'] ?? false)
+                                    <flux:field>
+                                        <flux:label>Pi/management port</flux:label>
+                                        <flux:input wire:model.blur="provisioning_settings.pi_port" placeholder="ether3" />
+                                        <flux:error name="provisioning_settings.pi_port" />
+                                    </flux:field>
+                                @endunless
 
                                 <flux:field>
                                     <flux:label>Extra management ports</flux:label>
@@ -393,7 +407,7 @@
                             @php($portOptions = \App\Support\RouterPortLayout::portOptions((int) ($provisioning_settings['port_count'] ?? 8)))
                             @php($extraPortRoles = [
                                 'Extra management port' => $provisioning_settings['extra_mgmt_port_numbers'] ?? '',
-                                'Extra trunk port' => $provisioning_settings['extra_trunk_port_numbers'] ?? '',
+                                'Extra trunk port' => ($provisioning_settings['skip_vlan_trunk'] ?? false) ? '' : ($provisioning_settings['extra_trunk_port_numbers'] ?? ''),
                                 'Extra hotspot port' => $provisioning_settings['extra_hotspot_port_numbers'] ?? '',
                                 'Extra staff port' => ($provisioning_settings['enable_staff'] ?? false) ? ($provisioning_settings['extra_staff_port_numbers'] ?? '') : '',
                                 'Extra POS port' => ($provisioning_settings['enable_pos'] ?? false) ? ($provisioning_settings['extra_pos_port_numbers'] ?? '') : '',
@@ -409,8 +423,8 @@
                             @php($portConflicts = \App\Support\RouterPortLayout::conflictingRoles([
                                 'WAN 1' => $provisioning_settings['wan1_port_number'] ?? null,
                                 'WAN 2' => ($provisioning_settings['enable_second_wan'] ?? false) ? ($provisioning_settings['wan2_port_number'] ?? null) : null,
-                                'Trunk port' => $provisioning_settings['trunk_port_number'] ?? null,
-                                'Pi port' => $provisioning_settings['pi_port_number'] ?? null,
+                                'Trunk port' => ($provisioning_settings['skip_vlan_trunk'] ?? false) ? null : ($provisioning_settings['trunk_port_number'] ?? null),
+                                'Pi port' => ($provisioning_settings['skip_wired_mgmt_port'] ?? false) ? null : ($provisioning_settings['pi_port_number'] ?? null),
                                 ...$extraPortConflictRoles,
                             ]))
 
@@ -435,8 +449,8 @@
                             @php($portBucketLabels = array_filter([
                                 'wan1' => 'WAN 1',
                                 'wan2' => ($provisioning_settings['enable_second_wan'] ?? false) ? 'WAN 2' : null,
-                                'trunk' => 'AP/switch trunk',
-                                'pi' => 'Pi/management',
+                                'trunk' => ($provisioning_settings['skip_vlan_trunk'] ?? false) ? null : 'AP/switch trunk',
+                                'pi' => ($provisioning_settings['skip_wired_mgmt_port'] ?? false) ? null : 'Pi/management',
                                 'extra_mgmt' => 'Extra management',
                                 'extra_hotspot' => 'Extra hotspot',
                                 'extra_staff' => ($provisioning_settings['enable_staff'] ?? false) ? 'Extra staff' : null,
@@ -506,33 +520,37 @@
                                     </flux:field>
                                 @endif
 
-                                <flux:field>
-                                    <flux:label>AP/switch trunk port</flux:label>
-                                    <flux:select wire:model.live="provisioning_settings.trunk_port_number">
-                                        @foreach ($portOptions as $number => $label)
-                                            <flux:select.option value="{{ $number }}">{{ $label }}</flux:select.option>
-                                        @endforeach
-                                    </flux:select>
-                                    <flux:description>The visual port mapper above treats this plus "Extra AP/switch trunk ports" below as one combined "Trunk" bucket.</flux:description>
-                                    <flux:error name="provisioning_settings.trunk_port_number" />
-                                </flux:field>
+                                @unless ($provisioning_settings['skip_vlan_trunk'] ?? false)
+                                    <flux:field>
+                                        <flux:label>AP/switch trunk port</flux:label>
+                                        <flux:select wire:model.live="provisioning_settings.trunk_port_number">
+                                            @foreach ($portOptions as $number => $label)
+                                                <flux:select.option value="{{ $number }}">{{ $label }}</flux:select.option>
+                                            @endforeach
+                                        </flux:select>
+                                        <flux:description>The visual port mapper above treats this plus "Extra AP/switch trunk ports" below as one combined "Trunk" bucket.</flux:description>
+                                        <flux:error name="provisioning_settings.trunk_port_number" />
+                                    </flux:field>
 
-                                <flux:field>
-                                    <flux:label>Extra AP/switch trunk ports</flux:label>
-                                    <flux:input wire:model.blur="provisioning_settings.extra_trunk_port_numbers" placeholder="e.g. 6" />
-                                    <flux:description>Comma-separated port numbers, for a second (or third) AP/switch -- each one carries every VLAN tagged, identically to the main trunk port above.</flux:description>
-                                    <flux:error name="provisioning_settings.extra_trunk_port_numbers" />
-                                </flux:field>
+                                    <flux:field>
+                                        <flux:label>Extra AP/switch trunk ports</flux:label>
+                                        <flux:input wire:model.blur="provisioning_settings.extra_trunk_port_numbers" placeholder="e.g. 6" />
+                                        <flux:description>Comma-separated port numbers, for a second (or third) AP/switch -- each one carries every VLAN tagged, identically to the main trunk port above.</flux:description>
+                                        <flux:error name="provisioning_settings.extra_trunk_port_numbers" />
+                                    </flux:field>
+                                @endunless
 
-                                <flux:field>
-                                    <flux:label>Pi/management port</flux:label>
-                                    <flux:select wire:model.live="provisioning_settings.pi_port_number">
-                                        @foreach ($portOptions as $number => $label)
-                                            <flux:select.option value="{{ $number }}">{{ $label }}</flux:select.option>
-                                        @endforeach
-                                    </flux:select>
-                                    <flux:error name="provisioning_settings.pi_port_number" />
-                                </flux:field>
+                                @unless ($provisioning_settings['skip_wired_mgmt_port'] ?? false)
+                                    <flux:field>
+                                        <flux:label>Pi/management port</flux:label>
+                                        <flux:select wire:model.live="provisioning_settings.pi_port_number">
+                                            @foreach ($portOptions as $number => $label)
+                                                <flux:select.option value="{{ $number }}">{{ $label }}</flux:select.option>
+                                            @endforeach
+                                        </flux:select>
+                                        <flux:error name="provisioning_settings.pi_port_number" />
+                                    </flux:field>
+                                @endunless
 
                                 <flux:field>
                                     <flux:label>Extra management ports</flux:label>
@@ -608,7 +626,16 @@
                             @if ($planFeatures['lan'] || ($provisioning_settings['enable_lan'] ?? false))
                                 <flux:checkbox wire:model.live="provisioning_settings.enable_lan" label="Pure LAN port (other routers/devices)" />
                             @endif
+                            <flux:checkbox
+                                :disabled="! ($provisioning_settings['enable_mgmt_wifi'] ?? false)"
+                                wire:model.live="provisioning_settings.skip_wired_mgmt_port"
+                                label="Wi-Fi-only management (no wired port)"
+                            />
                         </div>
+
+                        @unless ($provisioning_settings['enable_mgmt_wifi'] ?? false)
+                            <p class="text-xs text-zinc-500 dark:text-zinc-400">Turn on Management Wi-Fi above to also offer Wi-Fi-only management.</p>
+                        @endunless
 
                         @if (! $planFeatures['staff_wifi'] || ! $planFeatures['pos'] || ! $planFeatures['pppoe'] || ! $planFeatures['lan'])
                             <p class="text-xs text-zinc-500 dark:text-zinc-400">
@@ -644,6 +671,12 @@
                         @if ($provisioning_settings['enable_mgmt_mac_auth'] ?? false)
                             <div class="rounded-md border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950 p-3 text-sm text-amber-800 dark:text-amber-200">
                                 Only devices registered under Trusted Wi-Fi Devices (network: Management) will get internet access on the management VLAN -- including any wired laptop plugged into an extra management port. Off by default: forcing this on risks locking out the Pi's own port if its MAC is ever missing or out of sync, since that would sever the tunnel this app depends on with no remote way to fix it. Register the Pi's MAC first if you enable this.
+                            </div>
+                        @endif
+
+                        @if ($provisioning_settings['skip_wired_mgmt_port'] ?? false)
+                            <div class="rounded-md border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950 p-3 text-sm text-amber-800 dark:text-amber-200">
+                                Frees the Pi/management port for other use -- Winbox/WebFig/SSH/API access over the management Wi-Fi's own IP still works exactly the same. The one thing this gives up: Winbox's "Neighbors" auto-discovery and MAC-Telnet, which only ever worked over a wired port anyway. If the management Wi-Fi radio itself ever fails, there's no wired fallback short of a factory reset -- know the router's management IP/hostname before relying on this.
                             </div>
                         @endif
 

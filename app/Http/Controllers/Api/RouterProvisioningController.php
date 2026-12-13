@@ -376,6 +376,17 @@ class RouterProvisioningController extends Controller
             'extra_pos_ports.*' => ['string', 'max:40'],
             'extra_pppoe_ports' => ['nullable', 'array'],
             'extra_pppoe_ports.*' => ['string', 'max:40'],
+            // 2026-12-13, direct request: free up ports on a compact
+            // router by letting the phone opt into Wi-Fi-only management
+            // (skip_wired_mgmt_port, hard server-side safety net below:
+            // can't be true without enable_mgmt_wifi also true) and no
+            // VLAN trunk uplink (skip_vlan_trunk, safe only once every
+            // enabled network has its own dedicated extra-port instead --
+            // see assertTrunkSkipHasAlternativePaths() on
+            // RouterManagementService, run from create() regardless of
+            // which endpoint called it).
+            'skip_wired_mgmt_port' => ['nullable', 'boolean'],
+            'skip_vlan_trunk' => ['nullable', 'boolean'],
         ];
     }
 
@@ -490,6 +501,8 @@ class RouterProvisioningController extends Controller
             'enable_mgmt_wifi' => array_key_exists('enable_mgmt_wifi', $validated) ? (bool) $validated['enable_mgmt_wifi'] : true,
             'mgmt_wifi_ssid' => $validated['mgmt_wifi_ssid'] ?? null,
             'mgmt_wifi_password' => $validated['mgmt_wifi_password'] ?? Str::random(16),
+            'skip_wired_mgmt_port' => (bool) ($validated['skip_wired_mgmt_port'] ?? false),
+            'skip_vlan_trunk' => (bool) ($validated['skip_vlan_trunk'] ?? false),
         ], fn ($value) => $value !== null && $value !== '');
     }
 }
