@@ -1,13 +1,18 @@
+import 'dart:ui' as ui;
+
 import 'package:app_settings/app_settings.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../models/mikrotik_router.dart';
 import '../../models/setup_flyer_data.dart';
+import '../../widgets/flyer_card.dart';
 import '../../widgets/zero_touch_elapsed_banner.dart';
+import '../remote_access/router_detail_screen.dart';
 import 'router_provisioning_providers.dart';
 import 'router_provisioning_repository.dart';
-import 'setup_flyer_screen.dart';
 
 /// Step 5 of 5 -- switch back to normal Wi-Fi/data, then wait.
 ///
@@ -86,33 +91,43 @@ class _WaitingForRouterScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Finishing setup')),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Step 5 of 5 -- switch back and wait',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-            if (widget.startedAt != null) ...[
-              const SizedBox(height: 4),
-              ZeroTouchElapsedBanner(startedAt: widget.startedAt),
-            ],
-            const SizedBox(height: 16),
-            const Text(
-              'Switch your phone back to your normal Wi-Fi or mobile data now.',
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: () =>
-                  AppSettings.openAppSettings(type: AppSettingsType.wifi),
-              icon: const Icon(Icons.wifi),
-              label: const Text('Open Wi-Fi settings'),
-            ),
-            const SizedBox(height: 32),
-            Expanded(
-              child: Center(
+      // SingleChildScrollView, not a fixed-height Expanded/Center --
+      // confirmed by a real test overflow, not just a hunch: once the
+      // "done" state can show the full branded summary card (a 320px-wide
+      // card with an icon, two lines of text, a feature-chip row, and a
+      // QR code all stacked vertically), its natural height can exceed
+      // whatever space is left after the AppBar, Wi-Fi instructions, and
+      // button above it -- exactly the same class of real overflow risk
+      // wifi_connect_screen.dart's own docblock already documents fixing
+      // once for its password field/keyboard, just triggered by content
+      // height instead of the keyboard this time.
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Step 5 of 5 -- switch back and wait',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              if (widget.startedAt != null) ...[
+                const SizedBox(height: 4),
+                ZeroTouchElapsedBanner(startedAt: widget.startedAt),
+              ],
+              const SizedBox(height: 16),
+              const Text(
+                'Switch your phone back to your normal Wi-Fi or mobile data now.',
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    AppSettings.openAppSettings(type: AppSettingsType.wifi),
+                icon: const Icon(Icons.wifi),
+                label: const Text('Open Wi-Fi settings'),
+              ),
+              const SizedBox(height: 32),
+              Center(
                 child: _confirmed
                     ? _StatusPoller(
                         router: widget.router,
@@ -121,8 +136,8 @@ class _WaitingForRouterScreenState
                       )
                     : _ConfirmingPush(status: _confirmStatus),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -190,7 +205,9 @@ class _StatusPoller extends ConsumerWidget {
       data: (status) {
         if (status.autoProvisionedAt != null) {
           final totalTime = flowStartedAt != null
-              ? formatZeroTouchElapsed(DateTime.now().difference(flowStartedAt!))
+              ? formatZeroTouchElapsed(
+                  DateTime.now().difference(flowStartedAt!),
+                )
               : null;
 
           return Column(
@@ -212,13 +229,7 @@ class _StatusPoller extends ConsumerWidget {
                 ),
               ],
               const SizedBox(height: 16),
-              _SetupFlyerPrompt(router: router),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () =>
-                    Navigator.of(context).popUntil((route) => route.isFirst),
-                child: const Text('Done'),
-              ),
+              _RouterReadySummary(router: router),
             ],
           );
         }
@@ -297,26 +308,35 @@ class _StatusPoller extends ConsumerWidget {
   }
 }
 
-/// "refine the idea of flier at the end to premium marketing tool but
-/// optional and can be skipped" (2026-12-13) -- shown only once the
-/// router is confirmed online, right below the success message. Fetches
+/// "the flier should be like a summary card for the zero touch
+/// provision, it should be auto generated once setp is complete. with
+/// share or proceed to router" (2026-12-13, direct refinement of the
+/// earlier "optional and can be skipped" framing) -- shown right below
+/// the success message once the router is confirmed online. Fetches
 /// entitlement exactly once (not a watched provider -- there's nothing
-/// to re-poll here, unlike the status check above) and renders nothing
-/// at all while loading or when the tenant's plan doesn't include this
-/// feature, matching "optional, can be skipped" literally: a
-/// non-entitled tenant never even sees that this exists.
-class _SetupFlyerPrompt extends ConsumerStatefulWidget {
-  const _SetupFlyerPrompt({required this.router});
+/// to re-poll here, unlike the status check above); "Proceed to router"
+/// is always available immediately regardless of that fetch's outcome or
+/// timing, so a nicety check never blocks the one action every admin
+/// actually needs. A non-entitled tenant (or one still loading) sees
+/// only that single button -- no upsell hint anywhere, matching the
+/// original "optional, can be skipped" intent -- while an entitled one
+/// also sees the real branded card, auto-rendered with no extra tap, and
+/// a "Share" button alongside "Proceed to router".
+class _RouterReadySummary extends ConsumerStatefulWidget {
+  const _RouterReadySummary({required this.router});
 
   final MikrotikRouter router;
 
   @override
-  ConsumerState<_SetupFlyerPrompt> createState() => _SetupFlyerPromptState();
+  ConsumerState<_RouterReadySummary> createState() =>
+      _RouterReadySummaryState();
 }
 
-class _SetupFlyerPromptState extends ConsumerState<_SetupFlyerPrompt> {
+class _RouterReadySummaryState extends ConsumerState<_RouterReadySummary> {
+  final _cardKey = GlobalKey();
   SetupFlyerResult? _result;
-  bool _dismissed = false;
+  bool _sharing = false;
+  String? _shareError;
 
   @override
   void initState() {
@@ -333,59 +353,113 @@ class _SetupFlyerPromptState extends ConsumerState<_SetupFlyerPrompt> {
       setState(() => _result = result);
     } catch (_) {
       // Best-effort, same spirit as every other optional nicety in this
-      // flow -- a failed entitlement check just means the prompt never
+      // flow -- a failed entitlement check just means the card never
       // appears, never a reported error on an already-successful setup.
     }
   }
 
+  Future<void> _share(SetupFlyerData data) async {
+    setState(() {
+      _sharing = true;
+      _shareError = null;
+    });
+
+    try {
+      final boundary =
+          _cardKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+      if (boundary == null) {
+        throw StateError('The summary card is not ready yet -- try again.');
+      }
+
+      // pixelRatio: 3 -- a plain 1x capture of a phone-sized widget looks
+      // visibly soft once actually shared/viewed full-screen on WhatsApp
+      // or social; this is the standard "render at a higher density than
+      // the screen itself" fix for widget-to-image capture.
+      final image = await boundary.toImage(pixelRatio: 3);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      final bytes = byteData!.buffer.asUint8List();
+
+      if (!mounted) return;
+
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            XFile.fromData(
+              bytes,
+              name: 'setup-summary.png',
+              mimeType: 'image/png',
+            ),
+          ],
+          text:
+              '${data.routerName} is live! Powered by HotspotFreeRAD -- ${data.websiteUrl}',
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _shareError = 'Could not share: $e');
+    } finally {
+      if (mounted) setState(() => _sharing = false);
+    }
+  }
+
+  void _proceedToRouter() {
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(
+        builder: (_) => RouterDetailScreen(router: widget.router),
+      ),
+      (route) => route.isFirst,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final result = _result;
-    if (_dismissed || result == null || !result.allowed || result.data == null) {
-      return const SizedBox.shrink();
+    final data = _result?.allowed == true ? _result!.data : null;
+
+    if (data == null) {
+      return ElevatedButton(
+        onPressed: _proceedToRouter,
+        child: const Text('Proceed to router'),
+      );
     }
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        RepaintBoundary(
+          key: _cardKey,
+          child: FlyerCard(data: data),
+        ),
+        if (_shareError != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            _shareError!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+            textAlign: TextAlign.center,
+          ),
+        ],
+        const SizedBox(height: 16),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
-              'Create a shareable setup flyer for this client?',
-              textAlign: TextAlign.center,
-              style: Theme.of(
-                context,
-              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+            OutlinedButton.icon(
+              onPressed: _sharing ? null : () => _share(data),
+              icon: _sharing
+                  ? const SizedBox(
+                      height: 16,
+                      width: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.share),
+              label: const Text('Share'),
             ),
-            const SizedBox(height: 4),
-            Text(
-              'A quick branded card to share -- entirely optional.',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                TextButton(
-                  onPressed: () => setState(() => _dismissed = true),
-                  child: const Text('Skip'),
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => SetupFlyerScreen(data: result.data!),
-                    ),
-                  ),
-                  child: const Text('Generate'),
-                ),
-              ],
+            const SizedBox(width: 8),
+            ElevatedButton(
+              onPressed: _proceedToRouter,
+              child: const Text('Proceed to router'),
             ),
           ],
         ),
-      ),
+      ],
     );
   }
 }

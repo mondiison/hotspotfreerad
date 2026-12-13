@@ -14,22 +14,43 @@ import 'package:mobile/features/router_setup/router_provisioning_repository.dart
 import 'package:mobile/features/router_setup/waiting_for_router_screen.dart';
 import 'package:mobile/models/mikrotik_router.dart';
 import 'package:mobile/models/setup_flyer_data.dart';
+import 'package:mobile/widgets/flyer_card.dart';
 
 class _FakeRouterProvisioningRepository extends RouterProvisioningRepository {
-  _FakeRouterProvisioningRepository(Ref ref) : super(ref);
+  _FakeRouterProvisioningRepository(super.ref);
 
   @override
   Future<void> markBootstrapPushed(int routerId) async {}
 
-  // The "done" state below now also mounts _SetupFlyerPrompt, which fetches
-  // this on its own -- without an override the real implementation would
-  // attempt a genuine network call against a backend that doesn't exist in
-  // this test's provider scope, the same gotcha hardware_detection_screen_test
-  // already hit once for fetchPlanFeatures(). Not-allowed is the correct
-  // neutral default here, since this file isn't testing the flyer feature.
+  // The "done" state below now also mounts _RouterReadySummary, which
+  // fetches this on its own -- without an override the real
+  // implementation would attempt a genuine network call against a
+  // backend that doesn't exist in this test's provider scope, the same
+  // gotcha hardware_detection_screen_test already hit once for
+  // fetchPlanFeatures(). Not-allowed is the correct neutral default
+  // here, since most tests in this file aren't testing the summary-card
+  // feature at all.
   @override
   Future<SetupFlyerResult> fetchSetupFlyer(int routerId) async =>
       const SetupFlyerResult(allowed: false);
+}
+
+class _EntitledFakeRepository extends _FakeRouterProvisioningRepository {
+  _EntitledFakeRepository(super.ref);
+
+  @override
+  Future<SetupFlyerResult> fetchSetupFlyer(int routerId) async {
+    return const SetupFlyerResult(
+      allowed: true,
+      data: SetupFlyerData(
+        clientName: 'Demo Tenant',
+        shopName: 'Demo Shop',
+        routerName: 'Test Router',
+        features: ['Hotspot Wi-Fi'],
+        websiteUrl: 'https://example.test',
+      ),
+    );
+  }
 }
 
 final _router = MikrotikRouter(
@@ -76,41 +97,46 @@ void main() {
     },
   );
 
-  testWidgets('shows the done state once auto-provisioning has completed', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          routerProvisioningRepositoryProvider.overrideWith(
-            (ref) => _FakeRouterProvisioningRepository(ref),
-          ),
-          routerProvisioningStatusProvider(_router.id).overrideWith(
-            (ref) => Stream.value(
-              RouterProvisioningStatus(
-                bootstrapPushedAt: DateTime.now(),
-                autoProvisionedAt: DateTime.now(),
-                isOnline: true,
+  testWidgets(
+    'shows the done state with just "Proceed to router" when the plan does not include a summary card',
+    (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            routerProvisioningRepositoryProvider.overrideWith(
+              (ref) => _FakeRouterProvisioningRepository(ref),
+            ),
+            routerProvisioningStatusProvider(_router.id).overrideWith(
+              (ref) => Stream.value(
+                RouterProvisioningStatus(
+                  bootstrapPushedAt: DateTime.now(),
+                  autoProvisionedAt: DateTime.now(),
+                  isOnline: true,
+                ),
               ),
             ),
-          ),
-        ],
-        child: MaterialApp(home: WaitingForRouterScreen(router: _router)),
-      ),
-    );
-    await tester.pump();
-    await tester.pump();
+          ],
+          child: MaterialApp(home: WaitingForRouterScreen(router: _router)),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.pump();
 
-    expect(find.text('Test Router is online and ready!'), findsOneWidget);
-  });
+      expect(find.text('Test Router is online and ready!'), findsOneWidget);
+      expect(find.text('Proceed to router'), findsOneWidget);
+      expect(find.byType(FlyerCard), findsNothing);
+      expect(find.text('Share'), findsNothing);
+    },
+  );
 
-  /// "refine the idea of flier at the end to premium marketing tool but
-  /// optional and can be skipped" (2026-12-13) -- a non-entitled tenant
-  /// (the default fake above) sees no trace of this feature at all once
-  /// the router is online; an entitled one sees the prompt and can
-  /// dismiss it with "Skip".
+  /// "the flier should be like a summary card for the zero touch
+  /// provision, it should be auto generated once setp is complete. with
+  /// share or proceed to router" (2026-12-13) -- an entitled tenant sees
+  /// the real branded card rendered immediately, with no extra tap
+  /// needed to "generate" it, alongside both actions.
   testWidgets(
-    'shows the setup flyer prompt only when the plan allows it, and Skip dismisses it',
+    'auto-renders the summary card with Share and Proceed to router when the plan allows it',
     (tester) async {
       await tester.pumpWidget(
         ProviderScope(
@@ -135,36 +161,15 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(
-        find.text('Create a shareable setup flyer for this client?'),
-        findsOneWidget,
-      );
-
-      await tester.tap(find.text('Skip'));
-      await tester.pump();
-
-      expect(
-        find.text('Create a shareable setup flyer for this client?'),
-        findsNothing,
-      );
+      expect(find.byType(FlyerCard), findsOneWidget);
+      expect(find.text('Demo Tenant'), findsOneWidget);
+      expect(find.text('Demo Shop'), findsOneWidget);
+      expect(find.text('Share'), findsOneWidget);
+      expect(find.text('Proceed to router'), findsOneWidget);
+      // Never a separate gated step -- the card is already visible with
+      // no "Generate"/"Skip" choice to make first.
+      expect(find.text('Generate'), findsNothing);
+      expect(find.text('Skip'), findsNothing);
     },
   );
-}
-
-class _EntitledFakeRepository extends _FakeRouterProvisioningRepository {
-  _EntitledFakeRepository(super.ref);
-
-  @override
-  Future<SetupFlyerResult> fetchSetupFlyer(int routerId) async {
-    return const SetupFlyerResult(
-      allowed: true,
-      data: SetupFlyerData(
-        clientName: 'Demo Tenant',
-        shopName: 'Demo Shop',
-        routerName: 'Test Router',
-        features: ['Hotspot Wi-Fi'],
-        websiteUrl: 'https://example.test',
-      ),
-    );
-  }
 }
