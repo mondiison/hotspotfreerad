@@ -8,6 +8,7 @@ use App\Models\Tenant;
 use App\Services\RouterAutoProvisioningService;
 use App\Services\RouterOsConnectionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 class RouterAutoProvisioningServiceTest extends TestCase
@@ -296,6 +297,48 @@ class RouterAutoProvisioningServiceTest extends TestCase
         $this->assertNotEmpty($result['errors']);
 
         $router->refresh();
+        $this->assertNull($router->fresh_infrastructure_pushed_at);
+    }
+
+    /**
+     * 2026-12-13: confirmed live that Schedule::command(...)->withoutOverlapping()
+     * only guards the scheduler's own cron-triggered invocations against each
+     * other -- it has zero effect on a manually-run `php artisan
+     * hotspot:auto-provision-routers` executing concurrently with that tick,
+     * which raced on fresh_infrastructure_pushed_at and pushed Fresh
+     * Infrastructure Script 8 times onto the same router. This simulates
+     * exactly that: another process already holds this router's lock (as if
+     * a concurrent invocation got there first), so this invocation must
+     * leave it alone entirely -- no RouterOS call of any kind, router left
+     * pending, not provisioned.
+     */
+    public function test_a_router_already_locked_by_another_invocation_is_left_alone(): void
+    {
+        config(['services.mikrotik.auto_provision_routers' => true]);
+        $router = $this->makeRouter(['fresh_infrastructure_pushed_at' => null]);
+
+        $lock = Cache::lock("router-auto-provision:{$router->id}", seconds: 300);
+        $this->assertTrue($lock->get());
+
+        try {
+            $this->mock(RouterOsConnectionService::class, function ($mock): void {
+                $mock->shouldNotReceive('pushFreshInfrastructureScript');
+                $mock->shouldNotReceive('provisionHotspot');
+                $mock->shouldNotReceive('provisionPos');
+                $mock->shouldNotReceive('provisionStaffWifi');
+                $mock->shouldNotReceive('provisionLan');
+            });
+
+            $result = app(RouterAutoProvisioningService::class)->reconcile();
+
+            $this->assertSame([$router->name], $result['pending']);
+            $this->assertSame([], $result['provisioned']);
+        } finally {
+            $lock->release();
+        }
+
+        $router->refresh();
+        $this->assertNull($router->auto_provisioned_at);
         $this->assertNull($router->fresh_infrastructure_pushed_at);
     }
 

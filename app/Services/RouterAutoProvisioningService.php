@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Router;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Closes the gap between "paste the bootstrap script" and "push the rest of
@@ -79,9 +80,64 @@ class RouterAutoProvisioningService
     }
 
     /**
-     * @param  array{provisioned: list<string>, pending: list<string>, errors: list<string>}  $result
+     * 2026-12-13: Schedule::command(...)->withoutOverlapping() only guards
+     * the SCHEDULER's own cron-triggered invocations against each other --
+     * it's enforced by Event::run() inside schedule:run, never by this
+     * command's own handle() logic. A manual `php artisan
+     * hotspot:auto-provision-routers` run from the console has zero
+     * awareness of that mutex and can execute fully concurrently with the
+     * scheduler's own per-minute tick -- confirmed live 2026-12-13: a
+     * router reset ~3 minutes earlier had 8 duplicate copies of Fresh
+     * Infrastructure Script's firewall-rule block (those lines are
+     * deliberately unguarded, since RouterOS doesn't enforce uniqueness on
+     * rule content -- which is exactly why this failed silently as
+     * duplication rather than a trap). Both the scheduler's tick and the
+     * manual run read fresh_infrastructure_pushed_at as null at nearly the
+     * same instant and both proceeded -- a plain check-then-act race the
+     * guard column alone can't close, regardless of how many invocation
+     * paths exist. A per-router Cache::lock() closes it for every path at
+     * once: non-blocking (block(0)) since a router another process is
+     * already working is correctly left for the very next cycle, not
+     * queued here: Schedule::command() already runs this every minute, so
+     * there's no reason to make one invocation wait on another when the
+     * next tick arrives shortly anyway.
      */
     private function provisionRouter(Router $router, array &$result): void
+    {
+        $lock = Cache::lock("router-auto-provision:{$router->id}", seconds: 300);
+
+        if (! $lock->get()) {
+            // Another invocation (the scheduler's own tick, a concurrent
+            // manual run, anything) is already working this exact router --
+            // leave it alone this cycle rather than racing it.
+            $result['pending'][] = $router->name;
+
+            return;
+        }
+
+        try {
+            // Re-read fresh from the database now that the lock is held --
+            // the copy pendingRouters() loaded moments ago could already be
+            // stale if another process just finished (and released the
+            // lock) in between.
+            $router->refresh();
+
+            if ($router->auto_provisioned_at !== null) {
+                $result['provisioned'][] = $router->name;
+
+                return;
+            }
+
+            $this->provisionRouterLocked($router, $result);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * @param  array{provisioned: list<string>, pending: list<string>, errors: list<string>}  $result
+     */
+    private function provisionRouterLocked(Router $router, array &$result): void
     {
         $freshInfraResult = $this->pushFreshInfrastructureScriptIfNeeded($router);
 
