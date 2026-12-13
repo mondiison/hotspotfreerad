@@ -1,6 +1,7 @@
 import 'package:app_settings/app_settings.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/zero_touch_elapsed_banner.dart';
 import 'hardware_detection_screen.dart';
 
 /// Step 3 of 5 -- the one deliberately manual step in this whole flow (see
@@ -29,11 +30,15 @@ class WifiConnectScreen extends StatefulWidget {
     required this.shopId,
     required this.name,
     required this.tunnelMode,
+    this.startedAt,
   });
 
   final int shopId;
   final String name;
   final String tunnelMode;
+
+  /// See ZeroTouchElapsedBanner's own docblock.
+  final DateTime? startedAt;
 
   @override
   State<WifiConnectScreen> createState() => _WifiConnectScreenState();
@@ -68,6 +73,10 @@ class _WifiConnectScreenState extends State<WifiConnectScreen> {
                 'Step 3 of 5 -- join the router\'s own Wi-Fi',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
+              if (widget.startedAt != null) ...[
+                const SizedBox(height: 4),
+                ZeroTouchElapsedBanner(startedAt: widget.startedAt),
+              ],
               const SizedBox(height: 16),
               const _InstructionStep(
                 number: '1',
@@ -114,6 +123,7 @@ class _WifiConnectScreenState extends State<WifiConnectScreen> {
                       name: widget.name,
                       tunnelMode: widget.tunnelMode,
                       routerAdminPassword: _passwordController.text,
+                      startedAt: widget.startedAt,
                     ),
                   ),
                 ),

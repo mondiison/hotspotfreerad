@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/detected_router_hardware.dart';
+import '../../widgets/zero_touch_elapsed_banner.dart';
 import 'router_provisioning_repository.dart';
 import 'wifi_and_ports_screen.dart';
 
@@ -21,12 +22,16 @@ class HardwareDetectionScreen extends ConsumerStatefulWidget {
     required this.name,
     required this.tunnelMode,
     required this.routerAdminPassword,
+    this.startedAt,
   });
 
   final int shopId;
   final String name;
   final String tunnelMode;
   final String routerAdminPassword;
+
+  /// See ZeroTouchElapsedBanner's own docblock.
+  final DateTime? startedAt;
 
   @override
   ConsumerState<HardwareDetectionScreen> createState() =>
@@ -70,6 +75,7 @@ class _HardwareDetectionScreenState
             tunnelMode: widget.tunnelMode,
             routerAdminPassword: widget.routerAdminPassword,
             hardware: hardware,
+            startedAt: widget.startedAt,
           ),
         ),
       );
@@ -190,6 +196,12 @@ class _HardwareDetectionScreenState
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (widget.startedAt != null) ...[
+              Center(
+                child: ZeroTouchElapsedBanner(startedAt: widget.startedAt),
+              ),
+              const SizedBox(height: 16),
+            ],
             if (_detecting) ...[
               const Center(child: CircularProgressIndicator()),
               const SizedBox(height: 16),

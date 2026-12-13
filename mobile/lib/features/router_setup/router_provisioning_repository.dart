@@ -7,6 +7,7 @@ import '../../api/api_scope.dart';
 import '../../auth/auth_controller.dart';
 import '../../models/detected_router_hardware.dart';
 import '../../models/mikrotik_router.dart';
+import '../../models/setup_flyer_data.dart';
 
 final routerProvisioningRepositoryProvider =
     Provider<RouterProvisioningRepository>((ref) {
@@ -185,6 +186,21 @@ class RouterProvisioningRepository {
       '${apiPathPrefix(_ref)}/router-provisioning/$routerId/status',
     );
     return RouterProvisioningStatus.fromJson(response);
+  }
+
+  /// "refine the idea of flier at the end to premium marketing tool but
+  /// optional and can be skipped" (2026-12-13) -- the shareable "setup
+  /// complete" card's entitlement + content, fetched once the router is
+  /// confirmed online (see WaitingForRouterScreen). Talks to the real
+  /// HotspotFreeRAD backend, not the router itself -- the same ApiClient
+  /// every other method on this class past this point uses, unlike the
+  /// local-REST methods below.
+  Future<SetupFlyerResult> fetchSetupFlyer(int routerId) async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.get(
+      '${apiPathPrefix(_ref)}/router-provisioning/$routerId/setup-flyer',
+    );
+    return SetupFlyerResult.fromJson(response);
   }
 
   /// Reads the router's own ZeroTier node identity straight off its local

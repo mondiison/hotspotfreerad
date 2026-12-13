@@ -48,12 +48,19 @@ class _AddRouterScreenState extends ConsumerState<AddRouterScreen> {
 
     setState(() => _error = null);
 
+    // Anchors the global "total setup time" timer -- see
+    // ZeroTouchElapsedBanner's own docblock. Captured here, not any later
+    // screen, since this is the exact moment the admin actually commits
+    // to setting up this router.
+    final startedAt = DateTime.now();
+
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => HardwareSetupScreen(
           shopId: _selectedShop!.id,
           name: _nameController.text.trim(),
           tunnelMode: _tunnelMode,
+          startedAt: startedAt,
         ),
       ),
     );

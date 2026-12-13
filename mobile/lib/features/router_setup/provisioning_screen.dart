@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/mikrotik_router.dart';
+import '../../widgets/zero_touch_elapsed_banner.dart';
 import 'router_provisioning_repository.dart';
 import 'waiting_for_router_screen.dart';
 
@@ -28,9 +29,13 @@ class ProvisioningScreen extends ConsumerStatefulWidget {
     required this.provisioningResult,
     required this.routerAdminPassword,
     this.keepWirelessInterfaceNames = const [],
+    this.startedAt,
   });
 
   final RouterProvisioningResult provisioningResult;
+
+  /// See ZeroTouchElapsedBanner's own docblock.
+  final DateTime? startedAt;
 
   /// The router's factory admin password, as typed on the previous screen
   /// -- may be blank for older boards. See WifiConnectScreen's docblock.
@@ -156,6 +161,10 @@ class _ProvisioningScreenState extends ConsumerState<ProvisioningScreen> {
               'Step 4 of 5 -- sending setup instructions',
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
+            if (widget.startedAt != null) ...[
+              const SizedBox(height: 4),
+              Center(child: ZeroTouchElapsedBanner(startedAt: widget.startedAt)),
+            ],
             const SizedBox(height: 24),
             if (_stage == _Stage.detecting ||
                 _stage == _Stage.pushing ||
@@ -185,6 +194,7 @@ class _ProvisioningScreenState extends ConsumerState<ProvisioningScreen> {
                   MaterialPageRoute(
                     builder: (_) => WaitingForRouterScreen(
                       router: widget.provisioningResult.router,
+                      startedAt: widget.startedAt,
                     ),
                   ),
                 ),

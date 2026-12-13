@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/api_client.dart';
+import '../../widgets/zero_touch_elapsed_banner.dart';
 import 'manual_bootstrap_screen.dart';
 import 'router_provisioning_repository.dart';
 import 'wifi_connect_screen.dart';
@@ -26,11 +27,18 @@ class HardwareSetupScreen extends ConsumerStatefulWidget {
     required this.shopId,
     required this.name,
     required this.tunnelMode,
+    this.startedAt,
   });
 
   final int shopId;
   final String name;
   final String tunnelMode;
+
+  /// See ZeroTouchElapsedBanner's own docblock -- carried forward only
+  /// into the RouterOS 7 (actual zero-touch) branch below, not the
+  /// RouterOS 6 manual-paste branch, which isn't a timed automated flow
+  /// in the same sense.
+  final DateTime? startedAt;
 
   @override
   ConsumerState<HardwareSetupScreen> createState() =>
@@ -50,6 +58,7 @@ class _HardwareSetupScreenState extends ConsumerState<HardwareSetupScreen> {
             shopId: widget.shopId,
             name: widget.name,
             tunnelMode: widget.tunnelMode,
+            startedAt: widget.startedAt,
           ),
         ),
       );
@@ -100,6 +109,10 @@ class _HardwareSetupScreenState extends ConsumerState<HardwareSetupScreen> {
                 'Step 2 of 5 -- what RouterOS version is this?',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
+              if (widget.startedAt != null) ...[
+                const SizedBox(height: 4),
+                ZeroTouchElapsedBanner(startedAt: widget.startedAt),
+              ],
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                 initialValue: _rosVersion,

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../api/api_client.dart';
 import '../../models/detected_router_hardware.dart';
 import '../../models/mikrotik_router.dart';
+import '../../widgets/zero_touch_elapsed_banner.dart';
 import 'provisioning_screen.dart';
 import 'router_provisioning_providers.dart';
 import 'router_provisioning_repository.dart';
@@ -31,6 +32,7 @@ class WifiAndPortsScreen extends ConsumerStatefulWidget {
     required this.tunnelMode,
     required this.routerAdminPassword,
     required this.hardware,
+    this.startedAt,
   });
 
   final int shopId;
@@ -38,6 +40,9 @@ class WifiAndPortsScreen extends ConsumerStatefulWidget {
   final String tunnelMode;
   final String routerAdminPassword;
   final DetectedRouterHardware hardware;
+
+  /// See ZeroTouchElapsedBanner's own docblock.
+  final DateTime? startedAt;
 
   @override
   ConsumerState<WifiAndPortsScreen> createState() => _WifiAndPortsScreenState();
@@ -275,6 +280,7 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
           builder: (_) => ProvisioningScreen(
             provisioningResult: result,
             routerAdminPassword: widget.routerAdminPassword,
+            startedAt: widget.startedAt,
             // Only the primary radio and, when genuinely configured above,
             // a second band -- never a third-plus radio this flow has no
             // way to actually set up, which must still be disabled outright
@@ -313,6 +319,10 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                 'Step 4 of 5 -- confirm what we found',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
+              if (widget.startedAt != null) ...[
+                const SizedBox(height: 4),
+                ZeroTouchElapsedBanner(startedAt: widget.startedAt),
+              ],
               const SizedBox(height: 8),
               Card(
                 child: Padding(

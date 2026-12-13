@@ -51,6 +51,13 @@ dependencies:
   # The real WhatsApp brand icon (2026-12-12 feedback: a generic chat
   # bubble icon looked too similar to the SMS icon right next to it).
   font_awesome_flutter: ^11.0.0
+  # 2026-12-13: the zero-touch setup flyer (a branded shareable card) --
+  # qr_flutter renders the "scan to visit" code client-side (the backend
+  # only ever sends the plain website URL, never a pre-rendered QR), and
+  # share_plus is this app's first real native-share-sheet dependency
+  # (every prior "share" action was clipboard-copy only).
+  qr_flutter: ^4.1.0
+  share_plus: ^13.3.1
 
 dev_dependencies:
   flutter_test:

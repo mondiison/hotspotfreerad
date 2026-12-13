@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/mikrotik_router.dart';
+import '../../models/setup_flyer_data.dart';
+import '../../widgets/zero_touch_elapsed_banner.dart';
 import 'router_provisioning_providers.dart';
 import 'router_provisioning_repository.dart';
+import 'setup_flyer_screen.dart';
 
 /// Step 5 of 5 -- switch back to normal Wi-Fi/data, then wait.
 ///
@@ -24,9 +27,17 @@ import 'router_provisioning_repository.dart';
 /// This screen only polls the cheap, DB-only status endpoint to show that
 /// happening -- it never makes a live RouterOS call itself.
 class WaitingForRouterScreen extends ConsumerStatefulWidget {
-  const WaitingForRouterScreen({super.key, required this.router});
+  const WaitingForRouterScreen({
+    super.key,
+    required this.router,
+    this.startedAt,
+  });
 
   final MikrotikRouter router;
+
+  /// See ZeroTouchElapsedBanner's own docblock -- this is also what the
+  /// "done" state below uses for its final "setup completed in..." tally.
+  final DateTime? startedAt;
 
   @override
   ConsumerState<WaitingForRouterScreen> createState() =>
@@ -84,6 +95,10 @@ class _WaitingForRouterScreenState
               'Step 5 of 5 -- switch back and wait',
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
+            if (widget.startedAt != null) ...[
+              const SizedBox(height: 4),
+              ZeroTouchElapsedBanner(startedAt: widget.startedAt),
+            ],
             const SizedBox(height: 16),
             const Text(
               'Switch your phone back to your normal Wi-Fi or mobile data now.',
@@ -102,6 +117,7 @@ class _WaitingForRouterScreenState
                     ? _StatusPoller(
                         router: widget.router,
                         waitStartedAt: _waitStartedAt,
+                        flowStartedAt: widget.startedAt,
                       )
                     : _ConfirmingPush(status: _confirmStatus),
               ),
@@ -135,10 +151,21 @@ class _ConfirmingPush extends StatelessWidget {
 }
 
 class _StatusPoller extends ConsumerWidget {
-  const _StatusPoller({required this.router, required this.waitStartedAt});
+  const _StatusPoller({
+    required this.router,
+    required this.waitStartedAt,
+    this.flowStartedAt,
+  });
 
   final MikrotikRouter router;
   final DateTime waitStartedAt;
+
+  /// The whole-flow start time (step 1's "Continue" tap) -- used only for
+  /// the "Setup completed in..." final tally below, distinct from
+  /// [waitStartedAt]'s own "how long has the admin been on THIS screen"
+  /// timer, which exists for a different reason (see that field's own
+  /// docblock).
+  final DateTime? flowStartedAt;
 
   // hotspot:auto-provision-routers retries every 5 minutes -- a healthy
   // router's tunnel coming up should clear within one or two cycles, so
@@ -147,12 +174,6 @@ class _StatusPoller extends ConsumerWidget {
   // elsewhere in this codebase for a heartbeat going stale) is a
   // reasonable point to stop reassuring and start suggesting a real check.
   static const _concernThreshold = Duration(minutes: 10);
-
-  String _formatElapsed(Duration elapsed) {
-    final minutes = elapsed.inMinutes;
-    final seconds = elapsed.inSeconds % 60;
-    return minutes > 0 ? '${minutes}m ${seconds}s' : '${seconds}s';
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -168,6 +189,10 @@ class _StatusPoller extends ConsumerWidget {
           Text('Could not check status: $error', textAlign: TextAlign.center),
       data: (status) {
         if (status.autoProvisionedAt != null) {
+          final totalTime = flowStartedAt != null
+              ? formatZeroTouchElapsed(DateTime.now().difference(flowStartedAt!))
+              : null;
+
           return Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -177,7 +202,18 @@ class _StatusPoller extends ConsumerWidget {
                 '${router.name} is online and ready!',
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 24),
+              if (totalTime != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  'Setup completed in $totalTime',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
+              _SetupFlyerPrompt(router: router),
+              const SizedBox(height: 16),
               ElevatedButton(
                 onPressed: () =>
                     Navigator.of(context).popUntil((route) => route.isFirst),
@@ -200,7 +236,7 @@ class _StatusPoller extends ConsumerWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              _formatElapsed(elapsed),
+              formatZeroTouchElapsed(elapsed),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: takingLong
                     ? Theme.of(context).colorScheme.error
@@ -257,6 +293,99 @@ class _StatusPoller extends ConsumerWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// "refine the idea of flier at the end to premium marketing tool but
+/// optional and can be skipped" (2026-12-13) -- shown only once the
+/// router is confirmed online, right below the success message. Fetches
+/// entitlement exactly once (not a watched provider -- there's nothing
+/// to re-poll here, unlike the status check above) and renders nothing
+/// at all while loading or when the tenant's plan doesn't include this
+/// feature, matching "optional, can be skipped" literally: a
+/// non-entitled tenant never even sees that this exists.
+class _SetupFlyerPrompt extends ConsumerStatefulWidget {
+  const _SetupFlyerPrompt({required this.router});
+
+  final MikrotikRouter router;
+
+  @override
+  ConsumerState<_SetupFlyerPrompt> createState() => _SetupFlyerPromptState();
+}
+
+class _SetupFlyerPromptState extends ConsumerState<_SetupFlyerPrompt> {
+  SetupFlyerResult? _result;
+  bool _dismissed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetch();
+  }
+
+  Future<void> _fetch() async {
+    try {
+      final result = await ref
+          .read(routerProvisioningRepositoryProvider)
+          .fetchSetupFlyer(widget.router.id);
+      if (!mounted) return;
+      setState(() => _result = result);
+    } catch (_) {
+      // Best-effort, same spirit as every other optional nicety in this
+      // flow -- a failed entitlement check just means the prompt never
+      // appears, never a reported error on an already-successful setup.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final result = _result;
+    if (_dismissed || result == null || !result.allowed || result.data == null) {
+      return const SizedBox.shrink();
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Create a shareable setup flyer for this client?',
+              textAlign: TextAlign.center,
+              style: Theme.of(
+                context,
+              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'A quick branded card to share -- entirely optional.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                TextButton(
+                  onPressed: () => setState(() => _dismissed = true),
+                  child: const Text('Skip'),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => SetupFlyerScreen(data: result.data!),
+                    ),
+                  ),
+                  child: const Text('Generate'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
