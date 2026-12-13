@@ -166,6 +166,67 @@ class RadiusProvisioningServiceTest extends TestCase
         $this->assertStringNotContainsString('ipaddr = 10.8.0.11', file_get_contents($path));
     }
 
+    /**
+     * 2026-12-14, live incident: a router deleted and recreated under the
+     * same nas_identifier/IP while RADIUS_MANAGE_CLIENTS was correctly
+     * off still got shadowed by a client{} block this file had written
+     * out from an EARLIER point when management was on -- a stale secret
+     * silently outlived the deleted router's own row, since neither
+     * syncRouter() nor deleteRouter() ever touched this file while the
+     * flag was off. Both now call sync() unconditionally, and sync()
+     * itself proactively clears a stale file when disabled -- this test
+     * proves the fix at the actual router-create trigger point, not just
+     * FreeRadiusClientSyncServiceTest's own generic sync() coverage.
+     */
+    public function test_syncing_a_router_clears_a_stale_clients_file_even_when_management_is_disabled(): void
+    {
+        $path = storage_path('framework/testing/recreated-router-radius-clients.conf');
+        file_put_contents($path, "client monditech-wifi-1 {\n    ipaddr = 10.8.0.12\n    secret = \"stale-old-secret\"\n}\n");
+        config([
+            'services.radius.manage_clients' => false,
+            'services.radius.clients_file' => $path,
+        ]);
+        $shop = $this->shop($this->tenant());
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Recreated Router',
+            'nas_identifier' => 'monditech-wifi-1',
+            'wireguard_internal_ip' => '10.8.0.12',
+            'shared_secret' => 'brand-new-current-secret',
+        ]);
+
+        app(RadiusProvisioningService::class)->syncRouter($router);
+
+        $this->assertStringNotContainsString('stale-old-secret', file_get_contents($path));
+
+        @unlink($path);
+    }
+
+    public function test_deleting_a_router_clears_a_stale_clients_file_even_when_management_is_disabled(): void
+    {
+        $path = storage_path('framework/testing/deleted-router-stale-clients.conf');
+        file_put_contents($path, "client some-router {\n    ipaddr = 10.8.0.50\n    secret = \"stale-secret\"\n}\n");
+        config([
+            'services.radius.manage_clients' => false,
+            'services.radius.clients_file' => $path,
+        ]);
+        $shop = $this->shop($this->tenant());
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Router To Delete',
+            'nas_identifier' => 'router-to-delete',
+            'wireguard_internal_ip' => '10.8.0.51',
+            'shared_secret' => 'radius-secret',
+        ]);
+
+        $router->delete();
+        app(RadiusProvisioningService::class)->deleteRouter($router);
+
+        $this->assertStringNotContainsString('stale-secret', file_get_contents($path));
+
+        @unlink($path);
+    }
+
     public function test_it_syncs_package_radius_group_reply_rows(): void
     {
         $package = $this->package();

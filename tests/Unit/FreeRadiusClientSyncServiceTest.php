@@ -75,7 +75,72 @@ class FreeRadiusClientSyncServiceTest extends TestCase
 
         $this->assertFalse($result['enabled']);
         $this->assertFalse($result['written']);
+        $this->assertFalse($result['cleared_stale_file']);
         $this->assertFileDoesNotExist($path);
+    }
+
+    /**
+     * 2026-12-14, live incident: RADIUS_MANAGE_CLIENTS=false correctly
+     * stops NEW writes, but a file already on disk from an earlier era of
+     * being enabled (or a manual edit) used to just sit there forever,
+     * silently shadowing the correct `nas`-table registration FreeRADIUS
+     * actually reads from. sync() must now proactively empty it the next
+     * time it's called while disabled, rather than leaving stale client{}
+     * blocks (with a stale secret) in place indefinitely.
+     */
+    public function test_sync_clears_an_existing_stale_file_when_disabled(): void
+    {
+        $path = storage_path('framework/testing/stale-radius-clients.conf');
+        file_put_contents($path, "client stale-router {\n    ipaddr = 10.8.0.99\n    secret = \"old-secret\"\n}\n");
+        config([
+            'services.radius.manage_clients' => false,
+            'services.radius.clients_file' => $path,
+        ]);
+
+        $result = app(FreeRadiusClientSyncService::class)->sync();
+
+        $this->assertFalse($result['enabled']);
+        $this->assertFalse($result['written']);
+        $this->assertTrue($result['cleared_stale_file']);
+        $this->assertFileExists($path);
+        $this->assertStringNotContainsString('stale-router', file_get_contents($path));
+        $this->assertStringNotContainsString('old-secret', file_get_contents($path));
+
+        @unlink($path);
+    }
+
+    public function test_sync_is_idempotent_once_the_stale_file_is_already_cleared(): void
+    {
+        $path = storage_path('framework/testing/already-cleared-radius-clients.conf');
+        file_put_contents($path, "client stale-router {\n    ipaddr = 10.8.0.99\n}\n");
+        config([
+            'services.radius.manage_clients' => false,
+            'services.radius.clients_file' => $path,
+        ]);
+        app(FreeRadiusClientSyncService::class)->sync();
+
+        $result = app(FreeRadiusClientSyncService::class)->sync();
+
+        $this->assertFalse($result['cleared_stale_file']);
+
+        @unlink($path);
+    }
+
+    public function test_dry_run_never_clears_a_stale_file_even_when_disabled(): void
+    {
+        $path = storage_path('framework/testing/dry-run-radius-clients.conf');
+        file_put_contents($path, "client stale-router {\n    ipaddr = 10.8.0.99\n}\n");
+        config([
+            'services.radius.manage_clients' => false,
+            'services.radius.clients_file' => $path,
+        ]);
+
+        $result = app(FreeRadiusClientSyncService::class)->sync(dryRun: true);
+
+        $this->assertFalse($result['cleared_stale_file']);
+        $this->assertStringContainsString('stale-router', file_get_contents($path));
+
+        @unlink($path);
     }
 
     private function shop(): Shop

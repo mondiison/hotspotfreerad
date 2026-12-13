@@ -9,7 +9,7 @@ use Illuminate\Support\Str;
 class FreeRadiusClientSyncService
 {
     /**
-     * @return array{enabled: bool, path: string, desired_count: int, written: bool, reloaded: bool, content: string, errors: array<int,string>}
+     * @return array{enabled: bool, path: string, desired_count: int, written: bool, cleared_stale_file: bool, reloaded: bool, content: string, errors: array<int,string>}
      */
     public function sync(bool $dryRun = false, bool $reload = false): array
     {
@@ -22,12 +22,19 @@ class FreeRadiusClientSyncService
             'path' => $path,
             'desired_count' => Router::query()->count(),
             'written' => false,
+            'cleared_stale_file' => false,
             'reloaded' => false,
             'content' => $content,
             'errors' => [],
         ];
 
-        if (! $enabled || $dryRun) {
+        if ($dryRun) {
+            return $result;
+        }
+
+        if (! $enabled) {
+            $this->clearStaleFileIfPresent($path, $result);
+
             return $result;
         }
 
@@ -65,6 +72,49 @@ class FreeRadiusClientSyncService
         return $result;
     }
 
+    /**
+     * 2026-12-14, live incident: a router deleted and recreated while this
+     * file's own management is off can still be silently shadowed by a
+     * client{} block this same file wrote out from an EARLIER point when
+     * management was on (or from a manual edit) -- FreeRADIUS's static
+     * `$INCLUDE` always loads before its SQL-dynamic `nas` table read
+     * (read_clients=yes), so a stale entry here wins and the correct,
+     * current secret from `nas` gets silently discarded as a "duplicate
+     * client," with no warning anywhere. The actual gap wasn't "forgot to
+     * disable" -- RADIUS_MANAGE_CLIENTS was already correctly false -- it
+     * was that nothing ever cleans up a file that's already on disk once
+     * the flag goes false. Every call to sync() while disabled (the
+     * 5-minute scheduled tick, and now syncRouter()/deleteRouter()'s own
+     * unconditional call on every router create/update/delete) actively
+     * keeps this file empty instead of leaving whatever it last
+     * contained, so a stale entry can survive for at most one tick (or
+     * immediately, on the next router change) rather than indefinitely.
+     */
+    private function clearStaleFileIfPresent(string $path, array &$result): void
+    {
+        if (! file_exists($path)) {
+            return;
+        }
+
+        $emptyContent = implode(PHP_EOL, [
+            '# Managed by HotspotFreeRAD. RADIUS_MANAGE_CLIENTS is currently false,',
+            '# so this file is kept empty on purpose -- FreeRADIUS is expected to',
+            '# load routers dynamically from the `nas` table instead (read_clients=yes).',
+            '',
+        ]);
+
+        if (file_get_contents($path) === $emptyContent) {
+            return;
+        }
+
+        try {
+            file_put_contents($path, $emptyContent, LOCK_EX);
+            $result['cleared_stale_file'] = true;
+        } catch (\Throwable $exception) {
+            $result['errors'][] = "Could not clear stale FreeRADIUS clients file {$path}: ".$exception->getMessage();
+        }
+    }
+
     public function managedContent(): string
     {
         $routers = Router::query()
@@ -91,7 +141,7 @@ class FreeRadiusClientSyncService
             $lines[] = "    secret = {$secret}";
             $lines[] = "    shortname = {$shortname}";
             $lines[] = '    nastype = mikrotik';
-            $lines[] = "}";
+            $lines[] = '}';
             $lines[] = '';
 
             // A router with a ZeroTier fallback might send RADIUS traffic from either
@@ -105,7 +155,7 @@ class FreeRadiusClientSyncService
                 $lines[] = "    secret = {$secret}";
                 $lines[] = "    shortname = {$ztShortname}";
                 $lines[] = '    nastype = mikrotik';
-                $lines[] = "}";
+                $lines[] = '}';
                 $lines[] = '';
             }
         }

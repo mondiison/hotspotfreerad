@@ -93,15 +93,22 @@ class RadiusProvisioningService
             );
         }
 
-        if ((bool) config('services.radius.manage_clients', false)) {
-            $result = app(FreeRadiusClientSyncService::class)->sync(reload: true);
+        // 2026-12-14: always call sync(), not just when RADIUS_MANAGE_CLIENTS
+        // is on -- sync() itself now decides what to do (a full managed
+        // rewrite when enabled, or proactively clearing any stale leftover
+        // content when disabled). Gating this call on the flag used to mean
+        // a router created/recreated while the flag was off never touched
+        // this file at all, letting a stale entry from an earlier era
+        // silently shadow the correct `nas` table row FreeRADIUS actually
+        // reads from -- confirmed live, see FreeRadiusClientSyncService::
+        // clearStaleFileIfPresent()'s own docblock for the full incident.
+        $result = app(FreeRadiusClientSyncService::class)->sync(reload: true);
 
-            if (! empty($result['errors'])) {
-                Log::warning('FreeRADIUS client file sync failed after router sync', [
-                    'router_id' => $router->id,
-                    'errors' => $result['errors'],
-                ]);
-            }
+        if (! empty($result['errors'])) {
+            Log::warning('FreeRADIUS client file sync failed after router sync', [
+                'router_id' => $router->id,
+                'errors' => $result['errors'],
+            ]);
         }
     }
 
@@ -114,15 +121,15 @@ class RadiusProvisioningService
             ->when(filled($router->zerotier_ip), fn ($query) => $query->orWhere('nasname', $router->zerotier_ip))
             ->delete();
 
-        if ((bool) config('services.radius.manage_clients', false)) {
-            $result = app(FreeRadiusClientSyncService::class)->sync(reload: true);
+        // See the matching comment in syncRouter() above -- same reasoning,
+        // same incident.
+        $result = app(FreeRadiusClientSyncService::class)->sync(reload: true);
 
-            if (! empty($result['errors'])) {
-                Log::warning('FreeRADIUS client file sync failed after router deletion', [
-                    'router_id' => $router->id,
-                    'errors' => $result['errors'],
-                ]);
-            }
+        if (! empty($result['errors'])) {
+            Log::warning('FreeRADIUS client file sync failed after router deletion', [
+                'router_id' => $router->id,
+                'errors' => $result['errors'],
+            ]);
         }
     }
 
