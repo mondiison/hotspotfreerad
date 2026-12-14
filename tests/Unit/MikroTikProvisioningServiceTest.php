@@ -820,6 +820,124 @@ class MikroTikProvisioningServiceTest extends TestCase
     }
 
     /**
+     * Direct live report, 2026-12-14, right after real zero-touch
+     * provisioning: "now how do we handle unassigned port i notice it
+     * goes result to the default network 192.168.88.0" -- a port never
+     * explicitly assigned a role (wan1/trunk/pi/extra_*) used to stay
+     * exactly where RouterOS's factory defaults left it, a live member of
+     * the factory bridge with its own 192.168.88.1 address and DHCP
+     * server still fully active. Confirms every assigned port (wan1=1,
+     * trunk=2, pi=3 for the bare starlink_plaza fixture) is explicitly
+     * re-enabled, and every genuinely unassigned port up to the default
+     * port_count of 8 is explicitly disabled -- each as its own
+     * independent :do{}on-error={} line, so a port_count higher than a
+     * specific board's real hardware can't abort the rest.
+     */
+    public function test_port_hygiene_enables_assigned_ports_and_disables_everything_else(): void
+    {
+        config([
+            'app.url' => 'https://mmsradius.com',
+            'services.radius.server_ip' => '10.8.0.1',
+            'services.radius.auth_port' => 1812,
+            'services.radius.acct_port' => 1813,
+            'services.wireguard.endpoint_host' => 'vpn.example.com',
+            'services.wireguard.endpoint_port' => 13231,
+            'services.wireguard.public_key' => 'server-public-key',
+        ]);
+
+        $router = new Router([
+            'nas_identifier' => 'port-hygiene-router-01',
+            'wireguard_internal_ip' => '10.8.0.10',
+            'shared_secret' => 'radius-secret',
+        ]);
+
+        $script = app(MikroTikProvisioningService::class)->generateFreshInfrastructureScript($router);
+
+        foreach (['ether1', 'ether2', 'ether3'] as $assignedPort) {
+            $this->assertStringContainsString(':do { /interface ethernet set '.$assignedPort.' disabled=no } on-error={}', $script);
+        }
+
+        foreach (['ether4', 'ether5', 'ether6', 'ether7', 'ether8'] as $unassignedPort) {
+            $this->assertStringContainsString(':do { /interface ethernet set '.$unassignedPort.' disabled=yes } on-error={}', $script);
+        }
+
+        // port_count defaults to 8 -- nothing beyond that should ever be touched.
+        $this->assertStringNotContainsString('ether9', $script);
+    }
+
+    /**
+     * skip_vlan_trunk's own existing semantics (freeing the trunk port
+     * back up when every enabled network has its own dedicated access
+     * port instead) now has a real, visible effect on that port -- it
+     * must come back DISABLED by port hygiene, not left enabled just
+     * because trunk_port still has a name saved in provisioning_settings.
+     */
+    public function test_port_hygiene_disables_a_port_freed_by_skip_vlan_trunk(): void
+    {
+        config([
+            'app.url' => 'https://mmsradius.com',
+            'services.radius.server_ip' => '10.8.0.1',
+            'services.radius.auth_port' => 1812,
+            'services.radius.acct_port' => 1813,
+            'services.wireguard.endpoint_host' => 'vpn.example.com',
+            'services.wireguard.endpoint_port' => 13231,
+            'services.wireguard.public_key' => 'server-public-key',
+        ]);
+
+        $router = new Router([
+            'nas_identifier' => 'port-hygiene-router-02',
+            'wireguard_internal_ip' => '10.8.0.10',
+            'shared_secret' => 'radius-secret',
+            'provisioning_settings' => [
+                'skip_vlan_trunk' => true,
+            ],
+        ]);
+
+        $script = app(MikroTikProvisioningService::class)->generateFreshInfrastructureScript($router);
+
+        $this->assertStringContainsString(':do { /interface ethernet set ether2 disabled=yes } on-error={}', $script);
+        $this->assertStringContainsString(':do { /interface ethernet set ether1 disabled=no } on-error={}', $script);
+    }
+
+    /**
+     * A router that saved explicit extra_mgmt_port_numbers and a lower
+     * port_count (e.g. a 5-port compact board) must have those extra
+     * ports enabled, and must never iterate -- or reference -- a port
+     * past its own saved port_count.
+     */
+    public function test_port_hygiene_respects_a_lower_port_count_and_extra_assigned_ports(): void
+    {
+        config([
+            'app.url' => 'https://mmsradius.com',
+            'services.radius.server_ip' => '10.8.0.1',
+            'services.radius.auth_port' => 1812,
+            'services.radius.acct_port' => 1813,
+            'services.wireguard.endpoint_host' => 'vpn.example.com',
+            'services.wireguard.endpoint_port' => 13231,
+            'services.wireguard.public_key' => 'server-public-key',
+        ]);
+
+        $router = new Router([
+            'nas_identifier' => 'port-hygiene-router-03',
+            'wireguard_internal_ip' => '10.8.0.10',
+            'shared_secret' => 'radius-secret',
+            'provisioning_settings' => [
+                'port_count' => 5,
+                'extra_hotspot_port_numbers' => '4',
+            ],
+        ]);
+
+        $script = app(MikroTikProvisioningService::class)->generateFreshInfrastructureScript($router);
+
+        foreach (['ether1', 'ether2', 'ether3', 'ether4'] as $assignedPort) {
+            $this->assertStringContainsString(':do { /interface ethernet set '.$assignedPort.' disabled=no } on-error={}', $script);
+        }
+
+        $this->assertStringContainsString(':do { /interface ethernet set ether5 disabled=yes } on-error={}', $script);
+        $this->assertStringNotContainsString('ether6', $script);
+    }
+
+    /**
      * Confirmed live 2026-12-09: a $wan1 port name that doesn't match a
      * specific board's real hardware threw mid-script and aborted everything
      * after it -- including the bridge-port re-attachment that used to come
@@ -2107,5 +2225,54 @@ class MikroTikProvisioningServiceTest extends TestCase
         $script = app(MikroTikProvisioningService::class)->generateScript($router);
 
         $this->assertStringNotContainsString('mmsradius-viewer-group', $script);
+    }
+
+    /**
+     * Direct live report, 2026-12-14, right after real zero-touch
+     * provisioning: "I also notice the default admin is still active
+     * after setup." The factory "admin" account was never touched by any
+     * script -- the zero-touch flow only ever uses it as a one-time
+     * bootstrap login. Confirms the disable is present, conditioned on
+     * mmsradius-api's own group actually existing (never a blind disable),
+     * and wrapped so a failure here can never abort the rest of the
+     * script.
+     */
+    public function test_generated_script_disables_the_factory_admin_account_once_mmsradius_api_exists(): void
+    {
+        $router = new Router([
+            'nas_identifier' => 'admin-disable-router',
+            'wireguard_internal_ip' => '10.8.0.52',
+            'shared_secret' => 'radius-secret',
+            'api_username' => 'mmsradius-api',
+            'api_password' => 'api-password',
+        ]);
+
+        $script = app(MikroTikProvisioningService::class)->generateScript($router);
+
+        $this->assertStringContainsString(
+            ':do { :if ([:len [/user find name="mmsradius-api" group=mmsradius-api-group]] > 0) do={ '
+                .':if ([:len [/user find name=admin]] > 0) do={ /user disable [find name=admin] } '
+                .'} else={ :log warning "MMS Radius: left the default admin account active -- mmsradius-api user was not found" } } on-error={}',
+            $script
+        );
+    }
+
+    /**
+     * No RouterOS API credentials means apiUserProvisioningLines() returns
+     * its own early "not generated yet" placeholder comment and never even
+     * reaches disableFactoryAdminAccountLines() -- a router with no
+     * credentials yet must never touch the factory admin account at all.
+     */
+    public function test_admin_account_disable_is_omitted_when_api_credentials_are_blank(): void
+    {
+        $router = new Router([
+            'nas_identifier' => 'no-api-router',
+            'wireguard_internal_ip' => '10.8.0.53',
+            'shared_secret' => 'radius-secret',
+        ]);
+
+        $script = app(MikroTikProvisioningService::class)->generateScript($router);
+
+        $this->assertStringNotContainsString('/user disable [find name=admin]', $script);
     }
 }

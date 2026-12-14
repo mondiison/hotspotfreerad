@@ -6,6 +6,7 @@ use App\Models\PppoeSubscriber;
 use App\Models\Router;
 use App\Models\TrustedWifiDevice;
 use App\Support\PaymentGatewayCatalog;
+use App\Support\RouterPortLayout;
 
 class MikroTikProvisioningService
 {
@@ -701,6 +702,7 @@ SCRIPT;
 
         $settings = $this->provisioningSettings($router, $profile);
         $profile = $settings['profile'];
+        $portHygieneLines = $this->portHygieneLines($settings);
         $routerIdentity = $this->quote($router->nas_identifier);
         $wgEndpoint = $this->wireguardEndpoint($router);
         $wgEndpointHost = $wgEndpoint['host'];
@@ -1363,7 +1365,7 @@ SCRIPT;
             $settings['enable_lan'] ? '/ip firewall filter add chain=forward src-address=$lanNetwork dst-address=192.168.0.0/16 action=drop comment="LAN clients cannot reach private management/hotspot/staff/POS networks"' : '# LAN isolation disabled',
             '/ip firewall nat add chain=srcnat out-interface=$wan1 action=masquerade',
             $secondWanNat,
-        ], $qosLines, [
+        ], $qosLines, $portHygieneLines, [
             '',
             '# AP SSID mapping recommended by MMS Radius:',
             '# '.$settings['hotspot_ssid'].' = open SSID tagged VLAN '.$settings['hotspot_vlan'].', captive portal',
@@ -1931,6 +1933,71 @@ HTML;
             .$addCommand.' }';
     }
 
+    /**
+     * Enables every physical port this router actually assigned a role
+     * (WAN/trunk/pi/any extra_* list), and disables every other port up to
+     * port_count. Direct live report, 2026-12-14, right after real
+     * zero-touch provisioning: "now how do we handle unassigned port i
+     * notice it goes result to the default network 192.168.88.0" --
+     * confirmed by reading this whole method: a port never explicitly
+     * assigned a role was simply left exactly where RouterOS's factory
+     * defaults put it, a member of the factory bridge (literally named
+     * "bridge"), which still has its own IP address (192.168.88.1) and
+     * DHCP server fully active since nothing above this ever tears either
+     * down. That made an unclaimed port a live, unmanaged, unfirewalled
+     * second network on every router, indefinitely -- not a choice the
+     * admin made, just a gap nobody ever closed.
+     *
+     * RouterPortLayout::bucketAssignments() is the exact same single
+     * source of truth the wizard's own drag-and-drop port mapper and
+     * RouterManagementService::portConflictRule() already trust for
+     * "which port belongs to which role" -- reusing it here means this
+     * can never silently disagree with what the rest of this script just
+     * wired up (including skip_vlan_trunk/skip_wired_mgmt_port/
+     * enable_second_wan/enable_staff/enable_pos/enable_pppoe/enable_lan
+     * all correctly freeing a port back up when their own feature is off,
+     * since bucketAssignments() already encodes every one of those gates).
+     *
+     * Each line is wrapped in its OWN `:do{}on-error={}` -- not one shared
+     * block -- deliberately: a port_count set higher than this board's
+     * real hardware (e.g. the default 8 on a 5-port RB750Gr3) must not let
+     * one nonexistent etherN's trap abort processing of every OTHER port,
+     * the same way an unguarded trap aborts the rest of the whole script
+     * elsewhere in this file. A port that genuinely doesn't exist on this
+     * hardware is a harmless no-op either way. Re-enabling an assigned
+     * port (not just skipping it) matters on a re-provisioning run too --
+     * a port this same feature disabled on an earlier push, later
+     * reassigned a role and re-pushed, must come back up, since a
+     * disabled /interface ethernet can never pass traffic no matter how
+     * correctly its bridge/VLAN membership is configured.
+     *
+     * @param  array<string, mixed>  $settings
+     * @return list<string>
+     */
+    private function portHygieneLines(array $settings): array
+    {
+        $portCount = max(1, (int) ($settings['port_count'] ?? 8));
+        $assignedPortNumbers = collect(RouterPortLayout::bucketAssignments($settings))
+            ->flatten()
+            ->map(fn ($portNumber) => (int) $portNumber)
+            ->unique()
+            ->all();
+
+        $lines = [
+            '',
+            '# Port hygiene: enable every assigned role\'s port, disable everything else --',
+            '# prevents an unclaimed port from staying live on RouterOS\'s own factory 192.168.88.0/24 network.',
+        ];
+
+        for ($portNumber = 1; $portNumber <= $portCount; $portNumber++) {
+            $interfaceName = RouterPortLayout::interfaceName($portNumber);
+            $disabled = in_array($portNumber, $assignedPortNumbers, true) ? 'no' : 'yes';
+            $lines[] = ':do { /interface ethernet set '.$interfaceName.' disabled='.$disabled.' } on-error={}';
+        }
+
+        return $lines;
+    }
+
     private function quote(?string $value): string
     {
         return str_replace('"', '\"', (string) $value);
@@ -2367,6 +2434,66 @@ HTML;
             ':do { :if ([:len [/user find name="'.$username.'"]] = 0) do={ /user add name="'.$username.'" password="'.$password.'" group=mmsradius-api-group comment="MMS Radius API provisioning" } else={ /user set [find name="'.$username.'"] password="'.$password.'" group=mmsradius-api-group comment="MMS Radius API provisioning" } } on-error={}',
             '/ip service set api disabled=no port=8728 address='.$this->apiServiceAddressRestriction($router),
             ...$this->viewerUserProvisioningLines($router),
+            ...$this->disableFactoryAdminAccountLines($router),
+        ];
+    }
+
+    /**
+     * Disables RouterOS's own factory "admin" account once mmsradius-api --
+     * the account this app actually connects as -- is confirmed present.
+     * Direct report, 2026-12-14, after real live zero-touch provisioning:
+     * "I also notice the default admin is still active after setup." The
+     * mobile zero-touch flow only ever uses the factory admin login as a
+     * one-time bootstrap transport (HTTP Basic Auth to push
+     * generateBootstrapScript()) -- nothing anywhere afterward ever touched
+     * that account again. Unlike mmsradius-viewer (confirmed
+     * `!sensitive,!write` above), the factory admin account has full,
+     * unrestricted policy, so leaving it active indefinitely was a far
+     * larger blast radius than either of this app's own dedicated accounts
+     * if its password (often blank, or whatever was typed during zero-touch
+     * setup) is ever guessed by anyone on the management network --
+     * effectively an accidental, uncontrolled "backdoor" nobody chose.
+     *
+     * Deliberately conditional, not a blind disable: apiUserProvisioningLines()
+     * above wraps its own mmsradius-api creation in `:do{}on-error={}`,
+     * which silently swallows any failure, so running AFTER it in script
+     * order is never proof the replacement account actually exists. This
+     * explicitly re-checks for it first -- mirroring this file's own
+     * "never remove the old path until the replacement is proven working"
+     * discipline (e.g. the ZeroTier authorize-then-join flow,
+     * RouterOsConnectionService::syncApiServiceRestriction()'s self-heal) --
+     * and leaves admin alone (logging why) if mmsradius-api is missing for
+     * any reason, rather than risk a router with no working privileged
+     * account left at all.
+     *
+     * Safe regardless of delivery path: a human pasting this by hand is
+     * already authenticated in their current terminal session (RouterOS
+     * doesn't retroactively kill an already-open session just because its
+     * account gets disabled mid-script), and "Push via API"
+     * (pushFreshInfrastructureScript()) always connects as mmsradius-api
+     * itself, never the factory admin -- the only place "admin" is ever
+     * used as a live connecting credential is the mobile zero-touch flow's
+     * own bootstrap push, an entirely separate script
+     * (generateBootstrapScript()) that always runs well before this one.
+     * Idempotent either way: disabling an already-disabled (or already
+     * renamed-away) account is a safe no-op.
+     *
+     * @return list<string>
+     */
+    private function disableFactoryAdminAccountLines(Router $router): array
+    {
+        if (blank($router->api_password)) {
+            return [];
+        }
+
+        $username = $this->quote($router->api_username ?: 'mmsradius-api');
+
+        return [
+            '# Security hygiene: the factory default "admin" account is never used by this app',
+            '# beyond a one-time bootstrap login -- disable it now that mmsradius-api/mmsradius-viewer exist.',
+            ':do { :if ([:len [/user find name="'.$username.'" group=mmsradius-api-group]] > 0) do={ '
+                .':if ([:len [/user find name=admin]] > 0) do={ /user disable [find name=admin] } '
+                .'} else={ :log warning "MMS Radius: left the default admin account active -- mmsradius-api user was not found" } } on-error={}',
         ];
     }
 
