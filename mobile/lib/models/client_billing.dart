@@ -56,6 +56,12 @@ class ClientBillingStatus {
   final DateTime? currentPeriodEndsAt;
   final bool needsPayment;
 
+  /// The server's own verdict (2026-12-15) -- the exact inverse of
+  /// Client::hasUsableBillingAccess(), so this always agrees with what
+  /// every other /api/client/* route actually enforces. Distinct from
+  /// needsPayment, which is just a "show a pay-now prompt" nudge.
+  final bool isLocked;
+
   ClientBillingStatus({
     required this.plan,
     required this.status,
@@ -65,6 +71,7 @@ class ClientBillingStatus {
     required this.trialEndsAt,
     required this.currentPeriodEndsAt,
     required this.needsPayment,
+    this.isLocked = false,
   });
 
   bool get isPastDue => status == 'past_due';
@@ -88,6 +95,7 @@ class ClientBillingStatus {
                 ?.toLocal()
           : null,
       needsPayment: json['needs_payment'] as bool? ?? false,
+      isLocked: json['is_locked'] as bool? ?? false,
     );
   }
 }

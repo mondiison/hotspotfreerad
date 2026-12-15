@@ -60,6 +60,16 @@ class BillingController extends Controller
             'trial_ends_at' => $subscription?->trial_ends_at?->toIso8601String(),
             'current_period_ends_at' => $subscription?->current_period_ends_at?->toIso8601String(),
             'needs_payment' => $this->needsPayment($subscription),
+            // 2026-12-15: the single source of truth the mobile app uses
+            // to decide whether to BLOCK the rest of the app (not just
+            // nudge toward paying) -- the exact inverse of
+            // Client::hasUsableBillingAccess(), the same check
+            // AuthorizeClientApi itself enforces, so this can never
+            // disagree with what every other api.client.* route actually
+            // does. Deliberately distinct from needs_payment above, which
+            // is a broader "show a pay-now prompt" nudge (true for any
+            // trialing subscription, even mid-trial).
+            'is_locked' => ! $client->hasUsableBillingAccess(),
         ]);
     }
 

@@ -149,7 +149,7 @@ class ClientResellingTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_client_is_locked_out_once_its_subscription_lapses_but_its_real_customers_are_untouched(): void
+    public function test_client_is_locked_out_of_operational_routes_once_its_subscription_lapses_but_its_real_customers_are_untouched(): void
     {
         [$tenant, $shop, $client] = $this->tenantShopAndTrialingClient();
         $clientUser = User::factory()->create([
@@ -181,9 +181,24 @@ class ClientResellingTest extends TestCase
 
         $client->currentBillingSubscription->forceFill(['status' => 'past_due'])->save();
 
+        // Vouchers (and every other genuinely operational route) stay
+        // blocked -- the whole point of the lapse enforcement.
+        $this->actingAs($clientUser)
+            ->get(route('client.vouchers.index'))
+            ->assertForbidden();
+
+        // Confirmed live 2026-12-15, fixed the same day: the dashboard and
+        // billing itself must stay reachable even while lapsed -- the
+        // original blanket deny was a genuine catch-22, since a locked-out
+        // Client had no way to even see why, or pay to fix it.
         $this->actingAs($clientUser)
             ->get(route('client.dashboard'))
-            ->assertForbidden();
+            ->assertOk()
+            ->assertSee('Past Due');
+
+        $this->actingAs($clientUser)
+            ->get(route('client.billing.index'))
+            ->assertOk();
 
         // The Client's lockout has no bearing on its real hotspot
         // customers at all -- their RADIUS/Subscription flow never reads

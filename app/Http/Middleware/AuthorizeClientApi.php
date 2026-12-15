@@ -19,16 +19,39 @@ use Symfony\Component\HttpFoundation\Response;
  * The explicit `User` instance check mirrors AuthorizeTenantStaff's own --
  * a CustomerAccount token (the separate customer app) used against this
  * group should 403 cleanly, not crash on a method that model doesn't have.
+ *
+ * Mirrors AuthorizeClient's own 2026-12-15 fix for the identical catch-22:
+ * a lapsed Client's mobile app could reach NOTHING at all once locked out,
+ * including /me, /logout, and the billing endpoints needed to show why and
+ * let them pay. These seven routes stay reachable for any authenticated
+ * Client regardless of billing state; every other api.client.* route keeps
+ * the full lapse check unchanged.
  */
 class AuthorizeClientApi
 {
+    private const ALWAYS_REACHABLE_ROUTES = [
+        'api.client.me',
+        'api.client.logout',
+        'api.client.devices.index',
+        'api.client.devices.destroy',
+        'api.client.billing.plans',
+        'api.client.billing.status',
+        'api.client.billing.checkout',
+    ];
+
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
 
         abort_if($user && ! $user instanceof User, 403);
 
-        abort_unless($user && $user->isClient() && $user->client?->hasUsableBillingAccess(), 403);
+        abort_unless($user && $user->isClient(), 403);
+
+        if (in_array($request->route()?->getName(), self::ALWAYS_REACHABLE_ROUTES, true)) {
+            return $next($request);
+        }
+
+        abort_unless($user->client?->hasUsableBillingAccess(), 403);
 
         return $next($request);
     }

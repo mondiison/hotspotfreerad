@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\BillingPlan;
+use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Validation\ValidationException;
@@ -141,6 +142,29 @@ class BillingPlanLimits
     }
 
     /**
+     * Combines the tenant's own platform billing check with -- when the
+     * shop belongs to a reseller's Client (the Reseller model's own
+     * sub-customer tier, see Client::hasUsableBillingAccess()) -- that
+     * Client's own billing too. Direct live report, 2026-12-15: "I was
+     * able to generate voucher and redeem it while the subscription is
+     * expired" surfaced that a Client's OWN lapsed subscription previously
+     * had zero effect on voucher creation/sale/redemption for that
+     * Client's own shops at all, since every call site only ever checked
+     * the overarching tenant's (the reseller's own) platform subscription.
+     * A shop not owned by any Client (shop->client_id null, the common
+     * case for every tenant that isn't reselling) is unaffected -- only
+     * the tenant check applies, exactly as before.
+     */
+    public static function shopHasUsableBillingAccess(Shop $shop): bool
+    {
+        if (! self::tenantHasUsableBillingAccess($shop->tenant)) {
+            return false;
+        }
+
+        return $shop->client === null || $shop->client->hasUsableBillingAccess();
+    }
+
+    /**
      * 2026-12-11, direct follow-up: the assertion sibling of
      * tenantHasUsableBillingAccess() above, for the two call sites that
      * DO have a real acting User -- VoucherManagementService::createBatch()
@@ -150,16 +174,31 @@ class BillingPlanLimits
      * creating a new shop/router/package already is, so this mirrors
      * assertWithinLimit()'s own super_admin-bypass shape rather than
      * tenantHasUsableBillingAccess()'s no-user one.
+     *
+     * Widened 2026-12-15 from `Tenant $tenant` to `Shop $shop` so this can
+     * also check the owning Client's own lapse (see
+     * shopHasUsableBillingAccess() above) -- kept as two separate checks
+     * with distinct messages (rather than one bare
+     * shopHasUsableBillingAccess() call) so the acting user, almost always
+     * the reseller's own tenant_admin/tenant_staff creating this on a
+     * Client's behalf, gets told which of the two subscriptions actually
+     * lapsed.
      */
-    public static function assertCanManageVouchers(User $user, Tenant $tenant, string $action): void
+    public static function assertCanManageVouchers(User $user, Shop $shop, string $action): void
     {
         if ($user->isSuperAdmin()) {
             return;
         }
 
-        if (! self::tenantHasUsableBillingAccess($tenant)) {
+        if (! self::tenantHasUsableBillingAccess($shop->tenant)) {
             throw ValidationException::withMessages([
                 'billing' => "Your platform billing subscription has expired. Renew it before {$action}.",
+            ]);
+        }
+
+        if ($shop->client !== null && ! $shop->client->hasUsableBillingAccess()) {
+            throw ValidationException::withMessages([
+                'billing' => "This shop's Client subscription has expired. Renew it before {$action}.",
             ]);
         }
     }

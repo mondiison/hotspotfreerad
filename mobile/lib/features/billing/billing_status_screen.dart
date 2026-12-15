@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../../auth/auth_controller.dart';
 import '../../models/client_billing.dart';
 import 'billing_providers.dart';
 import 'billing_repository.dart';
@@ -12,7 +13,12 @@ import 'billing_repository.dart';
 /// messaging when a subscription needs payment) rather than inventing a
 /// different mobile-only flow.
 class BillingStatusScreen extends ConsumerWidget {
-  const BillingStatusScreen({super.key});
+  /// [locked] (2026-12-15): shown by ClientBillingGate as the ONLY screen a
+  /// lapsed Client can reach -- adds an explanatory banner and a sign-out
+  /// action, since there's no bottom nav/Account tab to sign out from.
+  const BillingStatusScreen({super.key, this.locked = false});
+
+  final bool locked;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -20,7 +26,19 @@ class BillingStatusScreen extends ConsumerWidget {
     final plansAsync = ref.watch(clientBillingPlansProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Billing')),
+      appBar: AppBar(
+        title: Text(locked ? 'Subscription expired' : 'Billing'),
+        automaticallyImplyLeading: !locked,
+        actions: [
+          if (locked)
+            IconButton(
+              tooltip: 'Sign out',
+              icon: const Icon(Icons.logout),
+              onPressed: () =>
+                  ref.read(authControllerProvider.notifier).logout(),
+            ),
+        ],
+      ),
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(clientBillingStatusProvider);
@@ -51,12 +69,17 @@ class BillingStatusScreen extends ConsumerWidget {
             }
 
             return SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (locked || status.isLocked) ...[
+                    const _LockedBanner(),
+                    const SizedBox(height: 16),
+                  ],
                   _StatusCard(status: status),
-                  if (status.needsPayment) ...[
+                  if (status.needsPayment || status.isLocked) ...[
                     const SizedBox(height: 24),
                     _PaymentPicker(
                       plan: plan,
@@ -68,6 +91,38 @@ class BillingStatusScreen extends ConsumerWidget {
               ),
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+class _LockedBanner extends StatelessWidget {
+  const _LockedBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return Card(
+      color: colors.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.lock_outline, color: colors.onErrorContainer),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Your subscription has expired. Vouchers, routers, packages '
+                'and reports are paused until you renew -- including '
+                'customer voucher redemption. Pay below to restore access '
+                'immediately.',
+                style: TextStyle(color: colors.onErrorContainer),
+              ),
+            ),
+          ],
         ),
       ),
     );

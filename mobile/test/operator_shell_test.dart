@@ -571,4 +571,92 @@ void main() {
       expect(find.text('PPPoE due soon (7d)'), findsNothing);
     },
   );
+
+  // 2026-12-15: "There should be billing section in the mobile app that
+  // will block app usage" -- ClientBillingGate replaces the whole shell
+  // with the billing screen for a locked Client, and stays out of the way
+  // otherwise.
+  Map<String, dynamic> clientMe() => {
+    'data': {
+      'id': 2,
+      'name': 'Bola Reseller',
+      'email': 'bola@example.com',
+      'role': 'client',
+      'permissions': null,
+      'tenant': {
+        'id': 1,
+        'company_name': 'Ada ISP',
+        'brand_color': null,
+        'logo_url': null,
+      },
+    },
+  };
+
+  Map<String, dynamic> billingStatus({required bool locked}) => {
+    'plan': 'Standard',
+    'status': locked ? 'past_due' : 'active',
+    'billing_cycle': 'monthly',
+    'amount': 5000,
+    'currency': 'NGN',
+    'trial_ends_at': null,
+    'current_period_ends_at': null,
+    'needs_payment': locked,
+    'is_locked': locked,
+  };
+
+  testWidgets(
+    'a locked Client sees only the subscription-expired billing screen',
+    (tester) async {
+      final fakeClient = _FakeApiClient(
+        clientMe(),
+        extraResponses: {
+          '/client/billing/status': billingStatus(locked: true),
+          '/client/billing/plans': {'plans': <dynamic>[]},
+        },
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            apiClientProvider.overrideWith((ref) => fakeClient),
+            appLockServiceProvider.overrideWith((ref) => _FakeAppLockService()),
+          ],
+          child: const HotspotFreeRadApp(),
+        ),
+      );
+      for (var i = 0; i < 5; i++) {
+        await tester.pump();
+      }
+
+      expect(find.text('Subscription expired'), findsOneWidget);
+      expect(find.byTooltip('Sign out'), findsOneWidget);
+      expect(find.text('Pay now'), findsOneWidget);
+      expect(find.byType(NavigationBar), findsNothing);
+    },
+  );
+
+  testWidgets('a Client in good standing gets the normal app', (tester) async {
+    final fakeClient = _FakeApiClient(
+      clientMe(),
+      extraResponses: {
+        '/client/billing/status': billingStatus(locked: false),
+      },
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWith((ref) => fakeClient),
+          appLockServiceProvider.overrideWith((ref) => _FakeAppLockService()),
+        ],
+        child: const HotspotFreeRadApp(),
+      ),
+    );
+    for (var i = 0; i < 5; i++) {
+      await tester.pump();
+    }
+
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.text('Subscription expired'), findsNothing);
+  });
 }

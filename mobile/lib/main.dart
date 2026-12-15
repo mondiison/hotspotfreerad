@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'auth/auth_controller.dart';
 import 'auth/auth_state.dart';
 import 'features/auth/login_screen.dart';
+import 'features/billing/client_billing_gate.dart';
 import 'features/shell/operator_shell.dart';
 import 'lock/app_lock_gate.dart';
 import 'theming/app_theme.dart';
@@ -42,7 +43,7 @@ class HotspotFreeRadApp extends ConsumerWidget {
         AuthStatus.unauthenticated => const LoginScreen(),
         AuthStatus.authenticated => const AppLockGate(
           message: 'Unlock to access your account and routers.',
-          child: OperatorShell(),
+          child: ClientBillingGate(child: OperatorShell()),
         ),
       },
     );

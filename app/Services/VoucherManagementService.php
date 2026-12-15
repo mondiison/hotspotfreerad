@@ -58,8 +58,10 @@ class VoucherManagementService
         // 2026-12-11, direct follow-up: a fresh, still-sellable batch of
         // vouchers is exactly the kind of new inventory a lapsed tenant
         // shouldn't be able to keep creating -- see BillingPlanLimits::
-        // assertCanManageVouchers()'s own docblock.
-        BillingPlanLimits::assertCanManageVouchers($user, $shop->tenant, 'creating new voucher batches');
+        // assertCanManageVouchers()'s own docblock. Widened 2026-12-15 to
+        // pass $shop (not $shop->tenant) so a lapsed reseller Client's OWN
+        // subscription is checked too, not just the tenant's.
+        BillingPlanLimits::assertCanManageVouchers($user, $shop, 'creating new voucher batches');
 
         return DB::transaction(function () use ($data, $shop, $package): VoucherBatch {
             $batch = VoucherBatch::create([
@@ -222,7 +224,7 @@ class VoucherManagementService
     {
         return DB::transaction(function () use ($router, $macAddress, $code): Subscription {
             $voucher = Voucher::query()
-                ->with(['batch', 'package', 'payment', 'shop.tenant'])
+                ->with(['batch', 'package', 'payment', 'shop.tenant', 'shop.client'])
                 ->where('code', $this->normalizeCode($code))
                 ->lockForUpdate()
                 ->first();
@@ -258,8 +260,13 @@ class VoucherManagementService
             // BillingPlanLimits::tenantHasUsableBillingAccess()'s own
             // docblock. A customer-safe message, matching the existing
             // void/already-used messages' tone -- never reveals the real
-            // (internal, billing) reason to the end customer.
-            if (! BillingPlanLimits::tenantHasUsableBillingAccess($voucher->shop->tenant)) {
+            // (internal, billing) reason to the end customer. Widened
+            // 2026-12-15 to shopHasUsableBillingAccess() -- "for customers
+            // vouchers should not redeem" (direct request) once a
+            // reseller Client's OWN subscription lapses, independent of
+            // whether the overarching tenant's own platform subscription
+            // is still fine.
+            if (! BillingPlanLimits::shopHasUsableBillingAccess($voucher->shop)) {
                 throw ValidationException::withMessages([
                     'voucher_code' => 'This voucher cannot be activated right now. Please contact the hotspot operator.',
                 ]);
@@ -343,9 +350,11 @@ class VoucherManagementService
         // 2026-12-11, direct follow-up: recording a cash sale is the same
         // "putting more sellable inventory into play" moment createBatch()
         // above is now gated on -- see BillingPlanLimits::
-        // assertCanManageVouchers()'s own docblock.
-        $voucher->loadMissing('shop.tenant');
-        BillingPlanLimits::assertCanManageVouchers($user, $voucher->shop->tenant, 'marking vouchers as sold');
+        // assertCanManageVouchers()'s own docblock. Widened 2026-12-15 the
+        // same way createBatch() was, to also check the owning Client's
+        // own billing.
+        $voucher->loadMissing('shop.tenant', 'shop.client');
+        BillingPlanLimits::assertCanManageVouchers($user, $voucher->shop, 'marking vouchers as sold');
 
         return DB::transaction(function () use ($voucher, $data, $user): Voucher {
             $voucher->loadMissing(['package', 'shop.tenant']);

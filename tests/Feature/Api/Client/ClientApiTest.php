@@ -418,6 +418,127 @@ class ClientApiTest extends TestCase
         $this->withToken($token)->getJson('/api/client/packages')->assertForbidden();
     }
 
+    /**
+     * Direct live report, 2026-12-15: "I was able to generate voucher and
+     * redeem it while the subscription is expired." Root cause: a lapsed
+     * trial's `trial_ends_at` had passed, but `status` was still
+     * `trialing` since only the once-daily `hotspot:enforce-client-
+     * billing` job flips it -- Client::hasUsableBillingAccess() used to
+     * trust that column alone. Fixed to check the real date boundary
+     * directly, so this is now denied immediately, with no dependency on
+     * that batch job having run first.
+     */
+    public function test_a_subscription_past_its_trial_end_is_denied_immediately_even_before_the_daily_batch_job_runs(): void
+    {
+        [, $shop, $clientUser, $package, $subscription] = $this->tenantShopAndClientUser(withPackage: true);
+        $subscription->forceFill(['trial_ends_at' => now()->subHour()])->save();
+        $token = $this->loginAs($clientUser);
+
+        $this->withToken($token)->postJson('/api/client/voucher-batches', [
+            'shop_id' => $shop->id,
+            'package_id' => $package->id,
+            'name' => 'Batch One',
+            'quantity' => 5,
+            'code_length' => 8,
+        ])->assertForbidden();
+
+        $this->assertSame(0, VoucherBatch::where('shop_id', $shop->id)->count());
+    }
+
+    /**
+     * The mobile sibling of ClientResellingTest's web-side catch-22 fix,
+     * same date (2026-12-15): once a Client's subscription lapses, every
+     * api.client.* route used to 403 -- including /me, /logout, and the
+     * billing endpoints themselves, so a locked-out Client's app had no
+     * way to even find out why, or pay to fix it. These stay reachable
+     * now; every genuinely operational route (voucher creation included)
+     * keeps the full lapse check.
+     */
+    public function test_a_lapsed_client_can_still_reach_billing_and_account_routes_but_not_operational_ones(): void
+    {
+        [, $shop, $clientUser, $package, $subscription] = $this->tenantShopAndClientUser(withPackage: true);
+        $subscription->forceFill(['status' => 'past_due'])->save();
+        $token = $this->loginAs($clientUser);
+
+        $this->withToken($token)->getJson('/api/client/me')->assertOk();
+        $this->withToken($token)->getJson('/api/client/billing/status')
+            ->assertOk()
+            ->assertJson(['is_locked' => true]);
+        $this->withToken($token)->getJson('/api/client/billing/plans')->assertOk();
+
+        $this->withToken($token)->postJson('/api/client/voucher-batches', [
+            'shop_id' => $shop->id,
+            'package_id' => $package->id,
+            'name' => 'Batch One',
+            'quantity' => 5,
+            'code_length' => 8,
+        ])->assertForbidden();
+        $this->withToken($token)->getJson('/api/client/shops')->assertForbidden();
+    }
+
+    /**
+     * "for customers vouchers should not redeem" (2026-12-15) -- a customer
+     * redeeming on the public captive portal never touches any Client
+     * middleware, so this is enforced inside VoucherManagementService::
+     * redeem() itself via BillingPlanLimits::shopHasUsableBillingAccess().
+     * The tenant's own platform subscription is active here; only the
+     * shop-owning Client's own subscription has lapsed. Reversible, not
+     * destructive: the voucher stays unused, redeemable the moment the
+     * Client renews.
+     */
+    public function test_a_customer_cannot_redeem_a_voucher_for_a_lapsed_clients_shop(): void
+    {
+        [, $shop, , $package, $subscription] = $this->tenantShopAndClientUser(withPackage: true);
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Client Router',
+            'nas_identifier' => 'client-router',
+            'wireguard_internal_ip' => '10.8.0.90',
+            'shared_secret' => 'radius-secret',
+        ]);
+        $batch = VoucherBatch::create([
+            'shop_id' => $shop->id,
+            'package_id' => $package->id,
+            'name' => 'Printed Sheet',
+            'quantity' => 1,
+            'code_length' => 8,
+            'status' => 'active',
+        ]);
+        $voucher = Voucher::create([
+            'voucher_batch_id' => $batch->id,
+            'shop_id' => $shop->id,
+            'package_id' => $package->id,
+            'code' => 'MMS-LAPSED1',
+            'status' => 'unused',
+        ]);
+
+        $subscription->forceFill(['trial_ends_at' => now()->subHour()])->save();
+
+        $this->post(route('hotspot.voucher.redeem'), [
+            'mac' => 'AA:BB:CC:DD:EE:01',
+            'nasid' => $router->nas_identifier,
+            'voucher_code' => 'MMS-LAPSED1',
+            'link-login' => 'http://hotspot.local/login',
+        ])->assertSessionHasErrors('voucher_code');
+
+        $this->assertSame('unused', $voucher->refresh()->status);
+
+        $subscription->forceFill([
+            'status' => 'active',
+            'trial_ends_at' => null,
+            'current_period_ends_at' => now()->addMonth(),
+        ])->save();
+
+        $this->post(route('hotspot.voucher.redeem'), [
+            'mac' => 'AA:BB:CC:DD:EE:01',
+            'nasid' => $router->nas_identifier,
+            'voucher_code' => 'MMS-LAPSED1',
+            'link-login' => 'http://hotspot.local/login',
+        ])->assertOk();
+
+        $this->assertSame('used', $voucher->refresh()->status);
+    }
+
     private function loginAs(User $user): string
     {
         $user->forceFill(['password' => bcrypt('password')])->save();
