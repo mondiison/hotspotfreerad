@@ -27,7 +27,7 @@ On the Raspberry Pi:
 
 ```bash
 sudo apt update
-sudo apt install -y nginx git unzip curl php-fpm php-cli php-mysql php-curl php-xml php-mbstring php-zip php-bcmath php-intl
+sudo apt install -y nginx git unzip curl php-fpm php-cli php-mysql php-curl php-xml php-mbstring php-zip php-bcmath php-intl php-gd
 ```
 
 Install Composer if missing:
