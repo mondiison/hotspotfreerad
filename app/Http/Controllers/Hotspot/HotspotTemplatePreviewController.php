@@ -9,6 +9,7 @@ use App\Models\Shop;
 use App\Support\BillingPlanLimits;
 use App\Support\HotspotTemplateCatalog;
 use App\Support\PaymentGatewayCatalog;
+use App\Support\PortalDesign;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -101,6 +102,9 @@ class HotspotTemplatePreviewController extends Controller
             'activeTrialSubscription' => null,
             'poweredByText' => config('app.name'),
             'hotspotTemplate' => $hotspotTemplate,
+            // Like the locked-template rule above, a preview always shows
+            // the saved design so a tenant can see it before upgrading.
+            'portalDesign' => PortalDesign::resolve($shop, true),
             'hidePoweredBy' => BillingPlanLimits::tenantSupportsFeature($shop->tenant, 'remove_powered_by') && (bool) ($validated['hide_powered_by'] ?? $shop->hide_powered_by),
             'bankTransferFallback' => (array) ($shop->paymentGatewaySettings()[PaymentGatewayCatalog::MANUAL_BANK] ?? []),
             'previewMode' => true,

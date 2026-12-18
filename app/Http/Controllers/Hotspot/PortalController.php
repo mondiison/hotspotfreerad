@@ -26,6 +26,7 @@ use App\Support\BillingPlanLimits;
 use App\Support\HotspotTemplateCatalog;
 use App\Support\PaymentCommission;
 use App\Support\PaymentGatewayCatalog;
+use App\Support\PortalDesign;
 use App\Support\QrCodeSvg;
 use App\Support\SubscriptionBalance;
 use Illuminate\Http\Client\RequestException;
@@ -367,6 +368,7 @@ class PortalController extends Controller
             'activeTrialSubscription' => $activeTrialSubscription,
             'poweredByText' => config('app.name'),
             'hotspotTemplate' => $hotspotTemplate,
+            'portalDesign' => PortalDesign::resolve($router->shop, BillingPlanLimits::tenantSupportsFeature($router->shop->tenant, 'portal_customization')),
             'hidePoweredBy' => BillingPlanLimits::tenantSupportsFeature($router->shop->tenant, 'remove_powered_by') && $router->shop->hide_powered_by,
             'previewMode' => false,
             // 2026-12-14, direct request: a super admin can turn off

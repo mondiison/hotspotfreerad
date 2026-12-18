@@ -6,6 +6,7 @@ import '../../models/hotspot_template_settings.dart';
 import '../../models/shop.dart';
 import '../vouchers/voucher_providers.dart';
 import 'hotspot_template_repository.dart';
+import 'portal_design_card.dart';
 import 'template_preview_webview_screen.dart';
 
 /// "custom hotspot login screen, template builder that can help tenant
@@ -259,6 +260,14 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
                           ),
                         ),
                       ),
+                      if (_shopId != null) ...[
+                        const SizedBox(height: 12),
+                        PortalDesignCard(
+                          key: ValueKey('design-$_shopId'),
+                          shopId: _shopId!,
+                          settings: settings,
+                        ),
+                      ],
                     ],
                   );
                 },

@@ -38,6 +38,7 @@ class Shop extends Model
             'trial_duration_minutes' => 'integer',
             'trial_max_uses_per_day' => 'integer',
             'hide_powered_by' => 'boolean',
+            'portal_settings' => 'array',
         ];
     }
 

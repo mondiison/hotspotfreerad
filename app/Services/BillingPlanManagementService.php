@@ -41,6 +41,7 @@ class BillingPlanManagementService
             'supports_premium_hotspot_templates' => ['nullable', 'boolean'],
             'supports_setup_flyer' => ['nullable', 'boolean'],
             'supports_remove_powered_by' => ['nullable', 'boolean'],
+            'supports_portal_customization' => ['nullable', 'boolean'],
         ];
     }
 
@@ -57,6 +58,7 @@ class BillingPlanManagementService
             'supports_premium_hotspot_templates' => false,
             'supports_setup_flyer' => false,
             'supports_remove_powered_by' => false,
+            'supports_portal_customization' => false,
         ]);
     }
 
@@ -106,6 +108,7 @@ class BillingPlanManagementService
         $data['supports_premium_hotspot_templates'] = (bool) ($data['supports_premium_hotspot_templates'] ?? false);
         $data['supports_setup_flyer'] = (bool) ($data['supports_setup_flyer'] ?? false);
         $data['supports_remove_powered_by'] = (bool) ($data['supports_remove_powered_by'] ?? false);
+        $data['supports_portal_customization'] = (bool) ($data['supports_portal_customization'] ?? false);
         $features = is_array($data['features'] ?? null)
             ? $data['features']
             : preg_split('/\r\n|\r|\n/', (string) ($data['features'] ?? ''));

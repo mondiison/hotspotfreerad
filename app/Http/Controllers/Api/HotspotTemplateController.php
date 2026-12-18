@@ -7,6 +7,7 @@ use App\Models\Shop;
 use App\Services\HotspotTemplateService;
 use App\Support\BillingPlanLimits;
 use App\Support\HotspotTemplateCatalog;
+use App\Support\PortalDesign;
 use App\Support\TenantAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -42,6 +43,52 @@ class HotspotTemplateController extends Controller
                 'errors' => $exception->errors(),
             ], 422);
         }
+
+        return response()->json($this->payload($shop->fresh(), $request));
+    }
+
+    /** Phase 3 (2026-12-18): save the structured portal design. */
+    public function updateDesign(Request $request, Shop $shop, HotspotTemplateService $templates): JsonResponse
+    {
+        TenantAccess::assertShop($shop, $request->user());
+
+        $data = $request->validate(PortalDesign::rules());
+
+        try {
+            $templates->updateDesign($shop, $data, $request->user());
+        } catch (ValidationException $exception) {
+            return response()->json([
+                'message' => $exception->errors()['billing'][0] ?? 'Could not save.',
+                'errors' => $exception->errors(),
+            ], 422);
+        }
+
+        return response()->json($this->payload($shop->fresh(), $request));
+    }
+
+    public function uploadBackground(Request $request, Shop $shop, HotspotTemplateService $templates): JsonResponse
+    {
+        TenantAccess::assertShop($shop, $request->user());
+
+        $request->validate(['background' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:8192']]);
+
+        try {
+            $templates->updateBackground($shop, $request->file('background'), $request->user());
+        } catch (ValidationException $exception) {
+            return response()->json([
+                'message' => $exception->errors()['billing'][0] ?? 'Could not upload.',
+                'errors' => $exception->errors(),
+            ], 422);
+        }
+
+        return response()->json($this->payload($shop->fresh(), $request));
+    }
+
+    public function removeBackground(Request $request, Shop $shop, HotspotTemplateService $templates): JsonResponse
+    {
+        TenantAccess::assertShop($shop, $request->user());
+
+        $templates->removeBackground($shop);
 
         return response()->json($this->payload($shop->fresh(), $request));
     }
@@ -82,6 +129,9 @@ class HotspotTemplateController extends Controller
             'hide_powered_by' => (bool) $shop->hide_powered_by,
             'premium_unlocked' => BillingPlanLimits::planSupportsFeature($request->user(), 'premium_hotspot_templates'),
             'powered_by_removable' => BillingPlanLimits::planSupportsFeature($request->user(), 'remove_powered_by'),
+            'design_unlocked' => BillingPlanLimits::planSupportsFeature($request->user(), 'portal_customization'),
+            'design' => collect(PortalDesign::resolve($shop, true))->except('background_path')->all(),
+            'fonts' => PortalDesign::FONTS,
             'templates' => collect(HotspotTemplateCatalog::all())->map(fn (array $template, string $key): array => [
                 'key' => $key,
                 'label' => $template['label'],

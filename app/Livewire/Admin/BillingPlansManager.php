@@ -74,6 +74,8 @@ class BillingPlansManager extends Component
 
     public bool $supports_remove_powered_by = false;
 
+    public bool $supports_portal_customization = true;
+
     public ?string $savedMessage = null;
 
     public function mount(BillingPlanManagementService $plans): void
@@ -115,6 +117,7 @@ class BillingPlansManager extends Component
         $this->supports_premium_hotspot_templates = (bool) $plan->supports_premium_hotspot_templates;
         $this->supports_setup_flyer = (bool) $plan->supports_setup_flyer;
         $this->supports_remove_powered_by = (bool) $plan->supports_remove_powered_by;
+        $this->supports_portal_customization = (bool) $plan->supports_portal_customization;
         $this->savedMessage = null;
         $this->showFormModal = true;
     }
@@ -144,6 +147,7 @@ class BillingPlansManager extends Component
             'supports_premium_hotspot_templates' => $this->supports_premium_hotspot_templates,
             'supports_setup_flyer' => $this->supports_setup_flyer,
             'supports_remove_powered_by' => $this->supports_remove_powered_by,
+            'supports_portal_customization' => $this->supports_portal_customization,
         ], $plans->rules($plan))->validate();
 
         if ($plan) {
@@ -215,6 +219,7 @@ class BillingPlansManager extends Component
             'supports_premium_hotspot_templates',
             'supports_setup_flyer',
             'supports_remove_powered_by',
+            'supports_portal_customization',
         ]);
         $this->monthly_price = '0';
         $this->currency = 'NGN';

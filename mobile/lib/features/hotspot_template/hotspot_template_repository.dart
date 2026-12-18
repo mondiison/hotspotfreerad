@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/auth_controller.dart';
@@ -36,6 +37,40 @@ class HotspotTemplateRepository {
         'hotspot_template': hotspotTemplate,
         'hide_powered_by': hidePoweredBy,
       },
+    );
+    return HotspotTemplateSettings.fromJson(response);
+  }
+
+  /// Phase 3 (2026-12-18): structured portal design.
+  Future<HotspotTemplateSettings> saveDesign(
+    int shopId,
+    PortalDesignSettings design,
+  ) async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.post(
+      '/shops/$shopId/hotspot-template/design',
+      data: design.toJson(),
+    );
+    return HotspotTemplateSettings.fromJson(response);
+  }
+
+  /// Uploads a background photo; the server resizes and compresses it.
+  Future<HotspotTemplateSettings> uploadBackground(
+    int shopId,
+    String filePath,
+  ) async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.postForm(
+      '/shops/$shopId/hotspot-template/background',
+      FormData.fromMap({'background': await MultipartFile.fromFile(filePath)}),
+    );
+    return HotspotTemplateSettings.fromJson(response);
+  }
+
+  Future<HotspotTemplateSettings> removeBackground(int shopId) async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.delete(
+      '/shops/$shopId/hotspot-template/background',
     );
     return HotspotTemplateSettings.fromJson(response);
   }

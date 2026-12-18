@@ -6,6 +6,9 @@ use App\Models\Shop;
 use App\Models\User;
 use App\Support\BillingPlanLimits;
 use App\Support\HotspotTemplateCatalog;
+use App\Support\PortalDesign;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 /**
@@ -55,6 +58,60 @@ class HotspotTemplateService
             'hotspot_template' => $templateKey,
             'hide_powered_by' => $hidePoweredBy,
         ]);
+
+        return $shop->refresh();
+    }
+
+    /**
+     * Save the structured portal design (Phase 3, 2026-12-18). $data must
+     * already be validated against PortalDesign::rules(); anything outside
+     * those keys is dropped. Gated by the portal_customization plan flag.
+     */
+    public function updateDesign(Shop $shop, array $data, User $actor): Shop
+    {
+        BillingPlanLimits::assertCanEnableFeature($actor, 'portal_customization', 'the portal design editor');
+
+        $design = PortalDesign::for($shop);
+        foreach (array_keys(PortalDesign::rules()) as $key) {
+            if (array_key_exists($key, $data)) {
+                $design[$key] = $data[$key];
+            }
+        }
+        $design['overlay'] = (int) $design['overlay'];
+        $design['show_voucher_box'] = (bool) $design['show_voucher_box'];
+        $design['show_banner'] = (bool) $design['show_banner'];
+        $design['accent_color'] = filled($design['accent_color']) ? strtolower($design['accent_color']) : null;
+        $design['heading'] = filled($design['heading']) ? trim((string) $design['heading']) : null;
+
+        $shop->update(['portal_settings' => $design]);
+
+        return $shop->refresh();
+    }
+
+    public function updateBackground(Shop $shop, UploadedFile $file, User $actor): Shop
+    {
+        BillingPlanLimits::assertCanEnableFeature($actor, 'portal_customization', 'the portal design editor');
+
+        $design = PortalDesign::for($shop);
+        $previous = $design['background_path'];
+        $design['background_path'] = PortalDesign::storeBackground($file, $shop);
+        $shop->update(['portal_settings' => $design]);
+
+        if ($previous) {
+            Storage::disk('public')->delete($previous);
+        }
+
+        return $shop->refresh();
+    }
+
+    public function removeBackground(Shop $shop): Shop
+    {
+        $design = PortalDesign::for($shop);
+        if ($design['background_path']) {
+            Storage::disk('public')->delete($design['background_path']);
+        }
+        $design['background_path'] = null;
+        $shop->update(['portal_settings' => $design]);
 
         return $shop->refresh();
     }

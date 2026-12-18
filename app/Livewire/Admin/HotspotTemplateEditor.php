@@ -6,11 +6,13 @@ use App\Models\Shop;
 use App\Services\HotspotTemplateService;
 use App\Support\BillingPlanLimits;
 use App\Support\HotspotTemplateCatalog;
+use App\Support\PortalDesign;
 use App\Support\TenantAccess;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 /**
  * "custom hotspot login screen, template builder that can help tenant
@@ -23,6 +25,8 @@ use Livewire\Component;
  */
 class HotspotTemplateEditor extends Component
 {
+    use WithFileUploads;
+
     #[Url]
     public ?int $shopId = null;
 
@@ -31,6 +35,20 @@ class HotspotTemplateEditor extends Component
     public bool $hide_powered_by = false;
 
     public ?string $savedMessage = null;
+
+    /**
+     * Phase 3 (2026-12-18): the structured portal design, edited and saved
+     * separately from the template pick. See App\Support\PortalDesign.
+     *
+     * @var array<string, mixed>
+     */
+    public array $design = [];
+
+    public ?string $backgroundUrl = null;
+
+    public $background = null;
+
+    public ?string $designSavedMessage = null;
 
     public function mount(): void
     {
@@ -50,6 +68,81 @@ class HotspotTemplateEditor extends Component
     {
         $this->hotspot_template = $shop?->hotspot_template ?? HotspotTemplateCatalog::DEFAULT_KEY;
         $this->hide_powered_by = (bool) ($shop?->hide_powered_by ?? false);
+        $design = $shop ? PortalDesign::resolve($shop, true) : PortalDesign::defaults() + ['background_url' => null];
+        $this->backgroundUrl = $design['background_url'];
+        $this->design = array_intersect_key($design, PortalDesign::rules());
+        $this->design['accent_color'] ??= '';
+        $this->design['heading'] ??= '';
+    }
+
+    public function saveDesign(HotspotTemplateService $templates): void
+    {
+        $shop = $this->currentShop();
+        if (! $shop) {
+            return;
+        }
+
+        $rules = collect(PortalDesign::rules())->mapWithKeys(fn ($rule, $key) => ['design.'.$key => $rule])->all();
+        $this->validate($rules);
+
+        try {
+            $templates->updateDesign($shop, $this->design, auth()->user());
+        } catch (ValidationException $exception) {
+            $this->addError('design', $exception->errors()['billing'][0] ?? 'Could not save.');
+
+            return;
+        }
+
+        $this->designSavedMessage = 'Design saved.';
+    }
+
+    public function updatedBackground(HotspotTemplateService $templates): void
+    {
+        $shop = $this->currentShop();
+        if (! $shop) {
+            return;
+        }
+
+        $this->validate(['background' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:8192']]);
+
+        try {
+            $shop = $templates->updateBackground($shop, $this->background, auth()->user());
+        } catch (ValidationException $exception) {
+            $this->addError('background', $exception->errors()['billing'][0] ?? 'Could not upload.');
+
+            return;
+        }
+
+        $this->background = null;
+        $this->backgroundUrl = PortalDesign::resolve($shop, true)['background_url'];
+        $this->designSavedMessage = 'Background uploaded.';
+    }
+
+    public function removeBackground(HotspotTemplateService $templates): void
+    {
+        $shop = $this->currentShop();
+        if (! $shop) {
+            return;
+        }
+
+        $templates->removeBackground($shop);
+        $this->backgroundUrl = null;
+        $this->designSavedMessage = 'Background removed.';
+    }
+
+    private function currentShop(): ?Shop
+    {
+        $shop = $this->shops()->firstWhere('id', $this->shopId);
+        if ($shop) {
+            TenantAccess::assertShop($shop, auth()->user());
+        }
+
+        return $shop;
+    }
+
+    public function designUnlocked(): bool
+    {
+        return BillingPlanLimits::planSupportsFeature(auth()->user(), 'portal_customization');
     }
 
     /**
@@ -126,6 +219,8 @@ class HotspotTemplateEditor extends Component
             'templates' => HotspotTemplateCatalog::all(),
             'premiumUnlocked' => $this->premiumUnlocked(),
             'poweredByRemovable' => $this->poweredByRemovable(),
+            'designUnlocked' => $this->designUnlocked(),
+            'fonts' => PortalDesign::FONTS,
         ]);
     }
 }

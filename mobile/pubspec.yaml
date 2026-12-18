@@ -58,6 +58,7 @@ dependencies:
   # (every prior "share" action was clipboard-copy only).
   qr_flutter: ^4.1.0
   share_plus: ^13.3.1
+  image_picker: ^1.2.4
 
 dev_dependencies:
   flutter_test:

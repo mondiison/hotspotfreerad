@@ -138,6 +138,11 @@ class ApiClient {
     return _request(() => _dio.post(path, data: data));
   }
 
+  /// Multipart upload (e.g. a portal background photo).
+  Future<Map<String, dynamic>> postForm(String path, FormData data) {
+    return _request(() => _dio.post(path, data: data));
+  }
+
   Future<Map<String, dynamic>> put(String path, {Map<String, dynamic>? data}) {
     return _request(() => _dio.put(path, data: data));
   }

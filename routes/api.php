@@ -70,6 +70,9 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     Route::get('/shops/{shop}/hotspot-template', [HotspotTemplateController::class, 'show'])->name('api.hotspot-template.show');
     Route::post('/shops/{shop}/hotspot-template', [HotspotTemplateController::class, 'update'])->name('api.hotspot-template.update');
     Route::get('/shops/{shop}/hotspot-template/preview-url', [HotspotTemplateController::class, 'previewUrl'])->name('api.hotspot-template.preview-url');
+    Route::post('/shops/{shop}/hotspot-template/design', [HotspotTemplateController::class, 'updateDesign'])->name('api.hotspot-template.design');
+    Route::post('/shops/{shop}/hotspot-template/background', [HotspotTemplateController::class, 'uploadBackground'])->name('api.hotspot-template.background');
+    Route::delete('/shops/{shop}/hotspot-template/background', [HotspotTemplateController::class, 'removeBackground'])->name('api.hotspot-template.background-remove');
 
     // Plans for tenant admins/operators on mobile (2026-12-18).
     Route::get('/packages', [PackageController::class, 'index'])->name('api.packages.index');
