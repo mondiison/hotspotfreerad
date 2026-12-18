@@ -16,6 +16,9 @@
         $price = $package->currency.' '.number_format((float) $package->price, 0);
         $pages = $batch->vouchers->chunk($geometry['per_page']);
         $isStandard = $layout === 'standard';
+        // Phase 5 (2026-12-18): a QR code that opens the hotspot sign-in
+        // with the code pre-filled. Not offered on cut strips (no room).
+        $withQr = ($withQr ?? false) && $layout !== 'strips';
     @endphp
     <style>
         @page { size: A4; margin: 8mm; }
@@ -35,6 +38,10 @@
         .voucher { height: {{ $geometry['height'] }}mm; overflow: hidden; border: 0.25mm dashed #a1a1aa; border-radius: 1.5mm; break-inside: avoid; display: flex; flex-direction: column; justify-content: space-between; }
         /* Codes are outlined, never on a solid dark block -- far less toner. */
         .code { border: 0.35mm solid #111827; border-radius: 1mm; text-align: center; font-family: "Courier New", monospace; font-weight: 700; overflow-wrap: anywhere; }
+        .qr-row { display: flex; align-items: center; gap: 1.5mm; }
+        .qr-row .qr { flex: none; }
+        .qr-row .qr svg { display: block; }
+        .qr-row > div:last-child { min-width: 0; flex: 1; }
         .tag { font-size: 7px; font-weight: 700; text-transform: uppercase; color: #52525b; }
 
         /* Standard: the full card. */
@@ -98,6 +105,9 @@
                     <option value="void" @selected($printStatus === 'void')>Voided</option>
                 </select>
             </label>
+            @unless ($layout === 'strips')
+                <label><input type="checkbox" name="qr" value="1" onchange="this.form.submit()" @checked($withQr)> QR codes</label>
+            @endunless
             <button type="button" onclick="window.print()">Print / Save PDF</button>
         </form>
     </div>
@@ -115,7 +125,11 @@
                         @if ($isStandard)
                             <div>
                                 <div class="plan">{{ $package->name }}</div>
-                                <div class="code">{{ $voucher->code }}</div>
+                                @if ($withQr)
+                                    <div class="qr-row"><div class="qr">{!! \App\Support\QrCodeSvg::render(\App\Services\MikroTikProvisioningService::voucherQrUrl($voucher->code), 64) !!}</div><div class="code">{{ $voucher->code }}</div></div>
+                                @else
+                                    <div class="code">{{ $voucher->code }}</div>
+                                @endif
                                 <div class="meta">
                                     <span>{{ $price }} &middot; {{ $duration }}</span>
                                     <span>Speed: {{ $package->speed_limit_profile }}</span>
@@ -130,7 +144,11 @@
                             <div class="foot">Connect to Wi-Fi, open the portal, choose voucher, and enter this code. One device only.</div>
                         @elseif ($layout === 'compact')
                             <div class="plan">{{ $package->name }}@if ($voucher->status !== 'unused') <span class="tag">&middot; {{ $voucher->status }}</span>@endif</div>
-                            <div class="code">{{ $voucher->code }}</div>
+                            @if ($withQr)
+                                <div class="qr-row"><div class="qr">{!! \App\Support\QrCodeSvg::render(\App\Services\MikroTikProvisioningService::voucherQrUrl($voucher->code), 44) !!}</div><div class="code">{{ $voucher->code }}</div></div>
+                            @else
+                                <div class="code">{{ $voucher->code }}</div>
+                            @endif
                             <div class="meta"><span>{{ $price }}</span><span>{{ $duration }}</span></div>
                         @else
                             <div class="code">{{ $voucher->code }}</div>

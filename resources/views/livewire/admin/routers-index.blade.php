@@ -622,6 +622,9 @@
                                 <flux:checkbox wire:model.live="provisioning_settings.enable_pppoe" label="PPPoE/CPE VLAN" />
                             @endif
                             <flux:checkbox wire:model.live="provisioning_settings.enable_realtime_qos" label="Realtime voice/video QoS" />
+                            @if ($planFeatures['anti_tethering'] ?? true)
+                                <flux:checkbox wire:model.live="provisioning_settings.prevent_tethering" label="Stop customers re-sharing the hotspot (tethering)" />
+                            @endif
                             <flux:checkbox wire:model.live="provisioning_settings.enable_mgmt_mac_auth" label="Require Trusted Wi-Fi Device on management VLAN" />
                             @if ($planFeatures['lan'] || ($provisioning_settings['enable_lan'] ?? false))
                                 <flux:checkbox wire:model.live="provisioning_settings.enable_lan" label="Pure LAN port (other routers/devices)" />

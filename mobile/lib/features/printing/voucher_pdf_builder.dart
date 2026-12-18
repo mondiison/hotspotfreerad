@@ -56,8 +56,9 @@ class VoucherPdfBuilder {
   static Future<List<int>> build(
     VoucherBatch batch,
     List<Voucher> vouchers,
-    VoucherPrintLayout layout,
-  ) async {
+    VoucherPrintLayout layout, {
+    bool withQr = false,
+  }) async {
     final doc = pw.Document();
     final package = batch.package;
     final price = '${package.currency} ${package.price.toStringAsFixed(0)}';
@@ -111,7 +112,17 @@ class VoucherPdfBuilder {
                 runSpacing: layout.gapMm * mm,
                 children: [
                   for (final voucher in pageVouchers)
-                    _cell(layout, batch, voucher, price, duration),
+                    _cell(
+                      layout,
+                      batch,
+                      voucher,
+                      price,
+                      duration,
+                      // Phase 5: no room for a QR on cut strips.
+                      withQr && layout != VoucherPrintLayout.strips
+                          ? batch.qrUrlFor(voucher.code)
+                          : null,
+                    ),
                 ],
               ),
             ],
@@ -145,8 +156,28 @@ class VoucherPdfBuilder {
     Voucher voucher,
     String price,
     String duration,
+    String? qrUrl,
   ) {
     const mm = PdfPageFormat.mm;
+    pw.Widget code(double fontSize, double padding) {
+      final box = _code(voucher.code, fontSize, padding);
+      if (qrUrl == null) return box;
+      final qrSize = layout == VoucherPrintLayout.standard ? 16 * mm : 10 * mm;
+      return pw.Row(
+        children: [
+          pw.BarcodeWidget(
+            barcode: pw.Barcode.qrCode(),
+            data: qrUrl,
+            width: qrSize,
+            height: qrSize,
+            drawText: false,
+          ),
+          pw.SizedBox(width: 1.5 * mm),
+          pw.Expanded(child: box),
+        ],
+      );
+    }
+
     final statusTag = voucher.status == 'unused' ? '' : ' - ${voucher.status}';
 
     final children = switch (layout) {
@@ -155,7 +186,7 @@ class VoucherPdfBuilder {
           batch.package.name,
           style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
         ),
-        _code(voucher.code, 13, 4),
+        code(13, 4),
         pw.Text(
           '$price - $duration$statusTag',
           style: const pw.TextStyle(fontSize: 8),
@@ -171,7 +202,7 @@ class VoucherPdfBuilder {
           maxLines: 1,
           style: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold),
         ),
-        _code(voucher.code, 11, 2.5),
+        code(11, 2.5),
         pw.Row(
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           children: [

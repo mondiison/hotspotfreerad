@@ -10,14 +10,13 @@
          request to go with it. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
-    <!-- Bluetooth thermal-printer pairing/printing (flutter_blue_plus). Classic
+    <!-- Bluetooth thermal printers (classic Bluetooth via the native bridge in MainActivity, 2026-12-18). Classic
          Bluetooth permissions for pre-Android-12 devices, the new runtime-granted
          ones for Android 12+. neededForBluetoothLe is false since this app only
          ever talks to classic/BLE printers it's explicitly told to connect to,
          never scans for unrelated nearby devices for any other purpose. -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
-    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
 
     <application

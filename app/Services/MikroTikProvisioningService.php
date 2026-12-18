@@ -1365,7 +1365,7 @@ SCRIPT;
             $settings['enable_lan'] ? '/ip firewall filter add chain=forward src-address=$lanNetwork dst-address=192.168.0.0/16 action=drop comment="LAN clients cannot reach private management/hotspot/staff/POS networks"' : '# LAN isolation disabled',
             '/ip firewall nat add chain=srcnat out-interface=$wan1 action=masquerade',
             $secondWanNat,
-        ], $qosLines, $portHygieneLines, [
+        ], $qosLines, $this->antiTetheringLines($settings), $portHygieneLines, [
             '',
             '# AP SSID mapping recommended by MMS Radius:',
             '# '.$settings['hotspot_ssid'].' = open SSID tagged VLAN '.$settings['hotspot_vlan'].', captive portal',
@@ -1560,6 +1560,17 @@ HTML;
      * entirely (the default) for the customer hotspot's own login page,
      * which stays byte-identical to before this existed.
      */
+    /**
+     * The link a voucher's QR code encodes (2026-12-18, Phase 5): the
+     * router's own sign-in page, which forwards the code to the portal so
+     * it opens pre-filled. Only resolves for a phone already joined to the
+     * hotspot Wi-Fi -- exactly when the code is useful.
+     */
+    public static function voucherQrUrl(string $code): string
+    {
+        return 'http://'.config('services.mikrotik.hotspot_dns_name').'/login?voucher='.rawurlencode($code);
+    }
+
     public function hotspotLoginPageHtml(?string $network = null): string
     {
         $portal = $this->portalUrl();
@@ -1585,6 +1596,13 @@ HTML;
             + '&link-login=' + encodeURIComponent('\$(link-login)')
             + '&link-login-only=' + encodeURIComponent('\$(link-login-only)')
             + '&link-orig=' + encodeURIComponent('\$(link-orig)'){$networkQuery};
+
+        // A voucher QR code opens /login?voucher=CODE; pass the code on so
+        // the portal can pre-fill it (2026-12-18).
+        var voucherMatch = window.location.search.match(/[?&]voucher=([A-Za-z0-9-]+)/);
+        if (voucherMatch) {
+            portal += '&voucher=' + encodeURIComponent(voucherMatch[1]);
+        }
 
         document.getElementById('portal-link').href = portal;
         window.location.replace(portal);
@@ -1629,6 +1647,35 @@ HTML;
      * "two places must not disagree" concern that's bitten this codebase
      * before (see the SSID-defaults-array story elsewhere in CLAUDE.md).
      */
+    /** Comment that tags this app's own anti-tethering mangle rule. */
+    public const ANTI_TETHERING_COMMENT = 'mms-anti-tethering';
+
+    /**
+     * Hotspot sharing prevention (2026-12-18, Phase 5). Packets leaving the
+     * router towards hotspot customers get TTL=1. A phone that re-shares its
+     * connection (hotspot/tethering) has to forward them one more hop, which
+     * drops the TTL to 0, so the shared device gets nothing -- the standard
+     * MikroTik technique. When off, any earlier rule is removed again, so
+     * flipping the setting back is safe to re-paste.
+     *
+     * @return list<string>
+     */
+    public function antiTetheringLines(array $settings): array
+    {
+        if (! ($settings['prevent_tethering'] ?? false)) {
+            return ['', '# Hotspot sharing prevention is off', '/ip firewall mangle remove [find comment="'.self::ANTI_TETHERING_COMMENT.'"]'];
+        }
+
+        return [
+            '',
+            '# Hotspot sharing prevention: customers can\'t re-share their connection',
+            $this->guardedAdd(
+                '/ip firewall mangle find comment="'.self::ANTI_TETHERING_COMMENT.'"',
+                '/ip firewall mangle add chain=postrouting out-interface=vlan-hotspot action=change-ttl new-ttl=set:1 passthrough=yes comment="'.self::ANTI_TETHERING_COMMENT.'"'
+            ),
+        ];
+    }
+
     public function provisioningSettings(Router $router, string $profile): array
     {
         $settings = array_filter(

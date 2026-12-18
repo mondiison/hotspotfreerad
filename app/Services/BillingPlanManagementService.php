@@ -42,6 +42,7 @@ class BillingPlanManagementService
             'supports_setup_flyer' => ['nullable', 'boolean'],
             'supports_remove_powered_by' => ['nullable', 'boolean'],
             'supports_portal_customization' => ['nullable', 'boolean'],
+            'supports_anti_tethering' => ['nullable', 'boolean'],
         ];
     }
 
@@ -59,6 +60,7 @@ class BillingPlanManagementService
             'supports_setup_flyer' => false,
             'supports_remove_powered_by' => false,
             'supports_portal_customization' => false,
+            'supports_anti_tethering' => false,
         ]);
     }
 
@@ -109,6 +111,7 @@ class BillingPlanManagementService
         $data['supports_setup_flyer'] = (bool) ($data['supports_setup_flyer'] ?? false);
         $data['supports_remove_powered_by'] = (bool) ($data['supports_remove_powered_by'] ?? false);
         $data['supports_portal_customization'] = (bool) ($data['supports_portal_customization'] ?? false);
+        $data['supports_anti_tethering'] = (bool) ($data['supports_anti_tethering'] ?? false);
         $features = is_array($data['features'] ?? null)
             ? $data['features']
             : preg_split('/\r\n|\r|\n/', (string) ($data['features'] ?? ''));

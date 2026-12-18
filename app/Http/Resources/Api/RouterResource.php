@@ -59,6 +59,7 @@ class RouterResource extends JsonResource
             // Phase 2 (2026-12-18): a photo from the super-admin router
             // catalog, matched on the detected board name.
             'model_image_url' => SupportedRouterModel::matchBoardName($this->detected_board_name)?->imageUrl(),
+            'prevent_tethering' => (bool) ($this->provisioning_settings['prevent_tethering'] ?? false),
         ];
     }
 }

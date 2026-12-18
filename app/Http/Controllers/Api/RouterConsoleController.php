@@ -8,6 +8,7 @@ use App\Models\Router;
 use App\Services\RemoteSshForwardService;
 use App\Services\RouterOsConnectionService;
 use App\Services\SecurityActivityService;
+use App\Support\BillingPlanLimits;
 use App\Support\RadiusAccountingStats;
 use App\Support\RouterAvailabilityHistory;
 use App\Support\RouterMetricHistory;
@@ -144,6 +145,38 @@ class RouterConsoleController extends Controller
      * RouterDetailScreen never builds this tab at all for a Client viewer,
      * per direct confirmation ("No clients don't need to see this").
      */
+    /**
+     * Turn hotspot sharing prevention on or off (2026-12-18, Phase 5):
+     * saves the router setting, then applies it live over the existing API
+     * connection. A router that's offline still keeps the saved setting,
+     * which the next provisioning run applies.
+     */
+    public function updateAntiTethering(Request $request, Router $router, RouterOsConnectionService $routerOs): JsonResponse
+    {
+        TenantAccess::assertRouter($router, $request->user());
+        $enabled = (bool) $request->validate(['enabled' => ['required', 'boolean']])['enabled'];
+
+        if ($enabled) {
+            BillingPlanLimits::assertCanEnableFeature($request->user(), 'anti_tethering', 'hotspot sharing prevention');
+        }
+
+        $router->forceFill([
+            'provisioning_settings' => array_merge((array) $router->provisioning_settings, ['prevent_tethering' => $enabled]),
+        ])->save();
+
+        $result = $routerOs->syncAntiTethering($router);
+        $error = collect($result['steps'])->firstWhere('success', false)['error'] ?? null;
+
+        return response()->json([
+            'enabled' => $enabled,
+            'applied' => $result['success'],
+            'message' => $result['success']
+                ? ($enabled ? 'Sharing prevention is on.' : 'Sharing prevention is off.')
+                : 'Saved. The router couldn\'t be reached just now, so it will be applied on the next sync.',
+            'error' => $error,
+        ]);
+    }
+
     /**
      * CPU/RAM/disk history for the Overview tab's graph (2026-12-18, Phase
      * 1), from the per-minute router_metric_samples -- no live RouterOS

@@ -268,6 +268,7 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
         batch,
         vouchers,
         choice.layout,
+        withQr: choice.withQr,
       );
       await Printing.sharePdf(
         bytes: Uint8List.fromList(bytes),
@@ -699,10 +700,11 @@ class _MarkSoldConfirmDialog extends StatelessWidget {
 }
 
 class _PdfChoice {
-  const _PdfChoice(this.layout, this.unusedOnly);
+  const _PdfChoice(this.layout, this.unusedOnly, this.withQr);
 
   final VoucherPrintLayout layout;
   final bool unusedOnly;
+  final bool withQr;
 }
 
 /// Layout picker for the voucher PDF: each option shows how many vouchers
@@ -719,6 +721,7 @@ class _PdfLayoutSheet extends StatefulWidget {
 
 class _PdfLayoutSheetState extends State<_PdfLayoutSheet> {
   VoucherPrintLayout _layout = VoucherPrintLayout.compact;
+  bool _withQr = false;
   late bool _unusedOnly = widget.batch.vouchers.any(
     (v) => v.status == 'unused',
   );
@@ -772,6 +775,17 @@ class _PdfLayoutSheetState extends State<_PdfLayoutSheet> {
               value: _unusedOnly,
               onChanged: (value) => setState(() => _unusedOnly = value),
             ),
+            if (_layout != VoucherPrintLayout.strips &&
+                widget.batch.qrUrlTemplate != null)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('QR codes'),
+                subtitle: const Text(
+                  'Customers scan to open the Wi-Fi sign-in with the code filled in',
+                ),
+                value: _withQr,
+                onChanged: (value) => setState(() => _withQr = value),
+              ),
             const SizedBox(height: 8),
             FilledButton.icon(
               icon: const Icon(Icons.picture_as_pdf_outlined),
@@ -780,7 +794,7 @@ class _PdfLayoutSheetState extends State<_PdfLayoutSheet> {
                   ? null
                   : () =>
                         Navigator.of(context)
-                            .pop(_PdfChoice(_layout, _unusedOnly)),
+                            .pop(_PdfChoice(_layout, _unusedOnly, _withQr)),
             ),
           ],
         ),

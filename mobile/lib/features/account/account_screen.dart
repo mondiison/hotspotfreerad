@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/auth_controller.dart';
 import '../notifications/notification_settings_screen.dart';
+import '../printing/printers_screen.dart';
 import '../billing/billing_status_screen.dart';
 import '../branding/branding_shop_list_screen.dart';
 import '../customers/customer_access_screen.dart';
@@ -425,6 +426,16 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                   ? null
                   : _toggleLock,
             ),
+          ),
+          // Phase 5 (2026-12-18): saved thermal printers.
+          ListTile(
+            leading: const Icon(Icons.print_outlined),
+            title: const Text('Printers'),
+            subtitle: const Text('Bluetooth and network receipt printers'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const PrintersScreen())),
           ),
           // "Sanctum tokens never expire, and there's no active
           // devices/revoke screen anywhere" -- every role reaches this

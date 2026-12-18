@@ -42,6 +42,26 @@ class _RouterRemoteAccessScreenState
   bool _savingSsid = false;
   bool _savingMgmtSsid = false;
   bool _savingMgmtPassword = false;
+  late bool _preventTethering = widget.router.preventTethering;
+  bool _savingTethering = false;
+
+  Future<void> _toggleTethering(bool enabled) async {
+    setState(() {
+      _savingTethering = true;
+      _preventTethering = enabled;
+    });
+    try {
+      final result = await ref
+          .read(remoteAccessRepositoryProvider)
+          .updateAntiTethering(widget.router.id, enabled);
+      _notify(result['message'] as String? ?? 'Saved.');
+    } on ApiException catch (e) {
+      setState(() => _preventTethering = !enabled);
+      _notify(e.displayMessage);
+    } finally {
+      if (mounted) setState(() => _savingTethering = false);
+    }
+  }
 
   @override
   void initState() {
@@ -209,6 +229,21 @@ class _RouterRemoteAccessScreenState
             ),
           ),
         ),
+        // Phase 5 (2026-12-18): tenant admins only (Clients have no
+        // equivalent endpoint).
+        if (!(ref.read(authControllerProvider).user?.isClient ?? true)) ...[
+          const SizedBox(height: 16),
+          Card(
+            child: SwitchListTile(
+              title: const Text('Stop hotspot sharing'),
+              subtitle: const Text(
+                'Customers can\'t share their hotspot connection with other phones or laptops.',
+              ),
+              value: _preventTethering,
+              onChanged: _savingTethering ? null : _toggleTethering,
+            ),
+          ),
+        ],
         if (widget.router.hasMgmtWifi) ...[
           const SizedBox(height: 16),
           Card(

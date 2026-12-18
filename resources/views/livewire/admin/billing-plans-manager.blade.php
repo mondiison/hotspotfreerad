@@ -214,6 +214,7 @@
                             <flux:checkbox wire:model.live="supports_premium_hotspot_templates" label="Premium hotspot templates" />
                             <div class="mt-3"><flux:checkbox wire:model.live="supports_remove_powered_by" label="Allow removing the \"Powered by\" footer link" /></div>
                             <div class="mt-3"><flux:checkbox wire:model.live="supports_portal_customization" label="Portal design editor (background, colours, layout)" /></div>
+                            <div class="mt-3"><flux:checkbox wire:model.live="supports_anti_tethering" label="Hotspot sharing prevention (tethering)" /></div>
                         </div>
                     </section>
 

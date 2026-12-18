@@ -19,7 +19,7 @@
                                 <input type="hidden" name="link-orig" value="{{ $originalUrl }}">
                             @endif
                             <div>
-                                <input name="voucher_code" value="{{ old('voucher_code') }}" placeholder="Enter voucher code" class="w-full rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium uppercase tracking-wide" required>
+                                <input name="voucher_code" value="{{ old('voucher_code', preg_replace('/[^A-Za-z0-9-]/', '', (string) request()->query('voucher'))) }}" placeholder="Enter voucher code" class="w-full rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium uppercase tracking-wide" required>
                                 @error('voucher_code')
                                     <p class="mt-2 text-xs text-red-600">{{ $message }}</p>
                                 @enderror

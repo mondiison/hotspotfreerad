@@ -157,6 +157,7 @@ class RouterManagementService
             'provisioning_settings.enable_pppoe' => ['nullable', 'boolean'],
             'provisioning_settings.enable_lan' => ['nullable', 'boolean'],
             'provisioning_settings.enable_realtime_qos' => ['nullable', 'boolean'],
+            'provisioning_settings.prevent_tethering' => ['nullable', 'boolean'],
             'provisioning_settings.enable_second_wan' => ['nullable', 'boolean'],
             // 2026-12-13, direct request: free up ports on a compact/small
             // router (e.g. RB951Ui) by making the two "always-present"
@@ -309,6 +310,7 @@ class RouterManagementService
             'enable_staff' => ['staff_wifi', 'the Staff/Management Wi-Fi network'],
             'enable_pos' => ['pos', 'the POS network'],
             'enable_pppoe' => ['pppoe', 'PPPoE'],
+            'prevent_tethering' => ['anti_tethering', 'hotspot sharing prevention'],
         ];
 
         foreach ($toggles as $settingKey => [$feature, $label]) {
@@ -658,6 +660,7 @@ class RouterManagementService
             'enable_pppoe' => false,
             'enable_lan' => false,
             'enable_realtime_qos' => true,
+            'prevent_tethering' => false,
             'enable_second_wan' => false,
             'skip_wired_mgmt_port' => false,
             'skip_vlan_trunk' => false,
@@ -687,7 +690,7 @@ class RouterManagementService
         $settings = $settings + ['profile' => 'starlink_plaza'];
         $settings = array_replace($this->defaultProvisioningSettings((string) $settings['profile']), $settings);
 
-        foreach (['enable_builtin_wifi', 'enable_staff', 'enable_mgmt_wifi', 'enable_mgmt_mac_auth', 'enable_pos', 'enable_pppoe', 'enable_lan', 'enable_realtime_qos', 'enable_second_wan', 'skip_wired_mgmt_port', 'skip_vlan_trunk', 'route_lan_through_tunnel', 'ports_advanced_mode'] as $field) {
+        foreach (['enable_builtin_wifi', 'enable_staff', 'enable_mgmt_wifi', 'enable_mgmt_mac_auth', 'enable_pos', 'enable_pppoe', 'enable_lan', 'enable_realtime_qos', 'prevent_tethering', 'enable_second_wan', 'skip_wired_mgmt_port', 'skip_vlan_trunk', 'route_lan_through_tunnel', 'ports_advanced_mode'] as $field) {
             $settings[$field] = (bool) ($settings[$field] ?? false);
         }
 

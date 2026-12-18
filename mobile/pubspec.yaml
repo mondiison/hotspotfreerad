@@ -40,7 +40,6 @@ dependencies:
   pdf: ^3.13.1
   printing: ^5.15.1
   esc_pos_utils_plus: ^2.0.4
-  flutter_blue_plus: ^2.3.15
   intl: ^0.20.3
   app_settings: ^9.0.1
   webview_flutter: ^4.14.1

@@ -25,6 +25,13 @@ class VoucherBatch {
   final String? notes;
   final String? createdAt;
   final String? archivedAt;
+
+  /// What a printed voucher's QR code encodes, with {code} replaced per
+  /// voucher (Phase 5): the hotspot sign-in, pre-filled with the code.
+  final String? qrUrlTemplate;
+
+  String? qrUrlFor(String code) =>
+      qrUrlTemplate?.replaceAll('{code}', Uri.encodeComponent(code));
   final bool isExhausted;
   final VoucherBatchShop shop;
   final PackagePlan package;
@@ -47,6 +54,7 @@ class VoucherBatch {
     this.notes,
     this.createdAt,
     this.archivedAt,
+    this.qrUrlTemplate,
     this.isExhausted = false,
     required this.shop,
     required this.package,
@@ -70,6 +78,7 @@ class VoucherBatch {
       notes: json['notes'] as String?,
       createdAt: json['created_at'] as String?,
       archivedAt: json['archived_at'] as String?,
+      qrUrlTemplate: json['qr_url_template'] as String?,
       isExhausted: json['is_exhausted'] as bool? ?? false,
       shop: VoucherBatchShop.fromJson(json['shop'] as Map<String, dynamic>),
       package: PackagePlan.fromJson(json['package'] as Map<String, dynamic>),

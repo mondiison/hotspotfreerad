@@ -24,6 +24,9 @@ class MikrotikRouter {
   final String? mgmtWifiSsid;
   final String? detectedBoardName;
 
+  /// Hotspot sharing prevention (Phase 5, 2026-12-18).
+  final bool preventTethering;
+
   /// Photo from the super-admin router catalog, matched on the detected
   /// board name (Phase 2, 2026-12-18). Null when the model isn't listed.
   final String? modelImageUrl;
@@ -43,6 +46,7 @@ class MikrotikRouter {
     this.hotspotSsid,
     this.mgmtWifiSsid,
     this.detectedBoardName,
+    this.preventTethering = false,
     this.modelImageUrl,
   });
 
@@ -70,6 +74,7 @@ class MikrotikRouter {
       hotspotSsid: json['hotspot_ssid'] as String?,
       mgmtWifiSsid: json['mgmt_wifi_ssid'] as String?,
       detectedBoardName: json['detected_board_name'] as String?,
+      preventTethering: json['prevent_tethering'] as bool? ?? false,
       modelImageUrl: json['model_image_url'] as String?,
     );
   }

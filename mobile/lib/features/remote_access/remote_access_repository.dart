@@ -133,6 +133,14 @@ class RemoteAccessRepository {
     );
   }
 
+  /// Turns hotspot sharing prevention on/off (Phase 5). Tenant admins only;
+  /// returns {enabled, applied, message}.
+  Future<Map<String, dynamic>> updateAntiTethering(int routerId, bool enabled) {
+    return _ref
+        .read(apiClientProvider)
+        .post('/routers/$routerId/anti-tethering', data: {'enabled': enabled});
+  }
+
   /// Management Wi-Fi siblings of [updateSsid] above (2026-12-11) -- same
   /// {success, error} shape, same reasoning for why a rejected push is
   /// still a plain 200.

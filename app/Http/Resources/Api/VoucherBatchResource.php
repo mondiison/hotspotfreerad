@@ -19,6 +19,9 @@ class VoucherBatchResource extends JsonResource
             'notes' => $this->notes,
             'created_at' => $this->created_at?->toIso8601String(),
             'archived_at' => $this->archived_at?->toIso8601String(),
+            // Phase 5 (2026-12-18): what a printed voucher's QR code encodes,
+            // with {code} replaced per voucher.
+            'qr_url_template' => 'http://'.config('services.mikrotik.hotspot_dns_name').'/login?voucher={code}',
             // Mirrors VoucherBatch::isExhausted() exactly, but computed
             // from already-eager-loaded withCount() values when they're
             // present (the index() listing) to avoid an N+1 -- falls back

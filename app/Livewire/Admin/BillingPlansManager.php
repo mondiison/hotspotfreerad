@@ -76,6 +76,8 @@ class BillingPlansManager extends Component
 
     public bool $supports_portal_customization = true;
 
+    public bool $supports_anti_tethering = true;
+
     public ?string $savedMessage = null;
 
     public function mount(BillingPlanManagementService $plans): void
@@ -118,6 +120,7 @@ class BillingPlansManager extends Component
         $this->supports_setup_flyer = (bool) $plan->supports_setup_flyer;
         $this->supports_remove_powered_by = (bool) $plan->supports_remove_powered_by;
         $this->supports_portal_customization = (bool) $plan->supports_portal_customization;
+        $this->supports_anti_tethering = (bool) $plan->supports_anti_tethering;
         $this->savedMessage = null;
         $this->showFormModal = true;
     }
@@ -148,6 +151,7 @@ class BillingPlansManager extends Component
             'supports_setup_flyer' => $this->supports_setup_flyer,
             'supports_remove_powered_by' => $this->supports_remove_powered_by,
             'supports_portal_customization' => $this->supports_portal_customization,
+            'supports_anti_tethering' => $this->supports_anti_tethering,
         ], $plans->rules($plan))->validate();
 
         if ($plan) {
@@ -220,6 +224,7 @@ class BillingPlansManager extends Component
             'supports_setup_flyer',
             'supports_remove_powered_by',
             'supports_portal_customization',
+            'supports_anti_tethering',
         ]);
         $this->monthly_price = '0';
         $this->currency = 'NGN';

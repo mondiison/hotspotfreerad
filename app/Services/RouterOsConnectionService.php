@@ -681,6 +681,53 @@ class RouterOsConnectionService
      *
      * @return array{success: bool, steps: list<array{label: string, success: bool, error: ?string}>}
      */
+    /**
+     * Adds or removes the hotspot sharing-prevention mangle rule to match
+     * provisioning_settings.prevent_tethering (2026-12-18, Phase 5).
+     * Idempotent: lists rules carrying this app's own comment first and only
+     * touches those, never an admin's unrelated mangle rules.
+     *
+     * @return array{success: bool, steps: list<array{label: string, success: bool, error?: string}>}
+     */
+    public function syncAntiTethering(Router $router): array
+    {
+        $wanted = (bool) (($router->provisioning_settings ?? [])['prevent_tethering'] ?? false);
+
+        try {
+            $client = $this->client($router);
+            $existing = $client->query(
+                (new Query('/ip/firewall/mangle/print'))->where('comment', MikroTikProvisioningService::ANTI_TETHERING_COMMENT)
+            )->read();
+        } catch (\Throwable $e) {
+            return ['success' => false, 'steps' => [['label' => 'Hotspot sharing prevention', 'success' => false, 'error' => $e->getMessage()]]];
+        }
+
+        $existing = array_values(array_filter($existing, fn ($row) => isset($row['.id'])));
+
+        if ($wanted && $existing === []) {
+            return $this->runSteps($router, [
+                'Enable hotspot sharing prevention' => (new Query('/ip/firewall/mangle/add'))
+                    ->equal('chain', 'postrouting')
+                    ->equal('out-interface', 'vlan-hotspot')
+                    ->equal('action', 'change-ttl')
+                    ->equal('new-ttl', 'set:1')
+                    ->equal('passthrough', 'yes')
+                    ->equal('comment', MikroTikProvisioningService::ANTI_TETHERING_COMMENT),
+            ]);
+        }
+
+        if (! $wanted && $existing !== []) {
+            $steps = [];
+            foreach ($existing as $index => $row) {
+                $steps['Disable hotspot sharing prevention'.($index > 0 ? ' ('.($index + 1).')' : '')] = (new Query('/ip/firewall/mangle/remove'))->equal('.id', $row['.id']);
+            }
+
+            return $this->runSteps($router, $steps);
+        }
+
+        return ['success' => true, 'steps' => []];
+    }
+
     public function provisionHotspot(Router $router): array
     {
         if (! $this->isConfigured($router)) {
@@ -692,6 +739,7 @@ class RouterOsConnectionService
 
         $apiRestrictionResult = $this->syncApiServiceRestriction($router);
         $managementRestrictionResult = $this->syncManagementServiceRestriction($router);
+        $antiTetheringResult = $this->syncAntiTethering($router);
         $radiusResult = $this->syncRadiusClients($router, 'hotspot,ppp');
         $zeroTierResult = $this->syncZeroTierNetworkMembership($router);
         $mgmtInfraResult = $this->ensureMgmtInfrastructure($router);
@@ -747,7 +795,7 @@ class RouterOsConnectionService
         ];
 
         $result = $this->runSteps($router, $steps);
-        $result['steps'] = array_merge($apiRestrictionResult['steps'], $managementRestrictionResult['steps'], $radiusResult['steps'], $zeroTierResult['steps'], $mgmtInfraResult['steps'], $hotspotInfraResult['steps'], $result['steps']);
+        $result['steps'] = array_merge($apiRestrictionResult['steps'], $managementRestrictionResult['steps'], $antiTetheringResult['steps'], $radiusResult['steps'], $zeroTierResult['steps'], $mgmtInfraResult['steps'], $hotspotInfraResult['steps'], $result['steps']);
         $result['success'] = $apiRestrictionResult['success'] && $managementRestrictionResult['success'] && $radiusResult['success'] && $zeroTierResult['success'] && $mgmtInfraResult['success'] && $hotspotInfraResult['success'] && $result['success'];
 
         $walledGardenResult = $this->syncWalledGarden($router);

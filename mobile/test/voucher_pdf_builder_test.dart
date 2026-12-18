@@ -8,6 +8,7 @@ VoucherBatch _batch(int count) => VoucherBatch.fromJson({
   'status': 'active',
   'quantity': count,
   'code_length': 8,
+  'qr_url_template': 'http://wifi.example.com/login?voucher={code}',
   'shop': {'id': 1, 'name': 'Main Shop'},
   'package': {
     'id': 1,
@@ -33,6 +34,23 @@ void main() {
     expect(VoucherPrintLayout.strips.perPage, 96);
     expect(VoucherPrintLayout.compact.pagesFor(51), 2);
     expect(VoucherPrintLayout.strips.pagesFor(0), 0);
+  });
+
+  test('QR links pre-fill the code, and QR PDFs build', () async {
+    final batch = _batch(4);
+    expect(
+      batch.qrUrlFor('AB C'),
+      'http://wifi.example.com/login?voucher=AB%20C',
+    );
+    for (final layout in VoucherPrintLayout.values) {
+      final bytes = await VoucherPdfBuilder.build(
+        batch,
+        batch.vouchers,
+        layout,
+        withQr: true,
+      );
+      expect(bytes.length, greaterThan(1000), reason: layout.label);
+    }
   });
 
   test('builds a PDF for every layout', () async {

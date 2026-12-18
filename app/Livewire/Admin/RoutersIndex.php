@@ -632,6 +632,7 @@ class RoutersIndex extends Component
                 'staff_wifi' => BillingPlanLimits::planSupportsFeature($user, 'staff_wifi'),
                 'pos' => BillingPlanLimits::planSupportsFeature($user, 'pos'),
                 'pppoe' => BillingPlanLimits::planSupportsFeature($user, 'pppoe'),
+                'anti_tethering' => BillingPlanLimits::planSupportsFeature($user, 'anti_tethering'),
             ],
             'deletingRouter' => $this->deletingRouterId ? Router::find($this->deletingRouterId) : null,
             'localWireguardEndpointHost' => config('services.wireguard.local_endpoint_host'),

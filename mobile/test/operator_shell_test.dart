@@ -644,9 +644,7 @@ void main() {
   testWidgets('a Client in good standing gets the normal app', (tester) async {
     final fakeClient = _FakeApiClient(
       clientMe(),
-      extraResponses: {
-        '/client/billing/status': billingStatus(locked: false),
-      },
+      extraResponses: {'/client/billing/status': billingStatus(locked: false)},
     );
 
     await tester.pumpWidget(

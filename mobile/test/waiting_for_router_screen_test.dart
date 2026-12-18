@@ -145,7 +145,9 @@ void main() {
     'the "Setup completed in..." tally is frozen to the server timestamp, not the phone\'s own clock',
     (tester) async {
       final startedAt = DateTime(2026, 12, 13, 9, 0, 0);
-      final autoProvisionedAt = startedAt.add(const Duration(minutes: 1, seconds: 30));
+      final autoProvisionedAt = startedAt.add(
+        const Duration(minutes: 1, seconds: 30),
+      );
 
       await tester.pumpWidget(
         ProviderScope(
@@ -176,9 +178,7 @@ void main() {
 
       // Let real wall-clock time actually pass, then force a rebuild --
       // with the bug, this would have made the tally grow past 1m 30s.
-      await tester.runAsync(
-        () => Future.delayed(const Duration(seconds: 2)),
-      );
+      await tester.runAsync(() => Future.delayed(const Duration(seconds: 2)));
       await tester.pump();
 
       expect(find.text('Setup completed in 1m 30s'), findsOneWidget);

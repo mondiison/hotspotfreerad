@@ -16,11 +16,15 @@ import '../../models/voucher_batch.dart';
 /// them. Standard mode keeps one full self-contained ticket per voucher.
 /// Plain ASCII only ("-", not "•"), since many cheap printers' default
 /// code page can't render bullets.
+///
+/// [withQr] (Phase 5) prints a QR code under each code that opens the
+/// hotspot sign-in with the code filled in.
 class VoucherReceiptBuilder {
   static Future<List<int>> build(
     VoucherBatch batch, {
     PaperSize paperSize = PaperSize.mm58,
     bool compact = false,
+    bool withQr = false,
     List<Voucher>? vouchers,
   }) async {
     final profile = await CapabilityProfile.load();
@@ -33,12 +37,12 @@ class VoucherReceiptBuilder {
     if (compact) {
       bytes += _compactHeader(generator, batch);
       for (final voucher in list) {
-        bytes += _compactTicket(generator, batch, voucher);
+        bytes += _compactTicket(generator, batch, voucher, withQr);
       }
       bytes += generator.feed(1);
     } else {
       for (final voucher in list) {
-        bytes += _ticket(generator, batch, voucher);
+        bytes += _ticket(generator, batch, voucher, withQr);
       }
     }
 
@@ -52,13 +56,14 @@ class VoucherReceiptBuilder {
     VoucherBatch batch,
     Voucher voucher, {
     PaperSize paperSize = PaperSize.mm58,
+    bool withQr = false,
   }) async {
     final profile = await CapabilityProfile.load();
     final generator = Generator(paperSize, profile);
     var bytes = <int>[];
 
     bytes += generator.reset();
-    bytes += _ticket(generator, batch, voucher);
+    bytes += _ticket(generator, batch, voucher, withQr);
     bytes += generator.cut();
     return bytes;
   }
@@ -81,10 +86,21 @@ class VoucherReceiptBuilder {
     return bytes;
   }
 
+  static List<int> _qr(
+    Generator generator,
+    VoucherBatch batch,
+    Voucher voucher,
+  ) {
+    final url = batch.qrUrlFor(voucher.code);
+    if (url == null) return [];
+    return generator.qrcode(url, size: QRSize.size4);
+  }
+
   static List<int> _compactTicket(
     Generator generator,
     VoucherBatch batch,
     Voucher voucher,
+    bool withQr,
   ) {
     var bytes = <int>[];
     bytes += generator.text(
@@ -100,6 +116,7 @@ class VoucherReceiptBuilder {
       _priceAndDuration(batch),
       styles: const PosStyles(align: PosAlign.center),
     );
+    if (withQr) bytes += _qr(generator, batch, voucher);
     bytes += generator.hr(ch: '-');
     return bytes;
   }
@@ -108,6 +125,7 @@ class VoucherReceiptBuilder {
     Generator generator,
     VoucherBatch batch,
     Voucher voucher,
+    bool withQr,
   ) {
     var bytes = <int>[];
 
@@ -139,6 +157,7 @@ class VoucherReceiptBuilder {
       _priceAndDuration(batch),
       styles: const PosStyles(align: PosAlign.center),
     );
+    if (withQr) bytes += _qr(generator, batch, voucher);
     bytes += generator.feed(2);
 
     return bytes;

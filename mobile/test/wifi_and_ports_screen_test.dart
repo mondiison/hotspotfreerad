@@ -40,8 +40,7 @@ class _FakeRouterProvisioningRepository extends RouterProvisioningRepository {
   Future<RouterProvisioningFeatures> fetchPlanFeatures() async => features;
 
   @override
-  Future<RouterCatalogMatch?> fetchCatalogMatch(String boardName) async =>
-      null;
+  Future<RouterCatalogMatch?> fetchCatalogMatch(String boardName) async => null;
 
   @override
   Future<RouterProvisioningResult> createRouter({
@@ -521,7 +520,10 @@ void main() {
         await _pump(tester, RouterProvisioningFeatures.allAllowed());
 
         expect(
-          find.widgetWithText(DropdownButtonFormField<String>, 'Trunk / external AP uplink port'),
+          find.widgetWithText(
+            DropdownButtonFormField<String>,
+            'Trunk / external AP uplink port',
+          ),
           findsOneWidget,
         );
 
@@ -534,7 +536,10 @@ void main() {
         await tester.pump();
 
         expect(
-          find.widgetWithText(DropdownButtonFormField<String>, 'Trunk / external AP uplink port'),
+          find.widgetWithText(
+            DropdownButtonFormField<String>,
+            'Trunk / external AP uplink port',
+          ),
           findsNothing,
         );
       },
@@ -552,7 +557,10 @@ void main() {
     testWidgets(
       'skipping the trunk with no builtin wifi and no hotspot port is blocked with an inline error',
       (tester) async {
-        final fake = await _pump(tester, RouterProvisioningFeatures.allAllowed());
+        final fake = await _pump(
+          tester,
+          RouterProvisioningFeatures.allAllowed(),
+        );
 
         await tester.ensureVisible(find.widgetWithText(FilterChip, 'ether4'));
         await tester.tap(find.widgetWithText(FilterChip, 'ether4'));
@@ -587,7 +595,10 @@ void main() {
     testWidgets(
       'skipping the trunk is accepted once pppoe has its own extra port',
       (tester) async {
-        final fake = await _pump(tester, RouterProvisioningFeatures.allAllowed());
+        final fake = await _pump(
+          tester,
+          RouterProvisioningFeatures.allAllowed(),
+        );
 
         await tester.ensureVisible(
           find.widgetWithText(SwitchListTile, 'No VLAN trunk uplink'),
@@ -632,7 +643,10 @@ void main() {
         );
 
         expect(
-          find.widgetWithText(DropdownButtonFormField<String>, 'Management port (this phone\'s own tunnel)'),
+          find.widgetWithText(
+            DropdownButtonFormField<String>,
+            'Management port (this phone\'s own tunnel)',
+          ),
           findsOneWidget,
         );
 
@@ -645,7 +659,10 @@ void main() {
         await tester.pump();
 
         expect(
-          find.widgetWithText(DropdownButtonFormField<String>, 'Management port (this phone\'s own tunnel)'),
+          find.widgetWithText(
+            DropdownButtonFormField<String>,
+            'Management port (this phone\'s own tunnel)',
+          ),
           findsNothing,
         );
         expect(
@@ -710,7 +727,10 @@ void main() {
         await tester.pump();
 
         expect(
-          find.widgetWithText(DropdownButtonFormField<String>, 'Management port (this phone\'s own tunnel)'),
+          find.widgetWithText(
+            DropdownButtonFormField<String>,
+            'Management port (this phone\'s own tunnel)',
+          ),
           findsOneWidget,
         );
       },
