@@ -100,7 +100,7 @@
                                     <flux:button type="button" variant="outline" size="sm" icon="ellipsis-vertical" aria-label="More actions" />
                                     <flux:menu>
                                         <flux:menu.item href="{{ route('client.voucher-batches.print', $batch) }}" target="_blank" icon="printer">Print</flux:menu.item>
-                                        <flux:menu.item href="{{ route('client.voucher-batches.print', ['voucherBatch' => $batch, 'columns' => 5, 'status' => 'unused']) }}" target="_blank" icon="squares-2x2">Compact</flux:menu.item>
+                                        <flux:menu.item href="{{ route('client.voucher-batches.print', ['voucherBatch' => $batch, 'layout' => 'compact', 'status' => 'unused']) }}" target="_blank" icon="squares-2x2">Compact</flux:menu.item>
                                     </flux:menu>
                                 </flux:dropdown>
                             </div>
@@ -205,7 +205,7 @@
                     </div>
 
                     <div class="flex flex-wrap gap-2">
-                        <flux:button href="{{ route('client.voucher-batches.print', ['voucherBatch' => $selectedBatch, 'status' => 'unused', 'columns' => 5]) }}" target="_blank" variant="outline" icon="printer">
+                        <flux:button href="{{ route('client.voucher-batches.print', ['voucherBatch' => $selectedBatch, 'status' => 'unused', 'layout' => 'compact']) }}" target="_blank" variant="outline" icon="printer">
                             Print unused
                         </flux:button>
                         @if ($selectedBatch->unused_vouchers_count > 0)

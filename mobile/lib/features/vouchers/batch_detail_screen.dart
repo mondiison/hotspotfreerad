@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pdf/pdf.dart';
-import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../api/api_client.dart';
 import '../../models/voucher.dart';
 import '../../models/voucher_batch.dart';
 import '../printing/thermal_printer_screen.dart';
+import '../printing/voucher_pdf_builder.dart';
 import 'voucher_providers.dart';
 import 'voucher_repository.dart';
 
@@ -172,7 +171,9 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
           .read(voucherRepositoryProvider)
           .fetchArchiveChallenge(batch.id);
     } catch (e) {
-      _notify(e is ApiException ? e.displayMessage : 'Something went wrong: $e');
+      _notify(
+        e is ApiException ? e.displayMessage : 'Something went wrong: $e',
+      );
 
       return;
     }
@@ -180,7 +181,8 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
     if (!mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => _ArchiveConfirmDialog(challengeCode: challenge.code),
+      builder: (context) =>
+          _ArchiveConfirmDialog(challengeCode: challenge.code),
     );
     if (confirmed != true) return;
 
@@ -243,65 +245,37 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
     }
   }
 
+  /// Compact printing (2026-12-18): pick a layout first, see how many
+  /// vouchers fit per A4 page and how many pages that means, then share.
   Future<void> _sharePdf(VoucherBatch batch) async {
-    final doc = pw.Document();
-
-    doc.addPage(
-      pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        build: (context) => [
-          pw.Header(level: 0, text: batch.shop.name),
-          pw.Text(batch.package.name),
-          pw.SizedBox(height: 12),
-          pw.Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: batch.vouchers
-                .map(
-                  (voucher) => pw.Container(
-                    width: 160,
-                    padding: const pw.EdgeInsets.all(8),
-                    decoration: pw.BoxDecoration(
-                      border: pw.Border.all(width: 0.5),
-                    ),
-                    child: pw.Column(
-                      crossAxisAlignment: pw.CrossAxisAlignment.start,
-                      children: [
-                        pw.Text(
-                          batch.shop.name,
-                          style: const pw.TextStyle(fontSize: 8),
-                        ),
-                        pw.SizedBox(height: 4),
-                        pw.Text(
-                          voucher.code,
-                          style: pw.TextStyle(
-                            fontSize: 14,
-                            fontWeight: pw.FontWeight.bold,
-                          ),
-                        ),
-                        pw.SizedBox(height: 2),
-                        pw.Text(
-                          batch.package.name,
-                          style: const pw.TextStyle(fontSize: 8),
-                        ),
-                        pw.Text(
-                          '${batch.package.durationLabel} • ${batch.package.dataLabel}',
-                          style: const pw.TextStyle(fontSize: 8),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-                .toList(),
-          ),
-        ],
-      ),
+    final choice = await showModalBottomSheet<_PdfChoice>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _PdfLayoutSheet(batch: batch),
     );
+    if (choice == null) return;
 
-    await Printing.sharePdf(
-      bytes: await doc.save(),
-      filename: '${batch.name}.pdf',
-    );
+    final vouchers = choice.unusedOnly
+        ? batch.vouchers.where((v) => v.status == 'unused').toList()
+        : batch.vouchers;
+    if (vouchers.isEmpty) {
+      _notify('No vouchers to print with this filter.');
+      return;
+    }
+
+    try {
+      final bytes = await VoucherPdfBuilder.build(
+        batch,
+        vouchers,
+        choice.layout,
+      );
+      await Printing.sharePdf(
+        bytes: Uint8List.fromList(bytes),
+        filename: '${batch.name}.pdf',
+      );
+    } catch (e) {
+      _notify('Could not create the PDF: $e');
+    }
   }
 
   Future<void> _handleMenuAction(
@@ -720,6 +694,97 @@ class _MarkSoldConfirmDialog extends StatelessWidget {
           child: const Text('Confirm sold'),
         ),
       ],
+    );
+  }
+}
+
+class _PdfChoice {
+  const _PdfChoice(this.layout, this.unusedOnly);
+
+  final VoucherPrintLayout layout;
+  final bool unusedOnly;
+}
+
+/// Layout picker for the voucher PDF: each option shows how many vouchers
+/// fit per A4 page and how many pages this batch needs, so the paper saving
+/// is visible before printing.
+class _PdfLayoutSheet extends StatefulWidget {
+  const _PdfLayoutSheet({required this.batch});
+
+  final VoucherBatch batch;
+
+  @override
+  State<_PdfLayoutSheet> createState() => _PdfLayoutSheetState();
+}
+
+class _PdfLayoutSheetState extends State<_PdfLayoutSheet> {
+  VoucherPrintLayout _layout = VoucherPrintLayout.compact;
+  late bool _unusedOnly = widget.batch.vouchers.any(
+    (v) => v.status == 'unused',
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final count = _unusedOnly
+        ? widget.batch.vouchers.where((v) => v.status == 'unused').length
+        : widget.batch.vouchers.length;
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Voucher sheet',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '$count code${count == 1 ? '' : 's'} on A4',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            RadioGroup<VoucherPrintLayout>(
+              groupValue: _layout,
+              onChanged: (value) => setState(() => _layout = value ?? _layout),
+              child: Column(
+                children: [
+                  for (final layout in VoucherPrintLayout.values)
+                    RadioListTile<VoucherPrintLayout>(
+                      contentPadding: EdgeInsets.zero,
+                      value: layout,
+                      title: Text(layout.label),
+                      subtitle: Text(
+                        '${layout.description}\n'
+                        '${layout.perPage} per page · '
+                        '${layout.pagesFor(count)} page${layout.pagesFor(count) == 1 ? '' : 's'}',
+                      ),
+                      isThreeLine: true,
+                    ),
+                ],
+              ),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Unused codes only'),
+              value: _unusedOnly,
+              onChanged: (value) => setState(() => _unusedOnly = value),
+            ),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+              label: const Text('Create PDF'),
+              onPressed: count == 0
+                  ? null
+                  : () =>
+                        Navigator.of(context)
+                            .pop(_PdfChoice(_layout, _unusedOnly)),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

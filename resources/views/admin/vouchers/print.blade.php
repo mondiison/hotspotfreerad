@@ -5,15 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $batch->name }} Vouchers</title>
     @php
+        $layout = \App\Support\VoucherPrintLayout::resolve($layout ?? null);
+        $layouts = \App\Support\VoucherPrintLayout::all();
         $columns = max(2, min(5, (int) ($columns ?? 3)));
+        $geometry = \App\Support\VoucherPrintLayout::geometry($layout, $columns);
         $printStatus = in_array(($printStatus ?? 'all'), ['all', 'unused', 'sold', 'used', 'void'], true) ? $printStatus : 'all';
         $statusLabel = ['all' => 'All codes', 'unused' => 'Unused only', 'sold' => 'Sold only', 'used' => 'Used only', 'void' => 'Voided only'][$printStatus];
-        $voucherMinHeight = match ($columns) {
-            2 => '58mm',
-            4 => '35mm',
-            5 => '29mm',
-            default => '44mm',
-        };
+        $package = $batch->package;
+        $duration = \App\Support\VoucherPrintLayout::durationLabel($package->limit_uptime_seconds);
+        $price = $package->currency.' '.number_format((float) $package->price, 0);
+        $pages = $batch->vouchers->chunk($geometry['per_page']);
+        $isStandard = $layout === 'standard';
     @endphp
     <style>
         @page { size: A4; margin: 8mm; }
@@ -24,39 +26,68 @@
         .toolbar button, .toolbar select { border: 1px solid #d4d4d8; border-radius: 6px; padding: 8px 10px; }
         .toolbar button { background: #111827; color: #fff; cursor: pointer; }
         .toolbar select { background: #fff; color: #111827; }
-        .sheet { display: grid; grid-template-columns: repeat({{ $columns }}, minmax(0, 1fr)); gap: {{ $columns >= 4 ? '3mm' : '6mm' }}; }
-        .voucher { min-height: {{ $voucherMinHeight }}; border: 1px dashed #71717a; border-radius: 6px; padding: {{ $columns >= 4 ? '3mm' : '4mm' }}; break-inside: avoid; display: flex; flex-direction: column; justify-content: space-between; }
-        .brand { font-size: 12px; font-weight: 700; text-transform: uppercase; }
-        .shop { margin-top: 2px; font-size: 10px; color: #52525b; }
-        .code { margin: 8px 0; padding: 7px; border-radius: 4px; background: #111827; color: #fff; text-align: center; font-size: {{ $columns >= 4 ? '12px' : '17px' }}; font-weight: 700; letter-spacing: .5px; overflow-wrap: anywhere; }
-        .meta { display: grid; gap: 2px; font-size: 10px; color: #3f3f46; }
-        .foot { margin-top: 6px; font-size: 9px; color: #71717a; }
-        .status-used { border-color: #a1a1aa; background: #f4f4f5; }
-        .status-used .code { background: #52525b; }
-        .status-sold { border-color: #fcd34d; background: #fffbeb; }
-        .status-sold .code { background: #92400e; }
-        .status-void { border-color: #fca5a5; background: #fef2f2; }
-        .status-void .code { background: #991b1b; }
+        .toolbar .estimate { color: #52525b; }
+        .page { break-after: page; }
+        .page:last-child { break-after: auto; }
+        .page-head { height: 7mm; margin-bottom: 2mm; display: flex; justify-content: space-between; align-items: baseline; border-bottom: 0.3mm solid #d4d4d8; font-size: 10px; color: #3f3f46; }
+        .page-head strong { font-size: 11px; color: #111827; text-transform: uppercase; }
+        .sheet { display: grid; grid-template-columns: repeat({{ $geometry['columns'] }}, minmax(0, 1fr)); gap: {{ $geometry['gap'] }}mm; }
+        .voucher { height: {{ $geometry['height'] }}mm; overflow: hidden; border: 0.25mm dashed #a1a1aa; border-radius: 1.5mm; break-inside: avoid; display: flex; flex-direction: column; justify-content: space-between; }
+        /* Codes are outlined, never on a solid dark block -- far less toner. */
+        .code { border: 0.35mm solid #111827; border-radius: 1mm; text-align: center; font-family: "Courier New", monospace; font-weight: 700; overflow-wrap: anywhere; }
+        .tag { font-size: 7px; font-weight: 700; text-transform: uppercase; color: #52525b; }
+
+        /* Standard: the full card. */
+        .layout-standard .voucher { padding: {{ $geometry['columns'] >= 4 ? '3mm' : '4mm' }}; }
+        .layout-standard .plan { font-size: 11px; font-weight: 700; }
+        .layout-standard .code { margin: 6px 0; padding: 5px; font-size: {{ $geometry['columns'] >= 4 ? '12px' : '16px' }}; letter-spacing: .5px; }
+        .layout-standard .meta { display: grid; gap: 2px; font-size: 9px; color: #3f3f46; }
+        .layout-standard .foot { margin-top: 4px; font-size: 8px; color: #71717a; }
+
+        /* Compact: code, plan, price, duration. */
+        .layout-compact .voucher { padding: 1.8mm; }
+        .layout-compact .plan { font-size: 8px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .layout-compact .code { padding: 1.2mm 0.5mm; font-size: 14px; letter-spacing: .3px; }
+        .layout-compact .meta { display: flex; justify-content: space-between; font-size: 7.5px; color: #3f3f46; }
+
+        /* Cut strips: code plus one price/duration line. */
+        .layout-strips .voucher { padding: 1.2mm; justify-content: center; gap: 0.8mm; }
+        .layout-strips .code { padding: 0.8mm 0.3mm; font-size: 13px; }
+        .layout-strips .meta { text-align: center; font-size: 7px; color: #3f3f46; white-space: nowrap; overflow: hidden; }
+
         @media print {
             .toolbar { display: none; }
         }
     </style>
 </head>
-<body>
+<body class="layout-{{ $layout }}">
     <div class="toolbar">
         <div>
             <strong>{{ $batch->name }}</strong>
             <span>{{ $batch->vouchers->count() }} vouchers / {{ $batch->shop->name }} / {{ $statusLabel }}</span>
+            <span class="estimate">&middot; {{ $geometry['per_page'] }} per A4 page &middot; {{ max(1, $pages->count()) }} {{ \Illuminate\Support\Str::plural('page', max(1, $pages->count())) }}</span>
         </div>
         <form method="GET">
             <label>
-                Columns
-                <select name="columns" onchange="this.form.submit()">
-                    @foreach ([2, 3, 4, 5] as $columnOption)
-                        <option value="{{ $columnOption }}" @selected($columns === $columnOption)>{{ $columnOption }}</option>
+                Layout
+                <select name="layout" onchange="this.form.submit()">
+                    @foreach ($layouts as $key => $option)
+                        <option value="{{ $key }}" @selected($layout === $key)>{{ $option['label'] }}</option>
                     @endforeach
                 </select>
             </label>
+            @if ($isStandard)
+                <label>
+                    Columns
+                    <select name="columns" onchange="this.form.submit()">
+                        @foreach ([2, 3, 4, 5] as $columnOption)
+                            <option value="{{ $columnOption }}" @selected($columns === $columnOption)>{{ $columnOption }}</option>
+                        @endforeach
+                    </select>
+                </label>
+            @else
+                <input type="hidden" name="columns" value="{{ $columns }}">
+            @endif
             <label>
                 Codes
                 <select name="status" onchange="this.form.submit()">
@@ -71,32 +102,46 @@
         </form>
     </div>
 
-    <main class="sheet">
-        @foreach ($batch->vouchers as $voucher)
-            <article class="voucher status-{{ $voucher->status }}">
-                <div>
-                    <div class="brand">{{ $batch->shop->tenant->company_name }}</div>
-                    <div class="shop">{{ $batch->shop->name }}</div>
-                    <div class="code">{{ $voucher->code }}</div>
-                    <div class="meta">
-                        <span>{{ $batch->package->name }}</span>
-                        <span>Speed: {{ $batch->package->speed_limit_profile }}</span>
-                        <span>Valid: {{ round($batch->package->limit_uptime_seconds / 3600, 1) }} hours</span>
-                        @if ($voucher->sold_at)
-                            <span>Sold: {{ $voucher->sold_at?->format('M j, Y H:i') }} / {{ $batch->package->currency }} {{ number_format((float) $voucher->sale_amount, 2) }}</span>
-                        @endif
-                        @if ($voucher->status === 'used')
-                            <span>Used: {{ $voucher->used_at?->format('M j, Y H:i') ?? 'Yes' }}</span>
-                        @endif
-                    </div>
-                </div>
-                <div class="foot">Connect to Wi-Fi, open the portal, choose voucher, and enter this code. One device only.</div>
-            </article>
-        @endforeach
+    @forelse ($pages as $pageVouchers)
+        <section class="page">
+            <header class="page-head">
+                <span><strong>{{ $batch->shop->tenant->company_name }}</strong> &middot; {{ $batch->shop->name }}</span>
+                <span>{{ $package->name }} &middot; {{ $price }} &middot; {{ $duration }}</span>
+            </header>
 
-        @if ($batch->vouchers->isEmpty())
-            <p>No vouchers match this print filter.</p>
-        @endif
-    </main>
+            <main class="sheet">
+                @foreach ($pageVouchers as $voucher)
+                    <article class="voucher">
+                        @if ($isStandard)
+                            <div>
+                                <div class="plan">{{ $package->name }}</div>
+                                <div class="code">{{ $voucher->code }}</div>
+                                <div class="meta">
+                                    <span>{{ $price }} &middot; {{ $duration }}</span>
+                                    <span>Speed: {{ $package->speed_limit_profile }}</span>
+                                    @if ($voucher->sold_at)
+                                        <span>Sold: {{ $voucher->sold_at?->format('M j, Y H:i') }} / {{ $package->currency }} {{ number_format((float) $voucher->sale_amount, 2) }}</span>
+                                    @endif
+                                    @if ($voucher->status === 'used')
+                                        <span>Used: {{ $voucher->used_at?->format('M j, Y H:i') ?? 'Yes' }}</span>
+                                    @endif
+                                </div>
+                            </div>
+                            <div class="foot">Connect to Wi-Fi, open the portal, choose voucher, and enter this code. One device only.</div>
+                        @elseif ($layout === 'compact')
+                            <div class="plan">{{ $package->name }}@if ($voucher->status !== 'unused') <span class="tag">&middot; {{ $voucher->status }}</span>@endif</div>
+                            <div class="code">{{ $voucher->code }}</div>
+                            <div class="meta"><span>{{ $price }}</span><span>{{ $duration }}</span></div>
+                        @else
+                            <div class="code">{{ $voucher->code }}</div>
+                            <div class="meta">{{ $price }} &middot; {{ $duration }}@if ($voucher->status !== 'unused') &middot; {{ $voucher->status }}@endif</div>
+                        @endif
+                    </article>
+                @endforeach
+            </main>
+        </section>
+    @empty
+        <p>No vouchers match this print filter.</p>
+    @endforelse
 </body>
 </html>

@@ -34,6 +34,12 @@ class ThermalPrinterScreen extends StatefulWidget {
 class _ThermalPrinterScreenState extends State<ThermalPrinterScreen> {
   final _printerService = ThermalPrinterService();
   PaperSize _paperSize = PaperSize.mm58;
+  bool _compact = true;
+  bool _unusedOnly = true;
+
+  List<Voucher> get _vouchersToPrint => _unusedOnly
+      ? widget.batch.vouchers.where((v) => v.status == 'unused').toList()
+      : widget.batch.vouchers;
   bool _printing = false;
   String? _statusMessage;
 
@@ -65,7 +71,7 @@ class _ThermalPrinterScreenState extends State<ThermalPrinterScreen> {
       setState(
         () => _statusMessage = singleVoucher != null
             ? 'Printing 1 voucher...'
-            : 'Printing ${widget.batch.vouchers.length} voucher(s)...',
+            : 'Printing ${_vouchersToPrint.length} voucher(s)...',
       );
       final bytes = singleVoucher != null
           ? await VoucherReceiptBuilder.buildSample(
@@ -76,6 +82,8 @@ class _ThermalPrinterScreenState extends State<ThermalPrinterScreen> {
           : await VoucherReceiptBuilder.build(
               widget.batch,
               paperSize: _paperSize,
+              compact: _compact,
+              vouchers: _vouchersToPrint,
             );
       await _printerService.printBytes(characteristic, bytes);
       await _printerService.disconnect(device);
@@ -108,7 +116,7 @@ class _ThermalPrinterScreenState extends State<ThermalPrinterScreen> {
                 Text(
                   widget.singleVoucher != null
                       ? 'Code ${widget.singleVoucher!.code} from "${widget.batch.name}"'
-                      : '${widget.batch.vouchers.length} code(s) from "${widget.batch.name}"',
+                      : '${_vouchersToPrint.length} code(s) from "${widget.batch.name}"',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 12),
@@ -123,6 +131,27 @@ class _ThermalPrinterScreenState extends State<ThermalPrinterScreen> {
                       : (selection) =>
                             setState(() => _paperSize = selection.first),
                 ),
+                if (widget.singleVoucher == null) ...[
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Compact'),
+                    subtitle: const Text(
+                      'Code and price only, no blank paper between vouchers',
+                    ),
+                    value: _compact,
+                    onChanged: _printing
+                        ? null
+                        : (value) => setState(() => _compact = value),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Unused codes only'),
+                    value: _unusedOnly,
+                    onChanged: _printing
+                        ? null
+                        : (value) => setState(() => _unusedOnly = value),
+                  ),
+                ],
                 if (_statusMessage != null) ...[
                   const SizedBox(height: 12),
                   Row(

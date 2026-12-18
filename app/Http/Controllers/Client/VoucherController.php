@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Client;
 use App\Http\Controllers\Controller;
 use App\Models\VoucherBatch;
 use App\Support\ClientAccess;
+use App\Support\VoucherPrintLayout;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * Phase 2 self-service voucher management -- index() is a thin wrapper
@@ -34,6 +36,7 @@ class VoucherController extends Controller
         $validated = $request->validate([
             'columns' => ['nullable', 'integer', 'min:2', 'max:5'],
             'status' => ['nullable', 'string', 'in:all,unused,sold,used,void'],
+            'layout' => ['nullable', 'string', Rule::in(array_keys(VoucherPrintLayout::all()))],
         ]);
 
         $columns = (int) ($validated['columns'] ?? 3);
@@ -49,6 +52,7 @@ class VoucherController extends Controller
             ]),
             'columns' => $columns,
             'printStatus' => $printStatus,
+            'layout' => VoucherPrintLayout::resolve($validated['layout'] ?? null),
         ]);
     }
 }

@@ -16,6 +16,7 @@ use App\Models\Voucher;
 use App\Models\VoucherBatch;
 use App\Services\VoucherArchiveSettingsService;
 use App\Services\VoucherManagementService;
+use App\Support\VoucherPrintLayout;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
@@ -212,6 +213,45 @@ class AdminVoucherTest extends TestCase
             ->assertSee('Unused only')
             ->assertSee('MMS-UNUSED1')
             ->assertDontSee('MMS-USED001');
+    }
+
+    public function test_compact_and_strip_print_layouts_fit_more_vouchers_per_page(): void
+    {
+        [$tenant, $shop, $package] = $this->fixture();
+        $batch = VoucherBatch::create([
+            'shop_id' => $shop->id, 'package_id' => $package->id, 'name' => 'Compact Batch',
+            'quantity' => 60, 'code_length' => 8, 'prefix' => 'CMP', 'status' => 'active',
+        ]);
+        foreach (range(1, 60) as $i) {
+            Voucher::create([
+                'voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $package->id,
+                'code' => sprintf('CMP-%04d', $i), 'status' => 'unused',
+            ]);
+        }
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+
+        $compact = VoucherPrintLayout::geometry('compact');
+        $strips = VoucherPrintLayout::geometry('strips');
+        $standard = VoucherPrintLayout::geometry('standard', 3);
+        $this->assertGreaterThan($standard['per_page'], $compact['per_page']);
+        $this->assertGreaterThan($compact['per_page'], $strips['per_page']);
+
+        $this->actingAs($user)
+            ->get(route('admin.voucher-batches.print', ['voucherBatch' => $batch, 'layout' => 'compact']))
+            ->assertOk()
+            ->assertSee('layout-compact', false)
+            ->assertSee($compact['per_page'].' per A4 page')
+            ->assertSee('CMP-0060');
+
+        // 60 codes fit one strip page; the standard card needs several.
+        $this->actingAs($user)
+            ->get(route('admin.voucher-batches.print', ['voucherBatch' => $batch, 'layout' => 'strips']))
+            ->assertOk()
+            ->assertSee('1 page');
+
+        $this->actingAs($user)
+            ->get(route('admin.voucher-batches.print', ['voucherBatch' => $batch, 'layout' => 'bogus']))
+            ->assertSessionHasErrors('layout');
     }
 
     public function test_voucher_dashboard_filters_used_codes_by_shop_and_date_range(): void
