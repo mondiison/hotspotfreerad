@@ -41,8 +41,6 @@ class HotspotTemplatePreviewController extends Controller
             'hide_powered_by' => ['nullable', 'boolean'],
         ]);
 
-        $isPremiumTenant = BillingPlanLimits::tenantSupportsFeature($shop->tenant, 'premium_hotspot_templates');
-
         // Unlike the real portal (which silently falls back for an
         // unentitled tenant), a preview shows exactly what was asked --
         // it's the comparison/upsell tool itself, so a locked template
@@ -103,7 +101,7 @@ class HotspotTemplatePreviewController extends Controller
             'activeTrialSubscription' => null,
             'poweredByText' => config('app.name'),
             'hotspotTemplate' => $hotspotTemplate,
-            'hidePoweredBy' => $isPremiumTenant && (bool) ($validated['hide_powered_by'] ?? $shop->hide_powered_by),
+            'hidePoweredBy' => BillingPlanLimits::tenantSupportsFeature($shop->tenant, 'remove_powered_by') && (bool) ($validated['hide_powered_by'] ?? $shop->hide_powered_by),
             'bankTransferFallback' => (array) ($shop->paymentGatewaySettings()[PaymentGatewayCatalog::MANUAL_BANK] ?? []),
             'previewMode' => true,
             // 2026-12-14: the preview is meant to show exactly what a real

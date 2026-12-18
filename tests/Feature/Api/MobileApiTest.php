@@ -615,6 +615,7 @@ class MobileApiTest extends TestCase
     public function test_tenant_admin_can_view_and_save_the_free_hotspot_template(): void
     {
         [$tenant, $shop] = $this->fixture();
+        BillingPlan::query()->update(['supports_premium_hotspot_templates' => false]);
         $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
         $token = $user->createToken('Test Device')->plainTextToken;
 
@@ -634,6 +635,7 @@ class MobileApiTest extends TestCase
     public function test_tenant_admin_without_a_premium_plan_cannot_save_a_premium_template_via_the_api(): void
     {
         [$tenant, $shop] = $this->fixture();
+        BillingPlan::query()->update(['supports_premium_hotspot_templates' => false]);
         $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
         $token = $user->createToken('Test Device')->plainTextToken;
 
@@ -653,6 +655,7 @@ class MobileApiTest extends TestCase
             'monthly_price' => 20000,
             'currency' => 'NGN',
             'supports_premium_hotspot_templates' => true,
+            'supports_remove_powered_by' => true,
             'is_active' => true,
         ]);
         TenantBillingSubscription::create([

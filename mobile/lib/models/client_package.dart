@@ -14,6 +14,8 @@ class ClientPackage {
   final int limitUptimeSeconds;
   final int? dataLimitBytes;
   final String speedLimitProfile;
+  final int? fupDataThresholdBytes;
+  final String? fupSpeedLimitProfile;
   final bool isActive;
 
   ClientPackage({
@@ -27,6 +29,8 @@ class ClientPackage {
     required this.limitUptimeSeconds,
     this.dataLimitBytes,
     required this.speedLimitProfile,
+    this.fupDataThresholdBytes,
+    this.fupSpeedLimitProfile,
     required this.isActive,
   });
 
@@ -42,6 +46,8 @@ class ClientPackage {
       limitUptimeSeconds: json['limit_uptime_seconds'] as int,
       dataLimitBytes: json['data_limit_bytes'] as int?,
       speedLimitProfile: json['speed_limit_profile'] as String,
+      fupDataThresholdBytes: json['fup_data_threshold_bytes'] as int?,
+      fupSpeedLimitProfile: json['fup_speed_limit_profile'] as String?,
       isActive: json['is_active'] as bool? ?? false,
     );
   }

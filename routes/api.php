@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\DeviceController;
 use App\Http\Controllers\Api\ExpenseController;
 use App\Http\Controllers\Api\HotspotTemplateController;
 use App\Http\Controllers\Api\MeController;
+use App\Http\Controllers\Api\PackageController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\PosDeviceController;
 use App\Http\Controllers\Api\PppoeSubscriberController;
@@ -69,6 +70,12 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     Route::get('/shops/{shop}/hotspot-template', [HotspotTemplateController::class, 'show'])->name('api.hotspot-template.show');
     Route::post('/shops/{shop}/hotspot-template', [HotspotTemplateController::class, 'update'])->name('api.hotspot-template.update');
     Route::get('/shops/{shop}/hotspot-template/preview-url', [HotspotTemplateController::class, 'previewUrl'])->name('api.hotspot-template.preview-url');
+
+    // Plans for tenant admins/operators on mobile (2026-12-18).
+    Route::get('/packages', [PackageController::class, 'index'])->name('api.packages.index');
+    Route::post('/packages', [PackageController::class, 'store'])->name('api.packages.store');
+    Route::put('/packages/{package}', [PackageController::class, 'update'])->name('api.packages.update');
+    Route::delete('/packages/{package}', [PackageController::class, 'destroy'])->name('api.packages.destroy');
 
     Route::get('/pppoe-subscribers', [PppoeSubscriberController::class, 'index'])->name('api.pppoe-subscribers.index');
     Route::post('/pppoe-subscribers', [PppoeSubscriberController::class, 'store'])->name('api.pppoe-subscribers.store');

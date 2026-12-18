@@ -63,22 +63,16 @@ class BillingPlansManager extends Component
     public bool $supports_pppoe = true;
 
     /**
-     * 2026-12-12, direct request: hotspot login-screen templates beyond
-     * the free default are a premium upsell being ADDED, not an existing
-     * universal feature being restricted -- defaults false, matching
-     * supports_wallet/supports_client_reselling's own precedent, not the
-     * four router features' default-true one above.
+     * 2026-12-18: "all features should start from basic" -- premium
+     * templates and the setup flyer default ON for a new plan; a super
+     * admin switches them off per plan. Hiding the portal footer ad
+     * (supports_remove_powered_by) is the one Basic-off item.
      */
-    public bool $supports_premium_hotspot_templates = false;
+    public bool $supports_premium_hotspot_templates = true;
 
-    /**
-     * "refine the idea of flier at the end to premium marketing tool but
-     * optional and can be skipped" (2026-12-13) -- the mobile zero-touch
-     * flow's shareable setup-complete flyer. Defaults false for the same
-     * "brand-new premium upsell being ADDED" reason as
-     * supports_premium_hotspot_templates above.
-     */
-    public bool $supports_setup_flyer = false;
+    public bool $supports_setup_flyer = true;
+
+    public bool $supports_remove_powered_by = false;
 
     public ?string $savedMessage = null;
 
@@ -120,6 +114,7 @@ class BillingPlansManager extends Component
         $this->supports_pppoe = (bool) $plan->supports_pppoe;
         $this->supports_premium_hotspot_templates = (bool) $plan->supports_premium_hotspot_templates;
         $this->supports_setup_flyer = (bool) $plan->supports_setup_flyer;
+        $this->supports_remove_powered_by = (bool) $plan->supports_remove_powered_by;
         $this->savedMessage = null;
         $this->showFormModal = true;
     }
@@ -148,6 +143,7 @@ class BillingPlansManager extends Component
             'supports_pppoe' => $this->supports_pppoe,
             'supports_premium_hotspot_templates' => $this->supports_premium_hotspot_templates,
             'supports_setup_flyer' => $this->supports_setup_flyer,
+            'supports_remove_powered_by' => $this->supports_remove_powered_by,
         ], $plans->rules($plan))->validate();
 
         if ($plan) {
@@ -218,6 +214,7 @@ class BillingPlansManager extends Component
             'supports_pppoe',
             'supports_premium_hotspot_templates',
             'supports_setup_flyer',
+            'supports_remove_powered_by',
         ]);
         $this->monthly_price = '0';
         $this->currency = 'NGN';

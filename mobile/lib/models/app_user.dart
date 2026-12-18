@@ -66,10 +66,15 @@ class AppUser {
   /// management, just never the raw credentials section.
   bool get canManageRemoteAccess => isSuperAdmin || isTenantAdmin || isClient;
 
-  /// Client-only -- mirrors the web Client\PackagesController/
-  /// Client\BillingController scope exactly. tenant_admin/tenant_staff have
-  /// no equivalent screen on web either, so this is never widened to them.
-  bool get canManagePackages => isClient;
+  /// Plans (packages). Was Client-only; since 2026-12-18 tenant admins and
+  /// operators with the "packages" permission manage plans too (the backend
+  /// scopes an operator to their one assigned shop). Mirrors
+  /// StaffPermissions::PACKAGES for tenant_staff.
+  bool get canManagePackages =>
+      isSuperAdmin ||
+      isTenantAdmin ||
+      isClient ||
+      (permissions?.contains('packages') ?? false);
 
   bool get canManageBilling => isClient;
 

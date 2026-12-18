@@ -7,6 +7,7 @@ import '../home/home_screen.dart';
 import '../packages/packages_list_screen.dart';
 import '../remote_access/router_list_screen.dart';
 import '../vouchers/batch_list_screen.dart';
+import '../vouchers/vouchers_and_plans_screen.dart';
 
 /// Part C (2026-12-08): the operator app's real navigation shell -- before
 /// this, main.dart routed straight onto BatchListScreen and treated it as
@@ -54,7 +55,13 @@ class _OperatorShellState extends ConsumerState<OperatorShell> {
     // right place regardless of role.
     int nextIndex = 1;
     final vouchersIndex = canManageVouchers ? nextIndex++ : null;
-    final packagesIndex = canManagePackages ? nextIndex++ : null;
+    // Plans live inside the Vouchers tab ([Vouchers | Plans] switch);
+    // they only get a tab of their own for someone who can manage plans
+    // but not vouchers.
+    final plansInVouchersTab = canManageVouchers && canManagePackages;
+    final packagesIndex = canManagePackages && !canManageVouchers
+        ? nextIndex++
+        : null;
     final routersIndex = canSeeRouters ? nextIndex++ : null;
 
     final tabs = <Widget>[
@@ -62,13 +69,21 @@ class _OperatorShellState extends ConsumerState<OperatorShell> {
         onOpenVouchers: vouchersIndex != null
             ? () => _goTo(vouchersIndex)
             : null,
-        onOpenPackages: packagesIndex != null
+        onOpenPackages: plansInVouchersTab
+            ? () {
+                ref.read(vouchersSegmentProvider.notifier).show(1);
+                _goTo(vouchersIndex!);
+              }
+            : packagesIndex != null
             ? () => _goTo(packagesIndex)
             : null,
         onOpenRouters: routersIndex != null ? () => _goTo(routersIndex) : null,
       ),
-      if (canManageVouchers) const BatchListScreen(),
-      if (canManagePackages) const PackagesListScreen(),
+      if (canManageVouchers)
+        plansInVouchersTab
+            ? const VouchersAndPlansScreen()
+            : const BatchListScreen(),
+      if (packagesIndex != null) const PackagesListScreen(),
       if (canSeeRouters) const RouterListScreen(),
       const AccountScreen(),
     ];
@@ -85,11 +100,11 @@ class _OperatorShellState extends ConsumerState<OperatorShell> {
           selectedIcon: Icon(Icons.confirmation_number),
           label: 'Vouchers',
         ),
-      if (canManagePackages)
+      if (packagesIndex != null)
         const NavigationDestination(
           icon: Icon(Icons.inventory_2_outlined),
           selectedIcon: Icon(Icons.inventory_2),
-          label: 'Packages',
+          label: 'Plans',
         ),
       if (canSeeRouters)
         const NavigationDestination(

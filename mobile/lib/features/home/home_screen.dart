@@ -188,7 +188,7 @@ class HomeScreen extends ConsumerWidget {
                     ),
                   ),
                   icon: const Icon(Icons.inventory_2_outlined),
-                  label: const Text('New package'),
+                  label: const Text('New plan'),
                 ),
               if (canProvisionRouters)
                 FilledButton.tonalIcon(
@@ -586,7 +586,7 @@ class _PackagesStatCard extends ConsumerWidget {
 
     return _StatCard(
       icon: Icons.inventory_2_outlined,
-      label: 'Active packages',
+      label: 'Active plans',
       onTap: onTap,
       value: packagesAsync.when(
         data: (packages) => '${packages.where((p) => p.isActive).length}',

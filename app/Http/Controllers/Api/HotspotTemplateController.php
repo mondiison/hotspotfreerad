@@ -81,6 +81,7 @@ class HotspotTemplateController extends Controller
             'hotspot_template' => $shop->hotspot_template,
             'hide_powered_by' => (bool) $shop->hide_powered_by,
             'premium_unlocked' => BillingPlanLimits::planSupportsFeature($request->user(), 'premium_hotspot_templates'),
+            'powered_by_removable' => BillingPlanLimits::planSupportsFeature($request->user(), 'remove_powered_by'),
             'templates' => collect(HotspotTemplateCatalog::all())->map(fn (array $template, string $key): array => [
                 'key' => $key,
                 'label' => $template['label'],

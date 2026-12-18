@@ -686,6 +686,7 @@ class RouterProvisioningTest extends TestCase
     public function test_setup_flyer_endpoint_reports_not_allowed_without_the_plan_feature(): void
     {
         [$tenant, $shop] = $this->fixture();
+        BillingPlan::query()->update(['supports_setup_flyer' => false]);
         $user = $this->tenantAdmin($tenant);
         $token = $user->createToken('Test Device')->plainTextToken;
         $router = Router::create([

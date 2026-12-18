@@ -106,6 +106,11 @@ class HotspotTemplateEditor extends Component
         return BillingPlanLimits::planSupportsFeature(auth()->user(), 'premium_hotspot_templates');
     }
 
+    public function poweredByRemovable(): bool
+    {
+        return BillingPlanLimits::planSupportsFeature(auth()->user(), 'remove_powered_by');
+    }
+
     /**
      * @return Collection<int, Shop>
      */
@@ -120,6 +125,7 @@ class HotspotTemplateEditor extends Component
             'shops' => $this->shops(),
             'templates' => HotspotTemplateCatalog::all(),
             'premiumUnlocked' => $this->premiumUnlocked(),
+            'poweredByRemovable' => $this->poweredByRemovable(),
         ]);
     }
 }

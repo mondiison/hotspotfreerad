@@ -61,8 +61,8 @@
             <p class="mt-1 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
                 Every template shows "Powered by {{ config('app.name') }}" at the bottom of the login page, linking to {{ config('app.name') }}'s own website. Premium plans can remove this.
             </p>
-            <div class="mt-3" @unless ($premiumUnlocked) title="Upgrade your plan to remove the footer link" @endunless>
-                <flux:checkbox wire:model="hide_powered_by" label="Hide the \"Powered by\" footer link" :disabled="! $premiumUnlocked" />
+            <div class="mt-3" @unless ($poweredByRemovable) title="Upgrade your plan to remove the footer link" @endunless>
+                <flux:checkbox wire:model="hide_powered_by" label="Hide the \"Powered by\" footer link" :disabled="! $poweredByRemovable" />
             </div>
         </section>
 

@@ -367,7 +367,7 @@ class PortalController extends Controller
             'activeTrialSubscription' => $activeTrialSubscription,
             'poweredByText' => config('app.name'),
             'hotspotTemplate' => $hotspotTemplate,
-            'hidePoweredBy' => $isPremiumTenant && $router->shop->hide_powered_by,
+            'hidePoweredBy' => BillingPlanLimits::tenantSupportsFeature($router->shop->tenant, 'remove_powered_by') && $router->shop->hide_powered_by,
             'previewMode' => false,
             // 2026-12-14, direct request: a super admin can turn off
             // online payments for a cash/voucher-only tenant -- when off,

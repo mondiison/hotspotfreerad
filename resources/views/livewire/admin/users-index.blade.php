@@ -205,7 +205,7 @@
 
                 @if ($user_role === 'tenant_staff')
                     <flux:checkbox.group wire:model.live="user_permissions" label="Staff access">
-                        <flux:description>Staff can only reach the areas checked here &mdash; everything else (billing, tenant/shop setup, user management, packages) stays admin-only.</flux:description>
+                        <flux:description>Staff can only reach the areas checked here &mdash; everything else (billing, tenant/shop setup, user management) stays admin-only.</flux:description>
                         <div class="mt-2 grid gap-2 sm:grid-cols-2">
                             @foreach ($permissionOptions as $key => $label)
                                 <flux:checkbox value="{{ $key }}" label="{{ $label }}" />

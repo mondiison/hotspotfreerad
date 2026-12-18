@@ -38,7 +38,10 @@ import 'voucher_repository.dart';
 /// currently-active filter still shown as its own small, always-visible
 /// chip so its state is never hidden).
 class BatchListScreen extends ConsumerStatefulWidget {
-  const BatchListScreen({super.key});
+  const BatchListScreen({super.key, this.appBarBottom});
+
+  /// The [Vouchers | Plans] switch, when hosted by VouchersAndPlansScreen.
+  final PreferredSizeWidget? appBarBottom;
 
   @override
   ConsumerState<BatchListScreen> createState() => _BatchListScreenState();
@@ -238,6 +241,7 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
                 onChanged: _onSearchChanged,
               )
             : const Text('Vouchers'),
+        bottom: widget.appBarBottom,
         actions: [
           IconButton(
             icon: Icon(_searching ? Icons.close : Icons.search),

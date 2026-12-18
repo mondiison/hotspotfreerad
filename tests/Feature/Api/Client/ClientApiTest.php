@@ -393,6 +393,9 @@ class ClientApiTest extends TestCase
             'wireguard_internal_ip' => '10.8.0.80',
             'shared_secret' => 'radius-secret',
         ]);
+        // supports_setup_flyer defaults on since 2026-12-18; switch it off
+        // to exercise the not-allowed path.
+        $tenant->currentBillingSubscription->billingPlan->update(['supports_setup_flyer' => false]);
 
         $this->withToken($token)
             ->getJson("/api/client/router-provisioning/{$router->id}/setup-flyer")

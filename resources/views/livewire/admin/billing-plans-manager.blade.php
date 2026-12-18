@@ -56,6 +56,9 @@
                 @if ($plan->supports_setup_flyer)
                     <flux:badge color="pink" size="sm" class="mt-3">Setup flyer</flux:badge>
                 @endif
+                @if ($plan->supports_remove_powered_by)
+                    <flux:badge color="zinc" size="sm" class="mt-3">No footer ad</flux:badge>
+                @endif
                 @php
                     $restrictedFeatures = collect([
                         'LAN' => $plan->supports_lan,
@@ -205,10 +208,11 @@
 
                     <section class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 p-4 md:col-span-2">
                         <h2 class="text-sm font-semibold text-zinc-950 dark:text-zinc-100">Hotspot login templates</h2>
-                        <p class="mt-1 text-sm leading-6 text-zinc-600 dark:text-zinc-400">Every tenant gets the free "Classic Dark" template with a mandatory "Powered by" footer link. This unlocks every other template and lets a tenant remove that footer link.</p>
+                        <p class="mt-1 text-sm leading-6 text-zinc-600 dark:text-zinc-400">Unlocks every template beyond the free ones. Removing the "Powered by" footer link is a separate switch, off by default.</p>
 
                         <div class="mt-4">
                             <flux:checkbox wire:model.live="supports_premium_hotspot_templates" label="Premium hotspot templates" />
+                            <div class="mt-3"><flux:checkbox wire:model.live="supports_remove_powered_by" label="Allow removing the \"Powered by\" footer link" /></div>
                         </div>
                     </section>
 

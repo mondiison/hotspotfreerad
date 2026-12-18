@@ -235,14 +235,14 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
                               ),
                               const SizedBox(height: 4),
                               const Text(
-                                'Every template shows a "Powered by" link at the bottom of the login page. Premium plans can remove this.',
+                                'Every template shows a "Powered by" link at the bottom of the login page. Some plans can remove this.',
                                 style: TextStyle(fontSize: 13, color: Colors.grey),
                               ),
                               SwitchListTile(
                                 contentPadding: EdgeInsets.zero,
                                 title: const Text('Hide the "Powered by" footer link'),
                                 value: _hidePoweredBy,
-                                onChanged: settings.premiumUnlocked
+                                onChanged: settings.poweredByRemovable
                                     ? (value) => setState(() => _hidePoweredBy = value)
                                     : null,
                               ),

@@ -1680,6 +1680,7 @@ class HotspotPortalTest extends TestCase
             'monthly_price' => 10000,
             'currency' => 'NGN',
             'supports_premium_hotspot_templates' => true,
+            'supports_remove_powered_by' => true,
             'is_active' => true,
         ]);
 

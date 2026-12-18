@@ -41,6 +41,7 @@ class AdminHotspotTemplateTest extends TestCase
             'monthly_price' => 10000,
             'currency' => 'NGN',
             'supports_premium_hotspot_templates' => true,
+            'supports_remove_powered_by' => true,
             'is_active' => true,
         ]);
 
@@ -104,6 +105,25 @@ class AdminHotspotTemplateTest extends TestCase
         $shop->refresh();
         $this->assertSame('bright_minimal', $shop->hotspot_template);
         $this->assertTrue($shop->hide_powered_by);
+    }
+
+    public function test_a_templates_plan_without_the_footer_switch_still_cannot_hide_powered_by(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $this->subscribeTenantToAPremiumHotspotTemplatePlan($tenant);
+        BillingPlan::query()->update(['supports_remove_powered_by' => false]);
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+
+        Livewire::actingAs($user)
+            ->test(HotspotTemplateEditor::class, ['shopId' => $shop->id])
+            ->set('hotspot_template', 'bright_minimal')
+            ->set('hide_powered_by', true)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $shop->refresh();
+        $this->assertSame('bright_minimal', $shop->hotspot_template);
+        $this->assertFalse($shop->hide_powered_by);
     }
 
     public function test_selecting_a_locked_template_in_the_gallery_shows_an_immediate_error(): void

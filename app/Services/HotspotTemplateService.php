@@ -47,7 +47,7 @@ class HotspotTemplateService
         // plan regardless of what's submitted, even if a stale form
         // somehow still shows the checkbox as checked.
         $hidePoweredBy = (bool) ($data['hide_powered_by'] ?? false);
-        if ($hidePoweredBy && ! BillingPlanLimits::planSupportsFeature($actor, 'premium_hotspot_templates')) {
+        if ($hidePoweredBy && ! BillingPlanLimits::planSupportsFeature($actor, 'remove_powered_by')) {
             $hidePoweredBy = false;
         }
 

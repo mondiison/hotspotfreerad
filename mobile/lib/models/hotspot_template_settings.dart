@@ -28,12 +28,14 @@ class HotspotTemplateSettings {
   final String hotspotTemplate;
   final bool hidePoweredBy;
   final bool premiumUnlocked;
+  final bool poweredByRemovable;
   final List<HotspotTemplateOption> templates;
 
   HotspotTemplateSettings({
     required this.hotspotTemplate,
     required this.hidePoweredBy,
     required this.premiumUnlocked,
+    this.poweredByRemovable = false,
     required this.templates,
   });
 
@@ -42,6 +44,7 @@ class HotspotTemplateSettings {
       hotspotTemplate: json['hotspot_template'] as String? ?? 'classic_dark',
       hidePoweredBy: json['hide_powered_by'] as bool? ?? false,
       premiumUnlocked: json['premium_unlocked'] as bool? ?? false,
+      poweredByRemovable: json['powered_by_removable'] as bool? ?? false,
       templates: (json['templates'] as List<dynamic>? ?? [])
           .map((row) => HotspotTemplateOption.fromJson(row as Map<String, dynamic>))
           .toList(),

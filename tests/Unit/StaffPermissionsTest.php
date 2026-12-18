@@ -38,7 +38,7 @@ class StaffPermissionsTest extends TestCase
             'shops is not in the map' => ['admin.shops.index', null],
             'tenants is not in the map' => ['admin.tenants.index', null],
             'billing is not in the map' => ['admin.billing.index', null],
-            'packages is not in the map' => ['admin.packages.index', null],
+            'packages needs the plans permission' => ['admin.packages.index', StaffPermissions::PACKAGES],
             'brand is not in the map' => ['admin.brand.edit', null],
         ];
     }

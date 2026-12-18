@@ -26,6 +26,8 @@ class PackageResource extends JsonResource
             'limit_uptime_seconds' => $this->limit_uptime_seconds,
             'data_limit_bytes' => $this->data_limit_bytes,
             'speed_limit_profile' => $this->speed_limit_profile,
+            'fup_data_threshold_bytes' => $this->fup_data_threshold_bytes,
+            'fup_speed_limit_profile' => $this->fup_speed_limit_profile,
             'is_active' => (bool) $this->is_active,
         ];
     }

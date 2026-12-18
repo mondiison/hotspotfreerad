@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/api_client.dart';
+import '../../auth/auth_controller.dart';
 import '../../models/package_plan.dart';
 import '../../models/shop.dart';
+import '../packages/package_form_screen.dart';
 import 'batch_detail_screen.dart';
 import 'voucher_providers.dart';
 import 'voucher_repository.dart';
@@ -42,7 +44,7 @@ class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedShop == null || _selectedPackage == null) {
-      setState(() => _error = 'Pick a shop and a package first.');
+      setState(() => _error = 'Pick a shop and a plan first.');
       return;
     }
 
@@ -75,6 +77,27 @@ class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
+  }
+
+  /// "+ New plan" shortcut: create a plan for the selected shop without
+  /// leaving voucher creation, then re-select the refreshed shop so its new
+  /// plan appears in the picker.
+  Future<void> _createPlan() async {
+    final shopId = _selectedShop?.id;
+    final created = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => PackageFormScreen(initialShopId: shopId),
+      ),
+    );
+    if (created != true || !mounted) return;
+
+    ref.invalidate(shopsProvider);
+    final shops = await ref.read(shopsProvider.future);
+    if (!mounted) return;
+    setState(() {
+      _selectedShop = shops.where((shop) => shop.id == shopId).firstOrNull;
+      _selectedPackage = null;
+    });
   }
 
   @override
@@ -131,7 +154,7 @@ class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
                   DropdownButtonFormField<PackagePlan>(
                     initialValue: _selectedPackage,
                     decoration: const InputDecoration(
-                      labelText: 'Package',
+                      labelText: 'Plan',
                       border: OutlineInputBorder(),
                     ),
                     items: (_selectedShop?.packages ?? [])
@@ -148,9 +171,22 @@ class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
                         ? null
                         : (package) =>
                               setState(() => _selectedPackage = package),
-                    validator: (value) =>
-                        value == null ? 'Pick a package' : null,
+                    validator: (value) => value == null ? 'Pick a plan' : null,
                   ),
+                  if (_selectedShop != null &&
+                      (ref
+                              .watch(authControllerProvider)
+                              .user
+                              ?.canManagePackages ??
+                          false))
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text('New plan'),
+                        onPressed: _createPlan,
+                      ),
+                    ),
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _nameController,

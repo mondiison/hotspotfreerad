@@ -22,6 +22,8 @@ class StaffPermissions
 
     public const HOTSPOT_TEMPLATE = 'hotspot_template';
 
+    public const PACKAGES = 'packages';
+
     /**
      * @return array<string, string> permission key => human label, in the order shown on the staff form
      */
@@ -29,6 +31,7 @@ class StaffPermissions
     {
         return [
             self::VOUCHERS => 'Vouchers',
+            self::PACKAGES => 'Plans (packages)',
             self::POS => 'POS devices',
             self::PPPOE => 'PPPoE subscribers',
             self::CUSTOMERS => 'Customer access',
@@ -136,6 +139,11 @@ class StaffPermissions
         'admin.reports' => self::REPORTS,
         'admin.hotspot-template' => self::HOTSPOT_TEMPLATE,
         'api.hotspot-template' => self::HOTSPOT_TEMPLATE,
+        // 2026-12-18: plans for operators, on web and mobile alike --
+        // both surfaces scope through TenantAccess, which narrows an
+        // operator to their one assigned shop.
+        'admin.packages' => self::PACKAGES,
+        'api.packages' => self::PACKAGES,
     ];
 
     /**

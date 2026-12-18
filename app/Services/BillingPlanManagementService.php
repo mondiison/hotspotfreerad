@@ -40,6 +40,7 @@ class BillingPlanManagementService
             'supports_pppoe' => ['nullable', 'boolean'],
             'supports_premium_hotspot_templates' => ['nullable', 'boolean'],
             'supports_setup_flyer' => ['nullable', 'boolean'],
+            'supports_remove_powered_by' => ['nullable', 'boolean'],
         ];
     }
 
@@ -55,6 +56,7 @@ class BillingPlanManagementService
             'supports_pppoe' => false,
             'supports_premium_hotspot_templates' => false,
             'supports_setup_flyer' => false,
+            'supports_remove_powered_by' => false,
         ]);
     }
 
@@ -103,6 +105,7 @@ class BillingPlanManagementService
         $data['supports_pppoe'] = (bool) ($data['supports_pppoe'] ?? false);
         $data['supports_premium_hotspot_templates'] = (bool) ($data['supports_premium_hotspot_templates'] ?? false);
         $data['supports_setup_flyer'] = (bool) ($data['supports_setup_flyer'] ?? false);
+        $data['supports_remove_powered_by'] = (bool) ($data['supports_remove_powered_by'] ?? false);
         $features = is_array($data['features'] ?? null)
             ? $data['features']
             : preg_split('/\r\n|\r|\n/', (string) ($data['features'] ?? ''));

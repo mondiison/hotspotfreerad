@@ -104,11 +104,15 @@ void main() {
       expect(find.text('Routers'), findsWidgets);
       expect(find.text('More'), findsWidgets);
       expect(find.text('Packages'), findsNothing);
+      // Plans live inside the Vouchers tab as a [Vouchers | Plans] switch.
+      await tester.tap(find.widgetWithText(NavigationDestination, 'Vouchers'));
+      await tester.pump();
+      expect(find.text('Plans'), findsWidgets);
     },
   );
 
   testWidgets(
-    'a Client sees a Packages tab, and the More tab offers business tools',
+    'a Client gets Plans inside the Vouchers tab, and the More tab offers business tools',
     (tester) async {
       final fakeClient = _FakeApiClient({
         'data': {
@@ -139,7 +143,9 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(find.text('Packages'), findsWidgets);
+      await tester.tap(find.widgetWithText(NavigationDestination, 'Vouchers'));
+      await tester.pump();
+      expect(find.text('Plans'), findsWidgets);
 
       await tester.tap(find.widgetWithText(NavigationDestination, 'More'));
       await tester.pump();

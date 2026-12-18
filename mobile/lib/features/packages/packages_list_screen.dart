@@ -6,18 +6,34 @@ import 'package_form_screen.dart';
 import 'package_providers.dart';
 import 'package_repository.dart';
 
-/// Client-only (Part C) -- a tenant_admin/tenant_staff has no equivalent
-/// screen on web either, so this screen is never shown to them (gated by
-/// AppUser.canManagePackages at the call site).
-class PackagesListScreen extends ConsumerWidget {
-  const PackagesListScreen({super.key});
+/// Plans list for Clients, tenant admins and operators (gated by
+/// AppUser.canManagePackages at the call site). Normally hosted inside the
+/// Vouchers tab as the "Plans" half of its [Vouchers | Plans] switch.
+class PackagesListScreen extends ConsumerStatefulWidget {
+  const PackagesListScreen({super.key, this.appBarBottom});
+
+  final PreferredSizeWidget? appBarBottom;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PackagesListScreen> createState() => _PackagesListScreenState();
+}
+
+const _serviceFilters = <String?, String>{
+  null: 'All',
+  'hotspot': 'Hotspot',
+  'pppoe': 'PPPoE',
+  'both': 'Both',
+};
+
+class _PackagesListScreenState extends ConsumerState<PackagesListScreen> {
+  String? _serviceFilter;
+
+  @override
+  Widget build(BuildContext context) {
     final packagesAsync = ref.watch(clientPackagesProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Packages')),
+      appBar: AppBar(title: const Text('Plans'), bottom: widget.appBarBottom),
       body: RefreshIndicator(
         onRefresh: () async => ref.invalidate(clientPackagesProvider),
         child: packagesAsync.when(
@@ -26,29 +42,64 @@ class PackagesListScreen extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Text(
-                'Could not load packages: $error',
+                'Could not load plans: $error',
                 textAlign: TextAlign.center,
               ),
             ),
           ),
-          data: (packages) {
+          data: (allPackages) {
+            final packages = _serviceFilter == null
+                ? allPackages
+                : allPackages
+                      .where((p) => p.serviceType == _serviceFilter)
+                      .toList();
+            final chips = SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Row(
+                children: [
+                  for (final entry in _serviceFilters.entries)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(entry.value),
+                        selected: _serviceFilter == entry.key,
+                        onSelected: (_) =>
+                            setState(() => _serviceFilter = entry.key),
+                      ),
+                    ),
+                ],
+              ),
+            );
+
             if (packages.isEmpty) {
-              return const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text(
-                    'No packages yet.\nTap + to create your first one.',
-                    textAlign: TextAlign.center,
+              // A ListView (not a bare Center) so pull-to-refresh still
+              // works, and the chips stay reachable when a filter is what
+              // emptied the list.
+              return ListView(
+                children: [
+                  if (allPackages.isNotEmpty) chips,
+                  Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Text(
+                      allPackages.isEmpty
+                          ? 'No plans yet.\nTap + to create your first one.'
+                          : 'No plans of this type.',
+                      textAlign: TextAlign.center,
+                    ),
                   ),
-                ),
+                ],
               );
             }
 
             return ListView.separated(
-              itemCount: packages.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (context, index) =>
-                  _PackageTile(package: packages[index]),
+              itemCount: packages.length + 1,
+              separatorBuilder: (_, index) => index == 0
+                  ? const SizedBox.shrink()
+                  : const Divider(height: 1),
+              itemBuilder: (context, index) => index == 0
+                  ? chips
+                  : _PackageTile(package: packages[index - 1]),
             );
           },
         ),
@@ -79,7 +130,7 @@ class _PackageTile extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete package?'),
+        title: const Text('Delete plan?'),
         content: Text(
           '"${package.name}" will be removed. This cannot be undone.',
         ),

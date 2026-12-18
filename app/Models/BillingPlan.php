@@ -26,6 +26,7 @@ class BillingPlan extends Model
             'supports_pppoe' => 'boolean',
             'supports_premium_hotspot_templates' => 'boolean',
             'supports_setup_flyer' => 'boolean',
+            'supports_remove_powered_by' => 'boolean',
         ];
     }
 

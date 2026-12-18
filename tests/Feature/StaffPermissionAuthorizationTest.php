@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\StaffPermissions;
@@ -104,6 +105,7 @@ class StaffPermissionAuthorizationTest extends TestCase
                 'email' => 'cashier@example.com',
                 'role' => 'tenant_staff',
                 'permissions' => [StaffPermissions::VOUCHERS, StaffPermissions::POS],
+                'shop_id' => Shop::create(['tenant_id' => $tenant->id, 'name' => 'Main Shop'])->id,
                 'password' => 'secret-password',
                 'is_active' => 1,
             ])
