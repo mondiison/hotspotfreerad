@@ -42,6 +42,8 @@ npm run build          # production assets
 vendor/bin/pint         # Laravel Pint code style (composer require-dev)
 ```
 
+Production deploy on the VPS is one command: `cd /var/www/hotspotfreerad && ./deploy.sh` (repo root), run as the normal sudo user, not root. It pulls, enables maintenance mode, runs `composer install`/`npm ci` only when their lock files changed, then always runs `npm run build`, fixes storage permissions, migrates, ensures `storage:link`, rebuilds caches, reloads whichever `php*-fpm` service is running, restarts `hotspotfreerad-worker`, brings the site back up (also on failure, via an ERR trap) and prints a health check. Artisan runs as `www-data`, since `storage/` is `www-data`-owned.
+
 Useful recovery/maintenance commands (see `docs/current-project-status.md`):
 
 ```bash
