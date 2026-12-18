@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 import '../../auth/auth_controller.dart';
 import '../../models/client_sales_report.dart';
 import '../../models/dashboard_attention.dart';
+import '../notifications/notifications_screen.dart';
+import '../notifications/notification_repository.dart';
 import '../billing/billing_providers.dart';
 import '../billing/billing_status_screen.dart';
 import '../customers/customer_access_screen.dart';
@@ -110,13 +112,23 @@ class HomeScreen extends ConsumerWidget {
           } else {
             ref.invalidate(_attentionSummaryProvider);
           }
+          ref.invalidate(unreadNotificationCountProvider);
         },
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text(
-              'Welcome back${user != null ? ', ${user.name.split(' ').first}' : ''}',
-              style: Theme.of(context).textTheme.headlineSmall,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Welcome back${user != null ? ', ${user.name.split(' ').first}' : ''}',
+                    style: Theme.of(context).textTheme.headlineSmall,
+                  ),
+                ),
+                // Phase 4 (2026-12-18): in-app notifications with an
+                // unread badge.
+                const NotificationBell(),
+              ],
             ),
             if (user?.tenant?.companyName != null)
               Padding(

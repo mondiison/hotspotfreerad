@@ -1,0 +1,66 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\User;
+use Illuminate\Support\Carbon;
+
+/**
+ * The notification events a user can turn on or off (2026-12-18, Phase 4).
+ * Every event defaults on. Who receives each one is decided by
+ * NotificationRecipients, not here.
+ */
+class NotificationEvents
+{
+    public const PAYMENT_RECEIVED = 'payment_received';
+
+    public const VOUCHER_REDEEMED = 'voucher_redeemed';
+
+    public const PAYMENT_ATTENTION = 'payment_attention';
+
+    public const ROUTER_ALERT = 'router_alert';
+
+    public const BILLING_EXPIRING = 'billing_expiring';
+
+    public const WITHDRAWAL_UPDATE = 'withdrawal_update';
+
+    /** @return array<string, array{label: string, description: string}> */
+    public static function catalog(): array
+    {
+        return [
+            self::PAYMENT_RECEIVED => ['label' => 'Payment received', 'description' => 'A customer paid online at your shop.'],
+            self::VOUCHER_REDEEMED => ['label' => 'Voucher used', 'description' => 'A customer activated a voucher.'],
+            self::PAYMENT_ATTENTION => ['label' => 'Payment needs attention', 'description' => 'An online payment still isn\'t confirmed after automatic retries.'],
+            self::ROUTER_ALERT => ['label' => 'Router alerts', 'description' => 'A router went offline, came back, or is running hot.'],
+            self::BILLING_EXPIRING => ['label' => 'Subscription expiring', 'description' => 'Your platform subscription ends within 3 days.'],
+            self::WITHDRAWAL_UPDATE => ['label' => 'Withdrawal updates', 'description' => 'A wallet withdrawal was approved, paid or rejected.'],
+        ];
+    }
+
+    public static function enabledFor(User $user, string $event): bool
+    {
+        $preferences = is_array($user->notification_preferences) ? $user->notification_preferences : [];
+
+        return (bool) ($preferences[$event] ?? true);
+    }
+
+    /**
+     * Whether "now" falls inside the user's quiet hours (local app time).
+     * Quiet hours only hold back phone push alerts; the in-app list still
+     * records everything. A window may cross midnight (22:00-07:00).
+     */
+    public static function inQuietHours(User $user, ?\DateTimeInterface $now = null): bool
+    {
+        if (blank($user->quiet_hours_start) || blank($user->quiet_hours_end)) {
+            return false;
+        }
+
+        $time = ($now ? Carbon::instance($now) : now())->format('H:i');
+        $start = $user->quiet_hours_start;
+        $end = $user->quiet_hours_end;
+
+        return $start <= $end
+            ? ($time >= $start && $time < $end)
+            : ($time >= $start || $time < $end);
+    }
+}

@@ -130,6 +130,9 @@ class HotspotPaymentConfirmationService
                 'payload' => array_merge($payment->payload ?? [], ['verification' => $verification]),
             ]);
 
+            // Phase 4 (2026-12-18): notify the shop once this commits.
+            DB::afterCommit(fn () => app(ActivityNotifier::class)->paymentReceived($payment->fresh()));
+
             if ($asVoucher) {
                 // Tenant-configurable (direct live report, 2026-12): a
                 // Brand-settings field now overrides this app's own

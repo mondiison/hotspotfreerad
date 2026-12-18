@@ -3,6 +3,8 @@
 namespace App\Notifications;
 
 use App\Models\Router;
+use App\Notifications\Channels\FcmChannel;
+use App\Support\NotificationEvents;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -38,7 +40,13 @@ class RouterAlertNotification extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        $channels = ['database'];
+        // 2026-12-18 (Phase 4): respects the user's "Router alerts"
+        // preference, and also pushes to their phone when configured.
+        if (! NotificationEvents::enabledFor($notifiable, NotificationEvents::ROUTER_ALERT)) {
+            return [];
+        }
+
+        $channels = ['database', FcmChannel::class];
 
         if ($notifiable->notify_by_email ?? true) {
             $channels[] = 'mail';
@@ -68,9 +76,20 @@ class RouterAlertNotification extends Notification implements ShouldQueue
             'router_id' => $this->router->id,
             'router_name' => $this->router->name,
             'type' => $this->type,
+            'event' => NotificationEvents::ROUTER_ALERT,
             'label' => $this->label(),
             'message' => $this->message,
             'url' => route('admin.routers.show', $this->router),
+        ];
+    }
+
+    /** @return array{title: string, body: string, data: array<string, string>} */
+    public function toFcm(object $notifiable): array
+    {
+        return [
+            'title' => $this->label(),
+            'body' => $this->message,
+            'data' => ['event' => NotificationEvents::ROUTER_ALERT, 'router_id' => (string) $this->router->id],
         ];
     }
 

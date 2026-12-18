@@ -333,6 +333,9 @@ class VoucherManagementService
 
             $this->radius->grantSubscriptionAccess($subscription, self::ACCESS_PASSWORD);
 
+            // Phase 4 (2026-12-18): tell the shop, once the redemption commits.
+            DB::afterCommit(fn () => app(ActivityNotifier::class)->voucherRedeemed($voucher->fresh()));
+
             return $subscription;
         });
     }

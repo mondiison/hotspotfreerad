@@ -1,3 +1,4 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,7 +10,13 @@ import 'features/shell/operator_shell.dart';
 import 'lock/app_lock_gate.dart';
 import 'theming/app_theme.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Phase 4 (2026-12-18): push notifications. Best-effort -- the app works
+  // fully without Firebase (the in-app notification list still works).
+  try {
+    await Firebase.initializeApp();
+  } catch (_) {}
   runApp(const ProviderScope(child: HotspotFreeRadApp()));
 }
 

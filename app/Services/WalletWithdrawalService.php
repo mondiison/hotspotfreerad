@@ -117,6 +117,8 @@ class WalletWithdrawalService
                 'processed_at' => now(),
             ])->save();
         });
+
+        app(ActivityNotifier::class)->withdrawalUpdated($withdrawal->fresh());
     }
 
     public function approve(WalletWithdrawal $withdrawal, User $admin, ?string $notes = null): void
@@ -132,6 +134,8 @@ class WalletWithdrawalService
             'admin_notes' => $notes,
             'processed_by' => $admin->id,
         ])->save();
+
+        app(ActivityNotifier::class)->withdrawalUpdated($withdrawal);
     }
 
     /**
@@ -154,5 +158,7 @@ class WalletWithdrawalService
             'processed_by' => $admin->id,
             'processed_at' => now(),
         ])->save();
+
+        app(ActivityNotifier::class)->withdrawalUpdated($withdrawal);
     }
 }

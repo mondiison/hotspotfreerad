@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\DeviceController;
 use App\Http\Controllers\Api\ExpenseController;
 use App\Http\Controllers\Api\HotspotTemplateController;
 use App\Http\Controllers\Api\MeController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PackageController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\PosDeviceController;
@@ -43,6 +44,15 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     // see DeviceController's own docblock. Shared-account routes like
     // api.me/api.logout above, allowed unconditionally since a user can
     // only ever act on their own tokens.
+    // Phase 4 (2026-12-18): notifications, preferences and push tokens.
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('api.notifications.index');
+    Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount'])->name('api.notifications.unread-count');
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('api.notifications.read-all');
+    Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('api.notifications.read');
+    Route::get('/notification-preferences', [NotificationController::class, 'preferences'])->name('api.notifications.preferences');
+    Route::put('/notification-preferences', [NotificationController::class, 'updatePreferences'])->name('api.notifications.preferences-update');
+    Route::post('/push-tokens', [NotificationController::class, 'registerPushToken'])->name('api.notifications.push-register');
+    Route::delete('/push-tokens', [NotificationController::class, 'forgetPushToken'])->name('api.notifications.push-forget');
     Route::get('/devices', [DeviceController::class, 'index'])->name('api.devices.index');
     Route::delete('/devices/{tokenId}', [DeviceController::class, 'destroy'])->name('api.devices.destroy');
     Route::get('/shops', [ShopController::class, 'index'])->name('api.shops.index');

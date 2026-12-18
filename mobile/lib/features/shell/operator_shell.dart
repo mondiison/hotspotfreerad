@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/auth_controller.dart';
+import '../notifications/operator_push_service.dart';
 import '../account/account_screen.dart';
 import '../home/home_screen.dart';
 import '../packages/packages_list_screen.dart';
@@ -36,6 +37,13 @@ class OperatorShell extends ConsumerStatefulWidget {
 
 class _OperatorShellState extends ConsumerState<OperatorShell> {
   int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Phase 4: register this phone for push once signed in.
+    ref.read(operatorPushServiceProvider).start();
+  }
 
   void _goTo(int index) => setState(() => _index = index);
 

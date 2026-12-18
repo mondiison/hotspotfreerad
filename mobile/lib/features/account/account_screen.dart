@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/auth_controller.dart';
+import '../notifications/notification_settings_screen.dart';
 import '../billing/billing_status_screen.dart';
 import '../branding/branding_shop_list_screen.dart';
 import '../customers/customer_access_screen.dart';
@@ -384,6 +385,24 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
             child: Text(
               'Security',
               style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
+          // Phase 4 (2026-12-18): which events to be notified about, and
+          // quiet hours.
+          Card(
+            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: ListTile(
+              leading: const Icon(Icons.notifications_outlined),
+              title: const Text('Notifications'),
+              subtitle: const Text(
+                'Choose what you\'re told about, and quiet hours',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const NotificationSettingsScreen(),
+                ),
+              ),
             ),
           ),
           // Security audit (2026-12-12): reuses the customer app's own

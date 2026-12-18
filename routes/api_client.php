@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\Client\SupportController;
 use App\Http\Controllers\Api\Client\VoucherBatchController;
 use App\Http\Controllers\Api\DeviceController;
 use App\Http\Controllers\Api\MeController;
+use App\Http\Controllers\Api\NotificationController;
 use App\Http\Middleware\AuthorizeClientApi;
 use Illuminate\Support\Facades\Route;
 
@@ -36,6 +37,15 @@ Route::middleware(['auth:sanctum', AuthorizeClientApi::class])->group(function (
     // api.devices.*, reusing the exact same role-agnostic DeviceController
     // ($request->user()->tokens() needs no TenantAccess/ClientAccess
     // scoping, a user can only ever act on their own tokens).
+    // Phase 4 (2026-12-18): notifications, preferences and push tokens.
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('api.client.notifications.index');
+    Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount'])->name('api.client.notifications.unread-count');
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('api.client.notifications.read-all');
+    Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('api.client.notifications.read');
+    Route::get('/notification-preferences', [NotificationController::class, 'preferences'])->name('api.client.notifications.preferences');
+    Route::put('/notification-preferences', [NotificationController::class, 'updatePreferences'])->name('api.client.notifications.preferences-update');
+    Route::post('/push-tokens', [NotificationController::class, 'registerPushToken'])->name('api.client.notifications.push-register');
+    Route::delete('/push-tokens', [NotificationController::class, 'forgetPushToken'])->name('api.client.notifications.push-forget');
     Route::get('/devices', [DeviceController::class, 'index'])->name('api.client.devices.index');
     Route::delete('/devices/{tokenId}', [DeviceController::class, 'destroy'])->name('api.client.devices.destroy');
 

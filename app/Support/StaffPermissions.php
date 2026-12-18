@@ -95,6 +95,8 @@ class StaffPermissions
         'api.logout' => true,
         'api.me' => true,
         'api.devices' => true,
+        // Phase 4 (2026-12-18): every user manages their own notifications.
+        'api.notifications' => true,
         'api.shops' => true,
         'api.dashboard' => true,
         'api.voucher-batches' => self::VOUCHERS,

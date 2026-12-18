@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Models\Voucher;
 use App\Models\VoucherBatch;
 use App\Services\AbandonedPaymentCleanupService;
+use App\Services\ActivityNotifier;
 use App\Services\CustomerNotificationService;
 use App\Services\FreeRadiusClientSyncService;
 use App\Services\HotspotPaymentConfirmationService;
@@ -567,6 +568,12 @@ Artisan::command('hotspot:retry-pending-payments {--dry-run}', function (Hotspot
             'last_verification_attempt_at' => now(),
         ])->save();
 
+        // Phase 4 (2026-12-18): the last automatic retry failed -- tell the
+        // shop so someone checks it by hand instead of it sitting forgotten.
+        if (! $subscription && $payment->verification_attempts >= 3) {
+            app(ActivityNotifier::class)->paymentNeedsAttention($payment);
+        }
+
         $subscription ? $confirmed++ : $stillUnconfirmed++;
     }
 
@@ -1064,3 +1071,42 @@ Artisan::command('hotspot:migrate-wireguard-endpoint {router? : Router ID to mig
 
     return $failures > 0 ? Command::FAILURE : Command::SUCCESS;
 })->purpose('VPS migration helper (Part A): update one or every router\'s live WireGuard peer endpoint-address/endpoint-port -- a router-by-router cutover with no other config touched');
+
+/*
+ * Phase 4 (2026-12-18): remind tenant admins 3 days before their platform
+ * subscription (or trial) ends. Each period end is announced once -- the
+ * date is stamped into the subscription's payload so daily runs don't
+ * repeat it, while a renewed period (a new end date) gets its own reminder.
+ */
+Artisan::command('hotspot:notify-billing-expiring {--days=3}', function (ActivityNotifier $notifier) {
+    $horizon = now()->addDays((int) $this->option('days'));
+    $sent = 0;
+
+    Tenant::query()->with('currentBillingSubscription')->get()
+        ->each(function (Tenant $tenant) use ($notifier, $horizon, &$sent): void {
+            $subscription = $tenant->currentBillingSubscription;
+            if (! $subscription || ! in_array($subscription->status, ['active', 'trialing'], true)) {
+                return;
+            }
+
+            $endsAt = $subscription->status === 'trialing' && $subscription->trial_ends_at
+                ? $subscription->trial_ends_at
+                : $subscription->current_period_ends_at;
+            if (! $endsAt || $endsAt->isPast() || $endsAt->gt($horizon)) {
+                return;
+            }
+
+            $payload = (array) ($subscription->payload ?? []);
+            if (($payload['expiry_notified_for'] ?? null) === $endsAt->toDateString()) {
+                return;
+            }
+
+            $notifier->billingExpiring($subscription, $endsAt);
+            $subscription->forceFill(['payload' => array_merge($payload, ['expiry_notified_for' => $endsAt->toDateString()])])->save();
+            $sent++;
+        });
+
+    $this->info("Sent {$sent} subscription-expiry reminder(s).");
+})->purpose('Remind tenant admins a few days before their platform subscription ends');
+
+Schedule::command('hotspot:notify-billing-expiring')->dailyAt('09:05')->withoutOverlapping();

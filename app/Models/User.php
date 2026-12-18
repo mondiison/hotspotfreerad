@@ -64,6 +64,7 @@ class User extends Authenticatable implements PasskeyUser
             'permissions' => 'array',
             'is_active' => 'boolean',
             'notify_by_email' => 'boolean',
+            'notification_preferences' => 'array',
             'must_change_password' => 'boolean',
             'two_factor_secret' => 'encrypted',
             'two_factor_recovery_codes' => 'encrypted:array',
