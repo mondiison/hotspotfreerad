@@ -100,6 +100,46 @@ class BillingController extends Controller
         return redirect()->route('admin.billing.index')->with('status', 'Tenant billing subscription recorded.');
     }
 
+    /**
+     * Edit an existing tenant billing subscription's status/trial/period
+     * directly from the Tenant Billing History table (2026-12-18). Plan and
+     * amount are deliberately not editable here -- a plan change is a new
+     * subscription row via storeSubscription(), keeping the history honest.
+     */
+    public function updateSubscription(Request $request, TenantBillingSubscription $subscription): RedirectResponse
+    {
+        abort_unless($request->user()->isSuperAdmin(), 403);
+
+        $data = $request->validateWithBag('editSubscription'.$subscription->id, [
+            'status' => ['required', Rule::in(['trialing', 'active', 'past_due', 'canceled'])],
+            'trial_ends_at' => ['nullable', 'date'],
+            'current_period_starts_at' => ['nullable', 'date'],
+            'current_period_ends_at' => ['nullable', 'date', 'after_or_equal:current_period_starts_at'],
+        ]);
+
+        $payload = (array) $subscription->payload;
+        $payload['edits'][] = [
+            'by' => $request->user()->email,
+            'at' => now()->toIso8601String(),
+            'from' => [
+                'status' => $subscription->status,
+                'trial_ends_at' => $subscription->trial_ends_at?->toIso8601String(),
+                'current_period_starts_at' => $subscription->current_period_starts_at?->toIso8601String(),
+                'current_period_ends_at' => $subscription->current_period_ends_at?->toIso8601String(),
+            ],
+        ];
+
+        $subscription->update([
+            'status' => $data['status'],
+            'trial_ends_at' => $data['trial_ends_at'] ?? null,
+            'current_period_starts_at' => $data['current_period_starts_at'] ?? null,
+            'current_period_ends_at' => $data['current_period_ends_at'] ?? null,
+            'payload' => $payload,
+        ]);
+
+        return redirect()->route('admin.billing.index')->with('status', 'Tenant billing subscription updated.');
+    }
+
     public function createPlan(Request $request, BillingPlanManagementService $plans): View
     {
         $plans->assertSuperAdmin($request->user());

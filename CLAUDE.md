@@ -1935,6 +1935,11 @@ Not yet confirmed against real hardware -- matching this file's honesty pattern 
 
 **Mobile**: `GET /api/client/billing/status` gained `is_locked` (the exact inverse of `Client::hasUsableBillingAccess()`, deliberately distinct from the broader `needs_payment` nudge). New `ClientBillingGate` (`lib/features/billing/client_billing_gate.dart`, wrapped around `OperatorShell` inside `AppLockGate` in `main.dart`) replaces the whole app with `BillingStatusScreen(locked: true)` -- no bottom nav, a "subscription expired" banner, the pay-now picker, and a Sign out action -- whenever a Client is locked. Every non-Client role passes straight through with no network call; status is re-checked on app resume so a mid-session lapse or payment is picked up without a restart; a failed status fetch fails open, since the backend still enforces every operational route regardless.
 
+
+### Tenant Billing History rows are editable in place (2026-12-18)
+
+Direct request: the super-admin Tenant Billing History table on `admin/billing` was read-only, so correcting a tenant's status or period dates (e.g. backdating a period to test lapse enforcement) needed tinker. Each row now has an Edit button opening a Flux modal (status, trial end, period start/end, prefilled with current values) posting to `PUT billing/subscriptions/{subscription}` (`admin.billing.subscriptions.update`, `BillingController::updateSubscription()`, super-admin only). Plan and amount are deliberately not editable -- a plan change stays a new row via "Assign Tenant Subscription" so the history remains honest. Every edit appends `{by, at, from}` to the row's `payload.edits` as a lightweight audit trail. Validation uses a per-row error bag (`editSubscription{id}`) so an error reopens only that row's modal (via an `x-init` `$flux.modal(...).show()`), not every modal on the page. Covered by `PlatformBillingTest::test_super_admin_can_edit_a_tenant_billing_subscription_from_history`.
+
 ## Known environment quirk
 
 Local XAMPP MariaDB has previously hung due to a crashed `mysql.db` table; if the app hangs on load, check MySQL first and repair with `aria_chk` before assuming an app bug (see `docs/current-project-status.md`).

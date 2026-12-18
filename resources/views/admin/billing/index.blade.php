@@ -166,6 +166,7 @@
                         <th class="px-4 py-3 font-medium">Status</th>
                         <th class="px-4 py-3 font-medium">Amount</th>
                         <th class="px-4 py-3 font-medium">Current period</th>
+                        <th class="px-4 py-3 font-medium text-right">Action</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -180,9 +181,54 @@
                                 -
                                 {{ optional($subscription->current_period_ends_at)->format('M j, Y') ?? 'Open' }}
                             </td>
+                            <td class="px-4 py-3 text-right">
+                                @php($editBag = $errors->getBag('editSubscription'.$subscription->id))
+                                @php($editModal = 'edit-subscription-'.$subscription->id)
+                                <flux:modal.trigger :name="$editModal">
+                                    <flux:button size="sm" variant="ghost" icon="pencil-square">Edit</flux:button>
+                                </flux:modal.trigger>
+
+                                <flux:modal :name="$editModal" class="w-full max-w-lg text-left">
+                                    <form method="POST" action="{{ route('admin.billing.subscriptions.update', $subscription) }}" class="space-y-4"
+                                        @if ($editBag->any()) x-init="$nextTick(() => $flux.modal('{{ $editModal }}').show())" @endif>
+                                        @csrf
+                                        @method('PUT')
+                                        <div>
+                                            <flux:heading size="lg">Edit subscription</flux:heading>
+                                            <flux:text class="mt-1">{{ $subscription->tenant->company_name }} &middot; {{ $subscription->billingPlan->name }}</flux:text>
+                                        </div>
+
+                                        <flux:field>
+                                            <flux:label>Status</flux:label>
+                                            <flux:select name="status" required>
+                                                @foreach (['trialing', 'active', 'past_due', 'canceled'] as $status)
+                                                    <option value="{{ $status }}" @selected(($editBag->any() ? old('status') : $subscription->status) === $status)>{{ str_replace('_', ' ', ucfirst($status)) }}</option>
+                                                @endforeach
+                                            </flux:select>
+                                            @if ($editBag->has('status'))<p class="text-sm text-red-600">{{ $editBag->first('status') }}</p>@endif
+                                        </flux:field>
+
+                                        @foreach (['trial_ends_at' => 'Trial ends', 'current_period_starts_at' => 'Period starts', 'current_period_ends_at' => 'Period ends'] as $field => $label)
+                                            <flux:field>
+                                                <flux:label>{{ $label }}</flux:label>
+                                                <flux:input type="datetime-local" name="{{ $field }}"
+                                                    value="{{ $editBag->any() ? old($field) : optional($subscription->{$field})->format('Y-m-d\TH:i') }}" />
+                                                @if ($editBag->has($field))<p class="text-sm text-red-600">{{ $editBag->first($field) }}</p>@endif
+                                            </flux:field>
+                                        @endforeach
+
+                                        <div class="flex justify-end gap-2">
+                                            <flux:modal.close>
+                                                <flux:button type="button" variant="ghost">Cancel</flux:button>
+                                            </flux:modal.close>
+                                            <flux:button type="submit" variant="primary" icon="check">Save changes</flux:button>
+                                        </div>
+                                    </form>
+                                </flux:modal>
+                            </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5" class="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">No platform billing subscriptions yet.</td></tr>
+                        <tr><td colspan="6" class="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">No platform billing subscriptions yet.</td></tr>
                     @endforelse
                 </tbody>
             </table>

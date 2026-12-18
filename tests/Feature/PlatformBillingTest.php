@@ -74,6 +74,55 @@ class PlatformBillingTest extends TestCase
         ]);
     }
 
+    public function test_super_admin_can_edit_a_tenant_billing_subscription_from_history(): void
+    {
+        $tenant = Tenant::create(['company_name' => 'Edit Me ISP', 'owner_email' => 'edit@example.com']);
+        $plan = BillingPlan::where('slug', 'growth')->firstOrFail();
+        $subscription = TenantBillingSubscription::create([
+            'tenant_id' => $tenant->id,
+            'billing_plan_id' => $plan->id,
+            'status' => 'active',
+            'amount' => $plan->monthly_price,
+            'currency' => $plan->currency,
+            'current_period_starts_at' => now(),
+            'current_period_ends_at' => now()->addMonth(),
+        ]);
+        $superAdmin = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+
+        $this->actingAs($superAdmin)
+            ->get(route('admin.billing.index'))
+            ->assertOk()
+            ->assertSee(route('admin.billing.subscriptions.update', $subscription), false);
+
+        $this->actingAs($superAdmin)
+            ->put(route('admin.billing.subscriptions.update', $subscription), [
+                'status' => 'past_due',
+                'current_period_starts_at' => now()->subMonths(2)->format('Y-m-d\TH:i'),
+                'current_period_ends_at' => now()->subDay()->format('Y-m-d\TH:i'),
+            ])
+            ->assertRedirect(route('admin.billing.index'));
+
+        $subscription->refresh();
+        $this->assertSame('past_due', $subscription->status);
+        $this->assertTrue($subscription->current_period_ends_at->isPast());
+        $this->assertSame('active', $subscription->payload['edits'][0]['from']['status']);
+        $this->assertSame($plan->id, $subscription->billing_plan_id);
+
+        // Invalid period (end before start) is rejected into the row's own error bag.
+        $this->actingAs($superAdmin)
+            ->put(route('admin.billing.subscriptions.update', $subscription), [
+                'status' => 'active',
+                'current_period_starts_at' => now()->format('Y-m-d\TH:i'),
+                'current_period_ends_at' => now()->subDay()->format('Y-m-d\TH:i'),
+            ])
+            ->assertSessionHasErrors(['current_period_ends_at'], null, 'editSubscription'.$subscription->id);
+
+        $tenantAdmin = User::factory()->create(['role' => 'tenant_admin', 'tenant_id' => $tenant->id, 'is_active' => true]);
+        $this->actingAs($tenantAdmin)
+            ->put(route('admin.billing.subscriptions.update', $subscription), ['status' => 'active'])
+            ->assertForbidden();
+    }
+
     public function test_super_admin_can_create_and_update_billing_plan(): void
     {
         $user = User::factory()->create([

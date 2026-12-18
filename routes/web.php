@@ -173,6 +173,7 @@ Route::middleware(['auth', AuthorizeTenantStaff::class])->prefix('admin')->name(
     Route::put('billing/plans/{billingPlan}', [BillingController::class, 'updatePlan'])->name('billing.plans.update');
     Route::delete('billing/plans/{billingPlan}', [BillingController::class, 'destroyPlan'])->name('billing.plans.destroy');
     Route::post('billing/subscriptions', [BillingController::class, 'storeSubscription'])->name('billing.subscriptions.store');
+    Route::put('billing/subscriptions/{subscription}', [BillingController::class, 'updateSubscription'])->name('billing.subscriptions.update');
     Route::post('billing/payments', [BillingController::class, 'checkout'])->name('billing.payments.checkout');
     Route::post('billing/payments/{payment}/verify', [BillingController::class, 'verify'])->name('billing.payments.verify');
     Route::get('billing/payments/callback', [BillingController::class, 'callback'])->name('billing.payments.callback');
