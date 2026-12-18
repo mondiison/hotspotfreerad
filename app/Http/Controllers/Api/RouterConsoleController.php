@@ -10,6 +10,7 @@ use App\Services\RouterOsConnectionService;
 use App\Services\SecurityActivityService;
 use App\Support\RadiusAccountingStats;
 use App\Support\RouterAvailabilityHistory;
+use App\Support\RouterMetricHistory;
 use App\Support\RouterNetworkClients;
 use App\Support\TenantAccess;
 use Illuminate\Database\Eloquent\Collection;
@@ -143,6 +144,32 @@ class RouterConsoleController extends Controller
      * RouterDetailScreen never builds this tab at all for a Client viewer,
      * per direct confirmation ("No clients don't need to see this").
      */
+    /**
+     * CPU/RAM/disk history for the Overview tab's graph (2026-12-18, Phase
+     * 1), from the per-minute router_metric_samples -- no live RouterOS
+     * call. Same tolerant range handling as availability() below.
+     */
+    public function metrics(Request $request, Router $router, RouterMetricHistory $history): JsonResponse
+    {
+        TenantAccess::assertRouter($router, $request->user());
+
+        $range = in_array($request->query('range'), ['1h', '24h', '7d'], true)
+            ? $request->query('range')
+            : '1h';
+
+        $to = now();
+        $from = match ($range) {
+            '24h' => now()->subDay(),
+            '7d' => now()->subDays(6)->startOfDay(),
+            default => now()->subHour(),
+        };
+
+        return response()->json([
+            'range' => $range,
+            'series' => $history->series($router, Carbon::instance($from), Carbon::instance($to)),
+        ]);
+    }
+
     public function availability(Request $request, Router $router, RouterAvailabilityHistory $history): JsonResponse
     {
         TenantAccess::assertRouter($router, $request->user());

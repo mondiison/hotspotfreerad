@@ -62,6 +62,7 @@
     <div class="mt-8 flex items-center justify-between gap-3">
         <h2 class="text-base font-semibold">History</h2>
         <div class="flex gap-2">
+            <flux:button type="button" size="xs" :variant="$range === '1h' ? 'primary' : 'outline'" wire:click="setRange('1h')">1 hour</flux:button>
             <flux:button type="button" size="xs" :variant="$range === 'today' ? 'primary' : 'outline'" wire:click="setRange('today')">Today</flux:button>
             <flux:button type="button" size="xs" :variant="$range === '7d' ? 'primary' : 'outline'" wire:click="setRange('7d')">7 days</flux:button>
             <flux:button type="button" size="xs" :variant="$range === '30d' ? 'primary' : 'outline'" wire:click="setRange('30d')">30 days</flux:button>
@@ -69,15 +70,16 @@
     </div>
 
     @if (count($series) < 2)
-        <p class="mt-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">Not enough samples yet for this range. Samples are recorded every 5 minutes once the scheduler is running.</p>
+        <p class="mt-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">Not enough samples yet for this range. Samples are recorded every minute once the scheduler is running.</p>
     @else
         <div class="mt-4 grid gap-6 xl:grid-cols-2">
             <div>
-                <p class="mb-2 text-sm font-medium text-zinc-600 dark:text-zinc-400">CPU / RAM</p>
+                <p class="mb-2 text-sm font-medium text-zinc-600 dark:text-zinc-400">CPU / RAM / Disk</p>
                 <flux:chart :value="$series" class="aspect-[2/1]">
                     <flux:chart.svg>
                         <flux:chart.line field="cpu_percent" class="text-blue-500" />
                         <flux:chart.line field="ram_percent" class="text-violet-500" />
+                        <flux:chart.line field="disk_percent" class="text-amber-500" />
                         <flux:chart.axis axis="x" field="label"><flux:chart.axis.tick /></flux:chart.axis>
                         <flux:chart.axis axis="y"><flux:chart.axis.grid /><flux:chart.axis.tick /></flux:chart.axis>
                     </flux:chart.svg>
@@ -85,11 +87,13 @@
                         <flux:chart.tooltip.heading field="label" />
                         <flux:chart.tooltip.value field="cpu_percent" label="CPU" suffix="%" />
                         <flux:chart.tooltip.value field="ram_percent" label="RAM" suffix="%" />
+                        <flux:chart.tooltip.value field="disk_percent" label="Disk" suffix="%" />
                     </flux:chart.tooltip>
                 </flux:chart>
                 <div class="mt-2 flex justify-center gap-4">
                     <flux:chart.legend label="CPU"><flux:chart.legend.indicator class="bg-blue-500" /></flux:chart.legend>
                     <flux:chart.legend label="RAM"><flux:chart.legend.indicator class="bg-violet-500" /></flux:chart.legend>
+                    <flux:chart.legend label="Disk"><flux:chart.legend.indicator class="bg-amber-500" /></flux:chart.legend>
                 </div>
             </div>
 

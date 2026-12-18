@@ -29,7 +29,8 @@ class RouterAvailabilityTab extends ConsumerStatefulWidget {
   final MikrotikRouter router;
 
   @override
-  ConsumerState<RouterAvailabilityTab> createState() => _RouterAvailabilityTabState();
+  ConsumerState<RouterAvailabilityTab> createState() =>
+      _RouterAvailabilityTabState();
 }
 
 class _RouterAvailabilityTabState extends ConsumerState<RouterAvailabilityTab> {
@@ -160,10 +161,11 @@ class _UptimeSummaryCard extends StatelessWidget {
                 children: [
                   Text('Uptime', style: Theme.of(context).textTheme.bodySmall),
                   Text(
-                    uptimePercent != null ? '${uptimePercent.toStringAsFixed(2)}%' : '—',
-                    style: Theme.of(
-                      context,
-                    ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
+                    uptimePercent != null
+                        ? '${uptimePercent.toStringAsFixed(2)}%'
+                        : '—',
+                    style: Theme.of(context).textTheme.headlineSmall
+                        ?.copyWith(fontWeight: FontWeight.bold),
                   ),
                 ],
               ),
@@ -172,12 +174,14 @@ class _UptimeSummaryCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Downtime', style: Theme.of(context).textTheme.bodySmall),
+                  Text(
+                    'Downtime',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                   Text(
                     _formatDuration(availability.downtimeSeconds),
-                    style: Theme.of(
-                      context,
-                    ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w600),
                   ),
                 ],
               ),
@@ -214,9 +218,8 @@ class _TimelineCard extends StatelessWidget {
           children: [
             Text(
               'Timeline',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
             ClipRRect(
@@ -228,7 +231,9 @@ class _TimelineCard extends StatelessWidget {
                       .map(
                         (segment) => Expanded(
                           flex: segment.durationSeconds.clamp(1, 1 << 30),
-                          child: Container(color: _segmentColor(segment.status)),
+                          child: Container(
+                            color: _segmentColor(segment.status),
+                          ),
                         ),
                       )
                       .toList(),
@@ -239,8 +244,14 @@ class _TimelineCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(dateFormat.format(availability.rangeStart), style: Theme.of(context).textTheme.bodySmall),
-                Text(dateFormat.format(availability.rangeEnd), style: Theme.of(context).textTheme.bodySmall),
+                Text(
+                  dateFormat.format(availability.rangeStart),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                Text(
+                  dateFormat.format(availability.rangeEnd),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -308,9 +319,8 @@ class _DowntimeIncidentsCard extends StatelessWidget {
           children: [
             Text(
               'Downtime incidents',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             if (incidents.isEmpty)
@@ -324,7 +334,11 @@ class _DowntimeIncidentsCard extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   child: Row(
                     children: [
-                      const Icon(Icons.error_outline, color: Colors.red, size: 18),
+                      const Icon(
+                        Icons.error_outline,
+                        color: Colors.red,
+                        size: 18,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(

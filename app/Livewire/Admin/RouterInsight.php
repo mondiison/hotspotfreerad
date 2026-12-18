@@ -44,7 +44,7 @@ class RouterInsight extends Component
 
     public function setRange(string $range): void
     {
-        $this->range = in_array($range, ['today', '7d', '30d'], true) ? $range : '7d';
+        $this->range = in_array($range, ['1h', 'today', '7d', '30d'], true) ? $range : '7d';
         $this->loadSeries();
     }
 
@@ -89,6 +89,7 @@ class RouterInsight extends Component
 
         $to = now();
         $from = match ($this->range) {
+            '1h' => now()->subHour(),
             'today' => now()->startOfDay(),
             '30d' => now()->subDays(29)->startOfDay(),
             default => now()->subDays(6)->startOfDay(),

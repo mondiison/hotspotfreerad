@@ -346,6 +346,42 @@ class RouterConsoleTest extends TestCase
         $this->assertCount(1, $response->json('downtime_incidents'));
     }
 
+    public function test_metrics_endpoint_returns_per_minute_cpu_ram_and_disk_for_the_last_hour(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $router = Router::create([
+            'shop_id' => $shop->id, 'name' => 'Metrics Router', 'nas_identifier' => 'metrics-router',
+            'wireguard_internal_ip' => '10.8.0.59', 'shared_secret' => 'radius-secret',
+        ]);
+        foreach ([30, 20, 10] as $minutesAgo) {
+            RouterMetricSample::create([
+                'router_id' => $router->id, 'sampled_at' => now()->subMinutes($minutesAgo),
+                'cpu_percent' => 40, 'ram_used_bytes' => 50, 'ram_total_bytes' => 100,
+                'disk_used_bytes' => 25, 'disk_total_bytes' => 100, 'latency_ms' => 9,
+            ]);
+        }
+        // Outside the hour -- must not appear.
+        RouterMetricSample::create(['router_id' => $router->id, 'sampled_at' => now()->subHours(3), 'cpu_percent' => 99]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $response = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/routers/{$router->id}/metrics?range=1h");
+
+        $response->assertOk()
+            ->assertJsonPath('range', '1h')
+            ->assertJsonCount(3, 'series')
+            ->assertJsonPath('series.0.cpu_percent', 40)
+            ->assertJsonPath('series.0.ram_percent', 50)
+            ->assertJsonPath('series.0.disk_percent', 25);
+
+        // An unknown range falls back to 1h.
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/routers/{$router->id}/metrics?range=bogus")
+            ->assertOk()
+            ->assertJsonPath('range', '1h');
+    }
+
     public function test_availability_endpoint_defaults_to_7d_for_an_invalid_range(): void
     {
         [$tenant, $shop] = $this->fixture();

@@ -8,6 +8,7 @@ import '../../models/router_availability.dart';
 import '../../models/router_credentials.dart';
 import '../../models/router_network_clients.dart';
 import '../../models/router_overview.dart';
+import '../../models/router_metrics.dart';
 
 final remoteAccessRepositoryProvider = Provider<RemoteAccessRepository>((ref) {
   return RemoteAccessRepository(ref);
@@ -55,6 +56,22 @@ class RemoteAccessRepository {
   /// a Client viewer either). [range] is 'today'/'7d'/'30d', matching the
   /// web admin's own RouterAvailability component; an unrecognized value
   /// is tolerated server-side (falls back to '7d'), not rejected.
+  /// CPU/RAM/disk history for the Overview tab's graph -- `range` is
+  /// 1h, 24h or 7d.
+  Future<List<RouterMetricPoint>> fetchMetrics(
+    int routerId, {
+    String range = '1h',
+  }) async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.get(
+      '${apiPathPrefix(_ref)}/routers/$routerId/metrics',
+      query: {'range': range},
+    );
+    return (response['series'] as List<dynamic>? ?? [])
+        .map((e) => RouterMetricPoint.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
   Future<RouterAvailability> fetchAvailability(
     int routerId, {
     String range = '7d',
@@ -91,9 +108,7 @@ class RemoteAccessRepository {
     );
     final data = response['devices'] as List<dynamic>;
     return data
-        .map(
-          (row) => RouterNetworkDevice.fromJson(row as Map<String, dynamic>),
-        )
+        .map((row) => RouterNetworkDevice.fromJson(row as Map<String, dynamic>))
         .toList();
   }
 

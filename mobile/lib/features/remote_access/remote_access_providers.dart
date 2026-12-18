@@ -15,7 +15,9 @@ final remoteAccessRoutersProvider =
 /// own docblock.
 final onlineSessionsProvider =
     FutureProvider.autoDispose<OnlineSessionsSummary>((ref) {
-      return ref.read(remoteAccessRepositoryProvider).fetchClientOnlineSessions();
+      return ref
+          .read(remoteAccessRepositoryProvider)
+          .fetchClientOnlineSessions();
     });
 
 /// Operator-side sibling (2026-12-11) -- "clients connected to hotspot or
@@ -29,8 +31,8 @@ final operatorOnlineSessionsProvider =
 /// The Overview tab's own data (2026-12-11) -- a `.family` provider keyed
 /// on routerId, same "lazy, independent per router" shape as
 /// routerOnlineSessionsProvider below.
-final routerOverviewProvider =
-    FutureProvider.autoDispose.family<RouterOverview, int>((ref, routerId) {
+final routerOverviewProvider = FutureProvider.autoDispose
+    .family<RouterOverview, int>((ref, routerId) {
       return ref.read(remoteAccessRepositoryProvider).fetchOverview(routerId);
     });
 
@@ -40,11 +42,8 @@ final routerOverviewProvider =
 /// request. `.autoDispose` means this is genuinely lazy: nothing is
 /// fetched until the tab widget actually `ref.watch()`es it on first
 /// build, not when the detail screen itself opens on its other tab.
-final routerOnlineSessionsProvider =
-    FutureProvider.autoDispose.family<OnlineSessionsSummary, int>((
-      ref,
-      routerId,
-    ) {
+final routerOnlineSessionsProvider = FutureProvider.autoDispose
+    .family<OnlineSessionsSummary, int>((ref, routerId) {
       return ref
           .read(remoteAccessRepositoryProvider)
           .fetchOnlineSessions(routerId: routerId);
@@ -55,11 +54,8 @@ final routerOnlineSessionsProvider =
 /// plans" (2026-12-12) -- the Overview tab's new per-network breakdown,
 /// same `.family` keyed-on-routerId shape as every other per-router
 /// provider above.
-final routerNetworkClientsProvider =
-    FutureProvider.autoDispose.family<RouterNetworkSummary, int>((
-      ref,
-      routerId,
-    ) {
+final routerNetworkClientsProvider = FutureProvider.autoDispose
+    .family<RouterNetworkSummary, int>((ref, routerId) {
       return ref
           .read(remoteAccessRepositoryProvider)
           .fetchNetworkClients(routerId);

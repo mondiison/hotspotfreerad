@@ -7,6 +7,7 @@ import '../../models/router_network_clients.dart';
 import '../../models/router_overview.dart';
 import 'network_client_devices_screen.dart';
 import 'remote_access_providers.dart';
+import 'resource_history_card.dart';
 
 const _networkIcons = <String, IconData>{
   'mgmt': Icons.admin_panel_settings_outlined,
@@ -65,6 +66,8 @@ class RouterOverviewTab extends ConsumerWidget {
             _NetworkClientsSection(routerId: router.id),
             const SizedBox(height: 16),
             _ResourceSection(overview: overview),
+            const SizedBox(height: 16),
+            ResourceHistoryCard(routerId: router.id),
           ],
         ),
       ),
@@ -98,9 +101,8 @@ class _NetworkClientsSection extends ConsumerWidget {
           children: [
             Text(
               'Connected Clients',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
             summaryAsync.when(
@@ -203,9 +205,8 @@ class _NetworkTile extends StatelessWidget {
                   // rather than claiming a plan restriction that might not
                   // be the real cause.
                   'Unavailable',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.labelSmall?.copyWith(color: colorScheme.outline),
+                  style: Theme.of(context).textTheme.labelSmall
+                      ?.copyWith(color: colorScheme.outline),
                 ),
             ],
           ),
@@ -246,9 +247,8 @@ class _HeartbeatCard extends StatelessWidget {
               children: [
                 Text(
                   'Router Health',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 _HeartbeatDot(
                   color: colors.dot,
@@ -267,7 +267,11 @@ class _HeartbeatCard extends StatelessWidget {
                     border: Border.all(color: colors.icon, width: 2),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Icon(Icons.router_outlined, color: colors.icon, size: 22),
+                  child: Icon(
+                    Icons.router_outlined,
+                    color: colors.icon,
+                    size: 22,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -522,9 +526,8 @@ class _ResourceSection extends StatelessWidget {
           children: [
             Text(
               'Resources',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 4),
             if (resource == null) ...[

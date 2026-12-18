@@ -63,7 +63,11 @@ class RouterDetailScreen extends ConsumerWidget {
           // Remote access/Connected now for an operator viewer) no longer
           // reliably fit a narrow phone's width without this -- "Connected
           // now" was already visibly tight at 3 tabs.
-          bottom: TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: tabs),
+          bottom: TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            tabs: tabs,
+          ),
         ),
         body: TabBarView(children: panels),
       ),
@@ -126,7 +130,9 @@ class _ConnectedNowTab extends ConsumerWidget {
                 leading: const Icon(Icons.person_outline),
                 title: Text(session.username),
                 subtitle: session.startedAt != null
-                    ? Text('Connected since ${timeFormat.format(session.startedAt!)}')
+                    ? Text(
+                        'Connected since ${timeFormat.format(session.startedAt!)}',
+                      )
                     : null,
                 trailing: Text(session.dataUsedLabel),
               );
