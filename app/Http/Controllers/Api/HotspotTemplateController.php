@@ -111,13 +111,17 @@ class HotspotTemplateController extends Controller
         $validated = $request->validate([
             'template' => ['required', 'string', 'in:'.implode(',', array_keys(HotspotTemplateCatalog::all()))],
             'hide_powered_by' => ['nullable', 'boolean'],
+            // Live preview (2026-12-18): not-yet-saved design choices, so the
+            // preview shows what the editor shows before Save is tapped.
+            'design' => ['nullable', 'array'],
         ]);
 
-        $url = URL::temporarySignedRoute('hotspot-template-preview', now()->addMinutes(15), [
+        $url = URL::temporarySignedRoute('hotspot-template-preview', now()->addMinutes(15), array_filter([
             'shop' => $shop->id,
             'template' => $validated['template'],
             'hide_powered_by' => (int) ($validated['hide_powered_by'] ?? false),
-        ]);
+            'design' => PortalDesign::encodePreviewOverrides((array) ($validated['design'] ?? [])),
+        ], fn ($value) => $value !== null));
 
         return response()->json(['url' => $url]);
     }

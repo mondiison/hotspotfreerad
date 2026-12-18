@@ -96,6 +96,20 @@ class PortalDesignSettings {
     showVoucherBox: showVoucherBox ?? this.showVoucherBox,
     showBanner: showBanner ?? this.showBanner,
   );
+
+  /// Same settings with a different (or no) background photo -- the photo
+  /// uploads immediately, while the other fields wait for Save.
+  PortalDesignSettings copyWithBackground(String? url) => PortalDesignSettings(
+    backgroundUrl: url,
+    overlay: overlay,
+    cardStyle: cardStyle,
+    accentColor: accentColor,
+    font: font,
+    heading: heading,
+    voucherPosition: voucherPosition,
+    showVoucherBox: showVoucherBox,
+    showBanner: showBanner,
+  );
 }
 
 class HotspotTemplateSettings {

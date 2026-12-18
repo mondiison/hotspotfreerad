@@ -751,6 +751,39 @@ class MobileApiTest extends TestCase
             ->assertOk();
     }
 
+    /**
+     * Live preview (2026-12-18): unsaved design choices travel inside the
+     * signed link and show on the preview, without being saved. An invalid
+     * value (a script tag as the colour) is dropped rather than rendered.
+     */
+    public function test_preview_url_carries_unsaved_design_choices_without_saving_them(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $query = http_build_query([
+            'template' => 'classic_dark',
+            'design' => [
+                'heading' => 'Unsaved Live Heading',
+                'accent_color' => '</style><script>alert(1)</script>',
+                'show_banner' => 0,
+            ],
+        ]);
+
+        $url = $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/shops/{$shop->id}/hotspot-template/preview-url?{$query}")
+            ->assertOk()
+            ->json('url');
+
+        $this->get($url)
+            ->assertOk()
+            ->assertSee('Unsaved Live Heading')
+            ->assertDontSee('<script>alert(1)</script>', false);
+
+        $this->assertNull($shop->fresh()->portal_settings['heading'] ?? null);
+    }
+
     public function test_preview_url_minting_rejects_an_unknown_template_key(): void
     {
         [$tenant, $shop] = $this->fixture();

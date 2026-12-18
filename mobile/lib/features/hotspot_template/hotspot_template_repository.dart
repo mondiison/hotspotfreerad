@@ -84,17 +84,30 @@ class HotspotTemplateRepository {
     int shopId, {
     required String template,
     required bool hidePoweredBy,
+    PortalDesignSettings? design,
   }) async {
     final client = _ref.read(apiClientProvider);
     final response = await client.get(
       '/shops/$shopId/hotspot-template/preview-url',
-      // Dio serializes a Dart `bool` query param as the literal string
-      // "true"/"false" -- Laravel's `boolean` validation rule only ever
-      // accepts true/false/0/1/'0'/'1' (see
-      // ValidatesAttributes::validateBoolean()), so sending the raw bool
-      // here always failed with "The hide powered by field must be true
-      // or false." 0/1 sidesteps this entirely.
-      query: {'template': template, 'hide_powered_by': hidePoweredBy ? 1 : 0},
+      query: {
+        'template': template,
+        'hide_powered_by': hidePoweredBy ? 1 : 0,
+        // Live preview: the editor's unsaved choices. Booleans go as 1/0
+        // for the same reason as hide_powered_by below; an empty string
+        // means "none" (brand colour / default heading). Dio sends a raw
+        // bool as "true"/"false", which Laravel's boolean rule rejects.
+        if (design != null)
+          'design': {
+            'overlay': design.overlay,
+            'card_style': design.cardStyle,
+            'accent_color': design.accentColor ?? '',
+            'font': design.font,
+            'heading': design.heading ?? '',
+            'voucher_position': design.voucherPosition,
+            'show_voucher_box': design.showVoucherBox ? 1 : 0,
+            'show_banner': design.showBanner ? 1 : 0,
+          },
+      },
     );
     return response['url'] as String;
   }

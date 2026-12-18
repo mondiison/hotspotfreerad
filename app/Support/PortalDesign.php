@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Shop;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -68,6 +69,63 @@ class PortalDesign
             'show_voucher_box' => ['boolean'],
             'show_banner' => ['boolean'],
         ];
+    }
+
+    /**
+     * Encode not-yet-saved design choices for a preview link. Only fields
+     * that pass the normal validation rules survive, so a preview can never
+     * render a value the real save would reject. Returns null when there is
+     * nothing valid to override.
+     */
+    public static function encodePreviewOverrides(array $input): ?string
+    {
+        $valid = [];
+        foreach (self::rules() as $key => $rules) {
+            if (! array_key_exists($key, $input)) {
+                continue;
+            }
+            $rules = array_map(fn ($rule) => $rule === 'required' ? 'nullable' : $rule, $rules);
+            if (Validator::make([$key => $input[$key]], [$key => $rules])->passes()) {
+                $valid[$key] = $input[$key];
+            }
+        }
+
+        return $valid === [] ? null : rtrim(strtr(base64_encode(json_encode($valid)), '+/', '-_'), '=');
+    }
+
+    /**
+     * A shop's saved design with preview overrides applied on top. The
+     * overrides are re-validated here too, so even a hand-built link can't
+     * get anything unsafe into the page.
+     */
+    public static function withPreviewOverrides(array $design, ?string $encoded): array
+    {
+        if (blank($encoded)) {
+            return $design;
+        }
+
+        $decoded = json_decode((string) base64_decode(strtr($encoded, '-_', '+/')), true);
+        if (! is_array($decoded)) {
+            return $design;
+        }
+
+        foreach (self::rules() as $key => $rules) {
+            if (! array_key_exists($key, $decoded)) {
+                continue;
+            }
+            $rules = array_map(fn ($rule) => $rule === 'required' ? 'nullable' : $rule, $rules);
+            if (Validator::make([$key => $decoded[$key]], [$key => $rules])->passes()) {
+                $design[$key] = $decoded[$key];
+            }
+        }
+
+        $design['overlay'] = (int) $design['overlay'];
+        $design['show_voucher_box'] = (bool) $design['show_voucher_box'];
+        $design['show_banner'] = (bool) $design['show_banner'];
+        $design['accent_color'] = filled($design['accent_color']) ? strtolower((string) $design['accent_color']) : null;
+        $design['heading'] = filled($design['heading']) ? trim((string) $design['heading']) : null;
+
+        return $design;
     }
 
     /** A shop's saved design merged over the defaults (unknown keys dropped). */

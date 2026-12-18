@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,6 +9,7 @@ import '../../models/shop.dart';
 import '../vouchers/voucher_providers.dart';
 import 'hotspot_template_repository.dart';
 import 'portal_design_card.dart';
+import 'live_preview_pane.dart';
 import 'template_preview_webview_screen.dart';
 
 /// "custom hotspot login screen, template builder that can help tenant
@@ -35,11 +38,34 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
   String? _savedMessage;
   Future<HotspotTemplateSettings>? _future;
 
+  /// One Save for everything on the page (template, footer and design).
+  /// The design card has no save button of its own any more; it's reached
+  /// through this key. A fresh key per shop so switching shops starts the
+  /// card from that shop's saved design.
+  GlobalKey<PortalDesignCardState> _designKey = GlobalKey();
+  bool _dirty = false;
+
+  /// Live preview (2026-12-18): a pinned panel that re-renders the real
+  /// portal a moment after each edit, unsaved changes included.
+  bool _livePreview = true;
+  String? _liveUrl;
+  Timer? _previewDebounce;
+  int _previewRequest = 0;
+
+  @override
+  void dispose() {
+    _previewDebounce?.cancel();
+    super.dispose();
+  }
+
   void _loadShop(int shopId) {
     setState(() {
       _shopId = shopId;
       _savedMessage = null;
       _error = null;
+      _dirty = false;
+      _liveUrl = null;
+      _designKey = GlobalKey();
       _future = ref.read(hotspotTemplateRepositoryProvider).fetch(shopId);
       _future!.then((settings) {
         if (!mounted) return;
@@ -47,8 +73,55 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
           _selectedTemplate = settings.hotspotTemplate;
           _hidePoweredBy = settings.hidePoweredBy;
         });
+        _schedulePreview(immediately: true);
       });
     });
+  }
+
+  void _onEdited() {
+    if (!_dirty || _savedMessage != null) {
+      setState(() {
+        _dirty = true;
+        _savedMessage = null;
+      });
+    }
+    _schedulePreview();
+  }
+
+  void _schedulePreview({bool immediately = false}) {
+    if (!_livePreview) return;
+    _previewDebounce?.cancel();
+    _previewDebounce = Timer(
+      immediately ? Duration.zero : const Duration(milliseconds: 700),
+      _refreshPreview,
+    );
+  }
+
+  Future<void> _refreshPreview() async {
+    final shopId = _shopId;
+    final template = _selectedTemplate;
+    if (shopId == null || template == null) return;
+    final request = ++_previewRequest;
+    try {
+      final url = await ref
+          .read(hotspotTemplateRepositoryProvider)
+          .fetchPreviewUrl(
+            shopId,
+            template: template,
+            hidePoweredBy: _hidePoweredBy,
+            design: _designKey.currentState?.currentDesign,
+          );
+      // Ignore a slow answer that a newer edit has already overtaken.
+      if (!mounted || request != _previewRequest) return;
+      setState(() => _liveUrl = url);
+    } catch (_) {
+      // The panel keeps showing the last good preview.
+    }
+  }
+
+  void _toggleLivePreview() {
+    setState(() => _livePreview = !_livePreview);
+    if (_livePreview) _schedulePreview(immediately: true);
   }
 
   Future<void> _save() async {
@@ -68,10 +141,13 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
             hotspotTemplate: _selectedTemplate!,
             hidePoweredBy: _hidePoweredBy,
           );
+      await _designKey.currentState?.save();
       if (!mounted) return;
       setState(() {
         _hidePoweredBy = updated.hidePoweredBy;
-        _savedMessage = 'Hotspot template saved.';
+        _dirty = false;
+        _savedMessage =
+            'Changes saved. Customers see them on their next visit.';
       });
     } catch (error) {
       setState(() {
@@ -93,6 +169,7 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
       _error = null;
       _selectedTemplate = template.key;
     });
+    _onEdited();
   }
 
   /// "can we have preview of the template on mobile" (2026-12-12) --
@@ -111,6 +188,7 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
             _shopId!,
             template: template.key,
             hidePoweredBy: _hidePoweredBy,
+            design: _designKey.currentState?.currentDesign,
           );
       if (!mounted) return;
       await Navigator.of(context).push(
@@ -136,7 +214,20 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
     final shopsAsync = ref.watch(shopsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Hotspot Template')),
+      appBar: AppBar(
+        title: const Text('Hotspot Template'),
+        actions: [
+          IconButton(
+            tooltip: _livePreview ? 'Hide live preview' : 'Show live preview',
+            icon: Icon(
+              _livePreview
+                  ? Icons.visibility_off_outlined
+                  : Icons.visibility_outlined,
+            ),
+            onPressed: _toggleLivePreview,
+          ),
+        ],
+      ),
       body: shopsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => Center(
@@ -163,7 +254,7 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
             _loadShop(shops.first.id);
           }
 
-          return ListView(
+          final list = ListView(
             padding: const EdgeInsets.all(16),
             children: [
               if (shops.length > 1) ...[
@@ -252,8 +343,10 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
                                 ),
                                 value: _hidePoweredBy,
                                 onChanged: settings.poweredByRemovable
-                                    ? (value) =>
-                                          setState(() => _hidePoweredBy = value)
+                                    ? (value) {
+                                        setState(() => _hidePoweredBy = value);
+                                        _onEdited();
+                                      }
                                     : null,
                               ),
                             ],
@@ -263,15 +356,34 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
                       if (_shopId != null) ...[
                         const SizedBox(height: 12),
                         PortalDesignCard(
-                          key: ValueKey('design-$_shopId'),
+                          key: _designKey,
                           shopId: _shopId!,
                           settings: settings,
+                          onChanged: _onEdited,
                         ),
                       ],
                     ],
                   );
                 },
               ),
+            ],
+          );
+
+          if (!_livePreview) return list;
+
+          // Preview pinned on top, settings scrolling underneath, so every
+          // change can be seen without scrolling back up.
+          return Column(
+            children: [
+              SizedBox(
+                // Shrinks while the keyboard is up so the field being
+                // typed in stays visible.
+                height:
+                    MediaQuery.sizeOf(context).height *
+                    (MediaQuery.viewInsetsOf(context).bottom > 0 ? 0.2 : 0.38),
+                child: LivePreviewPane(url: _liveUrl),
+              ),
+              Expanded(child: list),
             ],
           );
         },
@@ -290,15 +402,22 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
           : SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: FilledButton(
-                  onPressed: _saving ? null : _save,
-                  child: _saving
+                child: FilledButton.icon(
+                  // Only lit up when there is something to save, so it's
+                  // obvious whether the page matches what customers see.
+                  onPressed: _saving || !_dirty ? null : _save,
+                  icon: _saving
                       ? const SizedBox(
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Text('Save'),
+                      : Icon(_dirty ? Icons.save_outlined : Icons.check),
+                  label: Text(
+                    _saving
+                        ? 'Saving...'
+                        : (_dirty ? 'Save changes' : 'All changes saved'),
+                  ),
                 ),
               ),
             ),

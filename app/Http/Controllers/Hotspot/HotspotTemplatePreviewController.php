@@ -40,6 +40,7 @@ class HotspotTemplatePreviewController extends Controller
         $validated = $request->validate([
             'template' => ['nullable', 'string'],
             'hide_powered_by' => ['nullable', 'boolean'],
+            'design' => ['nullable', 'string', 'max:2000'],
         ]);
 
         // Unlike the real portal (which silently falls back for an
@@ -104,7 +105,8 @@ class HotspotTemplatePreviewController extends Controller
             'hotspotTemplate' => $hotspotTemplate,
             // Like the locked-template rule above, a preview always shows
             // the saved design so a tenant can see it before upgrading.
-            'portalDesign' => PortalDesign::resolve($shop, true),
+            // Unsaved choices from the editor's live preview, layered on top.
+            'portalDesign' => PortalDesign::withPreviewOverrides(PortalDesign::resolve($shop, true), $validated['design'] ?? null),
             'hidePoweredBy' => BillingPlanLimits::tenantSupportsFeature($shop->tenant, 'remove_powered_by') && (bool) ($validated['hide_powered_by'] ?? $shop->hide_powered_by),
             'bankTransferFallback' => (array) ($shop->paymentGatewaySettings()[PaymentGatewayCatalog::MANUAL_BANK] ?? []),
             'previewMode' => true,
