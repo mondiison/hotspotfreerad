@@ -125,7 +125,11 @@ class PortalDesignCardState extends ConsumerState<PortalDesignCard> {
   Future<void> _pickBackground() async {
     final picked = await ImagePicker().pickImage(
       source: ImageSource.gallery,
-      maxWidth: 2400,
+      // The portal only ever shows it at up to 1600px wide, and a full
+      // phone photo can be bigger than the web server's upload limit.
+      // Shrinking it here keeps most uploads well under 1 MB.
+      maxWidth: 1600,
+      imageQuality: 80,
     );
     if (picked == null) return;
     await _changeBackground(

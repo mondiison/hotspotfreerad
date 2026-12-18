@@ -177,7 +177,11 @@ class ApiClient {
       );
     } on DioException catch (e) {
       final data = e.response?.data;
-      final message = (data is Map && data['message'] is String)
+      // 413 comes from the web server itself (no JSON body), when an upload
+      // is bigger than it allows.
+      final message = e.response?.statusCode == 413
+          ? 'That file is too large to upload. Try a smaller photo.'
+          : (data is Map && data['message'] is String)
           ? data['message'] as String
           : 'Something went wrong. Please check your connection and try again.';
       final errors = (data is Map && data['errors'] is Map)

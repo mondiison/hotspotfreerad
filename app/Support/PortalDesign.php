@@ -158,10 +158,16 @@ class PortalDesign
      */
     public static function storeBackground(UploadedFile $file, Shop $shop): string
     {
-        $source = @imagecreatefromstring((string) file_get_contents($file->getRealPath()));
         $path = 'portal-backgrounds/'.$shop->id.'-'.Str::random(12).'.webp';
 
-        if ($source === false || ! function_exists('imagewebp')) {
+        // Without the GD extension (php-gd) calling imagecreatefromstring()
+        // is a fatal error, not a false return -- check first so a server
+        // missing it still stores the photo instead of failing the upload.
+        $source = function_exists('imagecreatefromstring') && function_exists('imagewebp')
+            ? @imagecreatefromstring((string) file_get_contents($file->getRealPath()))
+            : false;
+
+        if ($source === false) {
             // Validation already restricted this to a real image; if GD
             // can't decode it, store it unchanged rather than fail.
             return $file->storeAs('portal-backgrounds', basename($path, '.webp').'.'.$file->extension(), 'public');
