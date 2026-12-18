@@ -23,6 +23,17 @@ if [ "$(id -u)" -eq 0 ]; then
     exit 1
 fi
 
+DEPLOY_USER="$(id -un)"
+
+# Anything left owned by root (an earlier `sudo git pull` / `sudo npm ...`)
+# makes git, npm or vite fail with EACCES. Hand the code back to the deploy
+# user, group www-data. storage/ and bootstrap/cache stay www-data-owned (set
+# below), and .env is left alone so its permissions never change by accident.
+step "Fixing code ownership"
+sudo find . \
+    \( -path ./storage -o -path ./bootstrap/cache -o -path ./.env \) -prune \
+    -o ! -user "$DEPLOY_USER" -exec chown "$DEPLOY_USER":"$APP_USER" {} +
+
 step "Pulling latest code"
 OLD_HEAD="$(git rev-parse HEAD)"
 git pull --ff-only
