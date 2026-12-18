@@ -3,10 +3,14 @@
 namespace App\Services;
 
 use App\Models\Expense;
+use App\Models\Package;
 use App\Models\Payment;
 use App\Models\Shop;
 use App\Models\User;
+use App\Models\Voucher;
+use App\Support\PaymentGatewayCatalog;
 use App\Support\TenantAccess;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Validator;
 
@@ -27,23 +31,44 @@ class SalesReportService
         $shops = TenantAccess::scopeShops(Shop::query(), $user)->orderBy('name')->get(['id', 'name']);
         $shopId = $filters['shop_id'] && $shops->contains('id', $filters['shop_id']) ? $filters['shop_id'] : null;
 
-        $payments = TenantAccess::scopePayments(
-            Payment::query()->with(['shop.tenant', 'package'])->where('status', 'successful'),
-            $user
-        )
+        // 2026-12-18 (Phase 1 reports): plan and operator filters. Both are
+        // resolved against what this user can actually see, the same way
+        // shop_id is, so a stale or foreign id silently means "all".
+        $packages = TenantAccess::scopePackages(Package::query(), $user)
+            ->where('is_system', false)
             ->when($shopId, fn ($query) => $query->where('shop_id', $shopId))
-            ->where(function ($query) use ($from, $to): void {
+            ->orderBy('name')
+            ->get(['id', 'name', 'shop_id']);
+        $packageId = $filters['package_id'] && $packages->contains('id', $filters['package_id']) ? $filters['package_id'] : null;
+        $operators = $this->operatorOptions($user);
+        $operator = $this->resolveOperator($filters['operator'], $operators);
+
+        $paymentsBetween = fn (Carbon $start, Carbon $end) => $this->filteredPayments($user, $shopId, $packageId, $operator)
+            ->where(function ($query) use ($start, $end): void {
                 $query
-                    ->whereBetween('paid_at', [$from, $to])
-                    ->orWhere(function ($query) use ($from, $to): void {
+                    ->whereBetween('paid_at', [$start, $end])
+                    ->orWhere(function ($query) use ($start, $end): void {
                         $query
                             ->whereNull('paid_at')
-                            ->whereBetween('created_at', [$from, $to]);
+                            ->whereBetween('created_at', [$start, $end]);
                     });
-            })
+            });
+
+        $payments = $paymentsBetween($from, $to)
+            ->with(['shop.tenant', 'package', 'voucher.soldBy'])
             ->oldest('paid_at')
             ->oldest()
             ->get();
+
+        // The same-length window immediately before this one, for "vs
+        // previous period" -- same shop/plan/operator filters.
+        // Report ranges are always whole days, so compare whole days (a
+        // seconds diff drifts by a day because endOfDay() carries
+        // microseconds).
+        $periodDays = (int) $from->copy()->startOfDay()->diffInDays($to->copy()->startOfDay()) + 1;
+        $previousFrom = $from->copy()->subDays($periodDays)->startOfDay();
+        $previousTo = $from->copy()->subDay()->endOfDay();
+        $previousPayments = $paymentsBetween($previousFrom, $previousTo)->get();
 
         $grossRevenue = $payments->sum(fn (Payment $payment) => $this->grossAmount($payment));
         $shopRows = $payments
@@ -136,6 +161,33 @@ class SalesReportService
             })
             ->sortByDesc('amount')
             ->values();
+        $channelRows = $payments
+            ->groupBy(fn (Payment $payment) => PaymentGatewayCatalog::isOnlineProvider($payment->provider) ? 'online' : 'offline')
+            ->map(fn ($groupedPayments, string $channel): array => [
+                'channel' => $channel,
+                'label' => $channel === 'online' ? 'Online checkout' : 'Offline (vouchers, cash, manual)',
+                'sales_count' => $groupedPayments->count(),
+                'revenue' => $groupedPayments->sum(fn (Payment $payment) => $this->grossAmount($payment)),
+            ])
+            ->sortByDesc('revenue')
+            ->values();
+        $operatorRows = $payments
+            ->groupBy(fn (Payment $payment) => $this->operatorKey($payment))
+            ->map(function ($groupedPayments, string $key) use ($grossRevenue): array {
+                $revenue = $groupedPayments->sum(fn (Payment $payment) => $this->grossAmount($payment));
+
+                return [
+                    'key' => $key,
+                    'operator' => $this->operatorLabel($key, $groupedPayments->first()),
+                    'sales_count' => $groupedPayments->count(),
+                    'revenue' => $revenue,
+                    'share' => $grossRevenue > 0 ? round(($revenue / $grossRevenue) * 100, 1) : null,
+                ];
+            })
+            ->sortByDesc('revenue')
+            ->values();
+        $previousRevenue = $previousPayments->sum(fn (Payment $payment) => $this->grossAmount($payment));
+
         $expenseTotal = $expenses->sum(fn (Expense $expense) => (float) $expense->amount);
         $tenantNet = $payments->sum(fn (Payment $payment) => $this->tenantNet($payment));
         $estimatedProfit = $tenantNet - $expenseTotal;
@@ -147,9 +199,13 @@ class SalesReportService
                 'to' => $to->toDateString(),
                 'group' => $group,
                 'shop_id' => $shopId,
+                'package_id' => $packageId,
+                'operator' => $operator,
             ],
             'presets' => $this->presets(),
             'shops' => $shops,
+            'packages' => $packages->map(fn (Package $package): array => ['id' => $package->id, 'name' => $package->name])->values(),
+            'operators' => $operators,
             'summary' => [
                 'sales_count' => $payments->count(),
                 'revenue' => $grossRevenue,
@@ -160,11 +216,18 @@ class SalesReportService
                 'profit_margin' => $tenantNet > 0 ? round(($estimatedProfit / $tenantNet) * 100, 1) : null,
                 'average_sale' => $payments->avg(fn (Payment $payment) => $this->grossAmount($payment)) ?? 0,
                 'period_count' => $rows->count(),
+                'previous_revenue' => $previousRevenue,
+                'previous_sales_count' => $previousPayments->count(),
+                'revenue_change' => $previousRevenue > 0 ? round((($grossRevenue - $previousRevenue) / $previousRevenue) * 100, 1) : null,
+                'previous_from' => $previousFrom->toDateString(),
+                'previous_to' => $previousTo->toDateString(),
             ],
             'rows' => $rows,
             'shopRows' => $shopRows,
             'packageRows' => $packageRows,
             'expenseRows' => $expenseRows,
+            'channelRows' => $channelRows,
+            'operatorRows' => $operatorRows,
         ];
     }
 
@@ -176,6 +239,8 @@ class SalesReportService
             'to' => ['nullable', 'date', 'after_or_equal:from'],
             'group' => ['nullable', 'in:day,month,year'],
             'shop_id' => ['nullable', 'integer'],
+            'package_id' => ['nullable', 'integer'],
+            'operator' => ['nullable', 'string', 'max:20'],
         ])->validate();
 
         $preset = $data['preset'] ?? null;
@@ -200,7 +265,82 @@ class SalesReportService
             'to_date' => $to,
             'group' => $group,
             'shop_id' => filled($data['shop_id'] ?? null) ? (int) $data['shop_id'] : null,
+            'package_id' => filled($data['package_id'] ?? null) ? (int) $data['package_id'] : null,
+            'operator' => filled($data['operator'] ?? null) ? (string) $data['operator'] : null,
         ];
+    }
+
+    /** Operator filter values that aren't a user id. */
+    public const OPERATOR_ONLINE = 'online';
+
+    public const OPERATOR_UNATTRIBUTED = 'unattributed';
+
+    /**
+     * Who sold it: only voucher sales record a seller (vouchers.sold_by_user_id).
+     * Online checkouts have no operator and get their own "Online
+     * (self-serve)" bucket; anything else (a voucher redeemed without being
+     * marked sold, POS/PPPoE manual entries) is "Unattributed".
+     *
+     * @return list<array{value: string, label: string}>
+     */
+    public function operatorOptions(User $user): array
+    {
+        $sellerIds = TenantAccess::scopeVouchers(Voucher::query(), $user)
+            ->whereNotNull('sold_by_user_id')
+            ->distinct()
+            ->pluck('sold_by_user_id');
+
+        $sellers = User::query()
+            ->whereIn('id', $sellerIds)
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn (User $seller): array => ['value' => (string) $seller->id, 'label' => $seller->name]);
+
+        return [
+            ['value' => self::OPERATOR_ONLINE, 'label' => 'Online (self-serve)'],
+            ...$sellers->all(),
+            ['value' => self::OPERATOR_UNATTRIBUTED, 'label' => 'Unattributed (not marked sold)'],
+        ];
+    }
+
+    private function resolveOperator(?string $operator, array $options): ?string
+    {
+        return $operator !== null && collect($options)->contains('value', $operator) ? $operator : null;
+    }
+
+    private function filteredPayments(User $user, ?int $shopId, ?int $packageId, ?string $operator): Builder
+    {
+        $online = PaymentGatewayCatalog::onlineProviderKeys();
+
+        return TenantAccess::scopePayments(Payment::query()->where('status', 'successful'), $user)
+            ->when($shopId, fn ($query) => $query->where('shop_id', $shopId))
+            ->when($packageId, fn ($query) => $query->where('package_id', $packageId))
+            ->when($operator === self::OPERATOR_ONLINE, fn ($query) => $query->whereIn('provider', $online))
+            ->when($operator === self::OPERATOR_UNATTRIBUTED, fn ($query) => $query
+                ->whereNotIn('provider', $online)
+                ->whereDoesntHave('voucher', fn ($voucher) => $voucher->whereNotNull('sold_by_user_id')))
+            ->when($operator !== null && ctype_digit($operator), fn ($query) => $query
+                ->whereHas('voucher', fn ($voucher) => $voucher->where('sold_by_user_id', (int) $operator)));
+    }
+
+    private function operatorKey(Payment $payment): string
+    {
+        if (PaymentGatewayCatalog::isOnlineProvider($payment->provider)) {
+            return self::OPERATOR_ONLINE;
+        }
+
+        return $payment->voucher?->sold_by_user_id
+            ? (string) $payment->voucher->sold_by_user_id
+            : self::OPERATOR_UNATTRIBUTED;
+    }
+
+    private function operatorLabel(string $key, Payment $payment): string
+    {
+        return match ($key) {
+            self::OPERATOR_ONLINE => 'Online (self-serve)',
+            self::OPERATOR_UNATTRIBUTED => 'Unattributed (not marked sold)',
+            default => $payment->voucher?->soldBy?->name ?? 'Former user',
+        };
     }
 
     public function presets(): array
@@ -222,6 +362,8 @@ class SalesReportService
             'to' => $filters['preset'] ? null : $filters['to'],
             'group' => $filters['group'],
             'shop_id' => $filters['shop_id'] ?? null,
+            'package_id' => $filters['package_id'] ?? null,
+            'operator' => $filters['operator'] ?? null,
         ], fn ($value) => filled($value));
     }
 

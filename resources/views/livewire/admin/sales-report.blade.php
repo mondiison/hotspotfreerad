@@ -1,6 +1,6 @@
 <div>
     <div class="mb-4 flex items-center justify-between gap-3">
-        @if ($filters['preset'] !== 'this_month' || $shop_id)
+        @if ($filters['preset'] !== 'this_month' || $shop_id || $package_id || $operator)
             <flux:button type="button" variant="ghost" size="sm" icon="arrow-path" wire:click="clearFilters">Reset to this month</flux:button>
         @else
             <span></span>
@@ -77,9 +77,30 @@
             </flux:select>
             <flux:description>Narrows income below. Expenses stay tenant-wide -- they aren't recorded per shop.</flux:description>
         </flux:field>
+
+        <flux:field>
+            <flux:label>Plan</flux:label>
+            <flux:select wire:model.live="package_id">
+                <flux:select.option value="">All plans</flux:select.option>
+                @foreach ($packages as $packageOption)
+                    <flux:select.option value="{{ $packageOption['id'] }}">{{ $packageOption['name'] }}</flux:select.option>
+                @endforeach
+            </flux:select>
+        </flux:field>
+
+        <flux:field>
+            <flux:label>Sold by</flux:label>
+            <flux:select wire:model.live="operator">
+                <flux:select.option value="">Everyone</flux:select.option>
+                @foreach ($operators as $operatorOption)
+                    <flux:select.option value="{{ $operatorOption['value'] }}">{{ $operatorOption['label'] }}</flux:select.option>
+                @endforeach
+            </flux:select>
+            <flux:description>Only voucher sales record who sold them; online checkouts are self-serve.</flux:description>
+        </flux:field>
     </section>
 
-    <div wire:loading.flex wire:target="from,to,group,shop_id,setPreset,useCustomRange" class="mt-4 hidden rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
+    <div wire:loading.flex wire:target="from,to,group,shop_id,package_id,operator,setPreset,useCustomRange" class="mt-4 hidden rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
         Updating sales report...
     </div>
 
@@ -88,7 +109,7 @@
     <section class="mt-6 grid gap-4 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
         @foreach ([
             ['label' => 'Sales', 'value' => number_format($summary['sales_count']), 'hint' => 'Successful payments in range', 'icon' => 'shopping-cart', 'color' => 'blue', 'href' => route('admin.payments.index', ['status' => 'successful', 'from' => $from, 'to' => $to])],
-            ['label' => 'Gross Sales', 'value' => 'NGN '.number_format($summary['revenue'], 2), 'hint' => 'Total customer payments', 'icon' => 'banknotes', 'color' => 'emerald', 'href' => route('admin.payments.index', ['status' => 'successful', 'from' => $from, 'to' => $to])],
+            ['label' => 'Gross Sales', 'value' => 'NGN '.number_format($summary['revenue'], 2), 'hint' => is_null($summary['revenue_change']) ? 'Total customer payments' : (($summary['revenue_change'] >= 0 ? '+' : '').$summary['revenue_change'].'% vs previous period'), 'icon' => 'banknotes', 'color' => 'emerald', 'href' => route('admin.payments.index', ['status' => 'successful', 'from' => $from, 'to' => $to])],
             ['label' => 'Platform Commission', 'value' => 'NGN '.number_format($summary['platform_fee'], 2), 'hint' => 'Platform share from commission tenants', 'icon' => 'receipt-percent', 'color' => 'violet', 'href' => route('admin.payments.index', ['status' => 'successful', 'from' => $from, 'to' => $to])],
             ['label' => 'Tenant Net', 'value' => 'NGN '.number_format($summary['tenant_net'], 2), 'hint' => 'Amount retained by tenants', 'icon' => 'wallet', 'color' => 'teal', 'href' => route('admin.payments.index', ['status' => 'successful', 'from' => $from, 'to' => $to])],
             ['label' => 'Expenses', 'value' => 'NGN '.number_format($summary['expenses'], 2), 'hint' => 'Operating costs in range'.($shop_id ? ' (tenant-wide)' : ''), 'icon' => 'receipt-refund', 'color' => 'amber', 'href' => route('admin.expenses.index', ['from' => $from, 'to' => $to])],
@@ -130,6 +151,8 @@
             @endif
         @endforeach
     </section>
+
+    @include('livewire.admin.partials.sales-report-charts')
 
     <section class="mt-6 grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
         <div class="overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-sm">

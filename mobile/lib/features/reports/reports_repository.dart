@@ -31,14 +31,22 @@ class ReportsRepository {
   /// fetchSales() above (Client's own narrower report).
   Future<OperatorSalesReport> fetchOperatorSales({
     String? preset,
+    String? from,
+    String? to,
     int? shopId,
+    int? packageId,
+    String? operator,
   }) async {
     final client = _ref.read(apiClientProvider);
     final response = await client.get(
       '/reports/sales',
       query: {
         if (preset != null) 'preset': preset,
+        if (preset == null && from != null) 'from': from,
+        if (preset == null && to != null) 'to': to,
         if (shopId != null) 'shop_id': shopId,
+        if (packageId != null) 'package_id': packageId,
+        if (operator != null) 'operator': operator,
       },
     );
     return OperatorSalesReport.fromJson(response);

@@ -25,12 +25,19 @@
         @if ($report['filters']['shop_id'])
             &middot; Shop: {{ $report['shops']->firstWhere('id', $report['filters']['shop_id'])?->name }}
         @endif
+        @if ($report['filters']['package_id'] ?? null)
+            &middot; Plan: {{ collect($report['packages'])->firstWhere('id', $report['filters']['package_id'])['name'] ?? '' }}
+        @endif
+        @if ($report['filters']['operator'] ?? null)
+            &middot; Sold by: {{ collect($report['operators'])->firstWhere('value', $report['filters']['operator'])['label'] ?? '' }}
+        @endif
     </p>
 
     <h2>Summary</h2>
     <table class="summary">
         <tr><td>Sales Count</td><td>{{ number_format($report['summary']['sales_count']) }}</td></tr>
         <tr><td>Gross Sales</td><td>NGN {{ number_format($report['summary']['revenue'], 2) }}</td></tr>
+        <tr><td>Previous Period ({{ $report['summary']['previous_from'] }} to {{ $report['summary']['previous_to'] }})</td><td>NGN {{ number_format($report['summary']['previous_revenue'], 2) }}{{ is_null($report['summary']['revenue_change']) ? '' : ' ('.($report['summary']['revenue_change'] >= 0 ? '+' : '').$report['summary']['revenue_change'].'%)' }}</td></tr>
         <tr><td>Platform Commission</td><td>NGN {{ number_format($report['summary']['platform_fee'], 2) }}</td></tr>
         <tr><td>Tenant Net</td><td>NGN {{ number_format($report['summary']['tenant_net'], 2) }}</td></tr>
         <tr><td>Expenses{{ $report['filters']['shop_id'] ? ' (tenant-wide)' : '' }}</td><td>NGN {{ number_format($report['summary']['expenses'], 2) }}</td></tr>
@@ -106,6 +113,34 @@
                 </tr>
             @empty
                 <tr><td colspan="7">No package sales in this range.</td></tr>
+            @endforelse
+        </tbody>
+    </table>
+
+    <h2>Sales by Channel</h2>
+    <table>
+        <thead>
+            <tr><th>Channel</th><th class="num">Sales</th><th class="num">Gross</th></tr>
+        </thead>
+        <tbody>
+            @forelse ($report['channelRows'] as $row)
+                <tr><td>{{ $row['label'] }}</td><td class="num">{{ number_format($row['sales_count']) }}</td><td class="num">{{ number_format($row['revenue'], 2) }}</td></tr>
+            @empty
+                <tr><td colspan="3">No sales in this range.</td></tr>
+            @endforelse
+        </tbody>
+    </table>
+
+    <h2>Sales by Operator</h2>
+    <table>
+        <thead>
+            <tr><th>Sold by</th><th class="num">Sales</th><th class="num">Gross</th><th class="num">Share</th></tr>
+        </thead>
+        <tbody>
+            @forelse ($report['operatorRows'] as $row)
+                <tr><td>{{ $row['operator'] }}</td><td class="num">{{ number_format($row['sales_count']) }}</td><td class="num">{{ number_format($row['revenue'], 2) }}</td><td class="num">{{ $reports->formatMargin($row['share']) }}</td></tr>
+            @empty
+                <tr><td colspan="4">No sales in this range.</td></tr>
             @endforelse
         </tbody>
     </table>

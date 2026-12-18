@@ -7,6 +7,7 @@ import 'package:printing/printing.dart';
 
 import '../../api/api_client.dart';
 import '../../models/operator_sales_report.dart';
+import 'report_charts.dart';
 import 'reports_repository.dart';
 
 /// "i have not seen report module in the mobile app" (2026-12-11) -- the
@@ -28,8 +29,13 @@ class OperatorReportsScreen extends ConsumerStatefulWidget {
 }
 
 class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
-  String _preset = 'this_month';
+  /// null when a custom date range is in use.
+  String? _preset = 'this_month';
+  DateTimeRange? _customRange;
   int? _shopId;
+  int? _packageId;
+  String? _operator;
+  final _dateFormat = DateFormat('yyyy-MM-dd');
   late Future<OperatorSalesReport> _future;
   final _numberFormat = NumberFormat('#,##0');
 
@@ -42,7 +48,43 @@ class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
   void _load() {
     _future = ref
         .read(reportsRepositoryProvider)
-        .fetchOperatorSales(preset: _preset, shopId: _shopId);
+        .fetchOperatorSales(
+          preset: _preset,
+          from: _customRange == null
+              ? null
+              : _dateFormat.format(_customRange!.start),
+          to: _customRange == null
+              ? null
+              : _dateFormat.format(_customRange!.end),
+          shopId: _shopId,
+          packageId: _packageId,
+          operator: _operator,
+        );
+  }
+
+  Future<void> _pickCustomRange() async {
+    final now = DateTime.now();
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(now.year - 5),
+      lastDate: now,
+      initialDateRange:
+          _customRange ??
+          DateTimeRange(start: DateTime(now.year, now.month, 1), end: now),
+    );
+    if (picked == null) return;
+    setState(() {
+      _customRange = picked;
+      _preset = null;
+      _load();
+    });
+  }
+
+  void _update(VoidCallback change) {
+    setState(() {
+      change();
+      _load();
+    });
   }
 
   Future<void> _exportPdf(OperatorSalesReport report) async {
@@ -53,14 +95,16 @@ class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
         pageFormat: PdfPageFormat.a4,
         build: (context) => [
           pw.Header(level: 0, text: 'Sales report'),
+          pw.Text('${report.from} to ${report.to}'),
           pw.Text('Sales: ${report.summary.salesCount}'),
           pw.Text('Revenue: ${_numberFormat.format(report.summary.revenue)}'),
           pw.Text(
-            'Net (after platform fee): ${_numberFormat.format(report.summary.tenantNet)}',
+            'Previous period: ${_numberFormat.format(report.summary.previousRevenue)}',
           ),
           pw.Text(
-            'Expenses: ${_numberFormat.format(report.summary.expenses)}',
+            'Net (after platform fee): ${_numberFormat.format(report.summary.tenantNet)}',
           ),
+          pw.Text('Expenses: ${_numberFormat.format(report.summary.expenses)}'),
           pw.Text(
             'Estimated profit: ${_numberFormat.format(report.summary.estimatedProfit)}',
           ),
@@ -92,6 +136,25 @@ class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
             pw.TableHelper.fromTextArray(
               headers: ['Package', 'Sales', 'Revenue'],
               data: report.packageRows
+                  .map(
+                    (row) => [
+                      row.label,
+                      row.salesCount.toString(),
+                      _numberFormat.format(row.revenue),
+                    ],
+                  )
+                  .toList(),
+            ),
+            pw.SizedBox(height: 16),
+          ],
+          if (report.operatorRows.isNotEmpty) ...[
+            pw.Text(
+              'By operator',
+              style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+            ),
+            pw.TableHelper.fromTextArray(
+              headers: ['Sold by', 'Sales', 'Revenue'],
+              data: report.operatorRows
                   .map(
                     (row) => [
                       row.label,
@@ -181,18 +244,27 @@ class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
-                  children: report.presets
-                      .map(
-                        (preset) => ChoiceChip(
-                          label: Text(preset.label),
-                          selected: report.presetSelected == preset.key,
-                          onSelected: (_) => setState(() {
-                            _preset = preset.key;
-                            _load();
-                          }),
-                        ),
-                      )
-                      .toList(),
+                  children: [
+                    for (final preset in report.presets)
+                      ChoiceChip(
+                        label: Text(preset.label),
+                        selected: report.presetSelected == preset.key,
+                        onSelected: (_) => _update(() {
+                          _preset = preset.key;
+                          _customRange = null;
+                        }),
+                      ),
+                    ChoiceChip(
+                      avatar: const Icon(Icons.date_range, size: 18),
+                      label: Text(
+                        _customRange == null
+                            ? 'Custom'
+                            : '${report.from} to ${report.to}',
+                      ),
+                      selected: _customRange != null,
+                      onSelected: (_) => _pickCustomRange(),
+                    ),
+                  ],
                 ),
                 if (report.shops.length > 1) ...[
                   const SizedBox(height: 12),
@@ -213,12 +285,70 @@ class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
                           child: Text(shop.name),
                         ),
                     ],
-                    onChanged: (value) => setState(() {
+                    onChanged: (value) => _update(() {
                       _shopId = value;
-                      _load();
+                      // A plan belongs to one shop.
+                      _packageId = null;
                     }),
                   ),
                 ],
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<int?>(
+                        key: ValueKey('plan-${report.shopIdSelected}'),
+                        initialValue: report.packageIdSelected,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Plan',
+                          isDense: true,
+                        ),
+                        items: [
+                          const DropdownMenuItem<int?>(
+                            value: null,
+                            child: Text('All plans'),
+                          ),
+                          for (final option in report.packages)
+                            DropdownMenuItem<int?>(
+                              value: int.tryParse(option.value),
+                              child: Text(
+                                option.label,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: (value) => _update(() => _packageId = value),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: DropdownButtonFormField<String?>(
+                        initialValue: report.operatorSelected,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Sold by',
+                          isDense: true,
+                        ),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('Everyone'),
+                          ),
+                          for (final option in report.operators)
+                            DropdownMenuItem<String?>(
+                              value: option.value,
+                              child: Text(
+                                option.label,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: (value) => _update(() => _operator = value),
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 16),
                 GridView.count(
                   crossAxisCount: 2,
@@ -233,7 +363,9 @@ class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
                       value: '${report.summary.salesCount}',
                     ),
                     _StatCard(
-                      label: 'Revenue',
+                      label: report.summary.revenueChange == null
+                          ? 'Revenue'
+                          : 'Revenue (${report.summary.revenueChange! >= 0 ? '+' : ''}${report.summary.revenueChange}%)',
                       value: _numberFormat.format(report.summary.revenue),
                     ),
                     _StatCard(
@@ -257,13 +389,65 @@ class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
                   ],
                 ),
                 const SizedBox(height: 24),
+                _ChartCard(
+                  title: 'Revenue over time',
+                  subtitle:
+                      'Previous period: ${_numberFormat.format(report.summary.previousRevenue)}',
+                  child: TrendBars(
+                    points: [
+                      for (final row in report.periodRows)
+                        MapEntry(row.period, row.revenue),
+                    ],
+                    format: _numberFormat,
+                  ),
+                ),
+                _ChartCard(
+                  title: 'Sales by plan',
+                  child: DonutWithLegend(
+                    slices: topSlices({
+                      for (final row in report.packageRows)
+                        row.label: row.revenue,
+                    }, otherLabel: 'Other plans'),
+                    format: _numberFormat,
+                  ),
+                ),
+                _ChartCard(
+                  title: 'Sales by channel',
+                  child: BarList(
+                    rows: [
+                      for (final row in report.channelRows)
+                        MapEntry(row.label, row.revenue),
+                    ],
+                    format: _numberFormat,
+                  ),
+                ),
+                _ChartCard(
+                  title: 'Sales by operator',
+                  subtitle: 'Online checkouts are self-serve.',
+                  child: BarList(
+                    rows: [
+                      for (final row in report.operatorRows)
+                        MapEntry(row.label, row.revenue),
+                    ],
+                    format: _numberFormat,
+                    colorFor: (index, label) =>
+                        label.startsWith('Online') ||
+                            label.startsWith('Unattributed')
+                        ? reportChartOther
+                        : reportChartPalette[2],
+                  ),
+                ),
+                const SizedBox(height: 8),
                 if (report.shopRows.isNotEmpty) ...[
                   Text(
                     'By shop',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
-                  _ReportTable(rows: report.shopRows, numberFormat: _numberFormat),
+                  _ReportTable(
+                    rows: report.shopRows,
+                    numberFormat: _numberFormat,
+                  ),
                   const SizedBox(height: 24),
                 ],
                 if (report.packageRows.isNotEmpty) ...[
@@ -296,7 +480,9 @@ class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
                             ),
                             trailing: Text(
                               _numberFormat.format(row.amount),
-                              style: const TextStyle(fontWeight: FontWeight.bold),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                       ],
@@ -308,7 +494,9 @@ class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
                     report.expenseRows.isEmpty)
                   const Padding(
                     padding: EdgeInsets.only(top: 32),
-                    child: Center(child: Text('No activity in this period yet.')),
+                    child: Center(
+                      child: Text('No activity in this period yet.'),
+                    ),
                   ),
               ],
             );
@@ -378,6 +566,38 @@ class _ReportTable extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _ChartCard extends StatelessWidget {
+  const _ChartCard({required this.title, required this.child, this.subtitle});
+
+  final String title;
+  final String? subtitle;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(title, style: Theme.of(context).textTheme.titleMedium),
+              if (subtitle != null) ...[
+                const SizedBox(height: 2),
+                Text(subtitle!, style: Theme.of(context).textTheme.bodySmall),
+              ],
+              const SizedBox(height: 12),
+              child,
+            ],
+          ),
+        ),
       ),
     );
   }

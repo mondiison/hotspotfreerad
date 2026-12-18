@@ -11,6 +11,9 @@ use App\Models\Payment;
 use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Models\Voucher;
+use App\Models\VoucherBatch;
+use App\Services\SalesReportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;
@@ -55,7 +58,10 @@ class AdminSalesReportTest extends TestCase
             // matters is that their OWN figures never leak into this
             // range's totals, not that their bare name is absent from the
             // whole page.
-            ->assertDontSee('NGN 9,000.00')
+            // 2026-12-18: the Dec 31 payment falls in the previous-period
+            // window (Dec 1-31), so it legitimately appears once, only as
+            // the comparison figure.
+            ->assertSeeInOrder(['Previous period (Dec 1&ndash;Dec 31):', 'NGN 9,000.00'], false)
             ->assertDontSee('NGN 5,000.00');
     }
 
@@ -391,6 +397,60 @@ class AdminSalesReportTest extends TestCase
             ->assertDontSee('NGN 9,000.00');
 
         $this->assertSame('successful', $ownPayment->status);
+    }
+
+    public function test_report_filters_by_plan_and_operator_and_breaks_down_channel_and_operator(): void
+    {
+        Carbon::setTestNow('2026-03-15 12:00:00');
+        $tenant = Tenant::create(['company_name' => 'Ops Tenant', 'owner_email' => 'ops@example.com']);
+        $shop = Shop::create(['tenant_id' => $tenant->id, 'name' => 'Ops Shop']);
+        $hour = Package::create(['shop_id' => $shop->id, 'name' => '1 Hour', 'price' => 200, 'currency' => 'NGN', 'limit_uptime_seconds' => 3600, 'speed_limit_profile' => '5M/5M', 'is_active' => true]);
+        $day = Package::create(['shop_id' => $shop->id, 'name' => '1 Day', 'price' => 1000, 'currency' => 'NGN', 'limit_uptime_seconds' => 86400, 'speed_limit_profile' => '5M/5M', 'is_active' => true]);
+        $admin = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $cashier = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_staff', 'shop_id' => $shop->id, 'name' => 'Cashier Ada', 'is_active' => true]);
+        $batch = VoucherBatch::create(['shop_id' => $shop->id, 'package_id' => $hour->id, 'name' => 'B', 'quantity' => 1]);
+        $voucher = Voucher::create(['voucher_batch_id' => $batch->id, 'shop_id' => $shop->id, 'package_id' => $hour->id, 'code' => 'OPS-1', 'status' => 'sold', 'sold_by_user_id' => $cashier->id, 'sold_at' => now()]);
+
+        $pay = fn (Package $package, string $provider, ?int $voucherId, string $when) => Payment::create([
+            'shop_id' => $shop->id, 'package_id' => $package->id, 'provider' => $provider, 'voucher_id' => $voucherId,
+            'tx_ref' => 'TX-'.uniqid(), 'amount' => $package->price, 'gross_amount' => $package->price, 'currency' => 'NGN',
+            'status' => 'successful', 'paid_at' => $when,
+        ]);
+        $pay($hour, 'voucher_cash', $voucher->id, '2026-03-10 10:00:00'); // sold by the cashier
+        $pay($day, 'flutterwave', null, '2026-03-11 10:00:00');          // online
+        $pay($hour, 'voucher_cash', null, '2026-03-12 10:00:00');        // unattributed
+        $pay($day, 'flutterwave', null, '2026-02-10 10:00:00');          // previous period
+
+        $reports = app(SalesReportService::class);
+        $range = ['from' => '2026-03-01', 'to' => '2026-03-31'];
+
+        $all = $reports->build($admin, $range);
+        $this->assertEquals(1400, $all['summary']['revenue']);
+        $this->assertEquals(1000, $all['summary']['previous_revenue']);
+        $this->assertEquals(40.0, $all['summary']['revenue_change']);
+        $this->assertEqualsCanonicalizing(['online', 'offline'], $all['channelRows']->pluck('channel')->all());
+        $this->assertEqualsCanonicalizing(
+            ['Online (self-serve)', 'Cashier Ada', 'Unattributed (not marked sold)'],
+            $all['operatorRows']->pluck('operator')->all()
+        );
+        $this->assertContains((string) $cashier->id, collect($all['operators'])->pluck('value')->all());
+
+        $this->assertEquals(200, $reports->build($admin, $range + ['operator' => (string) $cashier->id])['summary']['revenue']);
+        $this->assertEquals(1000, $reports->build($admin, $range + ['operator' => 'online'])['summary']['revenue']);
+        $this->assertEquals(200, $reports->build($admin, $range + ['operator' => 'unattributed'])['summary']['revenue']);
+        $this->assertEquals(400, $reports->build($admin, $range + ['package_id' => $hour->id])['summary']['revenue']);
+        // A plan or operator this user can't see is ignored, not leaked.
+        $this->assertEquals(1400, $reports->build($admin, $range + ['package_id' => 999999, 'operator' => '999999'])['summary']['revenue']);
+
+        Livewire::actingAs($admin)
+            ->test(SalesReport::class, ['filters' => $range])
+            ->assertSee('Sales by plan')
+            ->assertSee('Sales by operator')
+            ->assertSee('Cashier Ada')
+            ->set('operator', 'online')
+            ->assertSet('operator', 'online');
+
+        Carbon::setTestNow();
     }
 
     private function paymentFixture(string $tenantName, string $ownerEmail, string $shopName, int $amount, string $status, ?string $paidAt, array $tenantOverrides = []): array

@@ -10,8 +10,16 @@ import 'shop.dart';
 class OperatorSalesReport {
   final String? presetSelected;
   final int? shopIdSelected;
+  final int? packageIdSelected;
+  final String? operatorSelected;
+  final String from;
+  final String to;
   final List<OperatorSalesReportPreset> presets;
   final List<Shop> shops;
+  final List<OperatorSalesReportOption> packages;
+  final List<OperatorSalesReportOption> operators;
+  final List<OperatorSalesReportRow> channelRows;
+  final List<OperatorSalesReportRow> operatorRows;
   final OperatorSalesReportSummary summary;
   final List<OperatorSalesReportPeriodRow> periodRows;
   final List<OperatorSalesReportRow> shopRows;
@@ -21,8 +29,16 @@ class OperatorSalesReport {
   OperatorSalesReport({
     required this.presetSelected,
     required this.shopIdSelected,
+    this.packageIdSelected,
+    this.operatorSelected,
+    this.from = '',
+    this.to = '',
     required this.presets,
     required this.shops,
+    this.packages = const [],
+    this.operators = const [],
+    this.channelRows = const [],
+    this.operatorRows = const [],
     required this.summary,
     required this.periodRows,
     required this.shopRows,
@@ -37,6 +53,42 @@ class OperatorSalesReport {
     return OperatorSalesReport(
       presetSelected: filters['preset'] as String?,
       shopIdSelected: filters['shop_id'] as int?,
+      packageIdSelected: filters['package_id'] as int?,
+      operatorSelected: filters['operator'] as String?,
+      from: filters['from'] as String? ?? '',
+      to: filters['to'] as String? ?? '',
+      packages: (json['packages'] as List<dynamic>? ?? [])
+          .map(
+            (e) => OperatorSalesReportOption(
+              value: '${(e as Map<String, dynamic>)['id']}',
+              label: e['name'] as String,
+            ),
+          )
+          .toList(),
+      operators: (json['operators'] as List<dynamic>? ?? [])
+          .map(
+            (e) => OperatorSalesReportOption(
+              value: (e as Map<String, dynamic>)['value'] as String,
+              label: e['label'] as String,
+            ),
+          )
+          .toList(),
+      channelRows: (json['channelRows'] as List<dynamic>? ?? [])
+          .map(
+            (e) => OperatorSalesReportRow.fromJson(
+              e as Map<String, dynamic>,
+              key: 'label',
+            ),
+          )
+          .toList(),
+      operatorRows: (json['operatorRows'] as List<dynamic>? ?? [])
+          .map(
+            (e) => OperatorSalesReportRow.fromJson(
+              e as Map<String, dynamic>,
+              key: 'operator',
+            ),
+          )
+          .toList(),
       presets: presetsMap.entries
           .map(
             (e) => OperatorSalesReportPreset(
@@ -85,6 +137,13 @@ class OperatorSalesReport {
   }
 }
 
+class OperatorSalesReportOption {
+  final String value;
+  final String label;
+
+  OperatorSalesReportOption({required this.value, required this.label});
+}
+
 class OperatorSalesReportPreset {
   final String key;
   final String label;
@@ -102,6 +161,8 @@ class OperatorSalesReportSummary {
   final double? profitMargin;
   final double averageSale;
   final int periodCount;
+  final double previousRevenue;
+  final double? revenueChange;
 
   OperatorSalesReportSummary({
     required this.salesCount,
@@ -113,6 +174,8 @@ class OperatorSalesReportSummary {
     required this.profitMargin,
     required this.averageSale,
     required this.periodCount,
+    this.previousRevenue = 0,
+    this.revenueChange,
   });
 
   factory OperatorSalesReportSummary.fromJson(Map<String, dynamic> json) {
@@ -126,6 +189,8 @@ class OperatorSalesReportSummary {
       profitMargin: (json['profit_margin'] as num?)?.toDouble(),
       averageSale: (json['average_sale'] as num).toDouble(),
       periodCount: json['period_count'] as int,
+      previousRevenue: (json['previous_revenue'] as num?)?.toDouble() ?? 0,
+      revenueChange: (json['revenue_change'] as num?)?.toDouble(),
     );
   }
 }

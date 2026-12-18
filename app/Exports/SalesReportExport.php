@@ -38,6 +38,7 @@ class SalesReportExport implements Export, WithMultipleSheets
             $this->periodSheet(),
             $this->shopSheet(),
             $this->packageSheet(),
+            $this->operatorSheet(),
             $this->expenseSheet(),
         ];
     }
@@ -164,6 +165,36 @@ class SalesReportExport implements Export, WithMultipleSheets
             public function title(): string
             {
                 return 'Sales by Package';
+            }
+        };
+    }
+
+    private function operatorSheet()
+    {
+        $rows = collect($this->report['operatorRows'] ?? [])->map(fn (array $row) => [
+            $row['operator'],
+            $row['sales_count'],
+            (float) $row['revenue'],
+            $this->reports->formatMargin($row['share']),
+        ])->all();
+
+        return new class($rows, ['Sold By', 'Sales', 'Gross Sales', 'Share']) implements FromArray, ShouldAutoSize, WithHeadings, WithTitle
+        {
+            public function __construct(private array $rows, private array $headings) {}
+
+            public function array(): array
+            {
+                return $this->rows;
+            }
+
+            public function headings(): array
+            {
+                return $this->headings;
+            }
+
+            public function title(): string
+            {
+                return 'Sales by Operator';
             }
         };
     }
