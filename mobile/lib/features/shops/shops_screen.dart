@@ -13,9 +13,8 @@ class ShopsScreen extends ConsumerWidget {
   const ShopsScreen({super.key});
 
   Future<void> _addShop(BuildContext context, WidgetRef ref) async {
-    final created = await Navigator.of(
-      context,
-    ).push<bool>(MaterialPageRoute(builder: (_) => const _AddShopScreen()));
+    final created = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => const _AddShopScreen()));
     if (created == true) {
       ref.invalidate(shopsProvider);
     }
@@ -142,7 +141,10 @@ class _AddShopScreenState extends ConsumerState<_AddShopScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             if (_error != null) ...[
-              Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
               const SizedBox(height: 12),
             ],
             TextFormField(

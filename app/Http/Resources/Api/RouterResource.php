@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Api;
 
+use App\Models\SupportedRouterModel;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -55,6 +56,9 @@ class RouterResource extends JsonResource
             // RoutersIndex::detectHardware() on web, which already persist
             // this opportunistically) -- shown on the new Overview tab.
             'detected_board_name' => $this->detected_board_name,
+            // Phase 2 (2026-12-18): a photo from the super-admin router
+            // catalog, matched on the detected board name.
+            'model_image_url' => SupportedRouterModel::matchBoardName($this->detected_board_name)?->imageUrl(),
         ];
     }
 }

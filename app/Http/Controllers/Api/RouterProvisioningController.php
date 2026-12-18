@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Router;
 use App\Models\Shop;
+use App\Models\SupportedRouterModel;
 use App\Models\User;
 use App\Services\MikroTikProvisioningService;
 use App\Services\RouterManagementService;
@@ -281,6 +282,30 @@ class RouterProvisioningController extends Controller
     public function planFeatures(Request $request): JsonResponse
     {
         return response()->json(self::planFeaturesPayload($request->user()));
+    }
+
+    /**
+     * Zero-touch setup (2026-12-18, Phase 2): look the detected RouterOS
+     * board-name up in the super-admin router catalog, so the app can show
+     * a photo and model-specific warnings before anything is pushed.
+     */
+    public function catalogMatch(Request $request): JsonResponse
+    {
+        return response()->json(self::catalogMatchPayload((string) $request->query('board_name', '')));
+    }
+
+    public static function catalogMatchPayload(string $boardName): array
+    {
+        $model = SupportedRouterModel::matchBoardName($boardName);
+
+        return [
+            'match' => $model ? [
+                'name' => $model->name,
+                'tier' => $model->tier,
+                'image_url' => $model->imageUrl(),
+                'warnings' => $model->setupWarnings(),
+            ] : null,
+        ];
     }
 
     public static function planFeaturesPayload(User $user): array

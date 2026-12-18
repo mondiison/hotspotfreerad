@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\DowntimeCompensationController;
 use App\Http\Controllers\Admin\ExpenseCategoryController;
 use App\Http\Controllers\Admin\ExpenseController;
 use App\Http\Controllers\Admin\HotspotTemplateController;
+use App\Http\Controllers\Admin\MarketingContentController;
 use App\Http\Controllers\Admin\PackageController;
 use App\Http\Controllers\Admin\PaymentController;
 use App\Http\Controllers\Admin\PaymentSettingsController;
@@ -166,6 +167,8 @@ Route::middleware(['auth', AuthorizeTenantStaff::class])->prefix('admin')->name(
     Route::get('tools/ptp-generator', StandalonePtpGeneratorController::class)->name('tools.ptp-generator');
     Route::get('tools/pppoe-generator', StandalonePppoeGeneratorController::class)->name('tools.pppoe-generator');
     Route::get('docs', DocsController::class)->name('docs.index');
+    Route::get('router-catalog', [MarketingContentController::class, 'routerCatalog'])->name('router-catalog.index');
+    Route::get('testimonials', [MarketingContentController::class, 'testimonials'])->name('testimonials.index');
     Route::get('billing', [BillingController::class, 'index'])->name('billing.index');
     Route::get('billing/plans/create', [BillingController::class, 'createPlan'])->name('billing.plans.create');
     Route::post('billing/plans', [BillingController::class, 'storePlan'])->name('billing.plans.store');

@@ -64,15 +64,17 @@ class _CreatePppoeSubscriberScreenState
     });
 
     try {
-      await ref.read(pppoeRepositoryProvider).createSubscriber(
-        shopId: _selectedShop!.id,
-        packageId: _selectedPackage!.id,
-        username: _usernameController.text.trim(),
-        password: _passwordController.text,
-        fullName: _fullNameController.text.trim(),
-        phone: _phoneController.text.trim(),
-        email: _emailController.text.trim(),
-      );
+      await ref
+          .read(pppoeRepositoryProvider)
+          .createSubscriber(
+            shopId: _selectedShop!.id,
+            packageId: _selectedPackage!.id,
+            username: _usernameController.text.trim(),
+            password: _passwordController.text,
+            fullName: _fullNameController.text.trim(),
+            phone: _phoneController.text.trim(),
+            email: _emailController.text.trim(),
+          );
 
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -201,8 +203,7 @@ class _CreatePppoeSubscriberScreenState
                       labelText: 'PPPoE password',
                       border: OutlineInputBorder(),
                     ),
-                    validator: (value) =>
-                        (value == null || value.length < 6)
+                    validator: (value) => (value == null || value.length < 6)
                         ? 'At least 6 characters'
                         : null,
                   ),

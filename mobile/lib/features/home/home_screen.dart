@@ -30,11 +30,10 @@ import 'online_sessions_screen.dart';
 /// -only (!isClient) -- a Client has its own, completely separate
 /// reporting concept (ClientSalesReport), not this tenant-wide hotspot/
 /// PPPoE/POS/voucher/payment/router oversight view.
-final _attentionSummaryProvider = FutureProvider.autoDispose<DashboardAttention>((
-  ref,
-) {
-  return ref.read(dashboardRepositoryProvider).fetchAttention();
-});
+final _attentionSummaryProvider =
+    FutureProvider.autoDispose<DashboardAttention>((ref) {
+      return ref.read(dashboardRepositoryProvider).fetchAttention();
+    });
 
 /// Client-only (both the backend endpoint and this widget) -- a compact
 /// "this month" revenue snapshot, reusing ClientSalesReportService (the
@@ -115,91 +114,98 @@ class HomeScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-          Text(
-            'Welcome back${user != null ? ', ${user.name.split(' ').first}' : ''}',
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
-          if (user?.tenant?.companyName != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(
-                user!.tenant!.companyName,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+            Text(
+              'Welcome back${user != null ? ', ${user.name.split(' ').first}' : ''}',
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+            if (user?.tenant?.companyName != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  user!.tenant!.companyName,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
-            ),
-          const SizedBox(height: 16),
-          if (canManageBilling) const _BillingBanner(),
-          if (isClient) const _FinanceCard(),
-          if (!isClient) const _AttentionCard(),
-          GridView(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            // A fixed pixel height (mainAxisExtent), not an aspect ratio --
-            // an aspect-ratio cell grows/shrinks with the grid's own width,
-            // so it has no floor against a label wrapping to two lines on a
-            // narrow phone (confirmed live: "Routers online"/"Voucher
-            // batches" wrapped and overflowed the cell's bottom edge). A
-            // fixed extent plus _StatCard's own maxLines:1/ellipsis below
-            // guarantees this can never happen regardless of label length.
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              mainAxisExtent: 100,
-            ),
-            children: [
-              _ShopsStatCard(
-                onTap: canManageShops
-                    ? () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const ShopsScreen()),
-                      )
-                    : null,
+            const SizedBox(height: 16),
+            if (canManageBilling) const _BillingBanner(),
+            if (isClient) const _FinanceCard(),
+            if (!isClient) const _AttentionCard(),
+            GridView(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              // A fixed pixel height (mainAxisExtent), not an aspect ratio --
+              // an aspect-ratio cell grows/shrinks with the grid's own width,
+              // so it has no floor against a label wrapping to two lines on a
+              // narrow phone (confirmed live: "Routers online"/"Voucher
+              // batches" wrapped and overflowed the cell's bottom edge). A
+              // fixed extent plus _StatCard's own maxLines:1/ellipsis below
+              // guarantees this can never happen regardless of label length.
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                mainAxisExtent: 100,
               ),
-              if (canSeeRouters) _RoutersStatCard(onTap: onOpenRouters),
-              if (canManageVouchers) _VoucherStatCard(onTap: onOpenVouchers),
-              if (canManagePackages) _PackagesStatCard(onTap: onOpenPackages),
-              if (isClient) const _UsersOnlineStatCard(),
-            ],
-          ),
-          const SizedBox(height: 24),
-          Text('Quick actions', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              if (canManageVouchers)
-                FilledButton.tonalIcon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const CreateVoucherScreen(),
+              children: [
+                _ShopsStatCard(
+                  onTap: canManageShops
+                      ? () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const ShopsScreen(),
+                          ),
+                        )
+                      : null,
+                ),
+                if (canSeeRouters) _RoutersStatCard(onTap: onOpenRouters),
+                if (canManageVouchers) _VoucherStatCard(onTap: onOpenVouchers),
+                if (canManagePackages) _PackagesStatCard(onTap: onOpenPackages),
+                if (isClient) const _UsersOnlineStatCard(),
+              ],
+            ),
+            const SizedBox(height: 24),
+            Text(
+              'Quick actions',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (canManageVouchers)
+                  FilledButton.tonalIcon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const CreateVoucherScreen(),
+                      ),
                     ),
+                    icon: const Icon(Icons.confirmation_number_outlined),
+                    label: const Text('New voucher batch'),
                   ),
-                  icon: const Icon(Icons.confirmation_number_outlined),
-                  label: const Text('New voucher batch'),
-                ),
-              if (canManagePackages)
-                FilledButton.tonalIcon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const PackageFormScreen(),
+                if (canManagePackages)
+                  FilledButton.tonalIcon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const PackageFormScreen(),
+                      ),
                     ),
+                    icon: const Icon(Icons.inventory_2_outlined),
+                    label: const Text('New plan'),
                   ),
-                  icon: const Icon(Icons.inventory_2_outlined),
-                  label: const Text('New plan'),
-                ),
-              if (canProvisionRouters)
-                FilledButton.tonalIcon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const AddRouterScreen()),
+                if (canProvisionRouters)
+                  FilledButton.tonalIcon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const AddRouterScreen(),
+                      ),
+                    ),
+                    icon: const Icon(Icons.router_outlined),
+                    label: const Text('Add router'),
                   ),
-                  icon: const Icon(Icons.router_outlined),
-                  label: const Text('Add router'),
-                ),
-            ],
-          ),
+              ],
+            ),
           ],
         ),
       ),
@@ -350,7 +356,9 @@ class _AttentionCard extends ConsumerWidget {
               label: 'PPPoE due soon (7d)',
               count: attention.pppoeDueSoon,
               onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const PppoeSubscribersScreen()),
+                MaterialPageRoute(
+                  builder: (_) => const PppoeSubscribersScreen(),
+                ),
               ),
             ),
           if (attention.posDueSoon > 0)
@@ -379,7 +387,9 @@ class _AttentionCard extends ConsumerWidget {
               label: 'Payment issues (24h)',
               count: attention.paymentAttentionCount,
               onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const OperatorPaymentsScreen()),
+                MaterialPageRoute(
+                  builder: (_) => const OperatorPaymentsScreen(),
+                ),
               ),
             ),
           if (attention.offlineRouterCount > 0)
@@ -484,9 +494,7 @@ class _UsersOnlineStatCard extends ConsumerWidget {
     return _StatCard(
       icon: Icons.people_outline,
       label: 'Users online',
-      onTap: () => Navigator.of(
-        context,
-      ).push(
+      onTap: () => Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) =>
               OnlineSessionsScreen(provider: onlineSessionsProvider),
@@ -650,7 +658,10 @@ class _StatCard extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 value,
-                style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),

@@ -33,7 +33,9 @@ class CustomerRepository {
     );
     final data = response['data'] as List<dynamic>;
     return data
-        .map((e) => CustomerSubscriptionAccess.fromJson(e as Map<String, dynamic>))
+        .map(
+          (e) => CustomerSubscriptionAccess.fromJson(e as Map<String, dynamic>),
+        )
         .toList();
   }
 

@@ -24,6 +24,10 @@ class MikrotikRouter {
   final String? mgmtWifiSsid;
   final String? detectedBoardName;
 
+  /// Photo from the super-admin router catalog, matched on the detected
+  /// board name (Phase 2, 2026-12-18). Null when the model isn't listed.
+  final String? modelImageUrl;
+
   MikrotikRouter({
     required this.id,
     required this.name,
@@ -39,6 +43,7 @@ class MikrotikRouter {
     this.hotspotSsid,
     this.mgmtWifiSsid,
     this.detectedBoardName,
+    this.modelImageUrl,
   });
 
   /// Whether this router needs the extra ZeroTier node-ID registration
@@ -65,6 +70,7 @@ class MikrotikRouter {
       hotspotSsid: json['hotspot_ssid'] as String?,
       mgmtWifiSsid: json['mgmt_wifi_ssid'] as String?,
       detectedBoardName: json['detected_board_name'] as String?,
+      modelImageUrl: json['model_image_url'] as String?,
     );
   }
 }

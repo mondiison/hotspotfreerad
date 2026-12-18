@@ -163,7 +163,9 @@ class _ProvisioningScreenState extends ConsumerState<ProvisioningScreen> {
             ),
             if (widget.startedAt != null) ...[
               const SizedBox(height: 4),
-              Center(child: ZeroTouchElapsedBanner(startedAt: widget.startedAt)),
+              Center(
+                child: ZeroTouchElapsedBanner(startedAt: widget.startedAt),
+              ),
             ],
             const SizedBox(height: 24),
             if (_stage == _Stage.detecting ||

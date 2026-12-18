@@ -47,22 +47,26 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
 
   void _load() {
     final repository = ref.read(expenseRepositoryProvider);
-    _future = Future.wait([
-      repository.fetchSummary(preset: _preset),
-      repository.fetchExpenses(preset: _preset),
-    ]).then((results) {
-      return (results[0] as ExpenseSummary, results[1] as List<Expense>);
-    });
+    _future =
+        Future.wait([
+          repository.fetchSummary(preset: _preset),
+          repository.fetchExpenses(preset: _preset),
+        ]).then((results) {
+          return (results[0] as ExpenseSummary, results[1] as List<Expense>);
+        });
   }
 
   Future<void> _addExpense() async {
-    final created = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => const ExpenseFormScreen()),
-    );
+    final created = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => const ExpenseFormScreen()));
     if (created == true) setState(_load);
   }
 
-  Future<void> _exportPdf(ExpenseSummary summary, List<Expense> expenses) async {
+  Future<void> _exportPdf(
+    ExpenseSummary summary,
+    List<Expense> expenses,
+  ) async {
     final doc = pw.Document();
 
     doc.addPage(
@@ -78,35 +82,47 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
           if (summary.budget > 0) ...[
             pw.Text('Budget: ${_numberFormat.format(summary.budget)}'),
             if (summary.budgetVariance != null)
-              pw.Text('Remaining: ${_numberFormat.format(summary.budgetVariance!)}'),
+              pw.Text(
+                'Remaining: ${_numberFormat.format(summary.budgetVariance!)}',
+              ),
             if (summary.budgetUsage != null)
               pw.Text('Budget usage: ${summary.budgetUsage}%'),
           ],
           pw.SizedBox(height: 16),
-          pw.Text('By category', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+          pw.Text(
+            'By category',
+            style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+          ),
           pw.TableHelper.fromTextArray(
             headers: ['Category', 'Count', 'Amount'],
             data: summary.categoryRows
-                .map((row) => [
-                      row.category,
-                      row.count.toString(),
-                      _numberFormat.format(row.amount),
-                    ])
+                .map(
+                  (row) => [
+                    row.category,
+                    row.count.toString(),
+                    _numberFormat.format(row.amount),
+                  ],
+                )
                 .toList(),
           ),
           pw.SizedBox(height: 16),
-          pw.Text('Expenses', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+          pw.Text(
+            'Expenses',
+            style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+          ),
           pw.TableHelper.fromTextArray(
             headers: ['Date', 'Title', 'Category', 'Amount'],
             data: expenses
-                .map((expense) => [
-                      expense.incurredOn != null
-                          ? _dateFormat.format(expense.incurredOn!)
-                          : '',
-                      expense.title,
-                      expense.categoryName ?? 'Uncategorized',
-                      _numberFormat.format(expense.amount),
-                    ])
+                .map(
+                  (expense) => [
+                    expense.incurredOn != null
+                        ? _dateFormat.format(expense.incurredOn!)
+                        : '',
+                    expense.title,
+                    expense.categoryName ?? 'Uncategorized',
+                    _numberFormat.format(expense.amount),
+                  ],
+                )
                 .toList(),
           ),
         ],
@@ -270,7 +286,9 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                             ),
                             trailing: Text(
                               '${expense.currency} ${_numberFormat.format(expense.amount)}',
-                              style: const TextStyle(fontWeight: FontWeight.bold),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                       ],
@@ -309,9 +327,7 @@ class _StatCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               value,
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge
+              style: Theme.of(context).textTheme.titleLarge
                   ?.copyWith(color: valueColor),
             ),
           ],

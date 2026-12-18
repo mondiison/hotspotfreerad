@@ -58,15 +58,17 @@ class _CreatePosDeviceScreenState extends ConsumerState<CreatePosDeviceScreen> {
     });
 
     try {
-      await ref.read(posRepositoryProvider).createDevice(
-        shopId: _selectedShop!.id,
-        packageId: _selectedPackage!.id,
-        deviceName: _deviceNameController.text.trim(),
-        macAddress: _macAddressController.text.trim(),
-        ownerName: _ownerNameController.text.trim(),
-        phone: _phoneController.text.trim(),
-        email: _emailController.text.trim(),
-      );
+      await ref
+          .read(posRepositoryProvider)
+          .createDevice(
+            shopId: _selectedShop!.id,
+            packageId: _selectedPackage!.id,
+            deviceName: _deviceNameController.text.trim(),
+            macAddress: _macAddressController.text.trim(),
+            ownerName: _ownerNameController.text.trim(),
+            phone: _phoneController.text.trim(),
+            email: _emailController.text.trim(),
+          );
 
       if (!mounted) return;
       Navigator.of(context).pop(true);

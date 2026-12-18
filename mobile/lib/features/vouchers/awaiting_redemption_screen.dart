@@ -126,8 +126,7 @@ class AwaitingRedemptionScreen extends ConsumerWidget {
                                 voucher.phone!,
                                 style: theme.textTheme.bodySmall,
                               ),
-                            if (voucher.phone == null &&
-                                voucher.email == null)
+                            if (voucher.phone == null && voucher.email == null)
                               Text(
                                 'No contact info collected at checkout',
                                 style: theme.textTheme.bodySmall?.copyWith(

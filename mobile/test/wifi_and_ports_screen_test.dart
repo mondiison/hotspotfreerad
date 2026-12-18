@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:mobile/models/router_catalog_match.dart';
 import 'package:mobile/api/api_client.dart';
 import 'package:mobile/features/router_setup/router_provisioning_repository.dart';
 import 'package:mobile/features/router_setup/wifi_and_ports_screen.dart';
@@ -37,6 +38,10 @@ class _FakeRouterProvisioningRepository extends RouterProvisioningRepository {
 
   @override
   Future<RouterProvisioningFeatures> fetchPlanFeatures() async => features;
+
+  @override
+  Future<RouterCatalogMatch?> fetchCatalogMatch(String boardName) async =>
+      null;
 
   @override
   Future<RouterProvisioningResult> createRouter({

@@ -91,6 +91,8 @@
                         'admin.security-activity.*',
                         'admin.tools.*',
                         'admin.docs.*',
+                        'admin.router-catalog.*',
+                        'admin.testimonials.*',
                     ];
 
                     $isSettingsArea = request()->routeIs($settingsRoutePatterns);

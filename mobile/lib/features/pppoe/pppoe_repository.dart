@@ -80,7 +80,9 @@ class PppoeRepository {
 
   Future<PppoeSubscriber> renew(int subscriberId) async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.post('/pppoe-subscribers/$subscriberId/renew');
+    final response = await client.post(
+      '/pppoe-subscribers/$subscriberId/renew',
+    );
     return PppoeSubscriber.fromJson(response['data'] as Map<String, dynamic>);
   }
 

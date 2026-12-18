@@ -21,7 +21,8 @@ class HotspotTemplateScreen extends ConsumerStatefulWidget {
   const HotspotTemplateScreen({super.key});
 
   @override
-  ConsumerState<HotspotTemplateScreen> createState() => _HotspotTemplateScreenState();
+  ConsumerState<HotspotTemplateScreen> createState() =>
+      _HotspotTemplateScreenState();
 }
 
 class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
@@ -217,8 +218,10 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
                           template: template,
                           selected: _selectedTemplate == template.key,
                           premiumUnlocked: settings.premiumUnlocked,
-                          onTap: () =>
-                              _selectTemplate(template, settings.premiumUnlocked),
+                          onTap: () => _selectTemplate(
+                            template,
+                            settings.premiumUnlocked,
+                          ),
                           onPreview: () => _preview(template),
                         ),
                       ),
@@ -236,14 +239,20 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
                               const SizedBox(height: 4),
                               const Text(
                                 'Every template shows a "Powered by" link at the bottom of the login page. Some plans can remove this.',
-                                style: TextStyle(fontSize: 13, color: Colors.grey),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: Colors.grey,
+                                ),
                               ),
                               SwitchListTile(
                                 contentPadding: EdgeInsets.zero,
-                                title: const Text('Hide the "Powered by" footer link'),
+                                title: const Text(
+                                  'Hide the "Powered by" footer link',
+                                ),
                                 value: _hidePoweredBy,
                                 onChanged: settings.poweredByRemovable
-                                    ? (value) => setState(() => _hidePoweredBy = value)
+                                    ? (value) =>
+                                          setState(() => _hidePoweredBy = value)
                                     : null,
                               ),
                             ],
@@ -305,7 +314,9 @@ class _ShopPicker extends StatelessWidget {
       initialValue: selectedId,
       decoration: const InputDecoration(labelText: 'Shop', isDense: true),
       items: shops
-          .map((shop) => DropdownMenuItem(value: shop.id, child: Text(shop.name)))
+          .map(
+            (shop) => DropdownMenuItem(value: shop.id, child: Text(shop.name)),
+          )
           .toList(),
       onChanged: (value) {
         if (value != null) onChanged(value);
@@ -379,14 +390,20 @@ class _TemplateCard extends StatelessWidget {
                   ),
                   Chip(
                     label: Text(
-                      locked ? 'Locked' : (template.isPremium ? 'Premium' : 'Free'),
+                      locked
+                          ? 'Locked'
+                          : (template.isPremium ? 'Premium' : 'Free'),
                       style: const TextStyle(fontSize: 11),
                     ),
-                    avatar: locked ? const Icon(Icons.lock_outline, size: 14) : null,
+                    avatar: locked
+                        ? const Icon(Icons.lock_outline, size: 14)
+                        : null,
                     visualDensity: VisualDensity.compact,
                     backgroundColor: locked
                         ? Colors.grey.shade300
-                        : (template.isPremium ? Colors.indigo.shade50 : Colors.green.shade50),
+                        : (template.isPremium
+                              ? Colors.indigo.shade50
+                              : Colors.green.shade50),
                   ),
                 ],
               ),

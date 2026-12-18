@@ -148,6 +148,11 @@ class RouterProvisioningController extends Controller
      * tenant_admin/tenant_staff user does, so this needs no ClientAccess
      * scoping of its own, just the identical delegation store() already uses.
      */
+    public function catalogMatch(Request $request): JsonResponse
+    {
+        return response()->json(OperatorRouterProvisioningController::catalogMatchPayload((string) $request->query('board_name', '')));
+    }
+
     public function planFeatures(Request $request): JsonResponse
     {
         return response()->json(OperatorRouterProvisioningController::planFeaturesPayload($request->user()));

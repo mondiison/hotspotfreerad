@@ -135,6 +135,8 @@ class NavGroups
                     ['label' => 'Tenants', 'route' => 'admin.tenants.index', 'icon' => 'building-storefront', 'super_admin' => true],
                     ['label' => 'Tools', 'route' => 'admin.tools.script-generator', 'icon' => 'wrench-screwdriver', 'super_admin' => true],
                     ['label' => 'Docs', 'route' => 'admin.docs.index', 'icon' => 'book-open', 'super_admin' => true],
+                    ['label' => 'Router Catalog', 'route' => 'admin.router-catalog.index', 'icon' => 'signal', 'super_admin' => true],
+                    ['label' => 'Testimonials', 'route' => 'admin.testimonials.index', 'icon' => 'chat-bubble-left-right', 'super_admin' => true],
                 ],
             ],
             [

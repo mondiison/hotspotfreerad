@@ -28,8 +28,7 @@ class ZeroTouchElapsedBanner extends StatefulWidget {
   final DateTime? startedAt;
 
   @override
-  State<ZeroTouchElapsedBanner> createState() =>
-      _ZeroTouchElapsedBannerState();
+  State<ZeroTouchElapsedBanner> createState() => _ZeroTouchElapsedBannerState();
 }
 
 class _ZeroTouchElapsedBannerState extends State<ZeroTouchElapsedBanner> {
@@ -67,11 +66,8 @@ class _ZeroTouchElapsedBannerState extends State<ZeroTouchElapsedBanner> {
         const SizedBox(width: 4),
         Text(
           'Total setup time: ${formatZeroTouchElapsed(DateTime.now().difference(startedAt))}',
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
       ],
     );

@@ -146,19 +146,16 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
                       (entry) => ChoiceChip(
                         label: Text(entry.value),
                         selected: _status == entry.key,
-                        onSelected: (_) => Navigator.of(context).pop(
-                          _VoucherFilterChoice(status: entry.key),
-                        ),
+                        onSelected: (_) =>
+                            Navigator.of(context)
+                                .pop(_VoucherFilterChoice(status: entry.key)),
                       ),
                     )
                     .toList(),
               ),
               if (shops.length > 1) ...[
                 const SizedBox(height: 16),
-                Text(
-                  'Shop',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
+                Text('Shop', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 8,
@@ -167,9 +164,9 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
                     ChoiceChip(
                       label: const Text('All shops'),
                       selected: _shopId == null,
-                      onSelected: (_) => Navigator.of(
-                        context,
-                      ).pop(const _VoucherFilterChoice.shop()),
+                      onSelected: (_) =>
+                          Navigator.of(context)
+                              .pop(const _VoucherFilterChoice.shop()),
                     ),
                     ...shops.map(
                       (shop) => ChoiceChip(
@@ -313,7 +310,9 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
                 runSpacing: 8,
                 children: [
                   InputChip(
-                    label: Text('Status: ${_statusOptions[_status] ?? _status}'),
+                    label: Text(
+                      'Status: ${_statusOptions[_status] ?? _status}',
+                    ),
                     onPressed: _openFilterSheet,
                     onDeleted: _status == _defaultStatus
                         ? null

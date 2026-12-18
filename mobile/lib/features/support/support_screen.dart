@@ -70,7 +70,10 @@ class SupportScreen extends ConsumerWidget {
                                     'https://wa.me/${info.contactPhone!.replaceAll(RegExp(r'\D'), '')}',
                                   ),
                                 ),
-                                icon: const FaIcon(FontAwesomeIcons.whatsapp, size: 18),
+                                icon: const FaIcon(
+                                  FontAwesomeIcons.whatsapp,
+                                  size: 18,
+                                ),
                                 label: const Text('WhatsApp'),
                               ),
                             if (info.contactPhone != null)

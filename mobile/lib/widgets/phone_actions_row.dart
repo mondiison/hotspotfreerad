@@ -82,7 +82,10 @@ class PhoneActionsRow extends StatelessWidget {
       return Row(
         children: [
           Expanded(
-            child: Text(phoneValue, style: Theme.of(context).textTheme.bodySmall),
+            child: Text(
+              phoneValue,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ),
           ...buttons,
         ],

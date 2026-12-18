@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../api/api_scope.dart';
 import '../../auth/auth_controller.dart';
 import '../../models/detected_router_hardware.dart';
+import '../../models/router_catalog_match.dart';
 import '../../models/mikrotik_router.dart';
 import '../../models/setup_flyer_data.dart';
 
@@ -142,7 +143,9 @@ class RouterProvisioningRepository {
             secondBuiltinWifiInterface != null &&
             secondBuiltinWifiInterface.isNotEmpty)
           'second_builtin_wifi_interface': secondBuiltinWifiInterface,
-        if (enableBuiltinWifi && hotspotSsid2 != null && hotspotSsid2.isNotEmpty)
+        if (enableBuiltinWifi &&
+            hotspotSsid2 != null &&
+            hotspotSsid2.isNotEmpty)
           'hotspot_ssid_2': hotspotSsid2,
         if (wan1Port != null) 'wan1_port': wan1Port,
         if (trunkPort != null) 'trunk_port': trunkPort,
@@ -173,6 +176,22 @@ class RouterProvisioningRepository {
   /// one extra read shouldn't block the whole wizard or hide a toggle a
   /// tenant's plan may genuinely allow; the backend's own create() call
   /// still enforces the real restriction regardless of what this shows.
+  /// The router catalog's entry for a detected board-name, or null when the
+  /// model isn't listed (or the lookup fails -- this is a convenience, so a
+  /// network hiccup must never block setup).
+  Future<RouterCatalogMatch?> fetchCatalogMatch(String boardName) async {
+    try {
+      final client = _ref.read(apiClientProvider);
+      final response = await client.get(
+        '${apiPathPrefix(_ref)}/router-provisioning/catalog-match',
+        query: {'board_name': boardName},
+      );
+      return RouterCatalogMatch.fromResponse(response);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<RouterProvisioningFeatures> fetchPlanFeatures() async {
     try {
       final client = _ref.read(apiClientProvider);
@@ -452,9 +471,7 @@ class RouterProvisioningRepository {
       // see _detectedWirelessInterfaceNames()'s own docblock for why a
       // board can genuinely have radios split across both at once, not
       // just under one of them.
-      final wirelessInterfaceNames = await _detectedWirelessInterfaceNames(
-        dio,
-      );
+      final wirelessInterfaceNames = await _detectedWirelessInterfaceNames(dio);
 
       // 2026-12-13, direct live report on the same hAP ax²: the customer
       // hotspot SSID gave full internet access with no sign-in page at

@@ -46,7 +46,10 @@ class HotspotTemplateSettings {
       premiumUnlocked: json['premium_unlocked'] as bool? ?? false,
       poweredByRemovable: json['powered_by_removable'] as bool? ?? false,
       templates: (json['templates'] as List<dynamic>? ?? [])
-          .map((row) => HotspotTemplateOption.fromJson(row as Map<String, dynamic>))
+          .map(
+            (row) =>
+                HotspotTemplateOption.fromJson(row as Map<String, dynamic>),
+          )
           .toList(),
     );
   }

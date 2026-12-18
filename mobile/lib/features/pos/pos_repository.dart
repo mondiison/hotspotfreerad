@@ -36,7 +36,9 @@ class PosRepository {
       },
     );
     final data = response['data'] as List<dynamic>;
-    return data.map((e) => PosDevice.fromJson(e as Map<String, dynamic>)).toList();
+    return data
+        .map((e) => PosDevice.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 
   Future<PosDevice> createDevice({

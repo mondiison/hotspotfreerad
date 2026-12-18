@@ -70,17 +70,19 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
     });
 
     try {
-      await ref.read(expenseRepositoryProvider).createExpense(
-        title: _titleController.text.trim(),
-        amount: double.parse(_amountController.text),
-        currency: _currencyController.text.trim().toUpperCase(),
-        incurredOn: _dateFormat.format(_incurredOn),
-        categoryId: _category?.id,
-        vendor: _vendorController.text.trim(),
-        isRecurring: _isRecurring,
-        recurringFrequency: _isRecurring ? _recurringFrequency : null,
-        notes: _notesController.text.trim(),
-      );
+      await ref
+          .read(expenseRepositoryProvider)
+          .createExpense(
+            title: _titleController.text.trim(),
+            amount: double.parse(_amountController.text),
+            currency: _currencyController.text.trim().toUpperCase(),
+            incurredOn: _dateFormat.format(_incurredOn),
+            categoryId: _category?.id,
+            vendor: _vendorController.text.trim(),
+            isRecurring: _isRecurring,
+            recurringFrequency: _isRecurring ? _recurringFrequency : null,
+            notes: _notesController.text.trim(),
+          );
 
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -169,23 +171,24 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                   loading: () => const LinearProgressIndicator(),
                   error: (error, _) =>
                       Text('Could not load categories: $error'),
-                  data: (categories) => DropdownButtonFormField<ExpenseCategory>(
-                    initialValue: _category,
-                    decoration: const InputDecoration(
-                      labelText: 'Category (optional)',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: categories
-                        .map(
-                          (category) => DropdownMenuItem(
-                            value: category,
-                            child: Text(category.name),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (category) =>
-                        setState(() => _category = category),
-                  ),
+                  data: (categories) =>
+                      DropdownButtonFormField<ExpenseCategory>(
+                        initialValue: _category,
+                        decoration: const InputDecoration(
+                          labelText: 'Category (optional)',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: categories
+                            .map(
+                              (category) => DropdownMenuItem(
+                                value: category,
+                                child: Text(category.name),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (category) =>
+                            setState(() => _category = category),
+                      ),
                 ),
                 const SizedBox(height: 16),
                 TextFormField(

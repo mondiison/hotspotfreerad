@@ -48,7 +48,8 @@ class SetupFlyerData {
       clientName: json['client_name'] as String? ?? '',
       shopName: json['shop_name'] as String? ?? '',
       routerName: json['router_name'] as String? ?? '',
-      features: (json['features'] as List<dynamic>?)?.cast<String>() ?? const [],
+      features:
+          (json['features'] as List<dynamic>?)?.cast<String>() ?? const [],
       websiteUrl: json['website_url'] as String? ?? '',
     );
   }

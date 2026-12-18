@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/api_client.dart';
 import '../../auth/auth_controller.dart';
+import '../../models/mikrotik_router.dart';
 import '../home/online_sessions_screen.dart';
 import '../router_setup/add_router_screen.dart';
 import 'remote_access_providers.dart';
@@ -102,10 +103,7 @@ class RouterListScreen extends ConsumerWidget {
                 ].join(' • ');
 
                 return ListTile(
-                  leading: Icon(
-                    router.isOnline ? Icons.wifi : Icons.wifi_off,
-                    color: router.isOnline ? Colors.green : Colors.grey,
-                  ),
+                  leading: _RouterAvatar(router: router),
                   title: Text(router.name),
                   subtitle: Text(statusLine),
                   trailing: const Icon(Icons.chevron_right),
@@ -133,4 +131,61 @@ String _relativeTime(DateTime when) {
   if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
   if (diff.inHours < 24) return '${diff.inHours}h ago';
   return '${diff.inDays}d ago';
+}
+
+/// The router's catalog photo when its model is listed (Phase 2,
+/// 2026-12-18), with a small online/offline dot; the plain Wi-Fi icon
+/// otherwise.
+class _RouterAvatar extends StatelessWidget {
+  const _RouterAvatar({required this.router});
+
+  final MikrotikRouter router;
+
+  @override
+  Widget build(BuildContext context) {
+    final statusColor = router.isOnline ? Colors.green : Colors.grey;
+    final imageUrl = router.modelImageUrl;
+
+    if (imageUrl == null) {
+      return Icon(
+        router.isOnline ? Icons.wifi : Icons.wifi_off,
+        color: statusColor,
+      );
+    }
+
+    return SizedBox(
+      width: 44,
+      height: 44,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Image.network(
+              imageUrl,
+              fit: BoxFit.contain,
+              errorBuilder: (_, _, _) => Icon(
+                router.isOnline ? Icons.wifi : Icons.wifi_off,
+                color: statusColor,
+              ),
+            ),
+          ),
+          Positioned(
+            right: 0,
+            bottom: 0,
+            child: Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                color: statusColor,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.surface,
+                  width: 2,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

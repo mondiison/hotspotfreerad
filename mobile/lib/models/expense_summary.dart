@@ -21,7 +21,9 @@ class ExpenseCategoryRow {
       category: json['category'] as String,
       count: json['count'] as int,
       amount: (json['amount'] as num).toDouble(),
-      budget: json['budget'] != null ? (json['budget'] as num).toDouble() : null,
+      budget: json['budget'] != null
+          ? (json['budget'] as num).toDouble()
+          : null,
       variance: json['variance'] != null
           ? (json['variance'] as num).toDouble()
           : null,

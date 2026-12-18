@@ -29,7 +29,9 @@ class ExpenseRepository {
       },
     );
     final data = response['data'] as List<dynamic>;
-    return data.map((e) => Expense.fromJson(e as Map<String, dynamic>)).toList();
+    return data
+        .map((e) => Expense.fromJson(e as Map<String, dynamic>))
+        .toList();
   }
 
   Future<ExpenseSummary> fetchSummary({String? preset}) async {
@@ -72,7 +74,8 @@ class ExpenseRepository {
         if (categoryId != null) 'expense_category_id': categoryId,
         if (vendor != null && vendor.isNotEmpty) 'vendor': vendor,
         'is_recurring': isRecurring,
-        if (recurringFrequency != null) 'recurring_frequency': recurringFrequency,
+        if (recurringFrequency != null)
+          'recurring_frequency': recurringFrequency,
         if (notes != null && notes.isNotEmpty) 'notes': notes,
       },
     );

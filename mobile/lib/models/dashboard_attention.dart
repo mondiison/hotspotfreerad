@@ -42,11 +42,13 @@ class DashboardAttention {
       hotspotDueSoon: json['hotspot_due_soon'] as int? ?? 0,
       pppoeDueSoon: json['pppoe_due_soon'] as int? ?? 0,
       posDueSoon: json['pos_due_soon'] as int? ?? 0,
-      vouchersAwaitingRedemption: json['vouchers_awaiting_redemption'] as int? ?? 0,
+      vouchersAwaitingRedemption:
+          json['vouchers_awaiting_redemption'] as int? ?? 0,
       vouchersAwaitingRedemptionValue:
           (json['vouchers_awaiting_redemption_value'] as num?)?.toDouble() ?? 0,
       paymentAttentionCount: json['payment_attention_count'] as int? ?? 0,
-      paymentAttentionRate: (json['payment_attention_rate'] as num?)?.toDouble(),
+      paymentAttentionRate: (json['payment_attention_rate'] as num?)
+          ?.toDouble(),
       routerCount: json['router_count'] as int? ?? 0,
       offlineRouterCount: json['offline_router_count'] as int? ?? 0,
     );

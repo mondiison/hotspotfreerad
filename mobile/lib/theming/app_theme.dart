@@ -71,9 +71,7 @@ class AppTheme {
         color: Colors.white,
         surfaceTintColor: Colors.transparent,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: Colors.white,
@@ -99,10 +97,7 @@ class AppTheme {
         side: const BorderSide(color: _hairline),
         backgroundColor: Colors.white,
         selectedColor: seed,
-        labelStyle: const TextStyle(
-          fontWeight: FontWeight.w600,
-          color: _ink,
-        ),
+        labelStyle: const TextStyle(fontWeight: FontWeight.w600, color: _ink),
         secondaryLabelStyle: const TextStyle(
           fontWeight: FontWeight.w600,
           color: Colors.white,
@@ -182,9 +177,7 @@ class AppTheme {
         backgroundColor: _ink,
         contentTextStyle: const TextStyle(color: Colors.white),
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }

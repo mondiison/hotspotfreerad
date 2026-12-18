@@ -17,9 +17,8 @@ class UsersScreen extends ConsumerWidget {
   const UsersScreen({super.key});
 
   Future<void> _addUser(BuildContext context, WidgetRef ref) async {
-    final created = await Navigator.of(
-      context,
-    ).push<bool>(MaterialPageRoute(builder: (_) => const _AddUserScreen()));
+    final created = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => const _AddUserScreen()));
     if (created == true) {
       ref.invalidate(staffUsersProvider);
     }
@@ -189,8 +188,9 @@ class _AddUserScreenState extends ConsumerState<_AddUserScreen> {
               controller: _emailController,
               decoration: const InputDecoration(labelText: 'Email'),
               keyboardType: TextInputType.emailAddress,
-              validator: (value) =>
-                  (value == null || !value.contains('@')) ? 'Enter a valid email' : null,
+              validator: (value) => (value == null || !value.contains('@'))
+                  ? 'Enter a valid email'
+                  : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
@@ -212,7 +212,8 @@ class _AddUserScreenState extends ConsumerState<_AddUserScreen> {
                   child: Text('Tenant admin'),
                 ),
               ],
-              onChanged: (value) => setState(() => _role = value ?? 'tenant_staff'),
+              onChanged: (value) =>
+                  setState(() => _role = value ?? 'tenant_staff'),
             ),
             if (_role == 'tenant_staff') ...[
               const SizedBox(height: 12),
@@ -221,12 +222,12 @@ class _AddUserScreenState extends ConsumerState<_AddUserScreen> {
                   initialValue: _shopId,
                   decoration: const InputDecoration(
                     labelText: 'Assigned shop',
-                    helperText:
-                        'An operator runs one shop and only sees that shop\'s data.',
+                    helperText: 'An operator runs one shop and only sees that shop\'s data.',
                     helperMaxLines: 2,
                   ),
-                  validator: (value) =>
-                      value == null ? 'Choose the shop this operator runs.' : null,
+                  validator: (value) => value == null
+                      ? 'Choose the shop this operator runs.'
+                      : null,
                   items: [
                     for (final shop in list)
                       DropdownMenuItem<int?>(

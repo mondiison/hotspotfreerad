@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/api_client.dart';
 import '../../models/detected_router_hardware.dart';
+import '../../models/router_catalog_match.dart';
 import '../../models/mikrotik_router.dart';
 import '../../widgets/zero_touch_elapsed_banner.dart';
 import 'provisioning_screen.dart';
@@ -330,7 +331,8 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
             keepWirelessInterfaceNames: _enableBuiltinWifi
                 ? [
                     widget.hardware.wirelessInterfaceNames[0],
-                    if (_hasSecondBand) widget.hardware.wirelessInterfaceNames[1],
+                    if (_hasSecondBand)
+                      widget.hardware.wirelessInterfaceNames[1],
                   ]
                 : const [],
           ),
@@ -365,6 +367,7 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                 ZeroTouchElapsedBanner(startedAt: widget.startedAt),
               ],
               const SizedBox(height: 8),
+              _CatalogMatchCard(boardName: hardware.boardName),
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(12),
@@ -932,6 +935,93 @@ class _ExtraPortsPicker extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Phase 2 (2026-12-18): when the detected board is in the super-admin
+/// router catalog, show its photo and any model-specific warnings before
+/// setup pushes anything. Renders nothing for an unlisted model or a
+/// failed lookup.
+class _CatalogMatchCard extends ConsumerStatefulWidget {
+  const _CatalogMatchCard({required this.boardName});
+
+  final String boardName;
+
+  @override
+  ConsumerState<_CatalogMatchCard> createState() => _CatalogMatchCardState();
+}
+
+class _CatalogMatchCardState extends ConsumerState<_CatalogMatchCard> {
+  late final Future<RouterCatalogMatch?> _future = ref
+      .read(routerProvisioningRepositoryProvider)
+      .fetchCatalogMatch(widget.boardName);
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<RouterCatalogMatch?>(
+      future: _future,
+      builder: (context, snapshot) {
+        final match = snapshot.data;
+        if (match == null) return const SizedBox.shrink();
+        final theme = Theme.of(context);
+
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (match.imageUrl != null) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.network(
+                      match.imageUrl!,
+                      width: 64,
+                      height: 64,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, _, _) => const SizedBox(width: 64),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Recognised: ${match.name}',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      for (final warning in match.warnings)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.info_outline,
+                                size: 16,
+                                color: theme.colorScheme.tertiary,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  warning,
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
