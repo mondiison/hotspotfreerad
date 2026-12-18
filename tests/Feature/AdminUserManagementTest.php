@@ -425,6 +425,7 @@ class AdminUserManagementTest extends TestCase
             ->set('email', 'cashier@example.com')
             ->set('user_role', 'tenant_staff')
             ->set('user_permissions', ['vouchers', 'pos'])
+            ->set('user_shop_id', (string) Shop::create(['tenant_id' => $tenant->id, 'name' => 'Main Shop'])->id)
             ->set('password', 'secret-password')
             ->call('save')
             ->assertHasNoErrors()
@@ -467,6 +468,33 @@ class AdminUserManagementTest extends TestCase
         $created = User::where('email', 'branch-cashier@example.com')->firstOrFail();
 
         $this->assertSame($shop->id, $created->shop_id);
+    }
+
+    public function test_livewire_user_index_requires_a_shop_for_an_operator(): void
+    {
+        $tenant = Tenant::create([
+            'company_name' => 'Mondi Internet',
+            'owner_email' => 'owner@example.com',
+        ]);
+        Shop::create(['tenant_id' => $tenant->id, 'name' => 'Branch One']);
+        $actor = User::factory()->create([
+            'tenant_id' => $tenant->id,
+            'role' => 'tenant_admin',
+            'is_active' => true,
+        ]);
+
+        Livewire::actingAs($actor)
+            ->test(UsersIndex::class)
+            ->call('create')
+            ->set('name', 'Shopless Cashier')
+            ->set('email', 'shopless@example.com')
+            ->set('user_role', 'tenant_staff')
+            ->set('user_permissions', ['vouchers'])
+            ->set('password', 'secret-password')
+            ->call('save')
+            ->assertHasErrors(['shop_id']);
+
+        $this->assertDatabaseMissing('users', ['email' => 'shopless@example.com']);
     }
 
     public function test_livewire_user_index_never_saves_a_shop_id_for_a_tenant_admin(): void

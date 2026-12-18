@@ -25,7 +25,7 @@ class UserManagementService
             'role' => ['required', Rule::in($roles)],
             'permissions' => ['nullable', 'array'],
             'permissions.*' => [Rule::in(StaffPermissions::keys())],
-            'shop_id' => ['nullable', TenantAccess::shopExistsRule($actor)],
+            'shop_id' => ['nullable', 'required_if:role,tenant_staff', TenantAccess::shopExistsRule($actor)],
             'is_active' => ['nullable', 'boolean'],
             'password' => [$managedUser ? 'nullable' : 'required', 'string', 'min:8'],
         ];

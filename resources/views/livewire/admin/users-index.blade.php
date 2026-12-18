@@ -20,7 +20,7 @@
     </div>
 
     @php
-        $roleLabels = ['super_admin' => 'Super admin', 'tenant_admin' => 'Tenant admin', 'tenant_staff' => 'Staff'];
+        $roleLabels = ['super_admin' => 'Super admin', 'tenant_admin' => 'Tenant admin', 'tenant_staff' => 'Operator'];
         $usersActiveFilters = [];
         if (filled($search)) {
             $usersActiveFilters[] = ['label' => 'Search: "'.$search.'"', 'clear' => "\$set('search', '')"];
@@ -44,7 +44,7 @@
             <flux:select.option value="">All roles</flux:select.option>
             <flux:select.option value="super_admin">Super admin</flux:select.option>
             <flux:select.option value="tenant_admin">Tenant admin</flux:select.option>
-            <flux:select.option value="tenant_staff">Staff</flux:select.option>
+            <flux:select.option value="tenant_staff">Operator (shop staff)</flux:select.option>
         </flux:select>
         <flux:select wire:model.live="status">
             <flux:select.option value="">All statuses</flux:select.option>
@@ -83,8 +83,15 @@
                         <td class="px-4 py-3 text-zinc-600 dark:text-zinc-400">{{ $managedUser->tenant?->company_name ?? 'Platform' }}</td>
                         <td class="px-4 py-3">
                             <flux:badge :color="$managedUser->isSuperAdmin() ? 'purple' : ($managedUser->isTenantStaff() ? 'amber' : 'sky')">
-                                {{ str($managedUser->role)->replace('_', ' ')->title() }}
+                                {{ $managedUser->isTenantStaff() ? 'Operator' : str($managedUser->role)->replace('_', ' ')->title() }}
                             </flux:badge>
+                            @if ($managedUser->isTenantStaff())
+                                @if ($managedUser->shop)
+                                    <p class="mt-1 text-xs text-zinc-600 dark:text-zinc-300">Shop: {{ $managedUser->shop->name }}</p>
+                                @else
+                                    <p class="mt-1 text-xs font-medium text-amber-700 dark:text-amber-400">No shop assigned &mdash; edit to assign one</p>
+                                @endif
+                            @endif
                             @if ($managedUser->isTenantStaff() && ! empty($managedUser->permissions))
                                 <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ collect($managedUser->permissions)->map(fn ($key) => $permissionOptions[$key] ?? $key)->implode(', ') }}</p>
                             @endif
@@ -178,7 +185,7 @@
                                 <flux:select.option value="super_admin">Super admin</flux:select.option>
                             @endif
                             <flux:select.option value="tenant_admin">Tenant admin</flux:select.option>
-                            <flux:select.option value="tenant_staff">Staff</flux:select.option>
+                            <flux:select.option value="tenant_staff">Operator (shop staff)</flux:select.option>
                         </flux:select>
                         <flux:description>Tenant admins manage the whole workspace. Staff are limited to the areas checked below.</flux:description>
                         <flux:error name="role" />
@@ -210,12 +217,12 @@
                     <flux:field>
                         <flux:label>Assigned shop</flux:label>
                         <flux:select wire:model.live="user_shop_id">
-                            <flux:select.option value="">Every shop in the tenant</flux:select.option>
+                            <flux:select.option value="">Choose a shop</flux:select.option>
                             @foreach ($shopOptions as $shop)
                                 <flux:select.option value="{{ $shop->id }}">{{ $shop->name }}</flux:select.option>
                             @endforeach
                         </flux:select>
-                        <flux:description>Restricts this staff member to one shop -- across the web admin and the operator mobile app alike. Leave as "Every shop" if they're meant to work across the whole tenant.</flux:description>
+                        <flux:description>Required. An operator runs one shop and only sees that shop's data, on the web admin and the mobile app alike.</flux:description>
                         <flux:error name="shop_id" />
                     </flux:field>
                 @endif

@@ -226,7 +226,7 @@ class UsersIndex extends Component
         $actor = auth()->user();
 
         $adminUsers = User::query()
-            ->with('tenant')
+            ->with(['tenant', 'shop'])
             ->withCount('passkeys')
             ->when(! $actor->isSuperAdmin(), fn ($query) => $query->where('tenant_id', $actor->tenant_id))
             ->when($this->search, function ($query): void {

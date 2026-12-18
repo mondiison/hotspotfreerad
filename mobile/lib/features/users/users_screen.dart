@@ -220,16 +220,14 @@ class _AddUserScreenState extends ConsumerState<_AddUserScreen> {
                 data: (list) => DropdownButtonFormField<int?>(
                   initialValue: _shopId,
                   decoration: const InputDecoration(
-                    labelText: 'Restrict to one shop (optional)',
+                    labelText: 'Assigned shop',
                     helperText:
-                        'Leave unset to let this staff member see every shop in your tenant.',
+                        'An operator runs one shop and only sees that shop\'s data.',
                     helperMaxLines: 2,
                   ),
+                  validator: (value) =>
+                      value == null ? 'Choose the shop this operator runs.' : null,
                   items: [
-                    const DropdownMenuItem<int?>(
-                      value: null,
-                      child: Text('Every shop'),
-                    ),
                     for (final shop in list)
                       DropdownMenuItem<int?>(
                         value: shop.id,
