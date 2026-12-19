@@ -18,4 +18,21 @@ return [
     // itself call the job's handle() directly (mirroring SyncRouterWalledGardenTest)
     // or flip this config on for the one assertion that needs it.
     'capture_device_hostname' => (bool) env('CAPTURE_DEVICE_HOSTNAME', true),
+
+    // Early-warning health checks (hotspot:health-check, every minute).
+    // Super admins are alerted when a problem starts, reminded while it
+    // lasts, and told when it clears. Service names are systemd units; set
+    // one to an empty string to skip that check (e.g. on a dev machine).
+    'health' => [
+        'freeradius_service' => env('HEALTH_FREERADIUS_SERVICE', 'freeradius'),
+        'queue_worker_service' => env('HEALTH_QUEUE_WORKER_SERVICE', 'hotspotfreerad-worker'),
+        // A shop is flagged when, among customers granted access in the
+        // last window, at least `login_failure_min_grants` were granted and
+        // `login_failure_ratio` or more never started a RADIUS session.
+        'login_failure_window_minutes' => (int) env('HEALTH_LOGIN_FAILURE_WINDOW', 30),
+        'login_grace_minutes' => (int) env('HEALTH_LOGIN_GRACE', 5),
+        'login_failure_min_grants' => (int) env('HEALTH_LOGIN_FAILURE_MIN_GRANTS', 3),
+        'login_failure_ratio' => (float) env('HEALTH_LOGIN_FAILURE_RATIO', 0.6),
+        'reminder_minutes' => (int) env('HEALTH_REMINDER_MINUTES', 60),
+    ],
 ];

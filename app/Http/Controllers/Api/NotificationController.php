@@ -74,7 +74,7 @@ class NotificationController extends Controller
 
         $user = $request->user();
         $events = collect($data['events'] ?? [])
-            ->only(array_keys(NotificationEvents::catalog()))
+            ->only(array_keys(NotificationEvents::catalogFor($request->user())))
             ->map(fn ($value) => (bool) $value)
             ->all();
 
@@ -122,7 +122,7 @@ class NotificationController extends Controller
         $user = $request->user();
 
         return [
-            'events' => collect(NotificationEvents::catalog())->map(fn (array $event, string $key): array => [
+            'events' => collect(NotificationEvents::catalogFor($user))->map(fn (array $event, string $key): array => [
                 'key' => $key,
                 'label' => $event['label'],
                 'description' => $event['description'],

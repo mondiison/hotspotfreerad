@@ -24,6 +24,8 @@ class NotificationEvents
 
     public const WITHDRAWAL_UPDATE = 'withdrawal_update';
 
+    public const SERVICE_HEALTH = 'service_health';
+
     /** @return array<string, array{label: string, description: string}> */
     public static function catalog(): array
     {
@@ -34,7 +36,24 @@ class NotificationEvents
             self::ROUTER_ALERT => ['label' => 'Router alerts', 'description' => 'A router went offline, came back, or is running hot.'],
             self::BILLING_EXPIRING => ['label' => 'Subscription expiring', 'description' => 'Your platform subscription ends within 3 days.'],
             self::WITHDRAWAL_UPDATE => ['label' => 'Withdrawal updates', 'description' => 'A wallet withdrawal was approved, paid or rejected.'],
+            self::SERVICE_HEALTH => ['label' => 'Service problems', 'description' => 'Customers can\'t get online: logins failing, or a server service is down. Sent even during quiet hours.'],
         ];
+    }
+
+    /**
+     * The events this user can actually receive, for their settings screen.
+     * Service problems only ever go to super admins (the VPS operators).
+     *
+     * @return array<string, array{label: string, description: string}>
+     */
+    public static function catalogFor(User $user): array
+    {
+        $catalog = self::catalog();
+        if (! $user->isSuperAdmin()) {
+            unset($catalog[self::SERVICE_HEALTH]);
+        }
+
+        return $catalog;
     }
 
     public static function enabledFor(User $user, string $event): bool

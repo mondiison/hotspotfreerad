@@ -28,6 +28,7 @@ use App\Services\RemoteSshForwardService;
 use App\Services\RouterAutoProvisioningService;
 use App\Services\RouterMetricSamplingService;
 use App\Services\RouterOsConnectionService;
+use App\Services\ServiceHealthMonitor;
 use App\Services\VoucherArchiveSettingsService;
 use App\Services\VoucherManagementService;
 use App\Services\WireGuardPeerSyncService;
@@ -1110,3 +1111,20 @@ Artisan::command('hotspot:notify-billing-expiring {--days=3}', function (Activit
 })->purpose('Remind tenant admins a few days before their platform subscription ends');
 
 Schedule::command('hotspot:notify-billing-expiring')->dailyAt('09:05')->withoutOverlapping();
+
+// Early-warning health check (2026-12-19): alerts super admins when
+// FreeRADIUS or the queue worker is down, or when customers given access
+// mostly never connect. Alerts once, reminds hourly, and says when it's
+// resolved. See App\Services\ServiceHealthMonitor.
+Artisan::command('hotspot:health-check {--dry-run}', function (ServiceHealthMonitor $monitor) {
+    $results = $monitor->run((bool) $this->option('dry-run'));
+
+    $this->table(
+        ['Check', 'Status', 'Alert sent'],
+        array_map(fn (array $check): array => [$check['key'], $check['status'], $check['notified'] ?? '-'], $results),
+    );
+
+    return 0;
+})->purpose('Check FreeRADIUS, the queue worker and customer logins, and alert super admins on problems');
+
+Schedule::command('hotspot:health-check')->everyMinute()->withoutOverlapping();

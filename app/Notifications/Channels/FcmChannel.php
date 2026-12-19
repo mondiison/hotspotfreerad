@@ -20,7 +20,12 @@ class FcmChannel
 
     public function send(object $notifiable, Notification $notification): void
     {
-        if (! method_exists($notification, 'toFcm') || NotificationEvents::inQuietHours($notifiable)) {
+        if (! method_exists($notification, 'toFcm')) {
+            return;
+        }
+
+        $bypassQuietHours = method_exists($notification, 'bypassesQuietHours') && $notification->bypassesQuietHours();
+        if (! $bypassQuietHours && NotificationEvents::inQuietHours($notifiable)) {
             return;
         }
 
