@@ -98,7 +98,19 @@ artisan up
 
 step "Health check"
 systemctl is-active --quiet hotspotfreerad-worker && echo "Queue worker: running" || echo "Queue worker: NOT running" >&2
-systemctl is-active --quiet freeradius && echo "FreeRADIUS: running" || echo "FreeRADIUS: NOT running" >&2
+if systemctl is-active --quiet freeradius; then
+    echo "FreeRADIUS: running"
+else
+    printf '\033[1;31mFreeRADIUS: NOT running -- every hotspot login is failing.\033[0m\n' >&2
+    sudo journalctl -u freeradius -n 5 --no-pager | grep -iE "error|unable|denied|fail" >&2 || true
+fi
+# 2026-12-19: clients.conf used to $INCLUDE a file inside storage/, which
+# the ownership fix above made unreadable to FreeRADIUS, so it could no
+# longer start. Routers load from the SQL nas table; the include isn't needed.
+if grep -qE '^\s*\$INCLUDE .*hotspotfreerad-clients\.conf' /etc/freeradius/3.0/clients.conf 2>/dev/null; then
+    printf '\033[1;33mWarning: /etc/freeradius/3.0/clients.conf still includes hotspotfreerad-clients.conf.\033[0m\n' >&2
+    echo "Comment it out (routers load from the database) or FreeRADIUS may fail to start after a restart." >&2
+fi
 artisan about --only=environment | grep -E "Environment|Debug Mode" || true
 
 printf '\n\033[1;32mDeploy finished: %s\033[0m\n' "$(git log --oneline -1)"
