@@ -236,9 +236,14 @@ class _RouterRemoteAccessScreenState
           Card(
             child: SwitchListTile(
               title: const Text('Stop hotspot sharing'),
+              // Confirmed live 2026-12-19: with APs in router/NAT mode the AP
+              // itself is the extra hop, so every customer loses internet.
               subtitle: const Text(
-                'Customers can\'t share their hotspot connection with other phones or laptops.',
+                'Customers can\'t share their hotspot connection with other phones or laptops.\n\n'
+                'Only turn this on if customers connect directly to this router or through access points in bridge (AP) mode. '
+                'Access points in router/NAT mode will cut everyone off -- customers log in but get no internet.',
               ),
+              isThreeLine: true,
               value: _preventTethering,
               onChanged: _savingTethering ? null : _toggleTethering,
             ),

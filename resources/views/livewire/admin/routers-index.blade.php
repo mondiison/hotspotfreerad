@@ -624,6 +624,11 @@
                             <flux:checkbox wire:model.live="provisioning_settings.enable_realtime_qos" label="Realtime voice/video QoS" />
                             @if ($planFeatures['anti_tethering'] ?? true)
                                 <flux:checkbox wire:model.live="provisioning_settings.prevent_tethering" label="Stop customers re-sharing the hotspot (tethering)" />
+                                @if ($provisioning_settings['prevent_tethering'] ?? false)
+                                    <flux:callout variant="warning" icon="exclamation-triangle" class="sm:col-span-2">
+                                        <flux:callout.text>Only use this if customers connect directly to this router or through access points in bridge (AP) mode. Access points in router/NAT mode will cut everyone off: customers log in but get no internet.</flux:callout.text>
+                                    </flux:callout>
+                                @endif
                             @endif
                             <flux:checkbox wire:model.live="provisioning_settings.enable_mgmt_mac_auth" label="Require Trusted Wi-Fi Device on management VLAN" />
                             @if ($planFeatures['lan'] || ($provisioning_settings['enable_lan'] ?? false))
