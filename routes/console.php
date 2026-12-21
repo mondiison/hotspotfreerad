@@ -21,6 +21,7 @@ use App\Services\CustomerNotificationService;
 use App\Services\FreeRadiusClientSyncService;
 use App\Services\HotspotPaymentConfirmationService;
 use App\Services\MikroTikProvisioningService;
+use App\Services\NotificationDiagnostics;
 use App\Services\PosDeviceManagementService;
 use App\Services\PppoeSubscriberManagementService;
 use App\Services\RadiusProvisioningService;
@@ -1128,3 +1129,40 @@ Artisan::command('hotspot:health-check {--dry-run}', function (ServiceHealthMoni
 })->purpose('Check FreeRADIUS, the queue worker and customer logins, and alert super admins on problems');
 
 Schedule::command('hotspot:health-check')->everyMinute()->withoutOverlapping();
+
+// Notification troubleshooting (2026-12-21): explains why a user isn't
+// getting notifications and, with --send-test, sends a real push and shows
+// exactly what Firebase answered. See App\Services\NotificationDiagnostics.
+Artisan::command('hotspot:notifications-check {email} {--send-test}', function (NotificationDiagnostics $diagnostics) {
+    $user = User::query()->where('email', $this->argument('email'))->first();
+    if (! $user) {
+        $this->error('No user with that email.');
+
+        return 1;
+    }
+
+    $this->info("{$user->name} ({$user->role})");
+    foreach ($diagnostics->check($user) as $check) {
+        $mark = match ($check['status']) {
+            'ok' => '<fg=green>OK</>',
+            'warning' => '<fg=yellow>WARN</>',
+            default => '<fg=red>PROBLEM</>',
+        };
+        $this->line("[{$mark}] {$check['label']}: {$check['detail']}");
+    }
+
+    if ($this->option('send-test')) {
+        $this->newLine();
+        $results = $diagnostics->sendTest($user);
+        if ($results === []) {
+            $this->warn('Test added to the in-app list, but no phone is registered to push to.');
+        }
+        foreach ($results as $result) {
+            $this->line($result['success']
+                ? "<fg=green>Sent</> to {$result['device']}"
+                : "<fg=red>Failed</> for {$result['device']}: {$result['error']}");
+        }
+    }
+
+    return 0;
+})->purpose('Explain why a user is or is not receiving notifications; --send-test sends a real push');

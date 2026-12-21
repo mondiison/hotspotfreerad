@@ -43,6 +43,34 @@ class OperatorPushService {
     }
   }
 
+  /// Re-registers this phone right now (used by "Send test notification").
+  /// Returns null when registered, or a plain reason it couldn't be.
+  Future<String?> ensureRegistered() async {
+    try {
+      final messaging = FirebaseMessaging.instance;
+      final settings = await messaging.requestPermission();
+      if (settings.authorizationStatus == AuthorizationStatus.denied) {
+        return 'Notifications are blocked for this app. Allow them in the phone\'s Settings > Apps > HotspotFreeRAD > Notifications.';
+      }
+      final token = await messaging.getToken();
+      if (token == null) {
+        return 'This phone could not get a push token from Firebase.';
+      }
+      await _ref
+          .read(apiClientProvider)
+          .post(
+            '${apiPathPrefix(_ref)}/push-tokens',
+            data: {
+              'token': token,
+              'platform': Platform.isIOS ? 'ios' : 'android',
+            },
+          );
+      return null;
+    } catch (e) {
+      return 'Could not register this phone for push: $e';
+    }
+  }
+
   Future<void> _register(String token) async {
     try {
       await _ref

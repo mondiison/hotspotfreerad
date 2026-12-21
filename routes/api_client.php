@@ -41,6 +41,7 @@ Route::middleware(['auth:sanctum', AuthorizeClientApi::class])->group(function (
     Route::get('/notifications', [NotificationController::class, 'index'])->name('api.client.notifications.index');
     Route::get('/notifications/unread-count', [NotificationController::class, 'unreadCount'])->name('api.client.notifications.unread-count');
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('api.client.notifications.read-all');
+    Route::post('/notifications/test', [NotificationController::class, 'test'])->name('api.client.notifications.test');
     Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('api.client.notifications.read');
     Route::get('/notification-preferences', [NotificationController::class, 'preferences'])->name('api.client.notifications.preferences');
     Route::put('/notification-preferences', [NotificationController::class, 'updatePreferences'])->name('api.client.notifications.preferences-update');

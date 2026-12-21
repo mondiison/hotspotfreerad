@@ -89,6 +89,58 @@ class NotificationPreferences {
   }
 }
 
+/// One line of the "Send test notification" report (2026-12-21).
+class NotificationCheck {
+  const NotificationCheck({
+    required this.label,
+    required this.status,
+    required this.detail,
+  });
+
+  final String label;
+
+  /// 'ok', 'warning' or 'problem'.
+  final String status;
+  final String detail;
+}
+
+class NotificationTestReport {
+  const NotificationTestReport({
+    required this.checks,
+    required this.deliveries,
+  });
+
+  final List<NotificationCheck> checks;
+
+  /// One entry per registered phone: (device, success, error).
+  final List<({String device, bool success, String? error})> deliveries;
+
+  factory NotificationTestReport.fromJson(Map<String, dynamic> json) {
+    return NotificationTestReport(
+      checks: (json['checks'] as List<dynamic>? ?? [])
+          .map((e) => e as Map<String, dynamic>)
+          .map(
+            (e) => NotificationCheck(
+              label: e['label'] as String? ?? '',
+              status: e['status'] as String? ?? 'ok',
+              detail: e['detail'] as String? ?? '',
+            ),
+          )
+          .toList(),
+      deliveries: (json['deliveries'] as List<dynamic>? ?? [])
+          .map((e) => e as Map<String, dynamic>)
+          .map(
+            (e) => (
+              device: e['device'] as String? ?? 'Phone',
+              success: e['success'] as bool? ?? false,
+              error: e['error'] as String?,
+            ),
+          )
+          .toList(),
+    );
+  }
+}
+
 /// Phase 4 (2026-12-18): in-app notifications and preferences. Paths go
 /// through apiPathPrefix() so a Client reaches /api/client/notifications.
 class NotificationRepository {
@@ -119,6 +171,13 @@ class NotificationRepository {
 
   Future<void> markAllRead() =>
       _ref.read(apiClientProvider).post('$_prefix/notifications/read-all');
+
+  Future<NotificationTestReport> sendTest() async {
+    final response = await _ref
+        .read(apiClientProvider)
+        .post('$_prefix/notifications/test');
+    return NotificationTestReport.fromJson(response);
+  }
 
   Future<NotificationPreferences> fetchPreferences() async {
     final response = await _ref

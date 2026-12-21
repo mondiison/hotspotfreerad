@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\PushDeviceToken;
+use App\Services\NotificationDiagnostics;
 use App\Support\NotificationEvents;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -56,6 +57,20 @@ class NotificationController extends Controller
         $request->user()->unreadNotifications()->update(['read_at' => now()]);
 
         return $this->unreadCount($request);
+    }
+
+    /**
+     * Send a test notification and report every link in the chain
+     * (2026-12-21). Pushes straight to Firebase, not through the queue.
+     */
+    public function test(Request $request, NotificationDiagnostics $diagnostics): JsonResponse
+    {
+        $user = $request->user();
+
+        return response()->json([
+            'checks' => $diagnostics->check($user),
+            'deliveries' => $diagnostics->sendTest($user),
+        ]);
     }
 
     public function preferences(Request $request): JsonResponse

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/api_client.dart';
 import 'notification_repository.dart';
+import 'operator_push_service.dart';
 
 /// Phase 4 (2026-12-18): which events to be told about, and quiet hours
 /// (phone alerts held back; the in-app list still records everything).
@@ -21,6 +22,7 @@ class _NotificationSettingsScreenState
   TimeOfDay? _quietStart;
   TimeOfDay? _quietEnd;
   bool _saving = false;
+  bool _testing = false;
   String? _error;
 
   @override
@@ -109,6 +111,118 @@ class _NotificationSettingsScreenState
     });
   }
 
+  /// Registers this phone again, sends a test notification and shows what
+  /// happened at every step (2026-12-21).
+  Future<void> _sendTest() async {
+    setState(() => _testing = true);
+    String? registerProblem;
+    NotificationTestReport? report;
+    String? error;
+    try {
+      registerProblem = await ref
+          .read(operatorPushServiceProvider)
+          .ensureRegistered();
+      report = await ref.read(notificationRepositoryProvider).sendTest();
+      ref.invalidate(unreadNotificationCountProvider);
+    } catch (e) {
+      error = e is ApiException ? e.displayMessage : e.toString();
+    } finally {
+      if (mounted) setState(() => _testing = false);
+    }
+    if (!mounted) return;
+
+    final scheme = Theme.of(context).colorScheme;
+    Widget line(IconData icon, Color color, String title, String detail) =>
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: color, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    Text(detail),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+
+    final delivered = report?.deliveries.any((d) => d.success) ?? false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          error != null
+              ? 'Test failed'
+              : delivered
+              ? 'Test sent'
+              : 'Not delivered to this phone',
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (error != null) Text(error),
+              if (delivered)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    'A test notification should appear on this phone within a few seconds.',
+                  ),
+                ),
+              if (registerProblem != null)
+                line(
+                  Icons.error_outline,
+                  scheme.error,
+                  'This phone',
+                  registerProblem,
+                ),
+              for (final d in report?.deliveries ?? const [])
+                line(
+                  d.success ? Icons.check_circle_outline : Icons.error_outline,
+                  d.success ? Colors.green : scheme.error,
+                  d.device,
+                  d.success ? 'Sent' : (d.error ?? 'Not sent'),
+                ),
+              for (final c in report?.checks ?? const <NotificationCheck>[])
+                line(
+                  switch (c.status) {
+                    'ok' => Icons.check_circle_outline,
+                    'warning' => Icons.warning_amber_outlined,
+                    _ => Icons.error_outline,
+                  },
+                  switch (c.status) {
+                    'ok' => Colors.green,
+                    'warning' => Colors.orange,
+                    _ => scheme.error,
+                  },
+                  c.label,
+                  c.detail,
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final prefs = _prefs;
@@ -188,6 +302,20 @@ class _NotificationSettingsScreenState
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Text('Save'),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: OutlinedButton.icon(
+                    onPressed: _testing ? null : _sendTest,
+                    icon: _testing
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.notifications_active_outlined),
+                    label: const Text('Send test notification'),
                   ),
                 ),
               ],

@@ -29,21 +29,27 @@ class FcmPushService
 {
     private const TOKEN_CACHE_KEY = 'firebase_fcm_access_token';
 
+    /** Whether a usable service-account key is configured. */
+    public function isConfigured(): bool
+    {
+        return $this->loadCredentials() !== null;
+    }
+
     /**
-     * @return array{success: bool, should_prune: bool}
+     * @return array{success: bool, should_prune: bool, error: ?string}
      */
     public function send(string $deviceToken, string $title, string $body, array $data = []): array
     {
         $credentials = $this->loadCredentials();
 
         if (! $credentials) {
-            return ['success' => false, 'should_prune' => false];
+            return ['success' => false, 'should_prune' => false, 'error' => 'Firebase is not configured on the server (FIREBASE_CREDENTIALS).'];
         }
 
         $accessToken = $this->accessToken($credentials);
 
         if (! $accessToken) {
-            return ['success' => false, 'should_prune' => false];
+            return ['success' => false, 'should_prune' => false, 'error' => 'Google rejected the Firebase service-account key (check the server log for "FCM access token").'];
         }
 
         try {
@@ -63,7 +69,7 @@ class FcmPushService
                 ]);
 
             if ($response->successful()) {
-                return ['success' => true, 'should_prune' => false];
+                return ['success' => true, 'should_prune' => false, 'error' => null];
             }
 
             // FCM's documented signal for "this token is no longer valid" --
@@ -73,11 +79,11 @@ class FcmPushService
 
             Log::warning('FCM push failed', ['status' => $response->status(), 'body' => $response->body()]);
 
-            return ['success' => false, 'should_prune' => $shouldPrune];
+            return ['success' => false, 'should_prune' => $shouldPrune, 'error' => trim($response->status().' '.($errorStatus ?? '').' '.(string) $response->json('error.message'))];
         } catch (\Throwable $e) {
             Log::warning('FCM push threw an exception', ['error' => $e->getMessage()]);
 
-            return ['success' => false, 'should_prune' => false];
+            return ['success' => false, 'should_prune' => false, 'error' => $e->getMessage()];
         }
     }
 
@@ -115,7 +121,13 @@ class FcmPushService
                     'assertion' => $jwt,
                 ]);
 
-                return $response->successful() ? $response->json('access_token') : null;
+                if (! $response->successful()) {
+                    Log::warning('FCM access token exchange rejected', ['status' => $response->status(), 'body' => $response->body()]);
+
+                    return null;
+                }
+
+                return $response->json('access_token');
             } catch (\Throwable $e) {
                 Log::warning('FCM access token exchange failed', ['error' => $e->getMessage()]);
 
