@@ -715,6 +715,16 @@
                                     <flux:error name="provisioning_settings.builtin_wifi_interface" />
                                 </flux:field>
 
+                                <flux:field>
+                                    <flux:label>Wireless driver</flux:label>
+                                    <flux:select wire:model.live="provisioning_settings.wireless_driver">
+                                        <flux:select.option value="wifi">Wi-Fi (newer boards: wifi1, /interface wifi)</flux:select.option>
+                                        <flux:select.option value="legacy">Wireless (older boards like RB951Ui: wlan1, /interface wireless)</flux:select.option>
+                                    </flux:select>
+                                    <flux:description>Older boards keep the legacy wireless driver even on RouterOS 7. "Push via API" detects this automatically.</flux:description>
+                                    <flux:error name="provisioning_settings.wireless_driver" />
+                                </flux:field>
+
                                 @if ($provisioning_settings['enable_mgmt_wifi'] ?? false)
                                     <flux:field>
                                         <flux:label>Management Wi-Fi password</flux:label>

@@ -105,6 +105,7 @@ class RouterManagementService
             // own array_replace(defaults, settings) would then fall back
             // to the blank default on the very next save.
             'provisioning_settings.builtin_wifi_interface_2' => ['nullable', 'string', 'max:40'],
+            'provisioning_settings.wireless_driver' => ['nullable', 'in:wifi,legacy'],
             'provisioning_settings.hotspot_ssid_2' => ['nullable', 'string', 'max:32'],
             'provisioning_settings.hotspot_ssid' => ['nullable', 'string', 'max:32'],
             'provisioning_settings.pos_ssid' => ['nullable', 'string', 'max:32'],
@@ -594,6 +595,7 @@ class RouterManagementService
             'extra_pppoe_ports' => '',
             'extra_lan_ports' => '',
             'builtin_wifi_interface' => 'wifi1',
+            'wireless_driver' => 'wifi',
             // 2026-12-13, direct request on a dual-band hAP ax²: a second
             // physical radio's own interface name (e.g. "wifi2") and,
             // separate-SSID mode only, its own SSID -- blank for every

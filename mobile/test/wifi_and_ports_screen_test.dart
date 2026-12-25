@@ -50,6 +50,7 @@ class _FakeRouterProvisioningRepository extends RouterProvisioningRepository {
     String rosVersion = '7',
     bool enableBuiltinWifi = false,
     String? builtinWifiInterface,
+    String? wirelessDriver,
     String? hotspotSsid,
     String? secondBuiltinWifiInterface,
     String? hotspotSsid2,

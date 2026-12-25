@@ -251,9 +251,9 @@ SCRIPT;
         $extraPosPorts = $this->extraPortInterfaces($settings, 'extra_pos_ports');
 
         $wifiLines = $enableBuiltinWifi ? [
-            '/interface wifi security add name=mms-pos-sec authentication-types=wpa2-psk,wpa3-psk passphrase="'.$this->quote($settings['pos_wifi_password']).'"',
-            '/interface wifi configuration add name=mms-pos-cfg mode=ap ssid="'.$this->quote($settings['pos_ssid']).'" security=mms-pos-sec country=Nigeria',
-            '/interface wifi add name=wifi-pos master-interface='.$settings['builtin_wifi_interface'].' configuration=mms-pos-cfg disabled=no',
+            $this->wifiSecurityAdd($settings, 'mms-pos-sec', $settings['pos_wifi_password']),
+            $this->wifiConfigurationAdd($settings, 'mms-pos-cfg', $settings['pos_ssid'], 'mms-pos-sec'),
+            $this->virtualWifiAdd($settings, 'wifi-pos', $settings['builtin_wifi_interface'], 'mms-pos-cfg', $settings['pos_ssid'], 'mms-pos-sec'),
             '/interface bridge port add bridge='.$lanBridgeName.' interface=wifi-pos pvid='.$settings['pos_vlan'].' comment="Virtual POS Wi-Fi for terminal testing"',
         ] : [];
 
@@ -471,9 +471,9 @@ SCRIPT;
         $trustedWifiMacAuthPassword = $this->quote(RadiusProvisioningService::TRUSTED_WIFI_MAC_AUTH_PASSWORD);
 
         $staffWifiLines = ($enableStaff && $enableBuiltinWifi) ? [
-            '/interface wifi security add name=mms-staff-sec authentication-types=wpa2-psk,wpa3-psk passphrase="'.$this->quote($settings['staff_wifi_password']).'"',
-            '/interface wifi configuration add name=mms-staff-cfg mode=ap ssid="MMS Staff" security=mms-staff-sec country=Nigeria',
-            '/interface wifi add name=wifi-staff master-interface='.$settings['builtin_wifi_interface'].' configuration=mms-staff-cfg disabled=no',
+            $this->wifiSecurityAdd($settings, 'mms-staff-sec', $settings['staff_wifi_password']),
+            $this->wifiConfigurationAdd($settings, 'mms-staff-cfg', 'MMS Staff', 'mms-staff-sec'),
+            $this->virtualWifiAdd($settings, 'wifi-staff', $settings['builtin_wifi_interface'], 'mms-staff-cfg', 'MMS Staff', 'mms-staff-sec'),
             '/interface bridge port add bridge='.$lanBridgeName.' interface=wifi-staff pvid='.$settings['staff_vlan'].' comment="Virtual staff/admin Wi-Fi"',
         ] : [];
 
@@ -512,9 +512,9 @@ SCRIPT;
         $staffSection = implode("\n", $staffSectionLines);
 
         $mgmtWifiLines = ($enableMgmtWifi && $enableBuiltinWifi) ? [
-            '/interface wifi security add name=mms-mgmt-sec authentication-types=wpa2-psk,wpa3-psk passphrase="'.$this->quote($settings['mgmt_wifi_password']).'"',
-            '/interface wifi configuration add name=mms-mgmt-cfg mode=ap ssid="'.$this->quote($settings['mgmt_wifi_ssid'] ?? 'MMS Mgmt').'" security=mms-mgmt-sec country=Nigeria',
-            '/interface wifi add name=wifi-mgmt master-interface='.$settings['builtin_wifi_interface'].' configuration=mms-mgmt-cfg disabled=no',
+            $this->wifiSecurityAdd($settings, 'mms-mgmt-sec', $settings['mgmt_wifi_password']),
+            $this->wifiConfigurationAdd($settings, 'mms-mgmt-cfg', $settings['mgmt_wifi_ssid'] ?? 'MMS Mgmt', 'mms-mgmt-sec'),
+            $this->virtualWifiAdd($settings, 'wifi-mgmt', $settings['builtin_wifi_interface'], 'mms-mgmt-cfg', $settings['mgmt_wifi_ssid'] ?? 'MMS Mgmt', 'mms-mgmt-sec'),
             '/interface bridge port add bridge='.$lanBridgeName.' interface=wifi-mgmt pvid='.$settings['mgmt_vlan'].' comment="Virtual management Wi-Fi for lab testing"',
         ] : ['# Management Wi-Fi SSID is disabled for this router profile (Network plan\'s "Enable management Wi-Fi").'];
 
@@ -554,18 +554,19 @@ SCRIPT;
         $mgmtSection = implode("\n", array_merge($mgmtWifiLines, $mgmtHotspotLines));
 
         $accessListLines = array_merge(
-            ($enableStaff && $enableBuiltinWifi) ? $this->wifiAccessListLines($router, 'wifi-staff', 'MMS Staff', TrustedWifiDevice::NETWORK_STAFF) : [
+            ($enableStaff && $enableBuiltinWifi) ? $this->wifiAccessListLines($router, $settings, 'wifi-staff', 'MMS Staff', TrustedWifiDevice::NETWORK_STAFF) : [
                 $enableStaff
                     ? '# No built-in Wi-Fi radio on this router, so there\'s no wifi access-list to manage for Staff -- the MAC-auth hotspot above is still enforcing regardless.'
                     : '# Staff SSID is disabled -- no access list to generate.',
             ],
-            ($enableMgmtWifi && $enableBuiltinWifi && $enableMgmtMacAuth) ? $this->wifiAccessListLines($router, 'wifi-mgmt', 'MMS Mgmt', TrustedWifiDevice::NETWORK_MGMT) : [
+            ($enableMgmtWifi && $enableBuiltinWifi && $enableMgmtMacAuth) ? $this->wifiAccessListLines($router, $settings, 'wifi-mgmt', 'MMS Mgmt', TrustedWifiDevice::NETWORK_MGMT) : [
                 $enableMgmtMacAuth
                     ? '# No built-in Wi-Fi radio on this router, so there\'s no wifi access-list to manage for Management -- the MAC-auth hotspot above is still enforcing regardless.'
                     : '# Management MAC-auth is disabled for this router -- no access list to generate.',
             ]
         );
         $accessListSection = implode("\n", $accessListLines);
+        $accessListMenu = $this->wirelessMenu($settings);
 
         return <<<SCRIPT
         /system identity set name="{$nasIdentifier}"
@@ -584,8 +585,8 @@ SCRIPT;
         # Re-run everything below any time a Trusted Wi-Fi Device is added, edited, or
         # removed to pick up the change -- clears and rebuilds each SSID's access list
         # from scratch, so unlike the sections above, re-pasting this part is safe.
-        /interface wifi access-list remove [find interface=wifi-staff]
-        /interface wifi access-list remove [find interface=wifi-mgmt]
+        {$accessListMenu} access-list remove [find interface=wifi-staff]
+        {$accessListMenu} access-list remove [find interface=wifi-mgmt]
         {$accessListSection}
         SCRIPT;
     }
@@ -1000,14 +1001,18 @@ SCRIPT;
             // only way these objects exist already is an earlier partial
             // run of this same script, or manual reset/retry troubleshooting
             // -- exactly what happened on the test router this was found on).
-            $this->guardedAdd('/interface wifi security find name=mms-open-hotspot-sec', '/interface wifi security add name=mms-open-hotspot-sec authentication-types=""'),
-            $this->guardedAdd('/interface wifi configuration find name=mms-open-hotspot-cfg', '/interface wifi configuration add name=mms-open-hotspot-cfg mode=ap ssid="'.$this->quote($settings['hotspot_ssid']).'" security=mms-open-hotspot-sec country=Nigeria'),
-            $settings['enable_staff'] ? $this->guardedAdd('/interface wifi security find name=mms-staff-sec', '/interface wifi security add name=mms-staff-sec authentication-types=wpa2-psk,wpa3-psk passphrase="'.$this->quote($settings['staff_wifi_password']).'"') : '# Staff virtual Wi-Fi is disabled.',
-            $settings['enable_pos'] ? $this->guardedAdd('/interface wifi security find name=mms-pos-sec', '/interface wifi security add name=mms-pos-sec authentication-types=wpa2-psk,wpa3-psk passphrase="'.$this->quote($settings['pos_wifi_password']).'"') : '# POS virtual Wi-Fi security disabled.',
-            $settings['enable_mgmt_wifi'] ? $this->guardedAdd('/interface wifi security find name=mms-mgmt-sec', '/interface wifi security add name=mms-mgmt-sec authentication-types=wpa2-psk,wpa3-psk passphrase="'.$this->quote($settings['mgmt_wifi_password']).'"') : '# Management virtual Wi-Fi is disabled; wired Pi/management port remains active.',
-            $settings['enable_staff'] ? $this->guardedAdd('/interface wifi configuration find name=mms-staff-cfg', '/interface wifi configuration add name=mms-staff-cfg mode=ap ssid="MMS Staff" security=mms-staff-sec country=Nigeria') : '# Staff virtual Wi-Fi configuration disabled.',
-            $settings['enable_pos'] ? $this->guardedAdd('/interface wifi configuration find name=mms-pos-cfg', '/interface wifi configuration add name=mms-pos-cfg mode=ap ssid="'.$this->quote($settings['pos_ssid']).'" security=mms-pos-sec country=Nigeria') : '# POS virtual Wi-Fi configuration disabled.',
-            $settings['enable_mgmt_wifi'] ? $this->guardedAdd('/interface wifi configuration find name=mms-mgmt-cfg', '/interface wifi configuration add name=mms-mgmt-cfg mode=ap ssid="MMS Mgmt" security=mms-mgmt-sec country=Nigeria') : '# Management virtual Wi-Fi configuration disabled.',
+            // 2026-12-25: every wireless line goes through the driver-aware
+            // helpers below (see usesLegacyWireless()) -- boards like the
+            // RB951Ui only have the older /interface wireless menu, and one
+            // /interface wifi command there failed the whole script.
+            $this->wifiSecurityAdd($settings, 'mms-open-hotspot-sec', null),
+            $this->wifiConfigurationAdd($settings, 'mms-open-hotspot-cfg', $settings['hotspot_ssid'], 'mms-open-hotspot-sec'),
+            $settings['enable_staff'] ? $this->wifiSecurityAdd($settings, 'mms-staff-sec', $settings['staff_wifi_password']) : '# Staff virtual Wi-Fi is disabled.',
+            $settings['enable_pos'] ? $this->wifiSecurityAdd($settings, 'mms-pos-sec', $settings['pos_wifi_password']) : '# POS virtual Wi-Fi security disabled.',
+            $settings['enable_mgmt_wifi'] ? $this->wifiSecurityAdd($settings, 'mms-mgmt-sec', $settings['mgmt_wifi_password']) : '# Management virtual Wi-Fi is disabled; wired Pi/management port remains active.',
+            $settings['enable_staff'] ? $this->wifiConfigurationAdd($settings, 'mms-staff-cfg', 'MMS Staff', 'mms-staff-sec') : '# Staff virtual Wi-Fi configuration disabled.',
+            $settings['enable_pos'] ? $this->wifiConfigurationAdd($settings, 'mms-pos-cfg', $settings['pos_ssid'], 'mms-pos-sec') : '# POS virtual Wi-Fi configuration disabled.',
+            $settings['enable_mgmt_wifi'] ? $this->wifiConfigurationAdd($settings, 'mms-mgmt-cfg', $settings['mgmt_wifi_ssid'] ?? 'MMS Mgmt', 'mms-mgmt-sec') : '# Management virtual Wi-Fi configuration disabled.',
             // CONFIRMED LIVE 2026-12-09, the actual root cause after three
             // prior fix attempts all failed (enable-before-set; disable-
             // then-enable; remove-slaves-first, kept here below since it's
@@ -1029,15 +1034,15 @@ SCRIPT;
             // then a bare enable -- confirmed live immediately afterward:
             // `configuration.ssid`/`security.authentication-types` both
             // updated to the real configured values.
-            $settings['enable_staff'] ? $this->guardedRemove('/interface wifi find name=$staffWifiInterface', '/interface wifi remove [find name=$staffWifiInterface]') : '# Staff virtual Wi-Fi interface not present to remove.',
-            $settings['enable_pos'] ? $this->guardedRemove('/interface wifi find name=$posWifiInterface', '/interface wifi remove [find name=$posWifiInterface]') : '# POS virtual Wi-Fi interface not present to remove.',
-            $settings['enable_mgmt_wifi'] ? $this->guardedRemove('/interface wifi find name=$mgmtWifiInterface', '/interface wifi remove [find name=$mgmtWifiInterface]') : '# Management virtual Wi-Fi interface not present to remove.',
+            $settings['enable_staff'] ? $this->guardedRemove($this->wirelessMenu($settings).' find name=$staffWifiInterface', $this->wirelessMenu($settings).' remove [find name=$staffWifiInterface]') : '# Staff virtual Wi-Fi interface not present to remove.',
+            $settings['enable_pos'] ? $this->guardedRemove($this->wirelessMenu($settings).' find name=$posWifiInterface', $this->wirelessMenu($settings).' remove [find name=$posWifiInterface]') : '# POS virtual Wi-Fi interface not present to remove.',
+            $settings['enable_mgmt_wifi'] ? $this->guardedRemove($this->wirelessMenu($settings).' find name=$mgmtWifiInterface', $this->wirelessMenu($settings).' remove [find name=$mgmtWifiInterface]') : '# Management virtual Wi-Fi interface not present to remove.',
             ':delay 1s',
-            '/interface wifi set [find default-name=$builtinWifiInterface] configuration=mms-open-hotspot-cfg configuration.ssid="'.$this->quote($settings['hotspot_ssid']).'" security.authentication-types="" disabled=no',
+            $this->masterRadioSet($settings, '$builtinWifiInterface', 'mms-open-hotspot-cfg', $settings['hotspot_ssid'], 'mms-open-hotspot-sec'),
             ':delay 3s',
-            $settings['enable_staff'] ? $this->guardedAdd('/interface wifi find name=$staffWifiInterface', '/interface wifi add name=$staffWifiInterface master-interface=$builtinWifiInterface configuration=mms-staff-cfg disabled=no') : '# Staff virtual Wi-Fi interface disabled.',
-            $settings['enable_pos'] ? $this->guardedAdd('/interface wifi find name=$posWifiInterface', '/interface wifi add name=$posWifiInterface master-interface=$builtinWifiInterface configuration=mms-pos-cfg disabled=no') : '# POS virtual Wi-Fi is disabled because POS VLAN is disabled.',
-            $settings['enable_mgmt_wifi'] ? $this->guardedAdd('/interface wifi find name=$mgmtWifiInterface', '/interface wifi add name=$mgmtWifiInterface master-interface=$builtinWifiInterface configuration=mms-mgmt-cfg disabled=no') : '# Management virtual Wi-Fi interface disabled.',
+            $settings['enable_staff'] ? $this->virtualWifiAdd($settings, '$staffWifiInterface', '$builtinWifiInterface', 'mms-staff-cfg', 'MMS Staff', 'mms-staff-sec') : '# Staff virtual Wi-Fi interface disabled.',
+            $settings['enable_pos'] ? $this->virtualWifiAdd($settings, '$posWifiInterface', '$builtinWifiInterface', 'mms-pos-cfg', $settings['pos_ssid'], 'mms-pos-sec') : '# POS virtual Wi-Fi is disabled because POS VLAN is disabled.',
+            $settings['enable_mgmt_wifi'] ? $this->virtualWifiAdd($settings, '$mgmtWifiInterface', '$builtinWifiInterface', 'mms-mgmt-cfg', $settings['mgmt_wifi_ssid'] ?? 'MMS Mgmt', 'mms-mgmt-sec') : '# Management virtual Wi-Fi interface disabled.',
             $this->guardedBridgePortAdd('$lanBridge', '$builtinWifiInterface', '/interface bridge port add bridge=$lanBridge interface=$builtinWifiInterface pvid=$hotspotVlan comment="L009 built-in open hotspot Wi-Fi"'),
             // Second physical radio (2026-12-13) -- same "merge or
             // separate" shape the mobile wizard's own switch offers:
@@ -1053,12 +1058,12 @@ SCRIPT;
             // the interface's own live broadcast fields.
             $secondBuiltinWifiInterface !== ''
                 ? ($hotspotSsid2 !== ''
-                    ? $this->guardedAdd('/interface wifi configuration find name=mms-open-hotspot-cfg-2', '/interface wifi configuration add name=mms-open-hotspot-cfg-2 mode=ap ssid="'.$this->quote($hotspotSsid2).'" security=mms-open-hotspot-sec country=Nigeria')
+                    ? $this->wifiConfigurationAdd($settings, 'mms-open-hotspot-cfg-2', $hotspotSsid2, 'mms-open-hotspot-sec')
                     : '# Second band merges into the primary radio\'s own mms-open-hotspot-cfg SSID.')
                 : '# No second built-in wireless radio configured for this router.',
             $secondBuiltinWifiInterface !== '' ? ':delay 1s' : '# (no second-radio enable delay needed)',
             $secondBuiltinWifiInterface !== ''
-                ? '/interface wifi set [find default-name=$secondBuiltinWifiInterface] configuration='.($hotspotSsid2 !== '' ? 'mms-open-hotspot-cfg-2' : 'mms-open-hotspot-cfg').' configuration.ssid="'.$this->quote($hotspotSsid2 !== '' ? $hotspotSsid2 : $settings['hotspot_ssid']).'" security.authentication-types="" disabled=no'
+                ? $this->masterRadioSet($settings, '$secondBuiltinWifiInterface', $hotspotSsid2 !== '' ? 'mms-open-hotspot-cfg-2' : 'mms-open-hotspot-cfg', $hotspotSsid2 !== '' ? $hotspotSsid2 : $settings['hotspot_ssid'], 'mms-open-hotspot-sec')
                 : '# No second radio to enable.',
             $secondBuiltinWifiInterface !== '' ? ':delay 3s' : '# (no second-radio bridge-port delay needed)',
             $secondBuiltinWifiInterface !== ''
@@ -1067,11 +1072,11 @@ SCRIPT;
             $settings['enable_staff'] ? $this->guardedBridgePortAdd('$lanBridge', '$staffWifiInterface', '/interface bridge port add bridge=$lanBridge interface=$staffWifiInterface pvid=$staffVlan comment="Virtual staff/admin Wi-Fi"') : '# Staff virtual bridge port disabled.',
             $settings['enable_pos'] ? $this->guardedBridgePortAdd('$lanBridge', '$posWifiInterface', '/interface bridge port add bridge=$lanBridge interface=$posWifiInterface pvid=$posVlan comment="Virtual POS Wi-Fi for terminal testing"') : '# POS virtual bridge port disabled.',
             $settings['enable_mgmt_wifi'] ? $this->guardedBridgePortAdd('$lanBridge', '$mgmtWifiInterface', '/interface bridge port add bridge=$lanBridge interface=$mgmtWifiInterface pvid=$mgmtVlan comment="Virtual management Wi-Fi for lab testing"') : '# Management virtual bridge port disabled.',
-            ...($settings['enable_staff'] ? $this->wifiAccessListLines($router, '$staffWifiInterface', 'MMS Staff', TrustedWifiDevice::NETWORK_STAFF) : []),
+            ...($settings['enable_staff'] ? $this->wifiAccessListLines($router, $settings, '$staffWifiInterface', 'MMS Staff', TrustedWifiDevice::NETWORK_STAFF) : []),
             // Gated on enable_mgmt_mac_auth too (not just enable_mgmt_wifi) --
             // see generateStaffScript()'s own docblock for why Management's
             // trusted-device enforcement is opt-in, unlike Staff's.
-            ...(($settings['enable_mgmt_wifi'] && $settings['enable_mgmt_mac_auth']) ? $this->wifiAccessListLines($router, '$mgmtWifiInterface', 'MMS Mgmt', TrustedWifiDevice::NETWORK_MGMT) : []),
+            ...(($settings['enable_mgmt_wifi'] && $settings['enable_mgmt_mac_auth']) ? $this->wifiAccessListLines($router, $settings, '$mgmtWifiInterface', 'MMS Mgmt', TrustedWifiDevice::NETWORK_MGMT) : []),
         ] : [
             '',
             '# Built-in MikroTik Wi-Fi is disabled for this profile. Use the AP/switch trunk for external APs.',
@@ -1690,6 +1695,7 @@ HTML;
             'wan2' => $this->profileDefaults($profile)['wan2'],
             'trunk_port' => $this->profileDefaults($profile)['trunk_port'],
             'builtin_wifi_interface' => 'wifi1',
+            'wireless_driver' => 'wifi',
             // See RouterManagementService::defaultProvisioningSettings()'s
             // matching entry for the full docblock -- a dual-band router's
             // second physical radio, blank for every single-radio router.
@@ -2051,9 +2057,95 @@ HTML;
     }
 
     /**
+     * Which RouterOS wireless driver this router's radio uses (2026-12-25).
+     * Newer boards use the "wifi" package (/interface wifi, wifi1); older
+     * ones such as the RB951Ui only have the legacy wireless package
+     * (/interface wireless, wlan1) even on RouterOS 7 -- a hardware fact,
+     * not a RouterOS version one. A single /interface wifi command on such a
+     * board fails the whole pasted script, so every wireless line in this
+     * file goes through the helpers below. The mobile setup flow detects the
+     * driver; pushFreshInfrastructureScript() also re-checks it live.
+     */
+    public function usesLegacyWireless(array $settings): bool
+    {
+        return ($settings['wireless_driver'] ?? 'wifi') === 'legacy';
+    }
+
+    private function wirelessMenu(array $settings): string
+    {
+        return $this->usesLegacyWireless($settings) ? '/interface wireless' : '/interface wifi';
+    }
+
+    /** A guarded security object/profile; a null password means open. */
+    private function wifiSecurityAdd(array $settings, string $name, ?string $password): string
+    {
+        if ($this->usesLegacyWireless($settings)) {
+            return $this->guardedAdd(
+                '/interface wireless security-profiles find name='.$name,
+                $password === null
+                    ? '/interface wireless security-profiles add name='.$name.' mode=none'
+                    : '/interface wireless security-profiles add name='.$name.' mode=dynamic-keys authentication-types=wpa2-psk wpa2-pre-shared-key="'.$this->quote($password).'"'
+            );
+        }
+
+        return $this->guardedAdd(
+            '/interface wifi security find name='.$name,
+            $password === null
+                ? '/interface wifi security add name='.$name.' authentication-types=""'
+                : '/interface wifi security add name='.$name.' authentication-types=wpa2-psk,wpa3-psk passphrase="'.$this->quote($password).'"'
+        );
+    }
+
+    /** The legacy driver has no separate configuration object: the SSID is set on the interface. */
+    private function wifiConfigurationAdd(array $settings, string $name, string $ssid, string $security): string
+    {
+        if ($this->usesLegacyWireless($settings)) {
+            return '# Legacy wireless driver: '.$name.' SSID is set directly on its interface below.';
+        }
+
+        return $this->guardedAdd(
+            '/interface wifi configuration find name='.$name,
+            '/interface wifi configuration add name='.$name.' mode=ap ssid="'.$this->quote($ssid).'" security='.$security.' country=Nigeria'
+        );
+    }
+
+    /**
+     * Configure a physical radio as the open hotspot SSID. For the wifi
+     * driver the inline configuration.ssid/security fields must be set in
+     * the same command as enabling (confirmed live 2026-12-09). The legacy
+     * driver is enabled first as its own command, the way the standalone
+     * generator's confirmed-working RB951Ui script does it.
+     */
+    private function masterRadioSet(array $settings, string $interface, string $configuration, string $ssid, string $security): string
+    {
+        if ($this->usesLegacyWireless($settings)) {
+            return '/interface wireless enable [find default-name='.$interface.']'."\n"
+                .'/interface wireless set [find default-name='.$interface.'] mode=ap-bridge ssid="'.$this->quote($ssid).'" security-profile='.$security.' disabled=no';
+        }
+
+        return '/interface wifi set [find default-name='.$interface.'] configuration='.$configuration.' configuration.ssid="'.$this->quote($ssid).'" security.authentication-types="" disabled=no';
+    }
+
+    /** A guarded virtual SSID attached to the physical radio. */
+    private function virtualWifiAdd(array $settings, string $interface, string $master, string $configuration, string $ssid, string $security): string
+    {
+        if ($this->usesLegacyWireless($settings)) {
+            return $this->guardedAdd(
+                '/interface wireless find name='.$interface,
+                '/interface wireless add name='.$interface.' master-interface='.$master.' mode=ap-bridge ssid="'.$this->quote($ssid).'" security-profile='.$security.' disabled=no'
+            );
+        }
+
+        return $this->guardedAdd(
+            '/interface wifi find name='.$interface,
+            '/interface wifi add name='.$interface.' master-interface='.$master.' configuration='.$configuration.' disabled=no'
+        );
+    }
+
+    /**
      * @return list<string>
      */
-    private function wifiAccessListLines(Router $router, string $interfaceVariable, string $ssidLabel, string $network): array
+    private function wifiAccessListLines(Router $router, array $settings, string $interfaceVariable, string $ssidLabel, string $network): array
     {
         $devices = TrustedWifiDevice::query()
             ->where('shop_id', $router->shop_id)
@@ -2075,10 +2167,15 @@ HTML;
 
         foreach ($devices as $device) {
             $comment = trim($device->device_name.($device->owner_name ? ' ('.$device->owner_name.')' : ''));
-            $lines[] = '/interface wifi access-list add interface='.$interfaceVariable.' mac-address='.$device->mac_address.' action=accept comment="'.$this->quote($comment).'"';
+            $lines[] = $this->usesLegacyWireless($settings)
+                ? '/interface wireless access-list add interface='.$interfaceVariable.' mac-address='.$device->mac_address.' authentication=yes forwarding=yes comment="'.$this->quote($comment).'"'
+                : '/interface wifi access-list add interface='.$interfaceVariable.' mac-address='.$device->mac_address.' action=accept comment="'.$this->quote($comment).'"';
         }
 
-        $lines[] = '/interface wifi access-list add interface='.$interfaceVariable.' action=reject comment="Default-deny: only registered '.$ssidLabel.' devices may join"';
+        // Legacy driver: an entry with no MAC address matches every client.
+        $lines[] = $this->usesLegacyWireless($settings)
+            ? '/interface wireless access-list add interface='.$interfaceVariable.' authentication=no forwarding=no comment="Default-deny: only registered '.$ssidLabel.' devices may join"'
+            : '/interface wifi access-list add interface='.$interfaceVariable.' action=reject comment="Default-deny: only registered '.$ssidLabel.' devices may join"';
 
         return $lines;
     }

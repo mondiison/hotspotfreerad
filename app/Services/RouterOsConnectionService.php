@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Router;
 use App\Models\TrustedWifiDevice;
 use App\Support\PaymentGatewayCatalog;
+use Illuminate\Support\Collection;
 use RouterOS\Client;
 use RouterOS\Config;
 use RouterOS\Query;
@@ -1834,8 +1835,13 @@ class RouterOsConnectionService
         try {
             $client = $this->client($router, 8);
 
-            $interfaceExists = collect($client->query(new Query('/interface/wifi/print'))->read())
-                ->contains(fn ($row) => is_array($row) && ($row['name'] ?? null) === $interfaceName);
+            // 2026-12-25: legacy-driver boards keep their access list under
+            // /interface/wireless, with authentication= instead of action=.
+            $legacy = $this->liveWirelessDriver($client) === 'legacy';
+            $menu = $legacy ? '/interface/wireless' : '/interface/wifi';
+
+            $interfaceExists = $this->rowsAt($client, $menu.'/print')
+                ->contains(fn (array $row) => ($row['name'] ?? null) === $interfaceName);
 
             if (! $interfaceExists) {
                 return [
@@ -1851,14 +1857,14 @@ class RouterOsConnectionService
             // docblock for the twin discovery) -- meaning this "remove every
             // existing entry" step has never actually removed anything since
             // this method was written; the access list only ever grew.
-            $existingIds = collect($client->query(new Query('/interface/wifi/access-list/print'))->read())
+            $existingIds = collect($client->query(new Query($menu.'/access-list/print'))->read())
                 ->filter(fn ($row) => is_array($row) && ($row['interface'] ?? null) === $interfaceName)
                 ->map(fn (array $row) => $row['.id'] ?? null)
                 ->filter()
                 ->values();
 
             foreach ($existingIds as $id) {
-                $raw = $client->query((new Query('/interface/wifi/access-list/remove'))->equal('numbers', $id))->read(false);
+                $raw = $client->query((new Query($menu.'/access-list/remove'))->equal('numbers', $id))->read(false);
 
                 if ($trapMessage = self::extractTrapMessage($raw)) {
                     throw new \RuntimeException($trapMessage);
@@ -1873,13 +1879,12 @@ class RouterOsConnectionService
 
             foreach ($devices as $device) {
                 $comment = trim($device->device_name.($device->owner_name ? ' ('.$device->owner_name.')' : ''));
-                $raw = $client->query(
-                    (new Query('/interface/wifi/access-list/add'))
-                        ->equal('interface', $interfaceName)
-                        ->equal('mac-address', $device->mac_address)
-                        ->equal('action', 'accept')
-                        ->equal('comment', $comment)
-                )->read(false);
+                $query = (new Query($menu.'/access-list/add'))
+                    ->equal('interface', $interfaceName)
+                    ->equal('mac-address', $device->mac_address)
+                    ->equal('comment', $comment);
+                $legacy ? $query->equal('authentication', 'yes')->equal('forwarding', 'yes') : $query->equal('action', 'accept');
+                $raw = $client->query($query)->read(false);
 
                 if ($trapMessage = self::extractTrapMessage($raw)) {
                     throw new \RuntimeException($trapMessage);
@@ -1887,12 +1892,12 @@ class RouterOsConnectionService
             }
 
             if ($devices->isNotEmpty()) {
-                $raw = $client->query(
-                    (new Query('/interface/wifi/access-list/add'))
-                        ->equal('interface', $interfaceName)
-                        ->equal('action', 'reject')
-                        ->equal('comment', "Default-deny: only registered {$ssidLabel} devices may join")
-                )->read(false);
+                $query = (new Query($menu.'/access-list/add'))
+                    ->equal('interface', $interfaceName)
+                    ->equal('comment', "Default-deny: only registered {$ssidLabel} devices may join");
+                // Legacy: an entry with no MAC address matches every client.
+                $legacy ? $query->equal('authentication', 'no')->equal('forwarding', 'no') : $query->equal('action', 'reject');
+                $raw = $client->query($query)->read(false);
 
                 if ($trapMessage = self::extractTrapMessage($raw)) {
                     throw new \RuntimeException($trapMessage);
@@ -1925,161 +1930,247 @@ class RouterOsConnectionService
     }
 
     /**
-     * Mobile remote-access feature (2026-11-18): lets tenant_admin change
-     * the customer hotspot's broadcast SSID from the phone app without any
-     * RouterOS write access of their own -- runs over the existing,
-     * already-restricted mmsradius-api connection, scoped to exactly one
-     * property on one existing object. This is deliberately the ONLY
-     * change this app exposes this way; it's safe specifically because
-     * the scope is this method's own code, not a RouterOS permission (see
-     * MikroTikProvisioningService::viewerGroupPolicy()'s docblock for why
-     * that account's own RouterOS policy can't express "write, but only
-     * to this one menu").
+     * Rename the open hotspot SSID, or the management SSID, or change the
+     * management password, live (from the app's Remote access tab).
      *
-     * Deliberately only ever SETs the existing mms-open-hotspot-cfg object
-     * created by generateFreshInfrastructureScript()/provisionHotspot()'s
-     * script-based wireless section -- never creates one. A router that's
-     * never had the Hotspot/Fresh Infrastructure script pasted (so no
-     * built-in-Wi-Fi configuration object exists yet) fails with a clear,
-     * actionable message instead of silently creating a disconnected
-     * config object nothing points at. Not yet confirmed against real
-     * hardware, matching every other freshly-added live-API method here.
+     * Fixed 2026-12-25 after "change Wi-Fi name does nothing": for the wifi
+     * driver the radio carries its own inline configuration.ssid (the
+     * 2026-12-09 fix sets it at setup), which overrides the named profile,
+     * so changing only the profile never changed the broadcast name. Now
+     * both the profile and every interface using it are updated. Routers
+     * on the legacy wireless driver (RB951Ui etc.) are handled too, where
+     * the SSID lives directly on the interface and the password on a
+     * security profile.
+     *
+     * @return array{success: bool, error: ?string}
      */
     public function applySsid(Router $router, string $ssid): array
     {
-        if (! $this->isConfigured($router)) {
-            return ['success' => false, 'error' => 'RouterOS API credentials not generated yet.'];
-        }
+        $settings = (array) $router->provisioning_settings;
+        $separateSecond = filled($settings['hotspot_ssid_2'] ?? null) ? (string) ($settings['builtin_wifi_interface_2'] ?? '') : '';
 
-        $existingId = $this->existingWifiConfigurationId($router, 'mms-open-hotspot-cfg');
-
-        if ($existingId === null) {
-            return [
-                'success' => false,
-                'error' => 'This router has no built-in Wi-Fi hotspot configured yet -- paste the Hotspot Script (or Fresh Infrastructure Script) once first, then try again.',
-            ];
-        }
-
-        $query = (new Query('/interface/wifi/configuration/set'))
-            ->equal('numbers', $existingId)
-            ->equal('ssid', $ssid);
-
-        $result = $this->runSteps($router, ['Set hotspot SSID' => $query]);
-
-        if ($result['success']) {
-            $router->forceFill([
-                'provisioning_settings' => array_merge((array) $router->provisioning_settings, ['hotspot_ssid' => $ssid]),
-            ])->save();
-        }
-
-        return [
-            'success' => $result['success'],
-            'error' => $result['success'] ? null : ($result['steps'][0]['error'] ?? 'Unknown error.'),
-        ];
+        return $this->applyWifiChange(
+            $router,
+            'Set hotspot SSID',
+            'This router has no built-in Wi-Fi hotspot configured yet -- run "Push Fresh Infrastructure Script" once first, then try again.',
+            fn (array $row): bool => ($row['configuration'] ?? null) === 'mms-open-hotspot-cfg',
+            fn (array $row): bool => ($row['security-profile'] ?? null) === 'mms-open-hotspot-sec'
+                && ($separateSecond === '' || ($row['default-name'] ?? null) !== $separateSecond),
+            ['ssid' => $ssid],
+            ['configuration.ssid' => $ssid],
+            ['ssid' => $ssid],
+            configurationName: 'mms-open-hotspot-cfg',
+            savedSettings: ['hotspot_ssid' => $ssid],
+        );
     }
 
-    private function existingWifiConfigurationId(Router $router, string $name): ?string
-    {
-        try {
-            $row = collect($this->client($router, 8)->query(new Query('/interface/wifi/configuration/print'))->read())
-                ->first(fn ($r) => is_array($r) && ($r['name'] ?? null) === $name);
-
-            return $row['.id'] ?? null;
-        } catch (\Throwable) {
-            return null;
-        }
-    }
-
-    /**
-     * Mobile request (2026-12-11, "fine-tune the zero-touch flow... change
-     * ssid name of hotspot/mgmt and mgmt ssid password"): the management
-     * Wi-Fi sibling of applySsid() above, targeting mms-mgmt-cfg instead of
-     * mms-open-hotspot-cfg -- same scoping, same "SET only, never create"
-     * safety boundary, same "not yet confirmed against real hardware"
-     * caveat every freshly-added live-API method here carries.
-     */
+    /** @return array{success: bool, error: ?string} */
     public function applyMgmtSsid(Router $router, string $ssid): array
     {
-        if (! $this->isConfigured($router)) {
-            return ['success' => false, 'error' => 'RouterOS API credentials not generated yet.'];
-        }
-
-        $existingId = $this->existingWifiConfigurationId($router, 'mms-mgmt-cfg');
-
-        if ($existingId === null) {
-            return [
-                'success' => false,
-                'error' => 'This router has no management Wi-Fi configured yet -- paste the Staff/Fresh Infrastructure Script once first, then try again.',
-            ];
-        }
-
-        $query = (new Query('/interface/wifi/configuration/set'))
-            ->equal('numbers', $existingId)
-            ->equal('ssid', $ssid);
-
-        $result = $this->runSteps($router, ['Set management Wi-Fi SSID' => $query]);
-
-        if ($result['success']) {
-            $router->forceFill([
-                'provisioning_settings' => array_merge((array) $router->provisioning_settings, ['mgmt_wifi_ssid' => $ssid]),
-            ])->save();
-        }
-
-        return [
-            'success' => $result['success'],
-            'error' => $result['success'] ? null : ($result['steps'][0]['error'] ?? 'Unknown error.'),
-        ];
+        return $this->applyWifiChange(
+            $router,
+            'Set management Wi-Fi SSID',
+            'This router has no management Wi-Fi configured yet -- run "Push Fresh Infrastructure Script" once first, then try again.',
+            fn (array $row): bool => ($row['configuration'] ?? null) === 'mms-mgmt-cfg',
+            fn (array $row): bool => ($row['name'] ?? null) === 'wifi-mgmt',
+            ['ssid' => $ssid],
+            ['configuration.ssid' => $ssid],
+            ['ssid' => $ssid],
+            configurationName: 'mms-mgmt-cfg',
+            savedSettings: ['mgmt_wifi_ssid' => $ssid],
+        );
     }
 
-    /**
-     * The passphrase sibling of applyMgmtSsid() above -- targets
-     * mms-mgmt-sec's own `passphrase=` property (a /interface/wifi/security
-     * object, a separate menu from the configuration object the SSID lives
-     * on), via the same existingWifiSecurityId() lookup. Deliberately
-     * SET-only, same reasoning as applySsid()/applyMgmtSsid().
-     */
+    /** @return array{success: bool, error: ?string} */
     public function applyMgmtWifiPassword(Router $router, string $password): array
     {
         if (! $this->isConfigured($router)) {
             return ['success' => false, 'error' => 'RouterOS API credentials not generated yet.'];
         }
 
-        $existingId = $this->existingWifiSecurityId($router, 'mms-mgmt-sec');
-
-        if ($existingId === null) {
-            return [
-                'success' => false,
-                'error' => 'This router has no management Wi-Fi configured yet -- paste the Staff/Fresh Infrastructure Script once first, then try again.',
-            ];
+        try {
+            $client = $this->client($router, 8);
+            $driver = $this->liveWirelessDriver($client);
+        } catch (\Throwable $e) {
+            return ['success' => false, 'error' => $e->getMessage()];
         }
 
-        $query = (new Query('/interface/wifi/security/set'))
-            ->equal('numbers', $existingId)
-            ->equal('passphrase', $password);
+        $steps = [];
+        if ($driver === 'legacy') {
+            $profile = $this->rowsAt($client, '/interface/wireless/security-profiles/print')
+                ->first(fn (array $row): bool => ($row['name'] ?? null) === 'mms-mgmt-sec');
+            if ($profile) {
+                $steps['Set management Wi-Fi password'] = (new Query('/interface/wireless/security-profiles/set'))
+                    ->equal('numbers', $profile['.id'])
+                    ->equal('wpa2-pre-shared-key', $password);
+            }
+        } elseif ($driver === 'wifi') {
+            $security = $this->rowsAt($client, '/interface/wifi/security/print')
+                ->first(fn (array $row): bool => ($row['name'] ?? null) === 'mms-mgmt-sec');
+            if ($security) {
+                $steps['Set management Wi-Fi password'] = (new Query('/interface/wifi/security/set'))
+                    ->equal('numbers', $security['.id'])
+                    ->equal('passphrase', $password);
+            }
+            foreach ($this->rowsAt($client, '/interface/wifi/print')->filter(fn (array $row): bool => ($row['configuration'] ?? null) === 'mms-mgmt-cfg') as $row) {
+                $steps['Set password on '.($row['name'] ?? 'interface')] = (new Query('/interface/wifi/set'))
+                    ->equal('numbers', $row['.id'])
+                    ->equal('security.passphrase', $password);
+            }
+        }
 
-        $result = $this->runSteps($router, ['Set management Wi-Fi password' => $query]);
+        return $this->finishWifiChange($router, $steps, 'This router has no management Wi-Fi configured yet -- run "Push Fresh Infrastructure Script" once first, then try again.', ['mgmt_wifi_password' => $password]);
+    }
+
+    /**
+     * Shared by applySsid()/applyMgmtSsid(): updates the wifi-driver
+     * profile plus every interface using it, or the matching legacy
+     * interfaces.
+     *
+     * @return array{success: bool, error: ?string}
+     */
+    private function applyWifiChange(
+        Router $router,
+        string $label,
+        string $missingMessage,
+        callable $wifiInterfaceMatches,
+        callable $legacyInterfaceMatches,
+        array $profileValues,
+        array $wifiInterfaceValues,
+        array $legacyInterfaceValues,
+        string $configurationName,
+        array $savedSettings,
+    ): array {
+        if (! $this->isConfigured($router)) {
+            return ['success' => false, 'error' => 'RouterOS API credentials not generated yet.'];
+        }
+
+        try {
+            $client = $this->client($router, 8);
+            $driver = $this->liveWirelessDriver($client);
+        } catch (\Throwable $e) {
+            return ['success' => false, 'error' => $e->getMessage()];
+        }
+
+        $steps = [];
+        if ($driver === 'legacy') {
+            foreach ($this->rowsAt($client, '/interface/wireless/print')->filter($legacyInterfaceMatches) as $row) {
+                $query = (new Query('/interface/wireless/set'))->equal('numbers', $row['.id']);
+                foreach ($legacyInterfaceValues as $key => $value) {
+                    $query->equal($key, $value);
+                }
+                $steps[$label.' on '.($row['name'] ?? 'interface')] = $query;
+            }
+        } elseif ($driver === 'wifi') {
+            $profile = $this->rowsAt($client, '/interface/wifi/configuration/print')
+                ->first(fn (array $row): bool => ($row['name'] ?? null) === $configurationName);
+            if ($profile) {
+                $query = (new Query('/interface/wifi/configuration/set'))->equal('numbers', $profile['.id']);
+                foreach ($profileValues as $key => $value) {
+                    $query->equal($key, $value);
+                }
+                $steps[$label] = $query;
+            }
+            foreach ($this->rowsAt($client, '/interface/wifi/print')->filter($wifiInterfaceMatches) as $row) {
+                $query = (new Query('/interface/wifi/set'))->equal('numbers', $row['.id']);
+                foreach ($wifiInterfaceValues as $key => $value) {
+                    $query->equal($key, $value);
+                }
+                $steps[$label.' on '.($row['name'] ?? 'interface')] = $query;
+            }
+        }
+
+        return $this->finishWifiChange($router, $steps, $missingMessage, $savedSettings);
+    }
+
+    /** @return array{success: bool, error: ?string} */
+    private function finishWifiChange(Router $router, array $steps, string $missingMessage, array $savedSettings): array
+    {
+        if ($steps === []) {
+            return ['success' => false, 'error' => $missingMessage];
+        }
+
+        $result = $this->runSteps($router, $steps);
 
         if ($result['success']) {
             $router->forceFill([
-                'provisioning_settings' => array_merge((array) $router->provisioning_settings, ['mgmt_wifi_password' => $password]),
+                'provisioning_settings' => array_merge((array) $router->provisioning_settings, $savedSettings),
             ])->save();
         }
 
+        $failed = collect($result['steps'])->first(fn (array $step): bool => ! $step['success']);
+
         return [
             'success' => $result['success'],
-            'error' => $result['success'] ? null : ($result['steps'][0]['error'] ?? 'Unknown error.'),
+            'error' => $result['success'] ? null : ($failed['error'] ?? 'Unknown error.'),
         ];
     }
 
-    private function existingWifiSecurityId(Router $router, string $name): ?string
+    /**
+     * Which wireless driver the router really has: 'wifi' (the newer
+     * package, /interface wifi), 'legacy' (/interface wireless), or null
+     * when it has no radio at all. A menu that doesn't exist on this board
+     * returns a trap, which simply yields no rows here.
+     */
+    private function liveWirelessDriver(Client $client): ?string
+    {
+        if ($this->rowsAt($client, '/interface/wifi/print')->isNotEmpty()) {
+            return 'wifi';
+        }
+
+        return $this->rowsAt($client, '/interface/wireless/print')->isNotEmpty() ? 'legacy' : null;
+    }
+
+    /**
+     * Before a setup script is pushed: if the saved wireless driver (or the
+     * radio's interface name) doesn't match the real hardware, save the
+     * real values. Returns true when something changed.
+     */
+    private function syncWirelessDriver(Client $client, Router $router): bool
+    {
+        $settings = (array) $router->provisioning_settings;
+        if (! ($settings['enable_builtin_wifi'] ?? false)) {
+            return false;
+        }
+
+        $driver = $this->liveWirelessDriver($client);
+        if ($driver === null) {
+            return false;
+        }
+
+        $physical = $this->rowsAt($client, $driver === 'legacy' ? '/interface/wireless/print' : '/interface/wifi/print')
+            ->filter(fn (array $row): bool => blank($row['master-interface'] ?? null))
+            ->map(fn (array $row): string => (string) ($row['default-name'] ?? $row['name'] ?? ''))
+            ->filter()
+            ->values();
+
+        $interface = (string) ($settings['builtin_wifi_interface'] ?? '');
+        $changes = [];
+        if (($settings['wireless_driver'] ?? 'wifi') !== $driver) {
+            $changes['wireless_driver'] = $driver;
+        }
+        if ($physical->isNotEmpty() && ! $physical->contains($interface)) {
+            $changes['builtin_wifi_interface'] = $physical->first();
+        }
+
+        if ($changes === []) {
+            return false;
+        }
+
+        $router->forceFill(['provisioning_settings' => array_merge($settings, $changes)])->save();
+
+        return true;
+    }
+
+    /** @return Collection<int, array<string, mixed>> */
+    private function rowsAt(Client $client, string $path): Collection
     {
         try {
-            $row = collect($this->client($router, 8)->query(new Query('/interface/wifi/security/print'))->read())
-                ->first(fn ($r) => is_array($r) && ($r['name'] ?? null) === $name);
-
-            return $row['.id'] ?? null;
+            return collect($client->query(new Query($path))->read())
+                ->filter(fn ($row) => is_array($row) && isset($row['.id']))
+                ->values();
         } catch (\Throwable) {
-            return null;
+            return collect();
         }
     }
 
@@ -2360,6 +2451,19 @@ class RouterOsConnectionService
         $scriptName = self::FRESH_INFRASTRUCTURE_SCRIPT_NAME;
 
         try {
+            // 2026-12-25: check which wireless driver the radio really uses
+            // before uploading. A script written for the wrong driver fails
+            // as a whole on RouterOS (confirmed on an RB951Ui: nothing was
+            // created at all), so a mismatch is saved and the script rebuilt.
+            if ($this->syncWirelessDriver($client, $router)) {
+                $scriptContent = $this->provisioning->generateFreshInfrastructureScript($router);
+                $steps[] = [
+                    'label' => 'Detect wireless driver',
+                    'success' => true,
+                    'error' => 'This router uses the '.($router->provisioning_settings['wireless_driver'] ?? 'wifi').' wireless driver ('.($router->provisioning_settings['builtin_wifi_interface'] ?? '').'); script updated to match.',
+                ];
+            }
+
             $clearedPorts = $this->clearFactoryBridgePortCollisions($client, $router);
             $steps[] = [
                 'label' => 'Clear factory bridge-port collisions',

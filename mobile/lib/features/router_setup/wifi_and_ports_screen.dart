@@ -237,7 +237,7 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
   /// continuing, the same "block, don't silently create something
   /// half-configured" shape _missingPortsError() already established.
   bool get _hasSecondBand =>
-      _enableBuiltinWifi && widget.hardware.wirelessInterfaceNames.length > 1;
+      _enableBuiltinWifi && widget.hardware.hasUsableSecondRadio;
 
   String? _missingSecondBandSsidError() {
     if (_hasSecondBand &&
@@ -283,6 +283,9 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
             enableBuiltinWifi: _enableBuiltinWifi,
             builtinWifiInterface: _enableBuiltinWifi
                 ? widget.hardware.wirelessInterfaceName
+                : null,
+            wirelessDriver: _enableBuiltinWifi
+                ? widget.hardware.wirelessDriver
                 : null,
             hotspotSsid: _enableBuiltinWifi
                 ? _hotspotSsidController.text.trim()

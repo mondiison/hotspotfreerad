@@ -34,8 +34,31 @@ class DetectedRouterHardware {
     required this.version,
     required this.ports,
     required this.wirelessInterfaceNames,
+    this.legacyWirelessInterfaceNames = const {},
     this.deviceModeAllowsHotspot = true,
   });
+
+  /// Radios found under the older /interface/wireless menu (2026-12-25).
+  /// Boards like the RB951Ui only have this legacy driver, even on
+  /// RouterOS 7, and need different setup commands -- see
+  /// MikroTikProvisioningService::usesLegacyWireless() on the server.
+  final Set<String> legacyWirelessInterfaceNames;
+
+  /// 'legacy' or 'wifi' for the given radio name.
+  String wirelessDriverFor(String name) =>
+      legacyWirelessInterfaceNames.contains(name) ? 'legacy' : 'wifi';
+
+  /// The primary radio's driver, sent with the new router.
+  String? get wirelessDriver => wirelessInterfaceName == null
+      ? null
+      : wirelessDriverFor(wirelessInterfaceName!);
+
+  /// A second radio can only share the setup when it uses the same driver
+  /// as the primary one; a mixed board keeps just the primary.
+  bool get hasUsableSecondRadio =>
+      wirelessInterfaceNames.length > 1 &&
+      wirelessDriverFor(wirelessInterfaceNames[0]) ==
+          wirelessDriverFor(wirelessInterfaceNames[1]);
 
   final String boardName;
   final String version;

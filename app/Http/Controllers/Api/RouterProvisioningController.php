@@ -342,6 +342,9 @@ class RouterProvisioningController extends Controller
             'ros_version' => ['nullable', Rule::in(['6', '7'])],
             'enable_builtin_wifi' => ['nullable', 'boolean'],
             'builtin_wifi_interface' => ['required_if:enable_builtin_wifi,true', 'nullable', 'string', 'max:40'],
+            // 2026-12-25: which wireless menu the detected radio lives under
+            // (see MikroTikProvisioningService::usesLegacyWireless()).
+            'wireless_driver' => ['nullable', 'in:wifi,legacy'],
             'hotspot_ssid' => ['nullable', 'string', 'max:32'],
             // 2026-12-13, direct live report on a dual-band hAP ax²: a
             // second detected wireless interface (e.g. a board's 5GHz
@@ -463,6 +466,7 @@ class RouterProvisioningController extends Controller
             'ros_version' => $validated['ros_version'] ?? null,
             'enable_builtin_wifi' => (bool) ($validated['enable_builtin_wifi'] ?? false),
             'builtin_wifi_interface' => $validated['builtin_wifi_interface'] ?? null,
+            'wireless_driver' => ($validated['enable_builtin_wifi'] ?? false) ? ($validated['wireless_driver'] ?? null) : null,
             'hotspot_ssid' => $validated['hotspot_ssid'] ?? null,
             // 2026-12-13: only meaningful while built-in Wi-Fi is itself
             // on -- the same "force-blank while the prerequisite is off"

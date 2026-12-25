@@ -1702,6 +1702,67 @@ class MikroTikProvisioningServiceTest extends TestCase
      * configuration.ssid/security.authentication-types both updated to the
      * real configured values on the very next print.
      */
+    public function test_legacy_wireless_driver_uses_only_interface_wireless_commands(): void
+    {
+        config([
+            'app.url' => 'https://mmsradius.com',
+            'services.radius.server_ip' => '10.8.0.1',
+            'services.wireguard.endpoint_host' => 'vpn.example.com',
+            'services.wireguard.endpoint_port' => 13231,
+            'services.wireguard.public_key' => 'server-public-key',
+            'services.mikrotik.hotspot_dns_name' => 'hotspot.local',
+        ]);
+
+        $router = new Router([
+            'nas_identifier' => 'rb951-legacy',
+            'wireguard_internal_ip' => '10.8.0.32',
+            'shared_secret' => 'radius-secret',
+            'provisioning_settings' => [
+                'profile' => 'small_hotspot',
+                'enable_builtin_wifi' => true,
+                'wireless_driver' => 'legacy',
+                'builtin_wifi_interface' => 'wlan1',
+                'hotspot_ssid' => 'Shop WiFi',
+                'enable_mgmt_wifi' => true,
+                'mgmt_wifi_ssid' => 'Shop Admin',
+                'mgmt_wifi_password' => 'secret-pass',
+            ],
+        ]);
+
+        $service = app(MikroTikProvisioningService::class);
+        $script = $service->generateFreshInfrastructureScript($router);
+
+        // One /interface wifi command fails the whole script on these boards.
+        $this->assertDoesNotMatchRegularExpression("#/interface wifi\b#", $script);
+        $this->assertStringContainsString('/interface wireless security-profiles add name=mms-open-hotspot-sec mode=none', $script);
+        $this->assertStringContainsString('/interface wireless set [find default-name=$builtinWifiInterface] mode=ap-bridge ssid="Shop WiFi" security-profile=mms-open-hotspot-sec disabled=no', $script);
+        $this->assertStringContainsString('wpa2-pre-shared-key="secret-pass"', $script);
+        $this->assertStringContainsString('/interface wireless add name=$mgmtWifiInterface master-interface=$builtinWifiInterface mode=ap-bridge ssid="Shop Admin" security-profile=mms-mgmt-sec disabled=no', $script);
+
+        $this->assertDoesNotMatchRegularExpression("#/interface wifi\b#", $service->generateStaffScript($router));
+    }
+
+    public function test_wifi_driver_management_ssid_uses_the_saved_name(): void
+    {
+        $router = new Router([
+            'nas_identifier' => 'mgmt-name-router',
+            'wireguard_internal_ip' => '10.8.0.33',
+            'shared_secret' => 'radius-secret',
+            'provisioning_settings' => [
+                'profile' => 'small_hotspot',
+                'enable_builtin_wifi' => true,
+                'enable_mgmt_wifi' => true,
+                'mgmt_wifi_ssid' => 'Shop Admin',
+                'mgmt_wifi_password' => 'secret-pass',
+            ],
+        ]);
+
+        $script = app(MikroTikProvisioningService::class)->generateFreshInfrastructureScript($router);
+
+        $this->assertStringContainsString('/interface wifi configuration add name=mms-mgmt-cfg mode=ap ssid="Shop Admin"', $script);
+        $this->assertStringNotContainsString('ssid="MMS Mgmt"', $script);
+    }
+
     public function test_builtin_wifi_master_radio_set_command_includes_the_inline_ssid_and_security_overrides(): void
     {
         config([

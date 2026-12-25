@@ -83,6 +83,7 @@ class RouterProvisioningRepository {
     String rosVersion = '7',
     bool enableBuiltinWifi = false,
     String? builtinWifiInterface,
+    String? wirelessDriver,
     String? hotspotSsid,
     // 2026-12-13, direct live report on a dual-band hAP ax²: the admin's
     // merge-or-separate choice for a detected second radio. secondBuiltinWifiInterface
@@ -137,6 +138,8 @@ class RouterProvisioningRepository {
         'enable_builtin_wifi': enableBuiltinWifi,
         if (enableBuiltinWifi && builtinWifiInterface != null)
           'builtin_wifi_interface': builtinWifiInterface,
+        if (enableBuiltinWifi && wirelessDriver != null)
+          'wireless_driver': wirelessDriver,
         if (hotspotSsid != null && hotspotSsid.isNotEmpty)
           'hotspot_ssid': hotspotSsid,
         if (enableBuiltinWifi &&
@@ -471,7 +474,8 @@ class RouterProvisioningRepository {
       // see _detectedWirelessInterfaceNames()'s own docblock for why a
       // board can genuinely have radios split across both at once, not
       // just under one of them.
-      final wirelessInterfaceNames = await _detectedWirelessInterfaceNames(dio);
+      final (wirelessInterfaceNames, legacyWirelessInterfaceNames) =
+          await _detectedWirelessInterfaceNames(dio);
 
       // 2026-12-13, direct live report on the same hAP ax²: the customer
       // hotspot SSID gave full internet access with no sign-in page at
@@ -488,6 +492,7 @@ class RouterProvisioningRepository {
         version: version,
         ports: ports,
         wirelessInterfaceNames: wirelessInterfaceNames,
+        legacyWirelessInterfaceNames: legacyWirelessInterfaceNames,
         deviceModeAllowsHotspot: deviceModeAllowsHotspot,
       );
     } on DioException catch (e) {
@@ -515,8 +520,11 @@ class RouterProvisioningRepository {
   /// menus unconditionally and merges every row found across them, so a
   /// radio on either side is never silently missed just because the other
   /// menu happened to answer first with something.
-  Future<List<String>> _detectedWirelessInterfaceNames(Dio dio) async {
+  Future<(List<String>, Set<String>)> _detectedWirelessInterfaceNames(
+    Dio dio,
+  ) async {
     final names = <String>[];
+    final legacy = <String>{};
 
     for (final path in ['/rest/interface/wifi', '/rest/interface/wireless']) {
       try {
@@ -524,9 +532,11 @@ class RouterProvisioningRepository {
         final rows = (response.data as List<dynamic>)
             .whereType<Map<String, dynamic>>()
             .toList();
-        names.addAll(
-          rows.map((row) => row['name'] as String?).whereType<String>(),
-        );
+        final found = rows
+            .map((row) => row['name'] as String?)
+            .whereType<String>();
+        names.addAll(found);
+        if (path.endsWith('/wireless')) legacy.addAll(found);
       } on DioException {
         // This RouterOS build/package doesn't have this menu at all --
         // not an error, just "nothing here," the other wireless driver's
@@ -534,7 +544,7 @@ class RouterProvisioningRepository {
       }
     }
 
-    return names;
+    return (names, legacy);
   }
 
   /// Reads whether this board's own RouterOS `device-mode` restriction
