@@ -807,9 +807,12 @@ class RouterOsConnectionService
         // section on the Live tab) keeps getting THAT directory on every future
         // "Provision via API"/auto-provisioning push too, instead of this method silently
         // reverting to the wrong default every time.
-        $loginPageResult = $this->pushHotspotLoginPage($router, $router->hotspot_login_directory);
+        // Server and profile first (2026-12-25): pushHotspotLoginPage() finds
+        // the hotspot server through the profile's html-directory to restore
+        // RouterOS's full page set, so both must exist before it runs.
         $hotspotServerStep = $this->applyHotspotServer($router);
         $profileStep = $this->applyHotspotProfile($router);
+        $loginPageResult = $this->pushHotspotLoginPage($router, $router->hotspot_login_directory);
 
         $result['steps'] = array_merge($result['steps'], $walledGardenResult['steps'], $loginPageResult['steps']);
         $result['steps'][] = $hotspotServerStep;
@@ -2282,7 +2285,7 @@ class RouterOsConnectionService
             ];
         }
 
-        $steps = [
+        $steps = $this->restoreHotspotPageSetSteps($router, self::resolveHotspotDirectory($directory)) + [
             'Push hotspot login page' => (new Query('/tool/fetch'))
                 ->equal('url', $this->provisioning->loginPageUrl())
                 ->equal('dst-path', self::resolveHotspotDirectory($directory).'/login.html')
@@ -2291,6 +2294,50 @@ class RouterOsConnectionService
         ];
 
         return $this->runSteps($router, $steps);
+    }
+
+    /**
+     * A hotspot needs RouterOS's full set of page files in its
+     * html-directory, not just our login.html. Without rlogin.html etc. a
+     * signed-out phone's captive-portal check gets nothing back, so it
+     * shows "connected, no internet" and never opens the sign-in page
+     * (confirmed live 2026-12-25 on an RB951Ui whose `hotspot` folder held
+     * only login.html; `/ip hotspot reset-html` fixed it). When the folder
+     * is missing that set, this restores RouterOS's defaults first via the
+     * hotspot server using it; our login.html is fetched right after, so
+     * it replaces the default one. Returns no steps when the set is there
+     * or the router can't be read.
+     *
+     * @return array<string, Query>
+     */
+    private function restoreHotspotPageSetSteps(Router $router, string $directory): array
+    {
+        try {
+            $client = $this->client($router, 8);
+
+            $hasPageSet = $this->rowsAt($client, '/file/print')
+                ->contains(fn (array $row): bool => ($row['name'] ?? null) === $directory.'/rlogin.html');
+            if ($hasPageSet) {
+                return [];
+            }
+
+            $profiles = $this->rowsAt($client, '/ip/hotspot/profile/print')
+                ->filter(fn (array $row): bool => trim((string) ($row['html-directory'] ?? ''), '/') === $directory)
+                ->pluck('name');
+            $server = $this->rowsAt($client, '/ip/hotspot/print')
+                ->first(fn (array $row): bool => $profiles->contains($row['profile'] ?? null));
+        } catch (\Throwable) {
+            return [];
+        }
+
+        if (! $server) {
+            return [];
+        }
+
+        return [
+            'Restore hotspot page files ('.$directory.')' => (new Query('/ip/hotspot/reset-html'))
+                ->equal('numbers', $server['.id']),
+        ];
     }
 
     /**
@@ -2353,7 +2400,7 @@ class RouterOsConnectionService
             'mgmt' => self::DEFAULT_MGMT_DIRECTORY,
         };
 
-        $steps = [
+        $steps = $this->restoreHotspotPageSetSteps($router, $directory) + [
             "Push {$network} login page" => (new Query('/tool/fetch'))
                 ->equal('url', $this->provisioning->loginPageUrl($network))
                 ->equal('dst-path', $directory.'/login.html')
