@@ -99,6 +99,14 @@ class _RouterRemoteAccessScreenState
     _notify('$label copied to clipboard');
   }
 
+  /// No response at all (statusCode null) almost always means this phone
+  /// was on the router's own Wi-Fi: renaming it or changing its password
+  /// disconnects every device on it, so the change was applied but the
+  /// confirmation never arrived (live report, 2026-12-25).
+  String _wifiChangeErrorMessage(ApiException e) => e.statusCode == null
+      ? 'The change was sent, but the confirmation didn\x27t arrive. If this phone is on this router\x27s Wi-Fi, the change disconnected it: reconnect with the new name or password to confirm.'
+      : e.displayMessage;
+
   Future<void> _saveSsid() async {
     final ssid = _ssidController.text.trim();
     if (ssid.isEmpty) {
@@ -119,7 +127,7 @@ class _RouterRemoteAccessScreenState
                   'The router rejected this change.'),
       );
     } on ApiException catch (e) {
-      _notify(e.displayMessage);
+      _notify(_wifiChangeErrorMessage(e));
     } finally {
       if (mounted) setState(() => _savingSsid = false);
     }
@@ -145,7 +153,7 @@ class _RouterRemoteAccessScreenState
                   'The router rejected this change.'),
       );
     } on ApiException catch (e) {
-      _notify(e.displayMessage);
+      _notify(_wifiChangeErrorMessage(e));
     } finally {
       if (mounted) setState(() => _savingMgmtSsid = false);
     }
@@ -171,7 +179,7 @@ class _RouterRemoteAccessScreenState
                   'The router rejected this change.'),
       );
     } on ApiException catch (e) {
-      _notify(e.displayMessage);
+      _notify(_wifiChangeErrorMessage(e));
     } finally {
       if (mounted) setState(() => _savingMgmtPassword = false);
     }
