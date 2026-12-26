@@ -52,7 +52,7 @@ class AppLockService {
   Future<bool> authenticate() async {
     try {
       return await _auth.authenticate(
-        localizedReason: 'Unlock HotspotFreeRAD',
+        localizedReason: 'Unlock MMS Radius',
         biometricOnly: false,
         persistAcrossBackgrounding: true,
       );

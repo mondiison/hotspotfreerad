@@ -39,7 +39,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('HotspotFreeRAD'), findsOneWidget);
+    expect(find.text('MMS Radius'), findsOneWidget);
     expect(find.widgetWithText(ElevatedButton, 'Sign in'), findsOneWidget);
   });
 }

@@ -24,7 +24,7 @@ class TwoFactorService
 
     public function provisioningUri(User $user, string $secret): string
     {
-        $issuer = str(config('app.name', 'HotspotFreeRAD'))->replace(':', '')->toString();
+        $issuer = str(config('app.name', 'MMS Radius'))->replace(':', '')->toString();
         $label = rawurlencode($issuer.':'.$user->email);
 
         return 'otpauth://totp/'.$label.'?secret='.$secret.'&issuer='.rawurlencode($issuer).'&algorithm=SHA1&digits=6&period=30';

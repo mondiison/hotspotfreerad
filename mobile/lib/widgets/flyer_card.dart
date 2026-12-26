@@ -106,7 +106,7 @@ class FlyerCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           const Text(
-            'Powered by HotspotFreeRAD',
+            'Powered by MMS Radius',
             style: TextStyle(
               color: Colors.white54,
               fontSize: 11,

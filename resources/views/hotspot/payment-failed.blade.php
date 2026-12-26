@@ -25,7 +25,7 @@
 <body class="min-h-screen bg-zinc-950 text-white antialiased" style="--brand: {{ $brandColor }}">
     <main class="mx-auto flex min-h-screen w-full max-w-2xl flex-col justify-center px-5 py-8">
         <section class="rounded-lg border border-white/10 bg-white p-6 text-zinc-950">
-            <p class="text-sm font-medium" style="color: var(--brand)">{{ $tenant?->company_name ?? 'HotspotFreeRAD' }}</p>
+            <p class="text-sm font-medium" style="color: var(--brand)">{{ $tenant?->company_name ?? config('app.name') }}</p>
             <p class="mt-2 text-sm font-medium text-red-600">Payment not confirmed</p>
             <h1 class="mt-2 text-2xl font-semibold">We could not activate this internet package yet.</h1>
             @if ($statusMessage ?? null)

@@ -269,7 +269,7 @@
 
                 <div>
                     <h2 class="text-xl font-bold tracking-tight">About {{ $tenant->company_name }}</h2>
-                    <p class="mt-3 leading-7 text-zinc-600 dark:text-zinc-400">{{ $tenant->public_site_about ?: 'This hotspot operator uses HotspotFreeRAD to manage plans, routers, and customer access through MikroTik and FreeRADIUS.' }}</p>
+                    <p class="mt-3 leading-7 text-zinc-600 dark:text-zinc-400">{{ $tenant->public_site_about ?: 'This hotspot operator uses MMS Radius to manage plans, routers, and customer access through MikroTik and FreeRADIUS.' }}</p>
                 </div>
 
                 <div>
@@ -291,7 +291,7 @@
 
         <footer class="border-t border-zinc-200 bg-white py-8 dark:border-white/10 dark:bg-zinc-950">
             <div class="mx-auto max-w-6xl px-5 text-center text-xs text-zinc-500 dark:text-zinc-400 sm:px-8">
-                &copy; {{ now()->year }} {{ $tenant->company_name }}. Powered by {{ config('app.name', 'HotspotFreeRAD') }}.
+                &copy; {{ now()->year }} {{ $tenant->company_name }}. Powered by {{ config('app.name', 'MMS Radius') }}.
             </div>
         </footer>
     </main>

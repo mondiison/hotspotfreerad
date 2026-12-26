@@ -79,7 +79,7 @@ class CustomerApp extends ConsumerWidget {
     final auth = ref.watch(customerAuthControllerProvider);
 
     return MaterialApp(
-      title: 'HotspotFreeRAD',
+      title: 'MMS Radius',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.build(),
       home: switch (auth.status) {

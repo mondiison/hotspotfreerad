@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ $title ?? 'HotspotFreeRAD' }}</title>
+    <title>{{ $title ?? config('app.name') }}</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -42,10 +42,10 @@
             }"
         >
             <div class="flex items-start justify-between gap-4">
-                <a href="{{ route('admin.dashboard') }}" wire:navigate class="flex min-w-0 items-center gap-3" title="HotspotFreeRAD">
+                <a href="{{ route('admin.dashboard') }}" wire:navigate class="flex min-w-0 items-center gap-3" title="{{ config('app.name') }}">
                     <span class="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-zinc-950 text-sm font-semibold text-white">HF</span>
                     <span class="min-w-0" :class="{ 'lg:hidden': sidebarCollapsed }">
-                        <span class="block truncate text-lg font-semibold">HotspotFreeRAD</span>
+                        <span class="block truncate text-lg font-semibold">{{ config('app.name') }}</span>
                         <span class="mt-1 block truncate text-sm text-zinc-500 dark:text-zinc-400">FreeRADIUS control</span>
                     </span>
                 </a>

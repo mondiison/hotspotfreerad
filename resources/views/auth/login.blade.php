@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Sign In - HotspotFreeRAD</title>
+    <title>Sign In - {{ config('app.name') }}</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -18,7 +18,7 @@
                 <div class="flex items-center gap-3">
                     <span class="grid h-10 w-10 place-items-center rounded-lg text-sm font-semibold text-white" style="background-color: var(--brand)">HF</span>
                     <div>
-                        <p class="font-semibold">HotspotFreeRAD</p>
+                        <p class="font-semibold">{{ config('app.name') }}</p>
                         <p class="mt-1 text-xs text-zinc-400 dark:text-zinc-500">Platform and tenant operations console</p>
                     </div>
                 </div>
@@ -49,7 +49,7 @@
                 <div class="w-full max-w-md">
                     <div class="mb-8">
                         <p class="text-sm font-medium" style="color: var(--brand)">Welcome back</p>
-                        <h2 class="mt-2 text-3xl font-semibold">Sign in to HotspotFreeRAD</h2>
+                        <h2 class="mt-2 text-3xl font-semibold">Sign in to {{ config('app.name') }}</h2>
                         <p class="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">Use your super admin or tenant admin credentials. Tenant admins are routed to their own tenant workspace after login.</p>
                     </div>
 

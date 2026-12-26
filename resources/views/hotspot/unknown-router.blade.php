@@ -24,7 +24,7 @@
                 </div>
             </dl>
             <div class="mt-5 rounded-md bg-zinc-100 p-4 text-sm text-zinc-700">
-                Add or update a router in HotspotFreeRAD so its NAS identifier exactly matches the MikroTik system identity.
+                Add or update a router in {{ config('app.name') }} so its NAS identifier exactly matches the MikroTik system identity.
             </div>
         </section>
     </main>

@@ -72,7 +72,7 @@ class _CustomerLoginScreenState extends ConsumerState<CustomerLoginScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'HotspotFreeRAD',
+                    'MMS Radius',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),

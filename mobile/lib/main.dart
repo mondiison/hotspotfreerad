@@ -42,7 +42,7 @@ class HotspotFreeRadApp extends ConsumerWidget {
     final auth = ref.watch(authControllerProvider);
 
     return MaterialApp(
-      title: 'HotspotFreeRAD',
+      title: 'MMS Radius',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.build(brandColorHex: auth.user?.tenant?.brandColor),
       home: switch (auth.status) {

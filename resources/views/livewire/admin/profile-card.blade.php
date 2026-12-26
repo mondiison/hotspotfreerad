@@ -289,7 +289,7 @@
                                 variant="outline"
                                 size="sm"
                                 icon="arrow-down-tray"
-                                @click="window.downloadTextFile(@js('hotspotfreerad-recovery-codes-'.str($user->email)->replace(['@', '.'], '-')->slug().'.txt'), @js('HotspotFreeRAD recovery codes for '.$user->email.PHP_EOL.PHP_EOL.implode(PHP_EOL, $plainRecoveryCodes).PHP_EOL))"
+                                @click="window.downloadTextFile(@js('mms-radius-recovery-codes-'.str($user->email)->replace(['@', '.'], '-')->slug().'.txt'), @js('HotspotFreeRAD recovery codes for '.$user->email.PHP_EOL.PHP_EOL.implode(PHP_EOL, $plainRecoveryCodes).PHP_EOL))"
                             >
                                 Download
                             </flux:button>
@@ -467,7 +467,7 @@
             <div class="flex flex-col justify-between gap-3 md:flex-row md:items-start">
                 <div>
                     <h2 class="text-base font-semibold">Mobile App Devices</h2>
-                    <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Phones/tablets currently signed in to the HotspotFreeRAD companion app with this account. Revoke a device here if it's lost or no longer yours -- useful precisely because the device itself may not be in hand to sign itself out.</p>
+                    <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Phones/tablets currently signed in to the {{ config('app.name') }} companion app with this account. Revoke a device here if it's lost or no longer yours -- useful precisely because the device itself may not be in hand to sign itself out.</p>
                 </div>
 
                 <flux:badge color="zinc">

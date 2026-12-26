@@ -45,7 +45,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('HotspotFreeRAD'), findsOneWidget);
+    expect(find.text('MMS Radius'), findsOneWidget);
     expect(find.widgetWithText(TextFormField, 'Email'), findsOneWidget);
     expect(find.text('Sign in'), findsOneWidget);
     expect(find.text('Not you? Use a different account'), findsNothing);

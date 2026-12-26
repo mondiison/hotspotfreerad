@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Multi-tenant hotspot, PPPoE, and POS billing for MikroTik networks -- built on FreeRADIUS, with automated payments and router fleet management.">
-    <title>{{ config('app.name', 'HotspotFreeRAD') }} -- Hotspot & PPPoE Billing for MikroTik Networks</title>
+    <title>{{ config('app.name', 'MMS Radius') }} -- Hotspot & PPPoE Billing for MikroTik Networks</title>
 
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet">
@@ -19,7 +19,7 @@
         <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
             <a href="{{ route('home') }}" class="flex items-center gap-2.5">
                 <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-sm font-bold text-white" style="background-color: var(--brand)">HF</span>
-                <span class="text-base font-semibold tracking-tight">{{ config('app.name', 'HotspotFreeRAD') }}</span>
+                <span class="text-base font-semibold tracking-tight">{{ config('app.name', 'MMS Radius') }}</span>
             </a>
 
             <nav class="hidden items-center gap-8 text-sm font-medium text-zinc-600 dark:text-zinc-400 md:flex">
@@ -58,7 +58,7 @@
                     </h1>
 
                     <p class="mt-6 max-w-lg text-lg leading-8 text-zinc-400">
-                        {{ config('app.name', 'HotspotFreeRAD') }} handles hotspot, PPPoE, and POS billing end to end -- vouchers, payment gateways, router fleet management, and automated RADIUS provisioning -- so you can focus on growing your network, not patching scripts together.
+                        {{ config('app.name', 'MMS Radius') }} handles hotspot, PPPoE, and POS billing end to end -- vouchers, payment gateways, router fleet management, and automated RADIUS provisioning -- so you can focus on growing your network, not patching scripts together.
                     </p>
 
                     <div class="mt-9 flex flex-wrap items-center gap-4">
@@ -201,7 +201,7 @@
                         <tr>
                             <th class="px-5 py-3 font-medium"></th>
                             <th class="px-5 py-3 font-medium">Standalone router</th>
-                            <th class="px-5 py-3 font-semibold" style="color: var(--brand-dark)">{{ config('app.name', 'HotspotFreeRAD') }}</th>
+                            <th class="px-5 py-3 font-semibold" style="color: var(--brand-dark)">{{ config('app.name', 'MMS Radius') }}</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-zinc-100 dark:divide-white/5">
@@ -458,7 +458,7 @@
                 <div>
                     <a href="{{ route('home') }}" class="flex items-center gap-2.5">
                         <span class="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-xs font-bold text-white" style="background-color: var(--brand)">HF</span>
-                        <span class="text-sm font-semibold">{{ config('app.name', 'HotspotFreeRAD') }}</span>
+                        <span class="text-sm font-semibold">{{ config('app.name', 'MMS Radius') }}</span>
                     </a>
                     <p class="mt-4 text-sm leading-6 text-zinc-500 dark:text-zinc-400">Hotspot, PPPoE, and POS billing for MikroTik networks, built on FreeRADIUS.</p>
                 </div>
@@ -490,7 +490,7 @@
             </div>
 
             <div class="mt-12 flex flex-col items-center justify-between gap-4 border-t border-zinc-200 pt-8 text-sm text-zinc-500 dark:border-white/10 dark:text-zinc-400 sm:flex-row">
-                <p>&copy; {{ now()->year }} {{ config('app.name', 'HotspotFreeRAD') }}. All rights reserved.</p>
+                <p>&copy; {{ now()->year }} {{ config('app.name', 'MMS Radius') }}. All rights reserved.</p>
             </div>
         </div>
     </footer>

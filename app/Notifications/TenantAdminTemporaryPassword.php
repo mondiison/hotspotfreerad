@@ -28,7 +28,7 @@ class TenantAdminTemporaryPassword extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject('Your HotspotFreeRAD tenant admin access')
+            ->subject('Your '.config('app.name').' tenant admin access')
             ->greeting('Hello '.$this->tenant->company_name.' Admin,')
             ->line('Your tenant admin account has been created.')
             ->line('Email: '.$notifiable->email)

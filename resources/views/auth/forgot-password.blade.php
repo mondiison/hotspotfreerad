@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Reset Password - HotspotFreeRAD</title>
+    <title>Reset Password - {{ config('app.name') }}</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -16,7 +16,7 @@
                 <div class="flex items-center gap-3">
                     <span class="grid h-10 w-10 place-items-center rounded-lg bg-emerald-700 text-sm font-semibold">HF</span>
                     <div>
-                        <p class="font-semibold">HotspotFreeRAD</p>
+                        <p class="font-semibold">{{ config('app.name') }}</p>
                         <p class="mt-1 text-xs text-zinc-400 dark:text-zinc-500">Account recovery</p>
                     </div>
                 </div>
@@ -33,7 +33,7 @@
             <div class="flex items-center justify-center px-5 py-10 sm:px-8 lg:px-12">
                 <div class="w-full max-w-md">
                     <div class="mb-8">
-                        <p class="text-sm font-medium text-emerald-700">HotspotFreeRAD</p>
+                        <p class="text-sm font-medium text-emerald-700">{{ config('app.name') }}</p>
                         <h1 class="mt-2 text-3xl font-semibold">Reset your password</h1>
                         <p class="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">Enter your admin email and we will send a secure reset link if the account exists.</p>
                     </div>

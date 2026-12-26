@@ -157,7 +157,7 @@ class _ConfirmingPush extends StatelessWidget {
         const CircularProgressIndicator(),
         const SizedBox(height: 16),
         Text(
-          status ?? 'Confirming setup with HotspotFreeRAD...',
+          status ?? 'Confirming setup with MMS Radius...',
           textAlign: TextAlign.center,
         ),
       ],
@@ -402,7 +402,7 @@ class _RouterReadySummaryState extends ConsumerState<_RouterReadySummary> {
             ),
           ],
           text:
-              '${data.routerName} is live! Powered by HotspotFreeRAD -- ${data.websiteUrl}',
+              '${data.routerName} is live! Powered by MMS Radius -- ${data.websiteUrl}',
         ),
       );
     } catch (e) {

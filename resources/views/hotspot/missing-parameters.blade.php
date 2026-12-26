@@ -26,7 +26,7 @@
             </dl>
 
             <div class="mt-5 rounded-md bg-zinc-100 p-4 text-sm leading-6 text-zinc-700">
-                Replace the MikroTik hotspot <span class="font-mono">login.html</span> with the latest template from HotspotFreeRAD docs. The template must pass <span class="font-mono">$(mac)</span> and <span class="font-mono">$(identity)</span> to this portal URL.
+                Replace the MikroTik hotspot <span class="font-mono">login.html</span> with the latest template from {{ config('app.name') }} docs. The template must pass <span class="font-mono">$(mac)</span> and <span class="font-mono">$(identity)</span> to this portal URL.
             </div>
         </section>
     </main>

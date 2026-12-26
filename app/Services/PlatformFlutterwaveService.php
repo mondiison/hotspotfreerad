@@ -129,7 +129,7 @@ class PlatformFlutterwaveService
                     'name' => $payment->tenant->company_name,
                 ],
                 'customizations' => [
-                    'title' => 'HotspotFreeRAD subscription',
+                    'title' => config('app.name').' subscription',
                     'description' => $payment->billingPlan->name,
                 ],
                 'meta' => [

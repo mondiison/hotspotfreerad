@@ -9,7 +9,7 @@ class HotspotTestMail extends Mailable
     public function build(): self
     {
         return $this
-            ->subject('HotspotFreeRAD mail test')
+            ->subject(config('app.name').' mail test')
             ->text('mail.test');
     }
 }

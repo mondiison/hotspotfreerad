@@ -14,7 +14,7 @@ class MarketingSmokeTest extends TestCase
         $response = $this->get('/');
 
         $response->assertOk();
-        $response->assertSee(config('app.name', 'HotspotFreeRAD'));
+        $response->assertSee(config('app.name', 'MMS Radius'));
     }
 
     public function test_marketing_home_page_renders_active_billing_plans(): void

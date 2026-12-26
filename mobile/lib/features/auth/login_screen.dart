@@ -123,7 +123,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   Text(
                     remembered != null
                         ? 'Welcome back, ${remembered.name}'
-                        : 'HotspotFreeRAD',
+                        : 'MMS Radius',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineSmall,
                   ),

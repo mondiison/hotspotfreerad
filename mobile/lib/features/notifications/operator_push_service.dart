@@ -50,7 +50,7 @@ class OperatorPushService {
       final messaging = FirebaseMessaging.instance;
       final settings = await messaging.requestPermission();
       if (settings.authorizationStatus == AuthorizationStatus.denied) {
-        return 'Notifications are blocked for this app. Allow them in the phone\'s Settings > Apps > HotspotFreeRAD > Notifications.';
+        return 'Notifications are blocked for this app. Allow them in the phone\'s Settings > Apps > MMS Radius > Notifications.';
       }
       final token = await messaging.getToken();
       if (token == null) {
