@@ -22,7 +22,11 @@
                 @endforeach
             </flux:select>
             @if ($plans->isEmpty())
-                <flux:text class="text-amber-600">You have no active client plans yet -- <a href="{{ route('admin.client-billing-plans.create') }}" wire:navigate class="underline">create one first</a>.</flux:text>
+                @if (auth()->user()->isSuperAdmin())
+                    <flux:text class="text-amber-600">You have no active client plans yet -- <a href="{{ route('admin.client-billing-plans.create') }}" wire:navigate class="underline">create one first</a>.</flux:text>
+                @else
+                    <flux:text class="text-amber-600">There are no active client plans yet. Ask the platform admin to add one.</flux:text>
+                @endif
             @endif
         @endunless
 

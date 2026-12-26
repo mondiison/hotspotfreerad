@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Models\Router;
+use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\NavGroups;
 use App\Support\StaffPermissions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -18,6 +21,38 @@ class AdminNavigationTest extends TestCase
             'company_name' => 'Nav Test ISP',
             'owner_email' => 'nav-owner@example.com',
         ]);
+    }
+
+    /**
+     * 2026-12-26: every Settings link a tenant admin is shown must actually
+     * open for them. "Client Plans" used to be listed for tenant admins but
+     * answered 403, since the page is super-admin only.
+     */
+    public function test_every_settings_link_shown_to_a_tenant_admin_opens(): void
+    {
+        $tenant = $this->makeTenant();
+        $admin = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+
+        $links = collect(NavGroups::visibleSettingsGroups($admin))->flatMap(fn (array $group) => $group['links']);
+        $this->assertNotContains('admin.client-billing-plans.index', $links->pluck('route'));
+
+        foreach ($links as $link) {
+            $status = $this->actingAs($admin)->get(route($link['route']))->status();
+            $this->assertNotSame(403, $status, $link['label'].' is shown to tenant admins but forbidden');
+        }
+    }
+
+    public function test_routers_list_hides_the_super_admin_only_script_button(): void
+    {
+        $tenant = $this->makeTenant();
+        $shop = Shop::create(['tenant_id' => $tenant->id, 'name' => 'Main']);
+        $router = Router::create(['shop_id' => $shop->id, 'name' => 'R1', 'nas_identifier' => 'r1-nav', 'wireguard_internal_ip' => '10.8.0.40', 'shared_secret' => 's']);
+        $admin = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+
+        $this->actingAs($admin)->get(route('admin.routers.index'))->assertOk()->assertDontSee(route('admin.routers.show', $router));
+
+        $superAdmin = User::factory()->create(['role' => 'super_admin', 'tenant_id' => null, 'is_active' => true]);
+        $this->actingAs($superAdmin)->get(route('admin.routers.index'))->assertSee(route('admin.routers.show', $router));
     }
 
     public function test_settings_landing_page_is_reachable_by_every_role(): void

@@ -64,7 +64,7 @@ class RouterAlertNotification extends Notification implements ShouldQueue
             ->greeting($this->label())
             ->line($this->message)
             ->line('Router: '.$this->router->name.' ('.$this->router->shop?->name.')')
-            ->action('View router', route('admin.routers.show', $this->router));
+            ->action('View router', $this->routerUrl($notifiable));
     }
 
     /**
@@ -79,8 +79,19 @@ class RouterAlertNotification extends Notification implements ShouldQueue
             'event' => NotificationEvents::ROUTER_ALERT,
             'label' => $this->label(),
             'message' => $this->message,
-            'url' => route('admin.routers.show', $this->router),
+            'url' => $this->routerUrl($notifiable),
         ];
+    }
+
+    /**
+     * The router's detail page is super-admin-only, so everyone else is
+     * sent to the Routers list instead of a 403 (2026-12-26).
+     */
+    private function routerUrl(object $notifiable): string
+    {
+        return method_exists($notifiable, 'isSuperAdmin') && $notifiable->isSuperAdmin()
+            ? route('admin.routers.show', $this->router)
+            : route('admin.routers.index');
     }
 
     /** @return array{title: string, body: string, data: array<string, string>} */

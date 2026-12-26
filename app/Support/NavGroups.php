@@ -93,7 +93,9 @@ class NavGroups
                 'label' => 'Reselling',
                 'links' => [
                     ['label' => 'Clients', 'route' => 'admin.clients.index', 'icon' => 'user-group', 'tenant_admin' => true],
-                    ['label' => 'Client Plans', 'route' => 'admin.client-billing-plans.index', 'icon' => 'document-text', 'tenant_admin' => true],
+                    // Super admin only since 2026-12-08 (ClientBillingPlanController); it
+                    // used to be shown to tenant admins, who then got a 403.
+                    ['label' => 'Client Plans', 'route' => 'admin.client-billing-plans.index', 'icon' => 'document-text', 'super_admin' => true],
                 ],
             ],
             [

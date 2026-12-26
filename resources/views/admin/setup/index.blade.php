@@ -199,7 +199,7 @@
                     <h2 class="mt-2 text-xl font-semibold">Captive portal checklist</h2>
                     <p class="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">Use these checks after the RouterOS script and login.html template have been applied.</p>
                 </div>
-                @if ($firstRouter)
+                @if ($firstRouter && auth()->user()->isSuperAdmin())
                     <flux:button href="{{ route('admin.routers.show', $firstRouter) }}" wire:navigate variant="outline" size="sm" icon="command-line">Script</flux:button>
                 @endif
             </div>
