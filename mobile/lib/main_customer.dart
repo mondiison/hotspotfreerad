@@ -12,6 +12,7 @@ import 'lock/app_lock_gate.dart';
 import 'customer/onboarding/onboarding_screen.dart';
 import 'customer/onboarding/onboarding_service.dart';
 import 'theming/app_theme.dart';
+import 'widgets/system_nav_inset.dart';
 
 /// Must stay a top-level function annotated exactly like this -- FCM
 /// invokes it in its own background isolate when a push arrives while the
@@ -79,6 +80,7 @@ class CustomerApp extends ConsumerWidget {
     final auth = ref.watch(customerAuthControllerProvider);
 
     return MaterialApp(
+      builder: (context, child) => SystemNavInset(child: child!),
       title: 'MMS Radius',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.build(),

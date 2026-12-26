@@ -9,6 +9,7 @@ import 'features/billing/client_billing_gate.dart';
 import 'features/shell/operator_shell.dart';
 import 'lock/app_lock_gate.dart';
 import 'theming/app_theme.dart';
+import 'widgets/system_nav_inset.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -42,6 +43,7 @@ class HotspotFreeRadApp extends ConsumerWidget {
     final auth = ref.watch(authControllerProvider);
 
     return MaterialApp(
+      builder: (context, child) => SystemNavInset(child: child!),
       title: 'MMS Radius',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.build(brandColorHex: auth.user?.tenant?.brandColor),
