@@ -84,6 +84,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/redirect-after-login', RedirectAfterLoginController::class)->name('redirect-after-login');
     Route::get('/change-password', [ForcePasswordChangeController::class, 'edit'])->name('password.force-change');
     Route::put('/change-password', [ForcePasswordChangeController::class, 'update'])->name('password.force-update');
+    Route::post('/look', \App\Http\Controllers\LookController::class)->name('look.toggle');
 });
 
 Route::get('/hotspot/portal', [PortalController::class, 'show'])->name('hotspot.portal');
