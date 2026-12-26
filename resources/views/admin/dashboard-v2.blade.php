@@ -1,0 +1,214 @@
+<x-layouts.admin title="Home" heading="Home">
+    @php
+        // Web redesign (2026-12-26), the new look's Home: the mobile app's
+        // Home layout (greeting, stat tiles, needs attention, sales, quick
+        // actions, routers) built from DashboardController's existing data.
+        // Kept to this one PHP block on purpose -- see CLAUDE.md on Blade's
+        // directive matcher and inline one-liners.
+        $user = auth()->user();
+        $can = fn (string $route): bool => $user->canAccessRoute($route);
+        $money = fn ($value): string => '₦'.number_format((float) $value, 0);
+        $hour = (int) now()->format('G');
+        $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
+        $firstName = \Illuminate\Support\Str::before($user->name, ' ');
+
+        $tiles = array_values(array_filter([
+            ['label' => 'Sales this month', 'value' => $money($monthFinanceSummary['gross_sales']), 'icon' => 'banknotes', 'route' => $can('admin.reports.sales') ? route('admin.reports.sales') : null],
+            ['label' => 'Users online', 'value' => number_format($onlineUserCount), 'icon' => 'users', 'route' => $can('admin.subscriptions.index') ? route('admin.subscriptions.index', ['status' => 'active']) : null],
+            $can('admin.routers.index') ? ['label' => 'Routers online', 'value' => $onlineRouterCount.' / '.$routerCount, 'icon' => 'signal', 'route' => route('admin.routers.index')] : null,
+            $can('admin.packages.index') ? ['label' => 'Active plans', 'value' => number_format($activePackageCount), 'icon' => 'rectangle-stack', 'route' => route('admin.packages.index')] : null,
+        ]));
+
+        $attentionRows = array_values(array_filter([
+            ($attention['offline_router_count'] ?? 0) > 0 && $can('admin.routers.index')
+                ? ['label' => $attention['offline_router_count'].' router(s) offline', 'hint' => 'Customers on them can\'t connect', 'icon' => 'signal-slash', 'tone' => 'red', 'route' => route('admin.routers.index', ['status' => 'offline'])] : null,
+            ($attention['payment_attention_count'] ?? 0) > 0 && $can('admin.payments.index')
+                ? ['label' => $attention['payment_attention_count'].' payment(s) need attention', 'hint' => 'Last 24 hours', 'icon' => 'exclamation-triangle', 'tone' => 'red', 'route' => route('admin.payments.index', ['status' => 'pending'])] : null,
+            ($attention['vouchers_awaiting_redemption'] ?? 0) > 0 && $can('admin.vouchers.index')
+                ? ['label' => $attention['vouchers_awaiting_redemption'].' paid voucher(s) not used yet', 'hint' => $money($attention['vouchers_awaiting_redemption_value'] ?? 0).' paid', 'icon' => 'ticket', 'tone' => 'amber', 'route' => route('admin.vouchers.index', ['status' => 'awaiting_redemption'])] : null,
+            ($attention['hotspot_due_soon'] ?? 0) > 0 && $can('admin.subscriptions.index')
+                ? ['label' => $attention['hotspot_due_soon'].' hotspot plan(s) ending today', 'hint' => 'Within 24 hours', 'icon' => 'clock', 'tone' => 'amber', 'route' => route('admin.subscriptions.index', ['status' => 'expiring_soon'])] : null,
+            ($attention['pppoe_due_soon'] ?? 0) > 0 && $can('admin.pppoe-subscribers.index')
+                ? ['label' => $attention['pppoe_due_soon'].' PPPoE subscriber(s) due', 'hint' => 'Within 7 days', 'icon' => 'clock', 'tone' => 'amber', 'route' => route('admin.pppoe-subscribers.index', ['status' => 'expiring_soon'])] : null,
+            ($attention['pos_due_soon'] ?? 0) > 0 && $can('admin.pos-devices.index')
+                ? ['label' => $attention['pos_due_soon'].' POS device(s) due', 'hint' => 'Within 7 days', 'icon' => 'clock', 'tone' => 'amber', 'route' => route('admin.pos-devices.index', ['status' => 'expiring_soon'])] : null,
+        ]));
+
+        $actions = array_values(array_filter([
+            $can('admin.vouchers.index') ? ['label' => 'New voucher batch', 'icon' => 'ticket', 'route' => route('admin.vouchers.index', ['open' => 'create'])] : null,
+            $can('admin.packages.index') ? ['label' => 'New plan', 'icon' => 'rectangle-stack', 'route' => route('admin.packages.index', ['open' => 'create'])] : null,
+            ($user->isTenantAdmin() || $user->isSuperAdmin()) && $can('admin.routers.index') ? ['label' => 'Add router', 'icon' => 'signal', 'route' => route('admin.routers.index', ['open' => 'create'])] : null,
+        ]));
+
+        $trend = collect($dailySalesTrend);
+        $trendMax = max(1, (float) $trend->max('total'));
+        $launchSteps = collect($tenantLaunchChecklist ?? []);
+        $launchDone = $launchSteps->where('complete', true)->count();
+        $statusTone = fn (?string $status): string => match ($status) {
+            'Online' => 'bg-emerald-500',
+            'Recently seen' => 'bg-sky-500',
+            default => 'bg-zinc-400',
+        };
+    @endphp
+
+    <div class="space-y-6">
+
+        <section class="rounded-3xl p-5 text-white sm:p-6" style="background: linear-gradient(135deg, var(--brand), color-mix(in oklab, var(--brand) 65%, #000));">
+            <p class="text-sm opacity-80">{{ now()->format('l, j F') }}</p>
+            <h2 class="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{{ $greeting }}, {{ $firstName }}</h2>
+            <p class="mt-1 text-sm opacity-80">{{ $user->tenant?->company_name ?? config('app.name') }}</p>
+            @if ($launchSteps->isNotEmpty() && $launchDone < $launchSteps->count())
+                <div class="mt-4 rounded-2xl bg-white/15 p-3 text-sm">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="font-medium">Getting set up: {{ $launchDone }} of {{ $launchSteps->count() }} done</span>
+                        <span>{{ (int) round($launchDone / max(1, $launchSteps->count()) * 100) }}%</span>
+                    </div>
+                    <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-white/25">
+                        <div class="h-full rounded-full bg-white" style="width: {{ (int) round($launchDone / max(1, $launchSteps->count()) * 100) }}%"></div>
+                    </div>
+                    @foreach ($launchSteps->where('complete', false)->take(1) as $step)
+                        <a href="{{ route($step['route']) }}" wire:navigate class="mt-3 inline-flex items-center gap-1 font-semibold underline-offset-2 hover:underline">
+                            Next: {{ $step['label'] }} <flux:icon.chevron-right variant="micro" />
+                        </a>
+                    @endforeach
+                </div>
+            @endif
+        </section>
+
+        {{-- Stat tiles --}}
+        <section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            @foreach ($tiles as $tile)
+                <a @if ($tile['route']) href="{{ $tile['route'] }}" wire:navigate @endif
+                    class="block rounded-2xl bg-white p-4 ring-1 ring-zinc-200/70 transition dark:bg-zinc-900 dark:ring-zinc-800 {{ $tile['route'] ? 'hover:ring-zinc-300 dark:hover:ring-zinc-700' : '' }}">
+                    <span class="grid size-9 place-items-center rounded-full" style="background: color-mix(in oklab, var(--brand) 14%, transparent); color: var(--brand);">
+                        <x-dynamic-component :component="'flux::icon.'.$tile['icon']" variant="mini" />
+                    </span>
+                    <p class="mt-3 truncate text-xl font-extrabold tracking-tight sm:text-2xl">{{ $tile['value'] }}</p>
+                    <p class="truncate text-sm text-zinc-500 dark:text-zinc-400">{{ $tile['label'] }}</p>
+                </a>
+            @endforeach
+        </section>
+
+        <div class="grid gap-6 lg:grid-cols-5">
+            <div class="space-y-6 lg:col-span-3">
+                {{-- Needs attention --}}
+                <section class="rounded-2xl bg-white ring-1 ring-zinc-200/70 dark:bg-zinc-900 dark:ring-zinc-800">
+                    <h2 class="px-5 pt-4 text-base font-semibold">Needs your attention</h2>
+                    @if ($attentionRows === [])
+                        <p class="flex items-center gap-2 px-5 pb-5 pt-2 text-sm text-zinc-500">
+                            <flux:icon.check-circle variant="mini" class="text-emerald-500" /> All good. Nothing needs you right now.
+                        </p>
+                    @else
+                        <ul class="mt-2 divide-y divide-zinc-100 dark:divide-zinc-800">
+                            @foreach ($attentionRows as $row)
+                                <li>
+                                    <a href="{{ $row['route'] }}" wire:navigate class="flex items-center gap-3 px-5 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-800/50">
+                                        <span class="grid size-9 shrink-0 place-items-center rounded-full {{ $row['tone'] === 'red' ? 'bg-red-50 text-red-600 dark:bg-red-950/50 dark:text-red-300' : 'bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-300' }}">
+                                            <x-dynamic-component :component="'flux::icon.'.$row['icon']" variant="mini" />
+                                        </span>
+                                        <span class="min-w-0 flex-1">
+                                            <span class="block truncate font-medium">{{ $row['label'] }}</span>
+                                            <span class="block truncate text-sm text-zinc-500">{{ $row['hint'] }}</span>
+                                        </span>
+                                        <flux:icon.chevron-right variant="mini" class="text-zinc-400" />
+                                    </a>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+                </section>
+
+                {{-- Sales --}}
+                <section class="rounded-2xl bg-white p-5 ring-1 ring-zinc-200/70 dark:bg-zinc-900 dark:ring-zinc-800">
+                    <div class="flex items-baseline justify-between gap-3">
+                        <h2 class="text-base font-semibold">Sales, {{ $monthFinanceSummary['period'] }}</h2>
+                        @if ($can('admin.reports.sales'))
+                            <a href="{{ route('admin.reports.sales') }}" wire:navigate class="text-sm font-medium" style="color: var(--brand)">Report</a>
+                        @endif
+                    </div>
+                    <dl class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+                        <div><dt class="text-xs text-zinc-500">Gross</dt><dd class="text-lg font-bold">{{ $money($monthFinanceSummary['gross_sales']) }}</dd></div>
+                        <div><dt class="text-xs text-zinc-500">After fees</dt><dd class="text-lg font-bold">{{ $money($monthFinanceSummary['tenant_net']) }}</dd></div>
+                        <div><dt class="text-xs text-zinc-500">Expenses</dt><dd class="text-lg font-bold">{{ $money($monthFinanceSummary['expenses']) }}</dd></div>
+                        <div><dt class="text-xs text-zinc-500">Profit</dt><dd class="text-lg font-bold {{ $monthFinanceSummary['profit'] < 0 ? 'text-red-600' : '' }}">{{ $money($monthFinanceSummary['profit']) }}</dd></div>
+                    </dl>
+                    <div class="mt-5">
+                        <p class="text-xs text-zinc-500">Last 7 days</p>
+                        <div class="mt-2 flex h-24 items-end gap-2">
+                            @foreach ($trend as $day)
+                                <div class="flex flex-1 flex-col items-center gap-1" title="{{ \Illuminate\Support\Carbon::parse($day['date'])->format('D j M') }}: {{ $money($day['total']) }}">
+                                    <div class="w-full rounded-t-lg" style="height: {{ max(4, (int) round($day['total'] / $trendMax * 80)) }}px; background: var(--brand); opacity: {{ $loop->last ? '1' : '0.45' }};"></div>
+                                    <span class="text-[10px] text-zinc-500">{{ \Illuminate\Support\Carbon::parse($day['date'])->format('D') }}</span>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <div class="space-y-6 lg:col-span-2">
+                {{-- Quick actions --}}
+                @if ($actions !== [])
+                    <section class="rounded-2xl bg-white p-5 ring-1 ring-zinc-200/70 dark:bg-zinc-900 dark:ring-zinc-800">
+                        <h2 class="text-base font-semibold">Quick actions</h2>
+                        <div class="mt-3 grid gap-2">
+                            @foreach ($actions as $action)
+                                <a href="{{ $action['route'] }}" wire:navigate class="flex items-center gap-3 rounded-xl px-3 py-2.5 font-medium transition hover:opacity-90" style="background: color-mix(in oklab, var(--brand) 10%, transparent); color: var(--brand);">
+                                    <x-dynamic-component :component="'flux::icon.'.$action['icon']" variant="mini" />
+                                    {{ $action['label'] }}
+                                </a>
+                            @endforeach
+                        </div>
+                    </section>
+                @endif
+
+                {{-- Routers --}}
+                @if ($can('admin.routers.index'))
+                    <section class="rounded-2xl bg-white ring-1 ring-zinc-200/70 dark:bg-zinc-900 dark:ring-zinc-800">
+                        <div class="flex items-baseline justify-between gap-3 px-5 pt-4">
+                            <h2 class="text-base font-semibold">Routers</h2>
+                            <a href="{{ route('admin.routers.index') }}" wire:navigate class="text-sm font-medium" style="color: var(--brand)">See all</a>
+                        </div>
+                        @if ($routerHealth->isEmpty())
+                            <p class="px-5 pb-5 pt-2 text-sm text-zinc-500">No routers yet.</p>
+                        @else
+                            <ul class="mt-2 divide-y divide-zinc-100 dark:divide-zinc-800">
+                                @foreach ($routerHealth as $router)
+                                    <li class="flex items-center gap-3 px-5 py-3">
+                                        <span class="size-2.5 shrink-0 rounded-full {{ $statusTone($router->detected_status) }}" aria-hidden="true"></span>
+                                        <span class="min-w-0 flex-1">
+                                            <span class="block truncate font-medium">{{ $router->name }}</span>
+                                            <span class="block truncate text-xs text-zinc-500">{{ $router->detected_status ?? 'Unknown' }} · {{ $router->last_seen_at?->diffForHumans() ?? 'never seen' }}</span>
+                                        </span>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        @endif
+                    </section>
+                @endif
+
+                {{-- Recent access --}}
+                @if ($recentSubscriptions->isNotEmpty())
+                    <section class="rounded-2xl bg-white ring-1 ring-zinc-200/70 dark:bg-zinc-900 dark:ring-zinc-800">
+                        <h2 class="px-5 pt-4 text-base font-semibold">Recent customers</h2>
+                        <ul class="mt-2 divide-y divide-zinc-100 dark:divide-zinc-800">
+                            @foreach ($recentSubscriptions as $subscription)
+                                <li class="flex items-center justify-between gap-3 px-5 py-3 text-sm">
+                                    <span class="min-w-0">
+                                        <span class="block truncate font-medium">{{ $subscription->package?->name ?? 'Plan' }}</span>
+                                        <span class="block truncate text-xs text-zinc-500">{{ $subscription->shop?->name }}</span>
+                                    </span>
+                                    <span class="shrink-0 text-xs text-zinc-500">{{ $subscription->created_at?->diffForHumans() }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </section>
+                @endif
+
+            </div>
+        </div>
+        <p class="text-center">
+            <a href="{{ route('admin.dashboard', ['view' => 'full']) }}" wire:navigate class="text-sm font-medium" style="color: var(--brand)">See the full dashboard</a>
+        </p>
+    </div>
+</x-layouts.admin>

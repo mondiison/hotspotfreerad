@@ -2,10 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Admin\PackagesIndex;
+use App\Models\Router;
+use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\NavGroups;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 /** Web redesign (2026-12-26): the "Try the new look" switch and the app shell. */
@@ -59,6 +63,47 @@ class NewLookTest extends TestCase
             ->assertOk()
             ->assertSee(route('admin.vouchers.index'), false)
             ->assertDontSee(route('admin.routers.index'), false);
+    }
+
+    public function test_new_home_shows_greeting_tiles_and_quick_actions(): void
+    {
+        $admin = $this->admin();
+        $shop = Shop::create(['tenant_id' => $admin->tenant_id, 'name' => 'Main']);
+        Router::create(['shop_id' => $shop->id, 'name' => 'Plaza R1', 'nas_identifier' => 'look-r1', 'wireguard_internal_ip' => '10.8.0.60', 'shared_secret' => 's']);
+
+        $this->actingAs($admin)->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Needs your attention')
+            ->assertSee('Sales this month')
+            ->assertSee('1 router(s) offline')
+            ->assertSee('New voucher batch')
+            ->assertSee('Plaza R1')
+            ->assertSee('See the full dashboard');
+
+        // The full classic dashboard is still one tap away, inside the new frame.
+        $this->actingAs($admin)->get(route('admin.dashboard', ['view' => 'full']))
+            ->assertOk()
+            ->assertSee('ui-v2', false)
+            ->assertDontSee('Needs your attention');
+    }
+
+    public function test_new_home_hides_routers_from_operators_without_access(): void
+    {
+        $tenant = Tenant::create(['company_name' => 'Ops2 ISP', 'owner_email' => 'o2@example.com']);
+        $staff = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_staff', 'permissions' => ['vouchers'], 'is_active' => true, 'new_ui' => true]);
+
+        $this->actingAs($staff)->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertDontSee(route('admin.routers.index'), false)
+            ->assertDontSee('Add router');
+    }
+
+    public function test_quick_action_opens_the_create_form(): void
+    {
+        Livewire::withQueryParams(['open' => 'create'])
+            ->actingAs($this->admin())
+            ->test(PackagesIndex::class)
+            ->assertSet('showFormModal', true);
     }
 
     /** The parity guarantee: every page a tenant admin can reach still opens in the new look. */

@@ -17,6 +17,7 @@ use App\Models\Tenant;
 use App\Models\TenantBillingSubscription;
 use App\Models\User;
 use App\Models\Voucher;
+use App\Services\DashboardAttentionService;
 use App\Services\SecurityActivityReportService;
 use App\Support\RadiusAccountingStats;
 use App\Support\SchedulerHealth;
@@ -170,7 +171,13 @@ class DashboardController extends Controller
             ->sortBy(fn (Router $router) => $routerStatusPriority[$router->detected_status] ?? 0)
             ->take(6);
 
-        return view('admin.dashboard', [
+        // Web redesign (2026-12-26): the new look has its own Home, built
+        // from the same data plus the attention summary the mobile Home uses.
+        // ?view=full keeps every classic section reachable in the new look.
+        $newHome = $user->new_ui && request()->query('view') !== 'full';
+
+        return view($newHome ? 'admin.dashboard-v2' : 'admin.dashboard', [
+            'attention' => $newHome ? app(DashboardAttentionService::class)->summary($user) : null,
             'tenantCount' => $user->isSuperAdmin() ? Tenant::count() : 1,
             'shopCount' => $shopIds->count(),
             'routerCount' => $routers->count(),

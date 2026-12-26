@@ -75,6 +75,11 @@ class PackagesIndex extends Component
         $this->search = (string) ($filters['search'] ?? '');
         $this->status = (string) ($filters['status'] ?? '');
         $this->service = (string) ($filters['service'] ?? '');
+
+        // ?open=create (2026-12-26): Home's quick action opens the form.
+        if (request()->query('open') === 'create') {
+            $this->create();
+        }
     }
 
     public function updated($property): void

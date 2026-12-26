@@ -128,6 +128,11 @@ class VouchersIndex extends Component
         $this->used_to = (string) ($filters['used_to'] ?? '');
         $this->sold_from = (string) ($filters['sold_from'] ?? '');
         $this->sold_to = (string) ($filters['sold_to'] ?? '');
+
+        // ?open=create (2026-12-26): Home's quick action opens the form.
+        if (request()->query('open') === 'create') {
+            $this->create();
+        }
     }
 
     public function updated($property): void
