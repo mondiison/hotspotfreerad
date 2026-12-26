@@ -80,7 +80,7 @@
             @foreach ($tiles as $tile)
                 <a @if ($tile['route']) href="{{ $tile['route'] }}" wire:navigate @endif
                     class="block rounded-2xl bg-white p-4 ring-1 ring-zinc-200/70 transition dark:bg-zinc-900 dark:ring-zinc-800 {{ $tile['route'] ? 'hover:ring-zinc-300 dark:hover:ring-zinc-700' : '' }}">
-                    <span class="grid size-9 place-items-center rounded-full" style="background: color-mix(in oklab, var(--brand) 14%, transparent); color: var(--brand);">
+                    <span class="grid size-9 place-items-center rounded-full" style="background: color-mix(in oklab, var(--brand) 14%, transparent); color: var(--brand-ink);">
                         <x-dynamic-component :component="'flux::icon.'.$tile['icon']" variant="mini" />
                     </span>
                     <p class="mt-3 truncate text-xl font-extrabold tracking-tight sm:text-2xl">{{ $tile['value'] }}</p>
@@ -123,7 +123,7 @@
                     <div class="flex items-baseline justify-between gap-3">
                         <h2 class="text-base font-semibold">Sales, {{ $monthFinanceSummary['period'] }}</h2>
                         @if ($can('admin.reports.sales'))
-                            <a href="{{ route('admin.reports.sales') }}" wire:navigate class="text-sm font-medium" style="color: var(--brand)">Report</a>
+                            <a href="{{ route('admin.reports.sales') }}" wire:navigate class="text-sm font-medium" style="color: var(--brand-ink)">Report</a>
                         @endif
                     </div>
                     <dl class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -153,7 +153,7 @@
                         <h2 class="text-base font-semibold">Quick actions</h2>
                         <div class="mt-3 grid gap-2">
                             @foreach ($actions as $action)
-                                <a href="{{ $action['route'] }}" wire:navigate class="flex items-center gap-3 rounded-xl px-3 py-2.5 font-medium transition hover:opacity-90" style="background: color-mix(in oklab, var(--brand) 10%, transparent); color: var(--brand);">
+                                <a href="{{ $action['route'] }}" wire:navigate class="flex items-center gap-3 rounded-xl px-3 py-2.5 font-medium transition hover:opacity-90" style="background: color-mix(in oklab, var(--brand) 10%, transparent); color: var(--brand-ink);">
                                     <x-dynamic-component :component="'flux::icon.'.$action['icon']" variant="mini" />
                                     {{ $action['label'] }}
                                 </a>
@@ -167,7 +167,7 @@
                     <section class="rounded-2xl bg-white ring-1 ring-zinc-200/70 dark:bg-zinc-900 dark:ring-zinc-800">
                         <div class="flex items-baseline justify-between gap-3 px-5 pt-4">
                             <h2 class="text-base font-semibold">Routers</h2>
-                            <a href="{{ route('admin.routers.index') }}" wire:navigate class="text-sm font-medium" style="color: var(--brand)">See all</a>
+                            <a href="{{ route('admin.routers.index') }}" wire:navigate class="text-sm font-medium" style="color: var(--brand-ink)">See all</a>
                         </div>
                         @if ($routerHealth->isEmpty())
                             <p class="px-5 pb-5 pt-2 text-sm text-zinc-500">No routers yet.</p>
@@ -208,7 +208,7 @@
             </div>
         </div>
         <p class="text-center">
-            <a href="{{ route('admin.dashboard', ['view' => 'full']) }}" wire:navigate class="text-sm font-medium" style="color: var(--brand)">See the full dashboard</a>
+            <a href="{{ route('admin.dashboard', ['view' => 'full']) }}" wire:navigate class="text-sm font-medium" style="color: var(--brand-ink)">See the full dashboard</a>
         </p>
     </div>
 </x-layouts.admin>

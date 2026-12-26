@@ -153,6 +153,7 @@ Route::middleware(['auth', AuthorizeClient::class])->prefix('client')->name('cli
     Route::get('reports', [ClientReportController::class, 'index'])->name('reports.index');
 
     Route::get('support', [ClientSupportController::class, 'index'])->name('support.index');
+    Route::view('more', 'client.more')->name('more');
 });
 
 Route::middleware(['auth', AuthorizeTenantStaff::class])->prefix('admin')->name('admin.')->group(function () {

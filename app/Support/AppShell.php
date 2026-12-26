@@ -59,6 +59,51 @@ class AppShell
         );
     }
 
+    /**
+     * The More tab (2026-12-26): every page that isn't one of the five tabs,
+     * grouped like the mobile app's More screen. Transactions, Access and
+     * Wallet were main-menu items in the classic look and land here.
+     *
+     * @return list<array{label: string, links: list<array{label: string, route: string, icon: string}>}>
+     */
+    public static function moreGroups(User $user): array
+    {
+        $tabRoutes = ['admin.routers.index', 'admin.topology.index', 'admin.packages.index', 'admin.vouchers.index'];
+        $visible = fn (array $links): array => array_values(array_filter(
+            $links,
+            fn (array $link): bool => ! in_array($link['route'], $tabRoutes, true) && NavGroups::linkVisibleFor($user, $link)
+        ));
+
+        $groups = [
+            ['label' => 'Money', 'links' => $visible([
+                ...NavGroups::visibleLinksFor($user, 'transactions'),
+                ['label' => 'Wallet', 'route' => 'admin.wallet.index', 'icon' => 'wallet', 'tenant_admin' => true],
+            ])],
+            ['label' => 'Customers', 'links' => $visible(NavGroups::visibleLinksFor($user, 'access'))],
+        ];
+
+        foreach (NavGroups::visibleSettingsGroups($user) as $group) {
+            $groups[] = ['label' => $group['label'], 'links' => $visible($group['links'])];
+        }
+
+        $groups[] = ['label' => 'Account', 'links' => $visible([
+            ['label' => 'Profile', 'route' => 'admin.profile.edit', 'icon' => 'user-circle'],
+            ['label' => 'Passkeys', 'route' => 'admin.passkeys.index', 'icon' => 'key'],
+        ])];
+
+        // Merge sections that share a name (e.g. Customer Contacts joins the
+        // Hotspot/PPPoE/POS "Customers" section).
+        $merged = [];
+        foreach ($groups as $group) {
+            $merged[$group['label']] = [
+                'label' => $group['label'],
+                'links' => [...($merged[$group['label']]['links'] ?? []), ...$group['links']],
+            ];
+        }
+
+        return array_values(array_filter($merged, fn (array $group): bool => $group['links'] !== []));
+    }
+
     /** The tenant's own brand colour drives the accent; MMS teal otherwise. */
     public static function brandColor(?User $user): string
     {

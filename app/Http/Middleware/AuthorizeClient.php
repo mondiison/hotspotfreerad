@@ -33,6 +33,8 @@ class AuthorizeClient
         'client.billing.index',
         'client.billing.checkout',
         'client.billing.callback',
+        // The new look's More menu: just links, so a lapsed Client can still reach Billing from it.
+        'client.more',
     ];
 
     public function handle(Request $request, Closure $next): Response

@@ -3,11 +3,14 @@
 namespace Tests\Feature;
 
 use App\Livewire\Admin\PackagesIndex;
+use App\Models\Client;
+use App\Models\ClientBillingPlan;
+use App\Models\ClientBillingSubscription;
 use App\Models\Router;
 use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\User;
-use App\Support\NavGroups;
+use App\Support\AppShell;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -106,11 +109,42 @@ class NewLookTest extends TestCase
             ->assertSet('showFormModal', true);
     }
 
+    public function test_more_lists_pages_that_used_to_be_main_menu_items(): void
+    {
+        $this->actingAs($this->admin())->get(route('admin.settings.index'))
+            ->assertOk()
+            ->assertSee(route('admin.payments.index'), false)
+            ->assertSee(route('admin.subscriptions.index'), false)
+            ->assertSee(route('admin.wallet.index'), false)
+            ->assertSee(route('admin.profile.edit'), false);
+    }
+
+    public function test_client_portal_uses_the_new_look_too(): void
+    {
+        $tenant = Tenant::create(['company_name' => 'Reseller Host', 'owner_email' => 'r@example.com']);
+        $plan = ClientBillingPlan::create(['name' => 'Standard', 'price' => 5000, 'currency' => 'NGN', 'is_active' => true]);
+        $client = Client::create(['tenant_id' => $tenant->id, 'name' => 'Downtown Reseller', 'is_active' => true]);
+        ClientBillingSubscription::create([
+            'client_id' => $client->id, 'client_billing_plan_id' => $plan->id, 'status' => 'trialing',
+            'amount' => 5000, 'currency' => 'NGN', 'trial_ends_at' => now()->addDays(14),
+        ]);
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'client_id' => $client->id, 'role' => 'client', 'is_active' => true, 'new_ui' => true]);
+
+        foreach (['client.dashboard', 'client.vouchers.index', 'client.packages.index', 'client.more', 'client.reports.index', 'client.branding.index', 'client.billing.index', 'client.support.index'] as $route) {
+            $response = $this->actingAs($user)->get(route($route));
+            $response->assertOk();
+            $this->assertStringContainsString('ui-v2', $response->getContent(), "{$route} isn't in the new frame");
+        }
+
+        $user->forceFill(['new_ui' => false])->save();
+        $this->actingAs($user)->get(route('client.dashboard'))->assertOk()->assertDontSee('ui-v2', false)->assertSee('Try the new look');
+    }
+
     /** The parity guarantee: every page a tenant admin can reach still opens in the new look. */
     public function test_every_page_opens_in_the_new_look(): void
     {
         $admin = $this->admin();
-        $routes = collect(NavGroups::visibleSettingsGroups($admin))
+        $routes = collect(AppShell::moreGroups($admin))
             ->flatMap(fn (array $group) => collect($group['links'])->pluck('route'))
             ->merge(['admin.dashboard', 'admin.vouchers.index', 'admin.packages.index', 'admin.routers.index', 'admin.settings.index', 'admin.profile.edit'])
             ->unique();

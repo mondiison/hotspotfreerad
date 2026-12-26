@@ -24,8 +24,15 @@
 .ui-v2 .ui-v2-mark {
     background: var(--brand);
 }
+.ui-v2 {
+    /* Brand colour for text and icons: lightened in dark mode so it stays readable. */
+    --brand-ink: var(--brand);
+}
+.dark .ui-v2 {
+    --brand-ink: color-mix(in oklab, var(--brand) 55%, white);
+}
 .ui-v2 .ui-v2-tab.is-active {
-    color: var(--brand);
+    color: var(--brand-ink);
 }
 .ui-v2 .ui-v2-tab.is-active .ui-v2-pill {
     background: color-mix(in oklab, var(--brand) 14%, transparent);
@@ -49,6 +56,13 @@
 .ui-v2 {
     /* Flux reads its primary colour from these: buttons, switches, tabs. */
     --color-accent: var(--brand);
-    --color-accent-content: var(--brand);
+    --color-accent-content: var(--brand-ink);
     --color-accent-foreground: #fff;
+}
+/* The app's "selected" highlight is the brand colour, not black. */
+:root:not(.dark) .ui-v2 main .bg-zinc-950 {
+    background-color: var(--brand);
+}
+:root:not(.dark) .ui-v2 main .border-zinc-950 {
+    border-color: var(--brand);
 }

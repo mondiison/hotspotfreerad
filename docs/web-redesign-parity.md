@@ -10,11 +10,11 @@ Legend: **Rebuilt** = page has its own new-look layout. **Framed** = same page c
 
 | Tab | Route(s) | Status |
 |---|---|---|
-| Home | `admin.dashboard` | Rebuilt (stat tiles, needs attention, sales, quick actions, router health) |
-| Vouchers | `admin.vouchers.*` (batches, print) | Framed, with a Vouchers / Plans switch |
-| Plans | `admin.packages.*` | Framed, with a Vouchers / Plans switch |
+| Home | `admin.dashboard` | Rebuilt (greeting and setup progress, stat tiles, needs attention, sales with 7-day bars, quick actions, routers, recent customers). Every classic section stays one tap away: "See the full dashboard" (`?view=full`). |
+| Vouchers | `admin.vouchers.*` (batches, print) | Framed, with a Vouchers / Plans switch; Home quick action opens the create form (`?open=create`) |
+| Plans | `admin.packages.*` | Framed, with a Vouchers / Plans switch; `?open=create` supported |
 | Routers | `admin.routers.*` (list, wizard, detail and all its tabs), `admin.topology.*` | Framed, with a Routers / Topology switch |
-| More | `admin.settings.index` | Rebuilt as the mobile More list |
+| More | `admin.settings.index` | Rebuilt as the mobile More list (`AppShell::moreGroups()`): Money (Payments, Sales report, Wallet), Customers, then every Settings group, then Account (Profile, Passkeys) |
 
 ## Under More
 
@@ -61,7 +61,9 @@ Header (both looks): notification bell, light/dark/system, account menu (profile
 | Home | `client.dashboard` | Framed |
 | Vouchers | `client.vouchers.*` | Framed |
 | Plans | `client.packages.*` | Framed |
-| More: Reports, Branding, Billing, Support | `client.reports.index`, `client.branding.index`, `client.billing.*`, `client.support.index` | Framed |
+| More (`client.more`, reachable even when lapsed): Reports, Branding, Billing, Support | `client.reports.index`, `client.branding.index`, `client.billing.*`, `client.support.index` | Rebuilt list; pages framed |
+
+Automated checks: `tests/Feature/NewLookTest.php` opens every Home/More/tab page for a tenant admin and every Client page, in the new frame, and checks operators only get tabs they can open.
 
 ## Sign-off before Phase 6 (make it the default)
 

@@ -3,6 +3,7 @@
     heading="Topology"
     subheading="Tenant, shop, and router hierarchy. Router status comes from FreeRADIUS accounting, refreshed on load."
 >
+    <x-app.switcher :items="[['Routers', 'admin.routers.index', 'admin.routers.*'], ['Topology', 'admin.topology.index', 'admin.topology.*']]" />
     <div class="space-y-6">
         @forelse ($tenants as $row)
             <section class="overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-sm">
