@@ -20,6 +20,7 @@ import '../pppoe/pppoe_subscribers_screen.dart';
 import '../reports/operator_reports_screen.dart';
 import '../reports/reports_screen.dart';
 import '../shops/shops_screen.dart';
+import '../tenant_brand/tenant_brand_screen.dart';
 import '../support/support_screen.dart';
 import '../users/users_screen.dart';
 
@@ -245,11 +246,24 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               ListTile(
                 leading: const Icon(Icons.storefront_outlined),
                 title: const Text('Shops'),
-                subtitle: const Text('Register and view your shops'),
+                subtitle: const Text('Add, edit and view your shops'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(
                   context,
                 ).push(MaterialPageRoute(builder: (_) => const ShopsScreen())),
+              ),
+            // Brand (2026-12-26): same tenant_admin-only reach as Shops.
+            if (canManageShops)
+              ListTile(
+                leading: const Icon(Icons.brush_outlined),
+                title: const Text('Brand'),
+                subtitle: const Text(
+                  'Logo, colour, public site and contact details',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const TenantBrandScreen()),
+                ),
               ),
             if (canManageUsers)
               ListTile(

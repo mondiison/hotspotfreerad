@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/api_client.dart';
 import '../vouchers/voucher_providers.dart';
+import 'shop_edit_screen.dart';
 import 'shop_repository.dart';
 
 /// "tenant admin should be able to register shop" (2026-12-11) -- list
@@ -62,6 +63,12 @@ class ShopsScreen extends ConsumerWidget {
                     subtitle: shop.locationCity != null
                         ? Text(shop.locationCity!)
                         : null,
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => ShopEditScreen(shopId: shop.id),
+                      ),
+                    ),
                   ),
                 );
               },

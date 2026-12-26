@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\BrandController;
 use App\Http\Controllers\Api\CustomerContactController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DeviceController;
@@ -75,6 +76,11 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     // so tenant_staff is denied by default; each controller action also
     // explicitly checks isSuperAdmin()/isTenantAdmin() as a second layer.
     Route::post('/shops', [ShopController::class, 'store'])->name('api.shop-management.store');
+    // 2026-12-26: edit a shop and the tenant brand from the app, same reach.
+    Route::get('/shops/{shop}/settings', [ShopController::class, 'show'])->name('api.shop-management.show');
+    Route::put('/shops/{shop}', [ShopController::class, 'update'])->name('api.shop-management.update');
+    Route::get('/brand', [BrandController::class, 'show'])->name('api.brand.show');
+    Route::post('/brand', [BrandController::class, 'update'])->name('api.brand.update');
     Route::get('/users', [UserController::class, 'index'])->name('api.user-management.index');
     Route::post('/users', [UserController::class, 'store'])->name('api.user-management.store');
 

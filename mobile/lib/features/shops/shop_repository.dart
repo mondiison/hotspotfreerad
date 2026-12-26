@@ -30,3 +30,25 @@ class ShopRepository {
     return Shop.fromJson(response['data'] as Map<String, dynamic>);
   }
 }
+
+/// Edit shop (2026-12-26): the full settings, read and saved as a plain map
+/// so the form always sends every field back (the server turns a missing
+/// switch into "off").
+extension ShopSettingsApi on ShopRepository {
+  Future<Map<String, dynamic>> fetchSettings(int shopId) async {
+    final response = await _ref
+        .read(apiClientProvider)
+        .get('/shops/$shopId/settings');
+    return Map<String, dynamic>.from(response['data'] as Map);
+  }
+
+  Future<Map<String, dynamic>> saveSettings(
+    int shopId,
+    Map<String, dynamic> settings,
+  ) async {
+    final response = await _ref
+        .read(apiClientProvider)
+        .put('/shops/$shopId', data: settings);
+    return Map<String, dynamic>.from(response['data'] as Map);
+  }
+}

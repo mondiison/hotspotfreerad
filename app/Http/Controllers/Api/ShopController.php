@@ -57,4 +57,53 @@ class ShopController extends Controller
             ->response()
             ->setStatusCode(201);
     }
+
+    /**
+     * A shop's full settings for the app's Edit shop screen (2026-12-26).
+     * Same reach as store(): tenant admins and super admins only.
+     */
+    public function show(Request $request, Shop $shop): JsonResponse
+    {
+        abort_unless($request->user()->isSuperAdmin() || $request->user()->isTenantAdmin(), 403);
+        TenantAccess::assertShop($shop, $request->user());
+
+        return response()->json(['data' => self::settingsPayload($shop)]);
+    }
+
+    /**
+     * Saves every field at once: ShopManagementService::normalize() turns
+     * a missing switch into false, so the app always sends the full form.
+     */
+    public function update(Request $request, Shop $shop, ShopManagementService $shops): JsonResponse
+    {
+        abort_unless($request->user()->isSuperAdmin() || $request->user()->isTenantAdmin(), 403);
+        TenantAccess::assertShop($shop, $request->user());
+
+        $request->merge(['tenant_id' => $shop->tenant_id]);
+        $shop = $shops->update($shop, $shops->validated($request), $request->user());
+
+        return response()->json(['data' => self::settingsPayload($shop->refresh())]);
+    }
+
+    /** @return array<string, mixed> */
+    private static function settingsPayload(Shop $shop): array
+    {
+        return [
+            'id' => $shop->id,
+            'name' => $shop->name,
+            'location_city' => $shop->location_city,
+            'contact_phone' => $shop->contact_phone,
+            'is_active' => (bool) $shop->is_active,
+            'allow_test_access' => (bool) $shop->allow_test_access,
+            'auto_recover_mac_changes' => (bool) $shop->auto_recover_mac_changes,
+            'collect_customer_phone' => (bool) $shop->collect_customer_phone,
+            'collect_customer_email' => (bool) $shop->collect_customer_email,
+            'require_customer_phone' => (bool) $shop->require_customer_phone,
+            'pppoe_expiry_reminders_enabled' => (bool) $shop->pppoe_expiry_reminders_enabled,
+            'trial_enabled' => (bool) $shop->trial_enabled,
+            'trial_duration_minutes' => (int) ($shop->trial_duration_minutes ?: 15),
+            'trial_max_uses_per_day' => (int) ($shop->trial_max_uses_per_day ?: 1),
+            'trial_speed_limit_profile' => $shop->trial_speed_limit_profile ?: '1M/1M',
+        ];
+    }
 }

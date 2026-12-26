@@ -1,0 +1,343 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../../api/api_client.dart';
+import 'tenant_brand_repository.dart';
+
+/// Brand (2026-12-26): the same fields as the web Brand page -- logo,
+/// colour, the public site's text, contact details, the code style for
+/// vouchers bought online, and the hero/flyer images.
+class TenantBrandScreen extends ConsumerStatefulWidget {
+  const TenantBrandScreen({super.key});
+
+  @override
+  ConsumerState<TenantBrandScreen> createState() => _TenantBrandScreenState();
+}
+
+class _TenantBrandScreenState extends ConsumerState<TenantBrandScreen> {
+  static const _palette = [
+    '#0F766E',
+    '#2563EB',
+    '#7C3AED',
+    '#DB2777',
+    '#DC2626',
+    '#EA580C',
+    '#CA8A04',
+    '#16A34A',
+    '#0891B2',
+    '#334155',
+  ];
+
+  Map<String, dynamic>? _brand;
+  String? _error;
+  bool _saving = false;
+  String _color = '#0F766E';
+  final Map<String, String> _newImages = {};
+  final Set<String> _removeImages = {};
+
+  final _tagline = TextEditingController();
+  final _about = TextEditingController();
+  final _phone = TextEditingController();
+  final _email = TextEditingController();
+  final _address = TextEditingController();
+  final _prefix = TextEditingController();
+  final _length = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    for (final c in [
+      _tagline,
+      _about,
+      _phone,
+      _email,
+      _address,
+      _prefix,
+      _length,
+    ]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _fill(Map<String, dynamic> b) {
+    _brand = b;
+    _color = (b['brand_color'] as String? ?? '#0F766E').toUpperCase();
+    _tagline.text = b['public_site_tagline'] as String? ?? '';
+    _about.text = b['public_site_about'] as String? ?? '';
+    _phone.text = b['contact_phone'] as String? ?? '';
+    _email.text = b['contact_email'] as String? ?? '';
+    _address.text = b['contact_address'] as String? ?? '';
+    _prefix.text = b['buy_voucher_prefix'] as String? ?? 'BUY';
+    _length.text = '${b['buy_voucher_code_length'] ?? 6}';
+    _newImages.clear();
+    _removeImages.clear();
+  }
+
+  Future<void> _load() async {
+    try {
+      final b = await ref.read(tenantBrandRepositoryProvider).fetch();
+      if (mounted) setState(() => _fill(b));
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = e is ApiException ? e.displayMessage : '$e');
+      }
+    }
+  }
+
+  Future<void> _pick(String key) async {
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: key == 'logo' ? 800 : 1600,
+      imageQuality: 85,
+    );
+    if (picked == null) return;
+    setState(() {
+      _newImages['${key}_image'] = picked.path;
+      _removeImages.remove(key);
+    });
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final saved = await ref
+          .read(tenantBrandRepositoryProvider)
+          .save(
+            {
+              'brand_color': _color,
+              'public_site_tagline': _tagline.text.trim(),
+              'public_site_about': _about.text.trim(),
+              'contact_phone': _phone.text.trim(),
+              'contact_email': _email.text.trim(),
+              'contact_address': _address.text.trim(),
+              'buy_voucher_prefix': _prefix.text.trim(),
+              'buy_voucher_code_length': int.tryParse(_length.text) ?? 6,
+            },
+            images: _newImages,
+            remove: _removeImages,
+          );
+      if (!mounted) return;
+      setState(() => _fill(saved));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Brand saved.')));
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = e is ApiException ? e.displayMessage : '$e');
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Color _parse(String hex) =>
+      Color(int.parse(hex.replaceFirst('#', ''), radix: 16) | 0xFF000000);
+
+  Widget _image(String key, String label, String hint) {
+    final local = _newImages['${key}_image'];
+    final remote = _removeImages.contains(key)
+        ? null
+        : _brand?['${key}_url'] as String?;
+    final hasImage = local != null || remote != null;
+
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      leading: ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: SizedBox(
+          width: 56,
+          height: 56,
+          child: local != null
+              ? Image.file(File(local), fit: BoxFit.cover)
+              : remote != null
+              ? Image.network(
+                  remote,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) =>
+                      const Icon(Icons.broken_image_outlined),
+                )
+              : ColoredBox(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  child: const Icon(Icons.image_outlined),
+                ),
+        ),
+      ),
+      title: Text(label),
+      subtitle: Text(hint),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextButton(
+            onPressed: () => _pick(key),
+            child: Text(hasImage ? 'Change' : 'Add'),
+          ),
+          if (hasImage)
+            IconButton(
+              tooltip: 'Remove',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => setState(() {
+                _newImages.remove('${key}_image');
+                if (remote != null) _removeImages.add(key);
+              }),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _section(String title, List<Widget> children) => Padding(
+    padding: const EdgeInsets.only(bottom: 16),
+    child: Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: Text(
+                title,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            ...children,
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _field(
+    TextEditingController c,
+    String label, {
+    String? hint,
+    int lines = 1,
+    TextInputType? keyboard,
+  }) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+    child: TextField(
+      controller: c,
+      minLines: lines,
+      maxLines: lines,
+      keyboardType: keyboard,
+      decoration: InputDecoration(labelText: label, hintText: hint),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = _brand;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Brand')),
+      body: brand == null
+          ? Center(
+              child: _error == null
+                  ? const CircularProgressIndicator()
+                  : Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(_error!, textAlign: TextAlign.center),
+                    ),
+            )
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                _section('Logo & colour', [
+                  _image(
+                    'logo',
+                    'Logo',
+                    'Shown on your sign-in page and public site',
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                    child: Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        for (final hex in {..._palette, _color})
+                          InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () => setState(() => _color = hex),
+                            child: CircleAvatar(
+                              radius: 18,
+                              backgroundColor: _parse(hex),
+                              child: hex == _color
+                                  ? const Icon(
+                                      Icons.check,
+                                      color: Colors.white,
+                                      size: 18,
+                                    )
+                                  : null,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ]),
+                _section('Public site', [
+                  _field(
+                    _tagline,
+                    'Tagline',
+                    hint: 'e.g. Fast, affordable Wi-Fi',
+                  ),
+                  _field(_about, 'About', lines: 4),
+                  const SizedBox(height: 8),
+                  _image('hero', 'Hero image', 'Large banner at the top'),
+                  _image('flyer', 'Flyer', 'A promo image customers can see'),
+                ]),
+                _section('Contact', [
+                  _field(_phone, 'Phone', keyboard: TextInputType.phone),
+                  _field(_email, 'Email', keyboard: TextInputType.emailAddress),
+                  _field(_address, 'Address', lines: 2),
+                  const SizedBox(height: 8),
+                ]),
+                _section('Vouchers bought online', [
+                  _field(
+                    _prefix,
+                    'Code prefix',
+                    hint: 'Letters and numbers, e.g. BUY',
+                  ),
+                  _field(
+                    _length,
+                    'Code length',
+                    hint: '6 to 16 characters',
+                    keyboard: TextInputType.number,
+                  ),
+                  const SizedBox(height: 8),
+                ]),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      _error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+                FilledButton(
+                  onPressed: _saving ? null : _save,
+                  child: _saving
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Save changes'),
+                ),
+              ],
+            ),
+    );
+  }
+}
