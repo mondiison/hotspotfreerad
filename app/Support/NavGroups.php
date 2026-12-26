@@ -81,6 +81,7 @@ class NavGroups
                     ['label' => 'Topology', 'route' => 'admin.topology.index', 'icon' => 'share'],
                     ['label' => 'Packages', 'route' => 'admin.packages.index', 'icon' => 'radio'],
                     ['label' => 'Hotspot Template', 'route' => 'admin.hotspot-template.index', 'icon' => 'paint-brush'],
+                    ['label' => 'Content Filter', 'route' => 'admin.content-filter.index', 'icon' => 'no-symbol'],
                 ],
             ],
             [

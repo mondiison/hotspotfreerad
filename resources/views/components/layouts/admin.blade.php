@@ -93,6 +93,8 @@
                         'admin.docs.*',
                         'admin.router-catalog.*',
                         'admin.testimonials.*',
+                        'admin.hotspot-template.*',
+                        'admin.content-filter.*',
                     ];
 
                     $isSettingsArea = request()->routeIs($settingsRoutePatterns);

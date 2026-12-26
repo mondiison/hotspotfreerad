@@ -29,6 +29,7 @@ class BillingPlan extends Model
             'supports_remove_powered_by' => 'boolean',
             'supports_portal_customization' => 'boolean',
             'supports_anti_tethering' => 'boolean',
+            'supports_content_filter' => 'boolean',
         ];
     }
 

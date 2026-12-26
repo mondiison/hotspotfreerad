@@ -24,6 +24,8 @@ class StaffPermissions
 
     public const PACKAGES = 'packages';
 
+    public const CONTENT_FILTER = 'content_filter';
+
     /**
      * @return array<string, string> permission key => human label, in the order shown on the staff form
      */
@@ -46,6 +48,7 @@ class StaffPermissions
             self::EXPENSES => 'Expenses',
             self::REPORTS => 'Reports',
             self::HOTSPOT_TEMPLATE => 'Hotspot login template',
+            self::CONTENT_FILTER => 'Content filter (blocked websites)',
         ];
     }
 
@@ -141,6 +144,8 @@ class StaffPermissions
         'admin.reports' => self::REPORTS,
         'admin.hotspot-template' => self::HOTSPOT_TEMPLATE,
         'api.hotspot-template' => self::HOTSPOT_TEMPLATE,
+        'admin.content-filter' => self::CONTENT_FILTER,
+        'api.content-filter' => self::CONTENT_FILTER,
         // 2026-12-18: plans for operators, on web and mobile alike --
         // both surfaces scope through TenantAccess, which narrows an
         // operator to their one assigned shop.

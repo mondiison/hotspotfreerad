@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\PppoeSubscriber;
 use App\Models\Router;
 use App\Models\TrustedWifiDevice;
+use App\Support\ContentFilter;
 use App\Support\PaymentGatewayCatalog;
 use App\Support\RouterPortLayout;
 
@@ -1130,7 +1131,7 @@ SCRIPT;
             ':global uploadLimit "'.$settings['upload_limit'].'"',
             '',
             '/system identity set name="'.$routerIdentity.'"',
-            '/ip dns set allow-remote-requests=yes servers=1.1.1.1,8.8.8.8',
+            '/ip dns set allow-remote-requests=yes servers='.ContentFilter::effective($router->shop)['dns_servers'],
             '',
             // Bridge/bridge-port restoration deliberately runs BEFORE WAN
             // setup -- confirmed live 2026-12-09 this ordering is what
@@ -1370,7 +1371,7 @@ SCRIPT;
             $settings['enable_lan'] ? '/ip firewall filter add chain=forward src-address=$lanNetwork dst-address=192.168.0.0/16 action=drop comment="LAN clients cannot reach private management/hotspot/staff/POS networks"' : '# LAN isolation disabled',
             '/ip firewall nat add chain=srcnat out-interface=$wan1 action=masquerade',
             $secondWanNat,
-        ], $qosLines, $this->antiTetheringLines($settings), $portHygieneLines, [
+        ], $qosLines, $this->antiTetheringLines($settings), $this->contentFilterLines($router, $settings), $portHygieneLines, [
             '',
             '# AP SSID mapping recommended by MMS Radius:',
             '# '.$settings['hotspot_ssid'].' = open SSID tagged VLAN '.$settings['hotspot_vlan'].', captive portal',
@@ -1679,6 +1680,42 @@ HTML;
                 '/ip firewall mangle add chain=postrouting out-interface=vlan-hotspot action=change-ttl new-ttl=set:1 passthrough=yes comment="'.self::ANTI_TETHERING_COMMENT.'"'
             ),
         ];
+    }
+
+    /**
+     * The shop's content filter (2026-12-26), see App\Support\ContentFilter.
+     * Clears this app's own entries first, then adds the current list, so
+     * re-pasting is safe. RouterOS 6 has no NXDOMAIN/match-subdomain static
+     * entries, so it only gets the filtering DNS servers.
+     *
+     * @return list<string>
+     */
+    public function contentFilterLines(Router $router, array $settings): array
+    {
+        $wanted = ContentFilter::effective($router->shop);
+        $comment = ContentFilter::COMMENT;
+
+        $lines = [
+            '',
+            $wanted['active'] ? '# Content filter: blocked websites for this shop' : '# Content filter is off',
+            '/ip dns static remove [find comment="'.$comment.'"]',
+            '/ip firewall filter remove [find comment="'.$comment.'"]',
+        ];
+
+        if (! $wanted['active']) {
+            return $lines;
+        }
+
+        if ((string) ($settings['ros_version'] ?? '7') !== '6') {
+            foreach ($wanted['domains'] as $domain) {
+                $lines[] = '/ip dns static add name='.$domain.' type=NXDOMAIN match-subdomain=yes comment="'.$comment.'"';
+            }
+        }
+
+        $lines[] = '/ip firewall filter add chain=forward in-interface=vlan-hotspot protocol=tcp dst-port=853 action=drop comment="'.$comment.'"';
+        $lines[] = '/ip dns cache flush';
+
+        return $lines;
     }
 
     public function provisioningSettings(Router $router, string $profile): array

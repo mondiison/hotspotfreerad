@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\SyncRouterContentFilter;
 use App\Mail\HotspotTestMail;
 use App\Mail\PppoeExpiryReminderMail;
 use App\Models\Client;
@@ -1166,3 +1167,25 @@ Artisan::command('hotspot:notifications-check {email} {--send-test}', function (
 
     return 0;
 })->purpose('Explain why a user is or is not receiving notifications; --send-test sends a real push');
+
+// Content filter (2026-12-26): re-pushes a shop's blocked websites to any of
+// its routers that hasn't taken the latest settings yet (offline when they
+// were saved, or a new router). See App\Services\ContentFilterService.
+Artisan::command('hotspot:sync-content-filters', function () {
+    $pending = Router::query()
+        ->join('shops', 'shops.id', '=', 'routers.shop_id')
+        ->whereNotNull('shops.content_filter_updated_at')
+        ->where(fn ($q) => $q->whereNull('routers.content_filter_synced_at')
+            ->orWhereColumn('routers.content_filter_synced_at', '<', 'shops.content_filter_updated_at'))
+        ->pluck('routers.id');
+
+    foreach ($pending as $routerId) {
+        SyncRouterContentFilter::dispatchSync($routerId);
+    }
+
+    $this->info("Checked {$pending->count()} router(s) waiting for content filter changes.");
+
+    return 0;
+})->purpose('Push content filter changes to routers that missed them');
+
+Schedule::command('hotspot:sync-content-filters')->everyFiveMinutes()->withoutOverlapping();

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\BillingController;
 use App\Http\Controllers\Admin\ClientBillingPlanController;
 use App\Http\Controllers\Admin\ClientController;
+use App\Http\Controllers\Admin\ContentFilterController;
 use App\Http\Controllers\Admin\CustomerContactController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DocsController;
@@ -220,6 +221,7 @@ Route::middleware(['auth', AuthorizeTenantStaff::class])->prefix('admin')->name(
     Route::get('customer-contacts-export', [CustomerContactController::class, 'export'])->name('customer-contacts.export');
     Route::get('customer-contacts', [CustomerContactController::class, 'index'])->name('customer-contacts.index');
     Route::get('hotspot-template', [HotspotTemplateController::class, 'index'])->name('hotspot-template.index');
+    Route::get('content-filter', [ContentFilterController::class, 'index'])->name('content-filter.index');
     Route::get('pppoe-subscribers-export', [PppoeSubscriberController::class, 'export'])->name('pppoe-subscribers.export');
     Route::get('pppoe-subscribers', [PppoeSubscriberController::class, 'index'])->name('pppoe-subscribers.index');
     Route::get('payments-export', [PaymentController::class, 'export'])->name('payments.export');

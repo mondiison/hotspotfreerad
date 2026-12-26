@@ -73,6 +73,7 @@ class Router extends Model
             'last_seen_at' => 'datetime',
             'zerotier_authorized_at' => 'datetime',
             'auto_provisioned_at' => 'datetime',
+            'content_filter_synced_at' => 'datetime',
         ];
     }
 

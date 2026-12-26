@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Router;
 use App\Models\TrustedWifiDevice;
+use App\Support\ContentFilter;
 use App\Support\PaymentGatewayCatalog;
 use Illuminate\Support\Collection;
 use RouterOS\Client;
@@ -682,6 +683,83 @@ class RouterOsConnectionService
      *
      * @return array{success: bool, steps: list<array{label: string, success: bool, error: ?string}>}
      */
+    /**
+     * Applies the shop's content filter to this router (2026-12-26), see
+     * App\Support\ContentFilter for how it works. Idempotent: only touches
+     * DNS entries and firewall rules carrying this app's own comment, adds
+     * what's missing and removes what's no longer wanted. Needs RouterOS 7
+     * (NXDOMAIN static entries with match-subdomain).
+     *
+     * @return array{success: bool, steps: list<array{label: string, success: bool, error: ?string}>}
+     */
+    public function syncContentFilter(Router $router): array
+    {
+        if (! $this->isConfigured($router)) {
+            return ['success' => false, 'steps' => [['label' => 'Content filter', 'success' => false, 'error' => 'No RouterOS API credentials generated for this router yet.']]];
+        }
+        if ((string) (($router->provisioning_settings ?? [])['ros_version'] ?? '7') === '6') {
+            return ['success' => false, 'steps' => [['label' => 'Content filter', 'success' => false, 'error' => 'Content filter needs RouterOS 7 on this router.']]];
+        }
+
+        $router->loadMissing('shop.tenant');
+        $wanted = ContentFilter::effective($router->shop);
+        $comment = ContentFilter::COMMENT;
+
+        try {
+            $client = $this->client($router, 8);
+            $existing = $this->rowsAt($client, '/ip/dns/static/print')
+                ->filter(fn (array $row): bool => ($row['comment'] ?? null) === $comment);
+            $dotRules = $this->rowsAt($client, '/ip/firewall/filter/print')
+                ->filter(fn (array $row): bool => ($row['comment'] ?? null) === $comment);
+        } catch (\Throwable $e) {
+            return ['success' => false, 'steps' => [['label' => 'Content filter', 'success' => false, 'error' => $e->getMessage()]]];
+        }
+
+        $steps = [];
+        $kept = [];
+        foreach ($existing as $row) {
+            $name = strtolower((string) ($row['name'] ?? ''));
+            if (in_array($name, $wanted['domains'], true) && ! isset($kept[$name])) {
+                $kept[$name] = true;
+
+                continue;
+            }
+            $steps['Unblock '.$name] = (new Query('/ip/dns/static/remove'))->equal('.id', $row['.id']);
+        }
+
+        foreach ($wanted['domains'] as $domain) {
+            if (! isset($kept[$domain])) {
+                $steps['Block '.$domain] = (new Query('/ip/dns/static/add'))
+                    ->equal('name', $domain)
+                    ->equal('type', 'NXDOMAIN')
+                    ->equal('match-subdomain', 'yes')
+                    ->equal('comment', $comment);
+            }
+        }
+
+        $steps['Set DNS servers'] = (new Query('/ip/dns/set'))->equal('servers', $wanted['dns_servers']);
+
+        if ($wanted['active'] && $dotRules->isEmpty()) {
+            $steps['Block private DNS (DNS-over-TLS)'] = (new Query('/ip/firewall/filter/add'))
+                ->equal('chain', 'forward')
+                ->equal('in-interface', 'vlan-hotspot')
+                ->equal('protocol', 'tcp')
+                ->equal('dst-port', '853')
+                ->equal('action', 'drop')
+                ->equal('comment', $comment);
+        } elseif (! $wanted['active']) {
+            foreach ($dotRules->values() as $index => $row) {
+                $steps['Remove private DNS block'.($index ? ' ('.($index + 1).')' : '')] = (new Query('/ip/firewall/filter/remove'))->equal('.id', $row['.id']);
+            }
+        }
+
+        // Without this, sites already looked up stay reachable until their
+        // cached answer expires.
+        $steps['Clear DNS cache'] = new Query('/ip/dns/cache/flush');
+
+        return $this->runSteps($router, $steps);
+    }
+
     /**
      * Adds or removes the hotspot sharing-prevention mangle rule to match
      * provisioning_settings.prevent_tethering (2026-12-18, Phase 5).

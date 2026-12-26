@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BrandController;
+use App\Http\Controllers\Api\ContentFilterController;
 use App\Http\Controllers\Api\CustomerContactController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DeviceController;
@@ -84,6 +85,8 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     Route::get('/users', [UserController::class, 'index'])->name('api.user-management.index');
     Route::post('/users', [UserController::class, 'store'])->name('api.user-management.store');
 
+    Route::get('/shops/{shop}/content-filter', [ContentFilterController::class, 'show'])->name('api.content-filter.show');
+    Route::put('/shops/{shop}/content-filter', [ContentFilterController::class, 'update'])->name('api.content-filter.update');
     Route::get('/shops/{shop}/hotspot-template', [HotspotTemplateController::class, 'show'])->name('api.hotspot-template.show');
     Route::post('/shops/{shop}/hotspot-template', [HotspotTemplateController::class, 'update'])->name('api.hotspot-template.update');
     Route::get('/shops/{shop}/hotspot-template/preview-url', [HotspotTemplateController::class, 'previewUrl'])->name('api.hotspot-template.preview-url');
