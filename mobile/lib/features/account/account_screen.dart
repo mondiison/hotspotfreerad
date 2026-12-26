@@ -10,6 +10,7 @@ import '../customers/customer_access_screen.dart';
 import '../customers/customer_contacts_screen.dart';
 import '../devices/devices_screen.dart';
 import '../expenses/expenses_screen.dart';
+import '../content_filter/content_filter_screen.dart';
 import '../hotspot_template/hotspot_template_screen.dart';
 import '../../lock/app_lock_service.dart';
 import '../payment_settings/payment_settings_shop_list_screen.dart';
@@ -98,6 +99,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
     final canManageShops = user?.canManageShops ?? false;
     final canManageUsers = user?.canManageUsers ?? false;
     final canManageHotspotTemplate = user?.canManageHotspotTemplate ?? false;
+    final canManageContentFilter = user?.canManageContentFilter ?? false;
     // Branding/Reports/Support are Client-only too, same as Billing/Payment
     // settings -- there's no web equivalent for tenant_admin/tenant_staff
     // either, so all five share one gate.
@@ -233,7 +235,10 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                 ),
               ),
           ],
-          if (canManageShops || canManageUsers || canManageHotspotTemplate) ...[
+          if (canManageShops ||
+              canManageUsers ||
+              canManageHotspotTemplate ||
+              canManageContentFilter) ...[
             const Divider(height: 1),
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
@@ -286,6 +291,18 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => const HotspotTemplateScreen(),
+                  ),
+                ),
+              ),
+            if (canManageContentFilter)
+              ListTile(
+                leading: const Icon(Icons.block_outlined),
+                title: const Text('Content Filter'),
+                subtitle: const Text('Block adult sites and chosen websites'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const ContentFilterScreen(),
                   ),
                 ),
               ),

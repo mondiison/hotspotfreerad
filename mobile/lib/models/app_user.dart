@@ -137,6 +137,10 @@ class AppUser {
   bool get canManageHotspotTemplate =>
       isTenantAdmin || (permissions?.contains('hotspot_template') ?? false);
 
+  /// Content filter (2026-12-26) -- mirrors StaffPermissions::CONTENT_FILTER.
+  bool get canManageContentFilter =>
+      isTenantAdmin || (permissions?.contains('content_filter') ?? false);
+
   /// "For tenant that have pppoe client how do they handle it, is it
   /// covered on the mobile app, lets fix the gap" (2026-12-12) -- mirrors
   /// StaffPermissions::PPPOE exactly for tenant_staff, the same permission
