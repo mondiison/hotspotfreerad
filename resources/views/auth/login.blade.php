@@ -7,6 +7,7 @@
     <title>Sign In - {{ config('app.name') }}</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet">
+    @include('partials.brand-head')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @fluxAppearance
     <style>[x-cloak] { display: none !important; }</style>
@@ -16,7 +17,7 @@
         <section class="grid w-full max-w-6xl overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-sm lg:grid-cols-[1.05fr_0.95fr]">
             <div class="hidden bg-zinc-950 p-10 text-white lg:flex lg:flex-col lg:justify-between xl:p-12">
                 <div class="flex items-center gap-3">
-                    <span class="grid h-10 w-10 place-items-center rounded-lg text-sm font-semibold text-white" style="background-color: var(--brand)">HF</span>
+                    <x-brand.symbol variant="on-dark" class="h-10 w-10" />
                     <div>
                         <p class="font-semibold">{{ config('app.name') }}</p>
                         <p class="mt-1 text-xs text-zinc-400 dark:text-zinc-500">Platform and tenant operations console</p>

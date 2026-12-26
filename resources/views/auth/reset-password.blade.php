@@ -6,6 +6,7 @@
     <title>Choose New Password - {{ config('app.name') }}</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet">
+    @include('partials.brand-head')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @fluxAppearance
 </head>
@@ -14,7 +15,7 @@
         <section class="grid w-full max-w-5xl overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-sm lg:grid-cols-[0.9fr_1.1fr]">
             <div class="hidden bg-zinc-950 p-10 text-white lg:flex lg:flex-col lg:justify-between">
                 <div class="flex items-center gap-3">
-                    <span class="grid h-10 w-10 place-items-center rounded-lg bg-emerald-700 text-sm font-semibold">HF</span>
+                    <x-brand.symbol variant="on-dark" class="h-10 w-10" />
                     <div>
                         <p class="font-semibold">{{ config('app.name') }}</p>
                         <p class="mt-1 text-xs text-zinc-400 dark:text-zinc-500">Password update</p>

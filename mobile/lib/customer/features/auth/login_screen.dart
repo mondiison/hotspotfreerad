@@ -65,10 +65,10 @@ class _CustomerLoginScreenState extends ConsumerState<CustomerLoginScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(
-                    Icons.wifi_tethering,
-                    size: 56,
-                    color: Theme.of(context).colorScheme.primary,
+                  Image.asset(
+                    'assets/brand/mms-radius-symbol.png',
+                    height: 72,
+                    semanticLabel: 'MMS Radius',
                   ),
                   const SizedBox(height: 16),
                   Text(

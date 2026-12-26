@@ -19,6 +19,7 @@
     <title>{{ $title ?? config('app.name') }}</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet">
+    @include('partials.brand-head')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @fluxAppearance
     <style>[x-cloak] { display: none !important; }</style>
@@ -27,7 +28,7 @@
     {{-- Side rail (laptop) --}}
     <aside class="fixed inset-y-0 left-0 z-40 hidden w-24 flex-col items-center border-r border-zinc-200/70 bg-white py-5 lg:flex dark:border-zinc-800 dark:bg-zinc-900">
         <a href="{{ $tabs[0]['route'] ? route($tabs[0]['route']) : '#' }}" wire:navigate class="ui-v2-mark mb-6 grid size-11 place-items-center rounded-2xl text-sm font-bold text-white" title="{{ config('app.name') }}">
-            {{ \Illuminate\Support\Str::of(config('app.name'))->explode(' ')->map(fn ($w) => mb_substr($w, 0, 1))->take(2)->implode('') }}
+            <x-brand.symbol variant="white" class="size-7" />
         </a>
         <nav class="flex w-full flex-1 flex-col items-center gap-1 px-2" aria-label="Main">
             @foreach ($tabs as $tab)

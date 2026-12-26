@@ -6,8 +6,19 @@
     <meta name="description" content="Multi-tenant hotspot, PPPoE, and POS billing for MikroTik networks -- built on FreeRADIUS, with automated payments and router fleet management.">
     <title>{{ config('app.name', 'MMS Radius') }} -- Hotspot & PPPoE Billing for MikroTik Networks</title>
 
+    <meta property="og:title" content="{{ config('app.name') }}: Hotspot & PPPoE billing for MikroTik networks">
+    <meta property="og:description" content="Sell Wi-Fi, take payments and manage your MikroTik routers from one app.">
+    <meta property="og:image" content="{{ asset('brand/mms-radius-social-share-1200x630.png') }}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:url" content="{{ url('/') }}">
+    <meta property="og:type" content="website">
+    <meta name="twitter:card" content="summary_large_image">
+
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet">
+
+    @include('partials.brand-head')
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @fluxAppearance
@@ -18,7 +29,7 @@
     <header class="sticky top-0 z-40 border-b border-zinc-200/80 bg-white/80 backdrop-blur-lg dark:border-white/10 dark:bg-zinc-950/80">
         <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
             <a href="{{ route('home') }}" class="flex items-center gap-2.5">
-                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-sm font-bold text-white" style="background-color: var(--brand)">HF</span>
+                <x-brand.symbol class="h-9 w-9 shrink-0" />
                 <span class="text-base font-semibold tracking-tight">{{ config('app.name', 'MMS Radius') }}</span>
             </a>
 
@@ -457,7 +468,7 @@
             <div class="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
                     <a href="{{ route('home') }}" class="flex items-center gap-2.5">
-                        <span class="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-xs font-bold text-white" style="background-color: var(--brand)">HF</span>
+                        <x-brand.symbol class="h-8 w-8 shrink-0" />
                         <span class="text-sm font-semibold">{{ config('app.name', 'MMS Radius') }}</span>
                     </a>
                     <p class="mt-4 text-sm leading-6 text-zinc-500 dark:text-zinc-400">Hotspot, PPPoE, and POS billing for MikroTik networks, built on FreeRADIUS.</p>
