@@ -332,6 +332,8 @@
                 @endif
 
                 {{ $slot }}
+
+                @include('partials.app-footer')
             </div>
         </main>
     </div>

@@ -52,6 +52,8 @@
         @endif
 
         {{ $slot }}
+
+        @include('partials.app-footer')
     </main>
 
     @fluxScripts

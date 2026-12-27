@@ -127,6 +127,8 @@
                         {{ $slot }}
                     </div>
                 </div>
+
+                <p class="text-center text-xs text-zinc-500 lg:hidden dark:text-zinc-400">&copy; {{ now()->year }} {{ config('app.name') }}</p>
             </div>
         </section>
     </main>
