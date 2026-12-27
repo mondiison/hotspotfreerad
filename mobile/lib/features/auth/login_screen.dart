@@ -8,6 +8,7 @@ import '../../api/api_client.dart';
 import '../../auth/auth_controller.dart';
 import '../../auth/remembered_user_storage.dart';
 import '../../theming/app_theme.dart';
+import '../../widgets/brand_hero_header.dart';
 
 /// Operator sign-in (redesigned 2026-12-27 to match the web sign-in pages):
 /// a dark brand header, then a plain white form with show/hide password,
@@ -20,10 +21,6 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
-  static const _night = Color(0xFF0B1110);
-  static const _teal = Color(0xFF0F766E);
-  static const _mint = Color(0xFF2EE9C9);
-
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -118,7 +115,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _BrandHeader(night: _night, teal: _teal, mint: _mint),
+            const BrandHeroHeader(),
             SafeArea(
               top: false,
               child: Padding(
@@ -133,8 +130,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           children: [
                             CircleAvatar(
                               radius: 24,
-                              backgroundColor: _teal.withValues(alpha: 0.12),
-                              foregroundColor: _teal,
+                              backgroundColor: BrandColors.teal.withValues(
+                                alpha: 0.12,
+                              ),
+                              foregroundColor: BrandColors.teal,
                               child: Text(
                                 remembered.name.isNotEmpty
                                     ? remembered.name[0].toUpperCase()
@@ -258,100 +257,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Dark brand band at the top: logo, "MMS Radius" and the tagline.
-class _BrandHeader extends StatelessWidget {
-  const _BrandHeader({
-    required this.night,
-    required this.teal,
-    required this.mint,
-  });
-
-  final Color night;
-  final Color teal;
-  final Color mint;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [teal.withValues(alpha: 0.95), night, night],
-          stops: const [0, 0.55, 1],
-        ),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Image.asset(
-                      'assets/brand/mms-radius-symbol.png',
-                      height: 32,
-                      semanticLabel: 'MMS Radius logo',
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Text.rich(
-                    const TextSpan(
-                      children: [
-                        TextSpan(
-                          text: 'MMS',
-                          style: TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        TextSpan(text: ' Radius'),
-                      ],
-                    ),
-                    style: const TextStyle(
-                      fontFamily: AppTheme.displayFont,
-                      fontSize: 20,
-                      letterSpacing: 1.4,
-                      color: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 28),
-              const Text(
-                'Sell Wi-Fi. Get paid.',
-                style: TextStyle(
-                  fontFamily: AppTheme.displayFont,
-                  fontSize: 26,
-                  height: 1.15,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                ),
-              ),
-              Text(
-                'Run it from your phone.',
-                style: TextStyle(
-                  fontFamily: AppTheme.displayFont,
-                  fontSize: 26,
-                  height: 1.15,
-                  fontWeight: FontWeight.w700,
-                  color: mint,
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

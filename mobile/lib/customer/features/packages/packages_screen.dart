@@ -9,6 +9,7 @@ import 'checkout_result.dart';
 import 'checkout_webview_screen.dart';
 import 'packages_providers.dart';
 import 'packages_repository.dart';
+import '../../../theming/app_theme.dart';
 
 class CustomerPackagesScreen extends ConsumerStatefulWidget {
   const CustomerPackagesScreen({super.key, required this.shop});
@@ -25,25 +26,75 @@ class _CustomerPackagesScreenState
   int? _buyingPackageId;
 
   Future<void> _buy(CustomerPackage package) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showModalBottomSheet<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Buy this package?'),
-        content: Text(
-          '${package.name}\n${_formatPrice(package.price, package.currency)} · ${package.formattedDuration}'
-          '${package.formattedDataLimit != null ? ' · ${package.formattedDataLimit}' : ''}\n\n'
-          'You\'ll get a voucher code to redeem on any device.',
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                widget.shop.name,
+                style: Theme.of(sheetContext).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                package.name,
+                style: Theme.of(sheetContext).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _InfoChip(
+                    icon: Icons.schedule,
+                    label: package.formattedDuration,
+                  ),
+                  _InfoChip(
+                    icon: Icons.data_usage,
+                    label: package.formattedDataLimit ?? 'Unlimited data',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Theme.of(sheetContext).colorScheme.primary
+                      .withValues(alpha: 0.07),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.confirmation_number_outlined, size: 20),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'You\'ll get a voucher code, saved in My vouchers, to use on any device.',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: () => Navigator.of(sheetContext).pop(true),
+                child: Text(
+                  'Pay ${_formatPrice(package.price, package.currency)}',
+                ),
+              ),
+              const SizedBox(height: 4),
+              TextButton(
+                onPressed: () => Navigator.of(sheetContext).pop(false),
+                child: const Text('Cancel'),
+              ),
+            ],
+          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Buy'),
-          ),
-        ],
       ),
     );
 
@@ -186,38 +237,73 @@ class _CustomerPackagesScreenState
                 final package = packages[index];
                 final buying = _buyingPackageId == package.id;
 
+                final theme = Theme.of(context);
+
                 return Card(
                   margin: const EdgeInsets.only(bottom: 12),
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.all(16),
-                    title: Text(
-                      package.name,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    subtitle: Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        [
-                          package.formattedDuration,
-                          if (package.formattedDataLimit != null)
-                            package.formattedDataLimit!,
-                        ].join(' · '),
-                      ),
-                    ),
-                    trailing: FilledButton(
-                      onPressed: (_buyingPackageId != null)
-                          ? null
-                          : () => _buy(package),
-                      child: buying
-                          ? const SizedBox(
-                              height: 18,
-                              width: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
+                  child: Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                package.name,
+                                style: theme.textTheme.titleMedium,
                               ),
-                            )
-                          : Text(_formatPrice(package.price, package.currency)),
+                            ),
+                            const SizedBox(width: 12),
+                            Text(
+                              _formatPrice(package.price, package.currency),
+                              style: TextStyle(
+                                fontFamily: AppTheme.displayFont,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w700,
+                                color: theme.colorScheme.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            _InfoChip(
+                              icon: Icons.schedule,
+                              label: package.formattedDuration,
+                            ),
+                            _InfoChip(
+                              icon: Icons.data_usage,
+                              label:
+                                  package.formattedDataLimit ??
+                                  'Unlimited data',
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton(
+                            onPressed: (_buyingPackageId != null)
+                                ? null
+                                : () => _buy(package),
+                            child: buying
+                                ? const SizedBox(
+                                    height: 18,
+                                    width: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : const Text('Buy'),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 );
@@ -225,6 +311,36 @@ class _CustomerPackagesScreenState
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+class _InfoChip extends StatelessWidget {
+  const _InfoChip({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF5F6F8),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: muted),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+          ),
+        ],
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../api/api_client.dart' show ApiException;
 import '../../../models/customer_notification.dart';
+import '../../../widgets/empty_state.dart';
 import 'notifications_providers.dart';
 import 'notifications_repository.dart';
 
@@ -35,7 +36,13 @@ class CustomerNotificationsScreen extends ConsumerWidget {
                 physics: const AlwaysScrollableScrollPhysics(),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                  child: const Center(child: Text('Nothing here yet.')),
+                  child: const Center(
+                    child: EmptyState(
+                      icon: Icons.notifications_none,
+                      title: 'No alerts yet',
+                      message: 'Payment confirmations and plan reminders will show up here.',
+                    ),
+                  ),
                 ),
               ),
             );

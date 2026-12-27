@@ -146,10 +146,21 @@ class _SlideContent extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            slide.icon,
-            size: 96,
-            color: Theme.of(context).colorScheme.primary,
+          Container(
+            width: 148,
+            height: 148,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Theme.of(context).colorScheme.primary,
+                  const Color(0xFF0B1110),
+                ],
+              ),
+            ),
+            child: Icon(slide.icon, size: 64, color: const Color(0xFF2EE9C9)),
           ),
           const SizedBox(height: 32),
           Text(

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/customer_auth_controller.dart';
 import '../../../lock/app_lock_service.dart';
+import '../../../theming/app_theme.dart';
 
 class CustomerAccountScreen extends ConsumerStatefulWidget {
   const CustomerAccountScreen({super.key});
@@ -52,35 +53,64 @@ class _CustomerAccountScreenState extends ConsumerState<CustomerAccountScreen> {
     final auth = ref.watch(customerAuthControllerProvider);
     final account = auth.account;
 
+    final name = (account?.name ?? '').trim();
+    final primary = Theme.of(context).colorScheme.primary;
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            padding: const EdgeInsets.all(18),
+            child: Row(
               children: [
-                if (account?.name != null && account!.name!.isNotEmpty) ...[
-                  Text(
-                    account.name!,
-                    style: Theme.of(context).textTheme.titleMedium,
+                CircleAvatar(
+                  radius: 28,
+                  backgroundColor: primary.withValues(alpha: 0.12),
+                  foregroundColor: primary,
+                  child: Text(
+                    name.isNotEmpty ? name[0].toUpperCase() : '?',
+                    style: const TextStyle(
+                      fontFamily: AppTheme.displayFont,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                  const SizedBox(height: 8),
-                ],
-                _InfoRow(icon: Icons.phone, label: account?.phone ?? ''),
-                const SizedBox(height: 8),
-                _InfoRow(
-                  icon: Icons.email_outlined,
-                  label: account?.email ?? '',
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name.isNotEmpty ? name : 'My account',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 6),
+                      _InfoRow(icon: Icons.phone, label: account?.phone ?? ''),
+                      const SizedBox(height: 4),
+                      _InfoRow(
+                        icon: Icons.email_outlined,
+                        label: account?.email ?? '',
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          child: Text(
+            'Security',
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+        ),
         Card(
           child: SwitchListTile(
+            secondary: const Icon(Icons.fingerprint),
             title: const Text('App lock'),
             subtitle: Text(
               _lockSupported

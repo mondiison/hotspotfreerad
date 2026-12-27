@@ -1,52 +1,57 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../account/account_screen.dart';
 import '../home/home_screen.dart';
-import '../notifications/notifications_screen.dart';
 import '../packages/shops_screen.dart';
 import '../vouchers/voucher_redeem_screen.dart';
 
-/// The five-tab shape Part B's plan calls for -- every tab is now a real
-/// screen backed by its own fully-built-and-tested backend endpoint. Each
-/// tab is body-only content (no own Scaffold/AppBar) dropped straight into
-/// this shell's single shared Scaffold -- CustomerPackagesScreen, pushed
-/// on top of CustomerShopsScreen when a shop is tapped, is a genuinely
-/// separate route and does carry its own AppBar/back button, same as any
-/// other pushed screen in this app.
-class CustomerShell extends StatefulWidget {
-  const CustomerShell({super.key});
+/// Which bottom tab is showing. A provider (not widget state) so the home
+/// screen's "Buy a plan" / "My vouchers" shortcuts can switch tabs.
+class CustomerTabNotifier extends Notifier<int> {
+  static const home = 0;
+  static const buy = 1;
+  static const vouchers = 2;
+  static const account = 3;
 
   @override
-  State<CustomerShell> createState() => _CustomerShellState();
+  int build() => home;
+
+  void select(int index) => state = index;
 }
 
-class _CustomerShellState extends State<CustomerShell> {
-  int _index = 0;
+final customerTabProvider = NotifierProvider<CustomerTabNotifier, int>(
+  CustomerTabNotifier.new,
+);
 
-  static const _titles = [
-    'Home',
-    'Packages',
-    'Vouchers',
-    'Notifications',
-    'Account',
-  ];
+/// Customer app shell (redesigned 2026-12-27): Home, Buy, Vouchers and
+/// Account. Alerts moved to a bell on the home screen. Home draws its own
+/// branded header, so it has no app bar here; the other tabs do.
+class CustomerShell extends ConsumerWidget {
+  const CustomerShell({super.key});
+
+  static const _titles = ['Home', 'Buy a plan', 'My vouchers', 'Account'];
 
   static const _tabs = [
     CustomerHomeScreen(),
     CustomerShopsScreen(),
     CustomerVoucherRedeemScreen(),
-    CustomerNotificationsScreen(),
     CustomerAccountScreen(),
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final index = ref.watch(customerTabProvider);
+
     return Scaffold(
-      appBar: AppBar(title: Text(_titles[_index])),
-      body: IndexedStack(index: _index, children: _tabs),
+      appBar: index == CustomerTabNotifier.home
+          ? null
+          : AppBar(title: Text(_titles[index])),
+      body: IndexedStack(index: index, children: _tabs),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (index) => setState(() => _index = index),
+        selectedIndex: index,
+        onDestinationSelected: (i) =>
+            ref.read(customerTabProvider.notifier).select(i),
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
@@ -54,19 +59,14 @@ class _CustomerShellState extends State<CustomerShell> {
             label: 'Home',
           ),
           NavigationDestination(
-            icon: Icon(Icons.inventory_2_outlined),
-            selectedIcon: Icon(Icons.inventory_2),
-            label: 'Packages',
+            icon: Icon(Icons.shopping_bag_outlined),
+            selectedIcon: Icon(Icons.shopping_bag),
+            label: 'Buy',
           ),
           NavigationDestination(
             icon: Icon(Icons.confirmation_number_outlined),
             selectedIcon: Icon(Icons.confirmation_number),
             label: 'Vouchers',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.notifications_outlined),
-            selectedIcon: Icon(Icons.notifications),
-            label: 'Alerts',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),
