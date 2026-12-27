@@ -30,6 +30,10 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
+            // The new look is the default for real users (2026-12-27); most
+            // older tests assert on the classic pages, so the factory keeps
+            // them on classic. NewLookTest covers the new look.
+            'new_ui' => false,
         ];
     }
 

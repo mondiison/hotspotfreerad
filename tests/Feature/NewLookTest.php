@@ -49,12 +49,20 @@ class NewLookTest extends TestCase
             ->assertSee('Back to the classic look');
     }
 
-    public function test_classic_look_stays_the_default(): void
+    public function test_classic_look_is_still_available(): void
     {
         $this->actingAs($this->admin(newUi: false))->get(route('admin.dashboard'))
             ->assertOk()
             ->assertDontSee('ui-v2', false)
             ->assertSee('Try the new look');
+    }
+
+    public function test_new_users_start_on_the_new_look(): void
+    {
+        // 2026-12-27 sign-off: the column default is now on.
+        $user = User::create(['name' => 'Fresh', 'email' => 'fresh@example.com', 'password' => 'secret-password', 'role' => 'tenant_admin', 'is_active' => true]);
+
+        $this->assertTrue($user->refresh()->new_ui);
     }
 
     public function test_operators_only_see_tabs_they_can_open(): void
