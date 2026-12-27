@@ -3,10 +3,10 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Multi-tenant hotspot, PPPoE, and POS billing for MikroTik networks -- built on FreeRADIUS, with automated payments and router fleet management.">
-    <title>{{ config('app.name', 'MMS Radius') }} -- Hotspot & PPPoE Billing for MikroTik Networks</title>
+    <meta name="description" content="Sell Wi-Fi, take payments and manage your MikroTik routers from one app. Hotspot, PPPoE and POS billing with vouchers, online checkout and phone-based router setup.">
+    <title>{{ config('app.name', 'MMS Radius') }} -- Wi-Fi billing for MikroTik, run from your phone</title>
 
-    <meta property="og:title" content="{{ config('app.name') }}: Hotspot & PPPoE billing for MikroTik networks">
+    <meta property="og:title" content="{{ config('app.name') }}: Wi-Fi billing for MikroTik networks">
     <meta property="og:description" content="Sell Wi-Fi, take payments and manage your MikroTik routers from one app.">
     <meta property="og:image" content="{{ asset('brand/mms-radius-social-share-1200x630.png') }}">
     <meta property="og:image:width" content="1200">
@@ -16,26 +16,56 @@
     <meta name="twitter:card" content="summary_large_image">
 
     <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet">
+    <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700|sora:400,600,700,800&display=swap" rel="stylesheet">
 
     @include('partials.brand-head')
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @fluxAppearance
+
+    {{-- 2026-12-27 landing redesign: MMS Radius brand tokens (Radius Teal,
+         Signal Mint, Night). Plain CSS so the page needs no new utility
+         classes compiled. --}}
+    <style>
+        .mk { --teal: #0F766E; --teal-600: #0D9488; --mint: #2EE9C9; --night: #0B1110; --night-2: #121A19; }
+        .mk .font-display { font-family: 'Sora', 'Inter', ui-sans-serif, system-ui, sans-serif; }
+        .mk .bg-night { background-color: var(--night); }
+        .mk .bg-teal { background-color: var(--teal); }
+        .mk .text-teal { color: var(--teal); }
+        .mk .text-mint { color: var(--mint); }
+        .mk .btn-primary { background-color: var(--teal); color: #fff; }
+        .mk .btn-primary:hover { background-color: var(--teal-600); }
+        .mk .btn-mint { background-color: var(--mint); color: var(--night); }
+        .mk .btn-mint:hover { filter: brightness(0.95); }
+        .mk .icon-chip { background-color: color-mix(in oklab, var(--teal), transparent 88%); color: var(--teal); }
+        .dark .mk .icon-chip { background-color: color-mix(in oklab, var(--mint), transparent 86%); color: var(--mint); }
+        .dark .mk .text-teal { color: var(--mint); }
+        .mk .hero-glow { background:
+            radial-gradient(55rem 28rem at 10% -10%, color-mix(in oklab, var(--teal), transparent 55%), transparent),
+            radial-gradient(40rem 24rem at 100% 20%, color-mix(in oklab, var(--mint), transparent 88%), transparent); }
+        .mk .grid-lines { background-image: linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px); background-size: 48px 48px; mask-image: radial-gradient(ellipse at 30% 30%, #000 30%, transparent 75%); }
+        .mk .phone { border-radius: 2.4rem; border: 7px solid #1c2524; background: #1c2524; box-shadow: 0 40px 80px -20px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.06); }
+        .mk .phone-screen { border-radius: 1.9rem; overflow: hidden; }
+        .mk .pulse-dot { box-shadow: 0 0 0 0 rgba(46,233,201,.6); animation: mk-pulse 2s infinite; }
+        @keyframes mk-pulse { 0% { box-shadow: 0 0 0 0 rgba(46,233,201,.55); } 70% { box-shadow: 0 0 0 10px rgba(46,233,201,0); } 100% { box-shadow: 0 0 0 0 rgba(46,233,201,0); } }
+        .dark .mk .plan-featured { border-color: color-mix(in oklab, var(--mint), transparent 55%); }
+        @media (prefers-reduced-motion: reduce) { .mk .pulse-dot { animation: none; } }
+    </style>
 </head>
-<body class="min-h-screen bg-white font-sans text-zinc-950 antialiased dark:bg-zinc-950 dark:text-zinc-100" style="--brand: #0d9488; --brand-dark: #0f766e;">
+<body class="mk min-h-screen bg-white font-sans text-zinc-950 antialiased dark:bg-zinc-950 dark:text-zinc-100">
 
     {{-- Nav --}}
-    <header class="sticky top-0 z-40 border-b border-zinc-200/80 bg-white/80 backdrop-blur-lg dark:border-white/10 dark:bg-zinc-950/80">
-        <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-8">
-            <a href="{{ route('home') }}" class="flex items-center gap-2.5">
+    <header class="sticky top-0 z-40 border-b border-zinc-200/80 bg-white/85 backdrop-blur-lg dark:border-white/10 dark:bg-zinc-950/85">
+        <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
+            <a href="{{ route('home') }}" class="flex items-center gap-2.5" aria-label="{{ config('app.name', 'MMS Radius') }} home">
                 <x-brand.symbol class="h-9 w-9 shrink-0" />
-                <span class="text-base font-semibold tracking-tight">{{ config('app.name', 'MMS Radius') }}</span>
+                <span class="font-display text-lg tracking-[0.08em]"><span class="font-bold">{{ \Illuminate\Support\Str::before(config('app.name', 'MMS Radius'), ' ') }}</span> <span class="font-normal">{{ \Illuminate\Support\Str::after(config('app.name', 'MMS Radius'), ' ') }}</span></span>
             </a>
 
-            <nav class="hidden items-center gap-8 text-sm font-medium text-zinc-600 dark:text-zinc-400 md:flex">
+            <nav class="hidden items-center gap-7 text-sm font-medium text-zinc-600 dark:text-zinc-400 lg:flex">
                 <a href="#features" class="transition hover:text-zinc-950 dark:hover:text-white">Features</a>
                 <a href="#how-it-works" class="transition hover:text-zinc-950 dark:hover:text-white">How it works</a>
+                <a href="#portal" class="transition hover:text-zinc-950 dark:hover:text-white">Customer portal</a>
                 @if ($routerModels->isNotEmpty())
                     <a href="#routers" class="transition hover:text-zinc-950 dark:hover:text-white">Routers</a>
                 @endif
@@ -43,84 +73,141 @@
                 <a href="#faq" class="transition hover:text-zinc-950 dark:hover:text-white">FAQ</a>
             </nav>
 
-            <div class="flex items-center gap-3">
-                <a href="{{ route('login') }}" class="hidden rounded-lg px-4 py-2 text-sm font-semibold text-zinc-700 transition hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white sm:inline-flex">Admin sign in</a>
-                <a href="#contact" class="inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90" style="background-color: var(--brand)">
-                    Talk to us
-                </a>
+            <div class="flex items-center gap-2 sm:gap-3">
+                <a href="{{ route('login') }}" class="hidden rounded-lg px-4 py-2 text-sm font-semibold text-zinc-700 transition hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white sm:inline-flex">Sign in</a>
+                <a href="#contact" class="btn-primary inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold shadow-sm transition">Get started</a>
+
+                {{-- Small-screen menu: no JavaScript needed --}}
+                <details class="relative lg:hidden">
+                    <summary class="grid size-10 cursor-pointer list-none place-items-center rounded-lg text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-white/10 [&::-webkit-details-marker]:hidden" aria-label="Menu">
+                        <flux:icon name="bars-3" class="size-5" />
+                    </summary>
+                    <div class="absolute right-0 mt-2 w-56 rounded-xl border border-zinc-200 bg-white p-2 text-sm font-medium shadow-xl dark:border-white/10 dark:bg-zinc-900">
+                        <a href="#features" class="block rounded-lg px-3 py-2 hover:bg-zinc-100 dark:hover:bg-white/5">Features</a>
+                        <a href="#how-it-works" class="block rounded-lg px-3 py-2 hover:bg-zinc-100 dark:hover:bg-white/5">How it works</a>
+                        <a href="#portal" class="block rounded-lg px-3 py-2 hover:bg-zinc-100 dark:hover:bg-white/5">Customer portal</a>
+                        @if ($routerModels->isNotEmpty())
+                            <a href="#routers" class="block rounded-lg px-3 py-2 hover:bg-zinc-100 dark:hover:bg-white/5">Routers</a>
+                        @endif
+                        <a href="#pricing" class="block rounded-lg px-3 py-2 hover:bg-zinc-100 dark:hover:bg-white/5">Pricing</a>
+                        <a href="#faq" class="block rounded-lg px-3 py-2 hover:bg-zinc-100 dark:hover:bg-white/5">FAQ</a>
+                        <a href="{{ route('login') }}" class="mt-1 block rounded-lg border-t border-zinc-100 px-3 py-2 hover:bg-zinc-100 dark:border-white/5 dark:hover:bg-white/5">Sign in</a>
+                    </div>
+                </details>
             </div>
         </div>
     </header>
 
     <main>
         {{-- Hero --}}
-        <section class="relative overflow-hidden bg-zinc-950">
-            <div class="pointer-events-none absolute inset-0" style="background: radial-gradient(60rem 30rem at 15% -10%, color-mix(in oklab, var(--brand), transparent 78%), transparent), radial-gradient(50rem 30rem at 95% 10%, color-mix(in oklab, var(--brand-dark), transparent 85%), transparent);"></div>
+        <section class="bg-night relative overflow-hidden">
+            <div class="hero-glow pointer-events-none absolute inset-0"></div>
+            <div class="grid-lines pointer-events-none absolute inset-0"></div>
 
-            <div class="relative mx-auto grid max-w-7xl gap-12 px-5 py-20 sm:px-8 sm:py-28 lg:grid-cols-[1.08fr_0.92fr] lg:items-center lg:py-32">
+            <div class="relative mx-auto grid max-w-7xl gap-14 px-5 py-16 sm:px-8 sm:py-24 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:py-28">
                 <div>
                     <span class="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-zinc-300">
-                        <span class="h-1.5 w-1.5 rounded-full" style="background-color: var(--brand)"></span>
-                        Built for MikroTik + FreeRADIUS networks
+                        <span class="pulse-dot h-2 w-2 rounded-full" style="background-color: var(--mint)"></span>
+                        Wi-Fi billing for MikroTik routers
                     </span>
 
-                    <h1 class="mt-6 max-w-xl text-4xl font-bold leading-[1.1] tracking-tight text-white sm:text-5xl lg:text-6xl">
-                        Run your hotspot business<br class="hidden sm:block"> like a real ISP.
+                    <h1 class="font-display mt-6 max-w-xl text-4xl font-bold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-[3.6rem]">
+                        Sell Wi-Fi. Get paid.<br class="hidden sm:block">
+                        <span class="text-mint">Run it from your phone.</span>
                     </h1>
 
                     <p class="mt-6 max-w-lg text-lg leading-8 text-zinc-400">
-                        {{ config('app.name', 'MMS Radius') }} handles hotspot, PPPoE, and POS billing end to end -- vouchers, payment gateways, router fleet management, and automated RADIUS provisioning -- so you can focus on growing your network, not patching scripts together.
+                        Set up your MikroTik router in minutes, sell vouchers and online plans, and watch every shop, router and naira from one app.
                     </p>
 
-                    <div class="mt-9 flex flex-wrap items-center gap-4">
-                        <a href="#contact" class="inline-flex items-center gap-2 rounded-lg px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-black/20 transition hover:opacity-90" style="background-color: var(--brand)">
-                            Talk to our team
+                    <div class="mt-9 flex flex-wrap items-center gap-3">
+                        <a href="#contact" class="btn-mint inline-flex items-center gap-2 rounded-xl px-6 py-3.5 text-sm font-semibold shadow-lg shadow-black/30 transition">
+                            Get started
                             <flux:icon name="arrow-right" class="size-4" />
                         </a>
-                        <a href="{{ route('login') }}" class="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10">
-                            Admin sign in
-                        </a>
+                        @if ($appDownloadUrl)
+                            <a href="{{ $appDownloadUrl }}" class="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10">
+                                <flux:icon name="arrow-down-tray" class="size-4" />
+                                Download the app
+                            </a>
+                        @else
+                            <a href="#how-it-works" class="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10">
+                                See how it works
+                            </a>
+                        @endif
                     </div>
 
-                    <div class="mt-12 flex flex-wrap items-center gap-x-8 gap-y-3 text-sm text-zinc-500">
-                        <span class="flex items-center gap-2"><flux:icon name="check-circle" class="size-4 text-zinc-400" /> Multi-tenant from day one</span>
-                        <span class="flex items-center gap-2"><flux:icon name="check-circle" class="size-4 text-zinc-400" /> 5 payment gateways built in</span>
-                        <span class="flex items-center gap-2"><flux:icon name="check-circle" class="size-4 text-zinc-400" /> WireGuard router automation</span>
-                    </div>
+                    <ul class="mt-10 grid max-w-lg gap-3 text-sm text-zinc-400 sm:grid-cols-2">
+                        @foreach (['Router setup from your phone', 'Card, transfer and OPay checkout', 'Printed and QR vouchers', 'Alerts when a router goes down'] as $point)
+                            <li class="flex items-center gap-2"><flux:icon name="check-circle" class="size-4 shrink-0 text-mint" /> {{ $point }}</li>
+                        @endforeach
+                    </ul>
                 </div>
 
-                {{-- Illustrative product preview -- static mockup numbers, not live data --}}
-                <div class="relative">
-                    <div class="absolute -inset-4 rounded-[2rem] bg-gradient-to-br from-white/10 to-transparent blur-2xl"></div>
-                    <div class="relative overflow-hidden rounded-2xl border border-white/10 bg-zinc-900/80 shadow-2xl shadow-black/40 backdrop-blur">
-                        <div class="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
-                            <div class="flex items-center gap-2">
-                                <span class="h-2.5 w-2.5 rounded-full bg-rose-400/70"></span>
-                                <span class="h-2.5 w-2.5 rounded-full bg-amber-400/70"></span>
-                                <span class="h-2.5 w-2.5 rounded-full bg-emerald-400/70"></span>
-                            </div>
-                            <span class="text-xs font-medium text-zinc-500">Dashboard preview</span>
-                        </div>
-                        <div class="grid grid-cols-2 gap-3 p-5">
-                            @foreach ([
-                                ['label' => 'Routers Online', 'value' => '18/18'],
-                                ['label' => 'Active Access', 'value' => '1,204'],
-                                ['label' => 'Gross Sales', 'value' => 'NGN 842K'],
-                                ['label' => 'Success Rate', 'value' => '98.4%'],
-                            ] as $stat)
-                                <div class="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-                                    <p class="text-xs font-medium text-zinc-500">{{ $stat['label'] }}</p>
-                                    <p class="mt-2 text-xl font-semibold text-white">{{ $stat['value'] }}</p>
+                {{-- Phone: a real screenshot when one is uploaded, otherwise an illustration of the app's home screen --}}
+                <div class="relative mx-auto w-full max-w-[19rem]">
+                    <div class="absolute -inset-10 rounded-full opacity-60 blur-3xl" style="background: radial-gradient(circle, color-mix(in oklab, var(--mint), transparent 75%), transparent 70%)"></div>
+
+                    <div class="phone relative">
+                        <div class="phone-screen bg-[#f6f8f8]">
+                            @if (count($showcase) > 0)
+                                <img src="{{ $showcase[0]['url'] }}" alt="{{ $showcase[0]['caption'] }}" class="aspect-[9/19] w-full object-cover object-top">
+                            @else
+                                <div class="flex aspect-[9/19] w-full flex-col text-zinc-900" role="img" aria-label="Illustration of the app home screen">
+                                    <div class="bg-teal px-4 pb-6 pt-5 text-white">
+                                        <div class="flex items-center justify-between text-[10px] opacity-80"><span>9:41</span><span>●●● ▮</span></div>
+                                        <p class="mt-4 text-[11px] opacity-80">Welcome back</p>
+                                        <p class="font-display text-base font-semibold">Today at a glance</p>
+                                    </div>
+                                    <div class="-mt-4 flex-1 space-y-2.5 px-3">
+                                        <div class="rounded-2xl bg-white p-3 shadow-sm">
+                                            <p class="text-[10px] font-medium text-zinc-500">Sales today</p>
+                                            <p class="font-display text-xl font-bold">NGN 48,500</p>
+                                            <div class="mt-2 flex h-8 items-end gap-1">
+                                                @foreach ([35, 55, 40, 70, 50, 85, 100] as $h)
+                                                    <span class="flex-1 rounded-sm" style="height: {{ $h }}%; background-color: {{ $loop->last ? 'var(--teal)' : '#cfe6e3' }}"></span>
+                                                @endforeach
+                                            </div>
+                                        </div>
+                                        <div class="grid grid-cols-2 gap-2.5">
+                                            <div class="rounded-2xl bg-white p-3 shadow-sm">
+                                                <p class="text-[10px] font-medium text-zinc-500">Online now</p>
+                                                <p class="font-display text-lg font-bold">37</p>
+                                            </div>
+                                            <div class="rounded-2xl bg-white p-3 shadow-sm">
+                                                <p class="text-[10px] font-medium text-zinc-500">Routers</p>
+                                                <p class="font-display flex items-center gap-1.5 text-lg font-bold">3/3 <span class="h-2 w-2 rounded-full bg-emerald-500"></span></p>
+                                            </div>
+                                        </div>
+                                        <div class="rounded-2xl bg-white p-3 shadow-sm">
+                                            <p class="text-[10px] font-medium text-zinc-500">Recent</p>
+                                            @foreach ([['Voucher sold', 'Daily 1GB', 'NGN 300'], ['Online payment', 'Weekly 5GB', 'NGN 1,500'], ['Voucher sold', '3 Hours', 'NGN 150']] as [$what, $plan, $amount])
+                                                <div class="mt-2 flex items-center justify-between text-[11px]">
+                                                    <span><span class="font-semibold">{{ $what }}</span> <span class="text-zinc-500">· {{ $plan }}</span></span>
+                                                    <span class="font-semibold">{{ $amount }}</span>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    </div>
+                                    <div class="mt-3 flex items-center justify-around border-t border-zinc-200 bg-white px-2 py-2.5 text-[9px] font-medium text-zinc-400">
+                                        @foreach (["Home", "Vouchers", "Plans", "Routers", "More"] as $tab)
+                                            <span @class(["flex flex-col items-center gap-1", "text-teal" => $loop->first])><span @class(["h-1.5 w-5 rounded-full", "bg-teal" => $loop->first, "bg-zinc-200" => ! $loop->first])></span>{{ $tab }}</span>
+                                        @endforeach
+                                    </div>
                                 </div>
-                            @endforeach
+                            @endif
                         </div>
-                        <div class="space-y-3 border-t border-white/10 p-5">
-                            <div class="flex items-center justify-between text-sm">
-                                <span class="text-zinc-400">Router Health</span>
-                                <span class="rounded-full bg-emerald-400/10 px-2.5 py-1 text-xs font-medium text-emerald-300">All systems online</span>
-                            </div>
-                            <div class="h-1.5 w-full overflow-hidden rounded-full bg-white/5">
-                                <div class="h-full w-[94%] rounded-full" style="background-color: var(--brand)"></div>
+                    </div>
+
+                    {{-- Floating notification card --}}
+                    <div class="absolute -left-6 bottom-16 hidden w-52 rounded-2xl border border-white/10 bg-zinc-900/90 p-3 text-white shadow-2xl backdrop-blur sm:block" aria-hidden="true">
+                        <div class="flex items-start gap-2.5">
+                            <span class="grid size-8 shrink-0 place-items-center rounded-lg" style="background-color: color-mix(in oklab, var(--mint), transparent 80%)">
+                                <flux:icon name="banknotes" class="size-4 text-mint" />
+                            </span>
+                            <div>
+                                <p class="text-xs font-semibold">Payment received</p>
+                                <p class="text-[11px] text-zinc-400">NGN 1,500 · Weekly 5GB</p>
                             </div>
                         </div>
                     </div>
@@ -128,20 +215,14 @@
             </div>
         </section>
 
-        {{-- Trust / integrations bar --}}
-        <section class="border-b border-zinc-200 bg-zinc-50 py-10 dark:border-white/10 dark:bg-zinc-900/40">
+        {{-- Works with --}}
+        <section class="border-b border-zinc-200 bg-zinc-50 py-9 dark:border-white/10 dark:bg-zinc-900/40">
             <div class="mx-auto max-w-7xl px-5 sm:px-8">
-                <p class="text-center text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Works with the tools you already run</p>
-                <div class="mt-5 flex flex-wrap items-center justify-center gap-x-10 gap-y-4 text-sm font-semibold text-zinc-400 dark:text-zinc-500">
-                    <span>MikroTik RouterOS</span>
-                    <span>FreeRADIUS 3</span>
-                    <span>WireGuard</span>
-                    <span>ZeroTier</span>
-                    <span>Flutterwave</span>
-                    <span>Paystack</span>
-                    <span>Monnify</span>
-                    <span>Squad</span>
-                    <span>Stripe</span>
+                <p class="text-center text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Works with the tools you already use</p>
+                <div class="mt-5 flex flex-wrap items-center justify-center gap-x-9 gap-y-3 text-sm font-semibold text-zinc-400 dark:text-zinc-500">
+                    @foreach (['MikroTik RouterOS', 'Flutterwave', 'Paystack', 'Monnify', 'Squad', 'Stripe', 'OPay', 'Bluetooth receipt printers'] as $name)
+                        <span>{{ $name }}</span>
+                    @endforeach
                 </div>
             </div>
         </section>
@@ -149,100 +230,163 @@
         {{-- Features --}}
         <section id="features" class="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-28">
             <div class="mx-auto max-w-2xl text-center">
-                <p class="text-sm font-semibold uppercase tracking-wider" style="color: var(--brand-dark)">Everything in one platform</p>
-                <h2 class="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Stop stitching scripts together</h2>
-                <p class="mt-4 text-lg leading-7 text-zinc-600 dark:text-zinc-400">From the captive portal to the bank account, every step of running a hotspot or PPPoE network lives in one place.</p>
+                <p class="text-teal text-sm font-semibold uppercase tracking-wider">Everything in one app</p>
+                <h2 class="font-display mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Everything you need to run a Wi-Fi business</h2>
+                <p class="mt-4 text-lg leading-7 text-zinc-600 dark:text-zinc-400">From the router on the wall to the money in your account, without Winbox and without scripts.</p>
             </div>
 
-            <div class="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div class="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
                 @foreach ([
-                    ['icon' => 'wifi', 'title' => 'Hotspot & PPPoE billing', 'body' => 'Sell time-based or data-capped packages across hotspot, PPPoE, and POS devices, with vouchers and a free-trial option built in.'],
-                    ['icon' => 'signal', 'title' => 'Native MikroTik integration', 'body' => 'Onboard RouterOS devices with auto-generated WireGuard tunnels, API credentials, and one-click provisioning -- no manual scripting.'],
-                    ['icon' => 'credit-card', 'title' => 'Five payment gateways', 'body' => 'Flutterwave, Paystack, Monnify, Squad, and Stripe out of the box, plus manual bank transfer and an automated platform wallet.'],
-                    ['icon' => 'building-office-2', 'title' => 'True multi-tenancy', 'body' => 'Run multiple ISPs or hotspot brands from one install, each with their own shops, routers, packages, and branded customer portal.'],
-                    ['icon' => 'chart-bar', 'title' => 'Real-time monitoring', 'body' => 'Router health, uptime history, live sessions, and alerting the moment a site goes offline or a package nears its data cap.'],
-                    ['icon' => 'shield-check', 'title' => 'Built-in security controls', 'body' => 'Two-factor auth, passkeys, staff permission scoping, and a full audit trail of every sensitive admin action.'],
+                    ['icon' => 'device-phone-mobile', 'title' => 'Set up from your phone', 'body' => 'Connect to a new router\'s Wi-Fi and the app detects its ports and radios, then configures the hotspot, security and remote access for you.'],
+                    ['icon' => 'ticket', 'title' => 'Vouchers & printing', 'body' => 'Generate batches, print compact A4 sheets or receipts on a Bluetooth printer, and add QR codes customers can scan to sign in.'],
+                    ['icon' => 'credit-card', 'title' => 'Online payments', 'body' => 'Customers pay by card, transfer or OPay right on the sign-in page and get online instantly. Use your own gateway or our wallet.'],
+                    ['icon' => 'wifi', 'title' => 'Hotspot, PPPoE & POS', 'body' => 'Sell time or data plans on the hotspot, bill PPPoE subscribers monthly, and keep POS terminals and staff devices on their own networks.'],
+                    ['icon' => 'heart', 'title' => 'Router health & alerts', 'body' => 'See every router\'s heartbeat, CPU, memory and uptime history, and get a phone alert the moment a site goes offline.'],
+                    ['icon' => 'no-symbol', 'title' => 'Content filter', 'body' => 'Block adult and scam sites, betting or social media, or your own list of websites, with a few taps per shop.'],
+                    ['icon' => 'chart-bar', 'title' => 'Sales reports', 'body' => 'Sales by shop, plan, channel and staff member, compared with the last period, with PDF and Excel export.'],
+                    ['icon' => 'user-group', 'title' => 'Staff & resellers', 'body' => 'Give each operator their own login limited to one shop, and resell to your own clients with their own billing.'],
                 ] as $feature)
-                    <div class="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm transition hover:border-zinc-300 hover:shadow-md dark:border-white/10 dark:bg-zinc-900 dark:hover:border-white/20">
-                        <div class="grid h-11 w-11 place-items-center rounded-xl" style="background-color: color-mix(in oklab, var(--brand), transparent 88%)">
-                            <flux:icon :name="$feature['icon']" class="size-5" style="color: var(--brand-dark)" />
+                    <div class="group rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-white/10 dark:bg-zinc-900">
+                        <div class="icon-chip grid size-11 place-items-center rounded-xl">
+                            <flux:icon :name="$feature['icon']" class="size-5" />
                         </div>
-                        <h3 class="mt-5 text-lg font-semibold">{{ $feature['title'] }}</h3>
-                        <p class="mt-2 leading-6 text-zinc-600 dark:text-zinc-400">{{ $feature['body'] }}</p>
+                        <h3 class="font-display mt-5 text-base font-semibold">{{ $feature['title'] }}</h3>
+                        <p class="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">{{ $feature['body'] }}</p>
                     </div>
                 @endforeach
             </div>
         </section>
 
         {{-- How it works --}}
-        <section id="how-it-works" class="border-t border-zinc-200 bg-zinc-50 py-20 dark:border-white/10 dark:bg-zinc-900/40 sm:py-28">
-            <div class="mx-auto max-w-7xl px-5 sm:px-8">
+        <section id="how-it-works" class="bg-night relative overflow-hidden py-20 sm:py-28">
+            <div class="grid-lines pointer-events-none absolute inset-0"></div>
+            <div class="relative mx-auto max-w-7xl px-5 sm:px-8">
                 <div class="mx-auto max-w-2xl text-center">
-                    <p class="text-sm font-semibold uppercase tracking-wider" style="color: var(--brand-dark)">From router to revenue</p>
-                    <h2 class="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Live in an afternoon, not a month</h2>
+                    <p class="text-mint text-sm font-semibold uppercase tracking-wider">How it works</p>
+                    <h2 class="font-display mt-3 text-3xl font-bold tracking-tight text-white sm:text-4xl">From a new router to your first sale</h2>
+                    <p class="mt-4 text-lg leading-7 text-zinc-400">No technician needed for the setup. If you can connect to Wi-Fi, you can do it.</p>
                 </div>
 
-                <div class="mt-14 grid gap-8 md:grid-cols-4">
+                <ol class="mt-14 grid gap-5 md:grid-cols-3">
                     @foreach ([
-                        ['step' => '01', 'title' => 'Add your router', 'body' => 'Set it up from your phone: the app detects the router, and the secure tunnel, hotspot and RADIUS are configured for you.'],
-                        ['step' => '02', 'title' => 'Create your packages', 'body' => 'Set speed, uptime, and data limits. They sync straight into FreeRADIUS as group profiles, no manual radcheck edits.'],
-                        ['step' => '03', 'title' => 'Customers connect & pay', 'body' => 'The captive portal shows your branded packages. Customers pay by card, transfer, or voucher and get online instantly.'],
-                        ['step' => '04', 'title' => 'You get paid', 'body' => 'Track sales and payouts from your dashboard, or let the platform wallet settle your share automatically.'],
-                    ] as $item)
-                        <div class="relative">
-                            <span class="text-5xl font-bold text-zinc-200 dark:text-white/10">{{ $item['step'] }}</span>
-                            <h3 class="mt-3 text-lg font-semibold">{{ $item['title'] }}</h3>
-                            <p class="mt-2 leading-6 text-zinc-600 dark:text-zinc-400">{{ $item['body'] }}</p>
-                        </div>
+                        ['icon' => 'bolt', 'title' => 'Plug in the router', 'body' => 'Connect your MikroTik to power and your internet line. A fresh or reset router is all you need.'],
+                        ['icon' => 'device-phone-mobile', 'title' => 'Set it up with the app', 'body' => 'Join the router\'s Wi-Fi, follow the steps, and the app configures everything. It takes a few minutes.'],
+                        ['icon' => 'banknotes', 'title' => 'Start selling', 'body' => 'Create your plans, print vouchers or let customers pay online, and watch sales come in on your phone.'],
+                    ] as $step)
+                        <li class="relative rounded-2xl border border-white/10 bg-white/[0.03] p-7">
+                            <div class="flex items-center justify-between">
+                                <span class="grid size-11 place-items-center rounded-xl" style="background-color: color-mix(in oklab, var(--mint), transparent 85%)">
+                                    <flux:icon :name="$step['icon']" class="size-5 text-mint" />
+                                </span>
+                                <span class="font-display text-4xl font-bold text-white/10">0{{ $loop->iteration }}</span>
+                            </div>
+                            <h3 class="font-display mt-6 text-lg font-semibold text-white">{{ $step['title'] }}</h3>
+                            <p class="mt-2 text-sm leading-6 text-zinc-400">{{ $step['body'] }}</p>
+                        </li>
                     @endforeach
+                </ol>
+            </div>
+        </section>
+
+        {{-- Customer portal spotlight --}}
+        <section id="portal" class="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-28">
+            <div class="grid gap-14 lg:grid-cols-2 lg:items-center">
+                <div class="order-2 lg:order-1">
+                    {{-- Illustration of a branded hotspot sign-in page --}}
+                    <div class="mx-auto max-w-sm rounded-3xl border border-zinc-200 bg-zinc-950 p-5 text-white shadow-xl dark:border-white/10" role="img" aria-label="Illustration of a branded hotspot sign-in page">
+                        <div class="flex items-center gap-2.5">
+                            <span class="bg-teal grid size-9 place-items-center rounded-xl font-display text-sm font-bold">A</span>
+                            <div>
+                                <p class="text-sm font-semibold">Ade's Cafe Wi-Fi</p>
+                                <p class="text-[11px] text-zinc-400">Fast internet, pay as you go</p>
+                            </div>
+                        </div>
+                        <div class="mt-5 rounded-2xl bg-white p-4 text-zinc-900">
+                            <p class="text-xs font-semibold">Have a voucher?</p>
+                            <div class="mt-2 flex gap-2">
+                                <span class="flex-1 rounded-lg border border-zinc-200 px-3 py-2 font-mono text-xs text-zinc-400">K7Q2M9</span>
+                                <span class="btn-primary rounded-lg px-3 py-2 text-xs font-semibold">Connect</span>
+                            </div>
+                            <div class="mt-4 space-y-2">
+                                @foreach ([['3 Hours', '1GB', 'NGN 150'], ['Daily', '2GB', 'NGN 300'], ['Weekly', '10GB', 'NGN 1,500']] as [$name, $data, $price])
+                                    <div class="flex items-center justify-between rounded-xl border border-zinc-200 px-3 py-2.5 text-xs">
+                                        <span><span class="font-semibold">{{ $name }}</span> <span class="text-zinc-500">· {{ $data }}</span></span>
+                                        <span class="font-semibold text-teal">{{ $price }}</span>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                        <p class="mt-4 text-center text-[11px] text-zinc-500">Card · Transfer · OPay</p>
+                    </div>
+                </div>
+
+                <div class="order-1 lg:order-2">
+                    <p class="text-teal text-sm font-semibold uppercase tracking-wider">The customer side</p>
+                    <h2 class="font-display mt-3 text-3xl font-bold tracking-tight sm:text-4xl">A sign-in page that sells for you</h2>
+                    <p class="mt-4 text-lg leading-7 text-zinc-600 dark:text-zinc-400">When customers join your Wi-Fi they see your brand and your plans, pay in seconds and get online straight away.</p>
+                    <ul class="mt-8 space-y-4">
+                        @foreach ([
+                            ['Your brand, your look', 'Pick a template, add your logo, colours, background photo and welcome message.'],
+                            ['Pay or redeem in one place', 'Online checkout and voucher codes side by side, including vouchers bought to use later.'],
+                            ['Free trial, if you want one', 'Let new customers try the Wi-Fi for a few minutes, limited per device each day.'],
+                            ['Fewer "my phone changed" calls', 'Find a customer\'s payment and send them a fresh code in seconds.'],
+                        ] as [$title, $body])
+                            <li class="flex gap-3">
+                                <flux:icon name="check-circle" class="text-teal mt-0.5 size-5 shrink-0" />
+                                <span><span class="font-semibold">{{ $title }}.</span> <span class="text-zinc-600 dark:text-zinc-400">{{ $body }}</span></span>
+                            </li>
+                        @endforeach
+                    </ul>
                 </div>
             </div>
         </section>
 
         {{-- Cloud vs standalone --}}
-        <section class="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-28">
-            <div class="mx-auto max-w-2xl text-center">
-                <p class="text-sm font-semibold uppercase tracking-wider" style="color: var(--brand-dark)">Why cloud-managed</p>
-                <h2 class="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">More than a router script</h2>
-                <p class="mt-4 text-lg leading-7 text-zinc-600 dark:text-zinc-400">A standalone setup sells printed vouchers on one router. The platform turns your routers into a business you can run from your phone.</p>
-            </div>
-            <div class="mt-12 overflow-x-auto rounded-2xl border border-zinc-200 dark:border-white/10">
-                <table class="w-full min-w-[640px] text-left text-sm">
-                    <thead class="bg-zinc-50 text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400">
-                        <tr>
-                            <th class="px-5 py-3 font-medium"></th>
-                            <th class="px-5 py-3 font-medium">Standalone router</th>
-                            <th class="px-5 py-3 font-semibold" style="color: var(--brand-dark)">{{ config('app.name', 'MMS Radius') }}</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-zinc-100 dark:divide-white/5">
-                        @foreach ([
-                            ['Customer payments', 'Cash and printed vouchers', 'Online checkout plus vouchers'],
-                            ['Managing it', 'Winbox, on site', 'Phone app and web, from anywhere'],
-                            ['Multiple sites', 'Each router on its own', 'Every shop and router in one account'],
-                            ['Staff', 'Share the router login', 'Own logins, limited to their shop'],
-                            ['Reports', 'Basic', 'Sales by shop, plan and staff, with charts'],
-                            ['Monitoring', 'None built in', 'Online status, CPU and memory history, alerts'],
-                            ['Router setup', 'Configure by hand', 'Guided setup from your phone'],
-                        ] as [$label, $standalone, $cloud])
+        <section class="border-t border-zinc-200 bg-zinc-50 py-20 dark:border-white/10 dark:bg-zinc-900/40 sm:py-28">
+            <div class="mx-auto max-w-5xl px-5 sm:px-8">
+                <div class="mx-auto max-w-2xl text-center">
+                    <p class="text-teal text-sm font-semibold uppercase tracking-wider">Why {{ config('app.name', 'MMS Radius') }}</p>
+                    <h2 class="font-display mt-3 text-3xl font-bold tracking-tight sm:text-4xl">More than a router script</h2>
+                    <p class="mt-4 text-lg leading-7 text-zinc-600 dark:text-zinc-400">A standalone setup sells printed vouchers on one router. {{ config('app.name', 'MMS Radius') }} turns your routers into a business you can run from anywhere.</p>
+                </div>
+                <div class="mt-12 overflow-x-auto rounded-2xl border border-zinc-200 bg-white shadow-sm dark:border-white/10 dark:bg-zinc-900">
+                    <table class="w-full min-w-[640px] text-left text-sm">
+                        <thead class="border-b border-zinc-200 text-zinc-500 dark:border-white/10 dark:text-zinc-400">
                             <tr>
-                                <td class="px-5 py-3 font-medium">{{ $label }}</td>
-                                <td class="px-5 py-3 text-zinc-500 dark:text-zinc-400">{{ $standalone }}</td>
-                                <td class="px-5 py-3"><span class="inline-flex items-center gap-2"><flux:icon name="check" class="size-4 shrink-0" style="color: var(--brand-dark)" />{{ $cloud }}</span></td>
+                                <th class="px-5 py-3.5 font-medium"><span class="sr-only">Feature</span></th>
+                                <th class="px-5 py-3.5 font-medium">Standalone router</th>
+                                <th class="text-teal px-5 py-3.5 font-semibold">{{ config('app.name', 'MMS Radius') }}</th>
                             </tr>
-                        @endforeach
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody class="divide-y divide-zinc-100 dark:divide-white/5">
+                            @foreach ([
+                                ['Customer payments', 'Cash and printed vouchers', 'Online checkout plus vouchers'],
+                                ['Managing it', 'Winbox, on site', 'Phone app and web, from anywhere'],
+                                ['Multiple sites', 'Each router on its own', 'Every shop and router in one account'],
+                                ['Staff', 'Share the router login', 'Own logins, limited to their shop'],
+                                ['Reports', 'Basic', 'Sales by shop, plan and staff, with charts'],
+                                ['Monitoring', 'None built in', 'Online status, CPU and memory history, alerts'],
+                                ['Router setup', 'Configure by hand', 'Guided setup from your phone'],
+                            ] as [$label, $standalone, $cloud])
+                                <tr>
+                                    <td class="px-5 py-3.5 font-medium">{{ $label }}</td>
+                                    <td class="px-5 py-3.5 text-zinc-500 dark:text-zinc-400">{{ $standalone }}</td>
+                                    <td class="px-5 py-3.5"><span class="inline-flex items-center gap-2"><flux:icon name="check" class="text-teal size-4 shrink-0" />{{ $cloud }}</span></td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </section>
 
         {{-- App showcase: real screenshots from public/images/showcase --}}
         @if (count($showcase) > 0)
-            <section id="app" class="border-t border-zinc-200 bg-zinc-50 py-20 dark:border-white/10 dark:bg-zinc-900/40 sm:py-28">
+            <section id="app" class="py-20 sm:py-28">
                 <div class="mx-auto max-w-7xl px-5 sm:px-8">
                     <div class="mx-auto max-w-2xl text-center">
-                        <p class="text-sm font-semibold uppercase tracking-wider" style="color: var(--brand-dark)">The app</p>
-                        <h2 class="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Your whole network in your pocket</h2>
+                        <p class="text-teal text-sm font-semibold uppercase tracking-wider">The app</p>
+                        <h2 class="font-display mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Your whole network in your pocket</h2>
                     </div>
                     <div class="mt-14 flex snap-x snap-mandatory gap-8 overflow-x-auto pb-4">
                         @foreach ($showcase as $shot)
@@ -262,8 +406,8 @@
         @if ($videoEmbedUrl)
             <section class="mx-auto max-w-5xl px-5 py-20 sm:px-8 sm:py-28">
                 <div class="mx-auto max-w-2xl text-center">
-                    <p class="text-sm font-semibold uppercase tracking-wider" style="color: var(--brand-dark)">See it in action</p>
-                    <h2 class="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Watch the walkthrough</h2>
+                    <p class="text-teal text-sm font-semibold uppercase tracking-wider">See it in action</p>
+                    <h2 class="font-display mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Watch the walkthrough</h2>
                 </div>
                 <div class="mt-10 aspect-video overflow-hidden rounded-2xl border border-zinc-200 shadow-lg dark:border-white/10">
                     <iframe src="{{ $videoEmbedUrl }}" title="Product walkthrough" class="h-full w-full" loading="lazy" allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen></iframe>
@@ -276,11 +420,11 @@
             <section id="routers" class="border-t border-zinc-200 py-20 dark:border-white/10 sm:py-28">
                 <div class="mx-auto max-w-7xl px-5 sm:px-8">
                     <div class="mx-auto max-w-2xl text-center">
-                        <p class="text-sm font-semibold uppercase tracking-wider" style="color: var(--brand-dark)">Compatible hardware</p>
-                        <h2 class="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Works with your MikroTik router</h2>
+                        <p class="text-teal text-sm font-semibold uppercase tracking-wider">Compatible hardware</p>
+                        <h2 class="font-display mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Works with your MikroTik router</h2>
                         <p class="mt-4 text-lg leading-7 text-zinc-600 dark:text-zinc-400">Models we've set up and tested. Other RouterOS devices work too.</p>
                     </div>
-                    <div class="mt-12 grid gap-5 grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">
+                    <div class="mt-12 grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-5">
                         @foreach ($routerModels as $model)
                             <div class="flex flex-col items-center rounded-2xl border border-zinc-200 bg-white p-5 text-center shadow-sm dark:border-white/10 dark:bg-zinc-900">
                                 <div class="flex h-32 w-full items-center justify-center">
@@ -290,7 +434,7 @@
                                         <flux:icon name="signal" class="size-12 text-zinc-300 dark:text-zinc-600" />
                                     @endif
                                 </div>
-                                <p class="mt-4 font-semibold">{{ $model->name }}</p>
+                                <p class="font-display mt-4 font-semibold">{{ $model->name }}</p>
                                 <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
                                     {{ collect([$model->tier, $model->ethernet_ports ? $model->ethernet_ports.' ports' : null, $model->wifi])->filter()->implode(' · ') }}
                                 </p>
@@ -306,8 +450,8 @@
             <section class="border-t border-zinc-200 bg-zinc-50 py-20 dark:border-white/10 dark:bg-zinc-900/40 sm:py-28">
                 <div class="mx-auto max-w-7xl px-5 sm:px-8">
                     <div class="mx-auto max-w-2xl text-center">
-                        <p class="text-sm font-semibold uppercase tracking-wider" style="color: var(--brand-dark)">Customers</p>
-                        <h2 class="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">What operators say</h2>
+                        <p class="text-teal text-sm font-semibold uppercase tracking-wider">Customers</p>
+                        <h2 class="font-display mt-3 text-3xl font-bold tracking-tight sm:text-4xl">What operators say</h2>
                     </div>
                     <div class="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                         @foreach ($testimonials as $testimonial)
@@ -317,7 +461,7 @@
                                     @if ($testimonial->photoUrl())
                                         <img src="{{ $testimonial->photoUrl() }}" alt="" loading="lazy" class="size-10 rounded-full object-cover">
                                     @else
-                                        <span class="grid size-10 place-items-center rounded-full text-sm font-semibold text-white" style="background-color: var(--brand)">{{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr($testimonial->author_name, 0, 1)) }}</span>
+                                        <span class="bg-teal grid size-10 place-items-center rounded-full text-sm font-semibold text-white">{{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr($testimonial->author_name, 0, 1)) }}</span>
                                     @endif
                                     <span>
                                         <span class="block text-sm font-semibold">{{ $testimonial->author_name }}</span>
@@ -334,64 +478,74 @@
         {{-- Pricing --}}
         <section id="pricing" class="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-28">
             <div class="mx-auto max-w-2xl text-center">
-                <p class="text-sm font-semibold uppercase tracking-wider" style="color: var(--brand-dark)">Simple, transparent pricing</p>
-                <h2 class="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Pay for what your network needs</h2>
+                <p class="text-teal text-sm font-semibold uppercase tracking-wider">Pricing</p>
+                <h2 class="font-display mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Simple monthly plans</h2>
+                <p class="mt-4 text-lg leading-7 text-zinc-600 dark:text-zinc-400">Start small and grow. Every plan includes the app, vouchers, reports and router monitoring.</p>
             </div>
 
             @if ($plans->isNotEmpty())
                 @php
                     $pricingGridClass = match (true) {
-                        $plans->count() === 1 => 'lg:grid-cols-1',
-                        $plans->count() === 2 => 'lg:grid-cols-2',
-                        default => 'lg:grid-cols-3',
+                        $plans->count() === 1 => 'lg:grid-cols-1 max-w-md mx-auto',
+                        $plans->count() === 2 => 'lg:grid-cols-2 max-w-4xl mx-auto',
+                        $plans->count() === 4 => 'md:grid-cols-2 xl:grid-cols-4',
+                        default => 'md:grid-cols-2 lg:grid-cols-3',
                     };
+                    $featuredIndex = $plans->count() >= 2 ? 2 : 0;
                 @endphp
                 <div class="mt-14 grid gap-6 {{ $pricingGridClass }}">
                     @foreach ($plans as $plan)
-                        <div class="flex flex-col rounded-2xl border border-zinc-200 bg-white p-7 shadow-sm dark:border-white/10 dark:bg-zinc-900 {{ $loop->iteration === 2 && $plans->count() >= 2 ? 'ring-2 ring-offset-2 ring-offset-white dark:ring-offset-zinc-950' : '' }}" @if ($loop->iteration === 2 && $plans->count() >= 2) style="--tw-ring-color: var(--brand)" @endif>
-                            <h3 class="text-lg font-semibold">{{ $plan->name }}</h3>
-                            <p class="mt-4 flex items-baseline gap-1">
-                                <span class="text-4xl font-bold tracking-tight">{{ $plan->currency }} {{ number_format($plan->monthly_price, 0) }}</span>
-                                <span class="text-sm text-zinc-500 dark:text-zinc-400">/month</span>
+                        @php
+                            $featured = $loop->iteration === $featuredIndex;
+                            $planPoints = array_merge(
+                                [
+                                    $plan->shop_limit ? 'Up to '.number_format($plan->shop_limit).' '.\Illuminate\Support\Str::plural('shop', $plan->shop_limit) : 'Unlimited shops',
+                                    $plan->router_limit ? 'Up to '.number_format($plan->router_limit).' '.\Illuminate\Support\Str::plural('router', $plan->router_limit) : 'Unlimited routers',
+                                    $plan->package_limit ? 'Up to '.number_format($plan->package_limit).' '.\Illuminate\Support\Str::plural('plan', $plan->package_limit) : 'Unlimited Wi-Fi plans',
+                                ],
+                                array_values(array_filter([
+                                    $plan->supports_pppoe ? 'PPPoE subscribers' : null,
+                                    $plan->supports_content_filter ? 'Content filter' : null,
+                                    $plan->supports_wallet ? 'Platform wallet payouts' : null,
+                                    $plan->supports_client_reselling ? 'Resell to your own clients' : null,
+                                    $plan->supports_remove_powered_by ? 'Remove our footer from your portal' : null,
+                                ])),
+                                (array) ($plan->features ?? []),
+                            );
+                        @endphp
+                        <div @class([
+                            'relative flex flex-col rounded-2xl border p-7 shadow-sm',
+                            'border-zinc-200 bg-white dark:border-white/10 dark:bg-zinc-900' => ! $featured,
+                            'bg-night plan-featured border-transparent text-white shadow-xl' => $featured,
+                        ])>
+                            @if ($featured)
+                                <span class="btn-mint absolute -top-3 left-7 rounded-full px-3 py-1 text-xs font-semibold">Most popular</span>
+                            @endif
+                            <h3 class="font-display text-lg font-semibold">{{ $plan->name }}</h3>
+                            <p class="mt-4 flex flex-wrap items-baseline gap-x-1">
+                                <span class="font-display whitespace-nowrap text-3xl font-bold tracking-tight">{{ $plan->currency }} {{ number_format($plan->monthly_price, 0) }}</span>
+                                <span @class(['text-sm', 'text-zinc-500 dark:text-zinc-400' => ! $featured, 'text-zinc-400' => $featured])>/month</span>
                             </p>
 
-                            <ul class="mt-6 space-y-3 text-sm text-zinc-600 dark:text-zinc-400">
-                                @if ($plan->shop_limit)
-                                    <li class="flex items-start gap-2"><flux:icon name="check" class="mt-0.5 size-4 shrink-0" style="color: var(--brand-dark)" /> Up to {{ number_format($plan->shop_limit) }} {{ \Illuminate\Support\Str::plural('shop', $plan->shop_limit) }}</li>
-                                @else
-                                    <li class="flex items-start gap-2"><flux:icon name="check" class="mt-0.5 size-4 shrink-0" style="color: var(--brand-dark)" /> Unlimited shops</li>
-                                @endif
-                                @if ($plan->router_limit)
-                                    <li class="flex items-start gap-2"><flux:icon name="check" class="mt-0.5 size-4 shrink-0" style="color: var(--brand-dark)" /> Up to {{ number_format($plan->router_limit) }} {{ \Illuminate\Support\Str::plural('router', $plan->router_limit) }}</li>
-                                @else
-                                    <li class="flex items-start gap-2"><flux:icon name="check" class="mt-0.5 size-4 shrink-0" style="color: var(--brand-dark)" /> Unlimited routers</li>
-                                @endif
-                                @if ($plan->package_limit)
-                                    <li class="flex items-start gap-2"><flux:icon name="check" class="mt-0.5 size-4 shrink-0" style="color: var(--brand-dark)" /> Up to {{ number_format($plan->package_limit) }} {{ \Illuminate\Support\Str::plural('package', $plan->package_limit) }}</li>
-                                @else
-                                    <li class="flex items-start gap-2"><flux:icon name="check" class="mt-0.5 size-4 shrink-0" style="color: var(--brand-dark)" /> Unlimited packages</li>
-                                @endif
-                                @if ($plan->supports_wallet)
-                                    <li class="flex items-start gap-2"><flux:icon name="check" class="mt-0.5 size-4 shrink-0" style="color: var(--brand-dark)" /> Automated platform wallet</li>
-                                @endif
-                                @foreach ((array) ($plan->features ?? []) as $feature)
-                                    <li class="flex items-start gap-2"><flux:icon name="check" class="mt-0.5 size-4 shrink-0" style="color: var(--brand-dark)" /> {{ $feature }}</li>
+                            <ul @class(['mt-6 flex-1 space-y-3 text-sm', 'text-zinc-600 dark:text-zinc-400' => ! $featured, 'text-zinc-300' => $featured])>
+                                @foreach ($planPoints as $point)
+                                    <li class="flex items-start gap-2"><flux:icon name="check" @class(['mt-0.5 size-4 shrink-0', 'text-teal' => ! $featured, 'text-mint' => $featured]) /> {{ $point }}</li>
                                 @endforeach
                             </ul>
 
-                            <a href="#contact" class="mt-8 inline-flex items-center justify-center rounded-lg px-5 py-3 text-sm font-semibold text-white transition hover:opacity-90" style="background-color: var(--brand)">
-                                Get started
-                            </a>
+                            <a href="#contact" @class([
+                                'mt-8 inline-flex items-center justify-center rounded-xl px-5 py-3 text-sm font-semibold transition',
+                                'btn-primary' => ! $featured,
+                                'btn-mint' => $featured,
+                            ])>Get started</a>
                         </div>
                     @endforeach
                 </div>
             @else
                 <div class="mx-auto mt-14 max-w-lg rounded-2xl border border-zinc-200 bg-zinc-50 p-10 text-center dark:border-white/10 dark:bg-zinc-900">
-                    <p class="text-lg font-semibold">Pricing tailored to your network</p>
+                    <p class="font-display text-lg font-semibold">Pricing tailored to your network</p>
                     <p class="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">Tell us how many locations and routers you're running, and we'll put together a plan that fits.</p>
-                    <a href="#contact" class="mt-6 inline-flex items-center justify-center rounded-lg px-5 py-3 text-sm font-semibold text-white transition hover:opacity-90" style="background-color: var(--brand)">
-                        Talk to our team
-                    </a>
+                    <a href="#contact" class="btn-primary mt-6 inline-flex items-center justify-center rounded-xl px-5 py-3 text-sm font-semibold transition">Talk to our team</a>
                 </div>
             @endif
         </section>
@@ -400,63 +554,67 @@
         <section id="faq" class="border-t border-zinc-200 bg-zinc-50 py-20 dark:border-white/10 dark:bg-zinc-900/40 sm:py-28">
             <div class="mx-auto max-w-3xl px-5 sm:px-8">
                 <div class="text-center">
-                    <p class="text-sm font-semibold uppercase tracking-wider" style="color: var(--brand-dark)">Questions</p>
-                    <h2 class="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Frequently asked</h2>
+                    <p class="text-teal text-sm font-semibold uppercase tracking-wider">Questions</p>
+                    <h2 class="font-display mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Frequently asked</h2>
                 </div>
 
-                <flux:accordion class="mt-12 rounded-2xl border border-zinc-200 bg-white px-6 shadow-sm dark:border-white/10 dark:bg-zinc-900" transition>
-                    <flux:accordion.item heading="Do I need my own payment gateway account?">
-                        No. You can connect your own Flutterwave, Paystack, Monnify, Squad, or Stripe account, or use the platform's own wallet mode and get paid out automatically without managing a gateway account yourself.
+                <flux:accordion class="mt-12 rounded-2xl border border-zinc-200 bg-white px-6 shadow-sm dark:border-white/10 dark:bg-zinc-900 py-2" transition>
+                    <flux:accordion.item heading="Do I need a technician to set up the router?">
+                        No. On RouterOS 7 you set the router up from the app: connect your phone to the router's Wi-Fi, follow the steps, and the app configures the hotspot, security and remote access. RouterOS 6 routers use a generated script you paste once.
                     </flux:accordion.item>
-                    <flux:accordion.item heading="What MikroTik hardware does this support?">
-                        Any MikroTik router running RouterOS. On RouterOS 7, setup runs from the mobile app and detects your router's ports and Wi-Fi automatically; RouterOS 6 uses a generated script you paste once. See the supported routers list above for models we've confirmed.
+                    <flux:accordion.item heading="Do I need my own payment gateway account?">
+                        No. You can connect your own Flutterwave, Paystack, Monnify, Squad or Stripe account, or use the platform wallet and withdraw your earnings without managing a gateway account yourself.
                     </flux:accordion.item>
                     <flux:accordion.item heading="How can customers pay?">
-                        Depending on the gateway you connect, customers pay by card, bank transfer or OPay directly from the captive portal. Printed vouchers and an optional free trial are available too.
+                        Depending on the gateway you use, customers pay by card, bank transfer or OPay right on the Wi-Fi sign-in page. Printed vouchers, QR vouchers and an optional free trial are available too.
+                    </flux:accordion.item>
+                    <flux:accordion.item heading="What MikroTik hardware does this support?">
+                        Any MikroTik router running RouterOS. The app detects your router's ports and Wi-Fi automatically. See the supported routers list for models we've tested.
+                    </flux:accordion.item>
+                    <flux:accordion.item heading="Can I block websites on my Wi-Fi?">
+                        Yes. The content filter blocks adult and scam sites, categories like betting or social media, or any websites you add, per shop.
+                    </flux:accordion.item>
+                    <flux:accordion.item heading="Can my staff use it without seeing everything?">
+                        Yes. Each operator gets their own login limited to one shop and only the areas you allow, such as selling vouchers or viewing sales.
                     </flux:accordion.item>
                     <flux:accordion.item heading="What's the difference from a standalone MikroTik setup?">
-                        A standalone setup keeps everything on the router and sells printed vouchers only. Here your routers connect securely to the platform, so you get online payments, all your sites in one account, staff logins limited to their own shop, sales reports, router monitoring and alerts, all managed from the app. The trade-off is that customer logins need the platform to be reachable.
+                        A standalone setup keeps everything on the router and sells printed vouchers only. Here your routers connect securely to the platform, so you get online payments, all your sites in one account, staff logins, sales reports and router alerts. The trade-off is that customer logins need the platform to be reachable.
                     </flux:accordion.item>
                     <flux:accordion.item heading="Does it work with a MikroTik CCR or CRS?">
-                        Yes. A CCR (Cloud Core Router) is a great fit for busy sites; it has no built-in Wi-Fi, so you connect your own access points. A CRS (Cloud Router Switch) works best as a switch behind your router. Despite the name, "Cloud" in these models doesn't mean cloud-managed; that's what this platform adds.
-                    </flux:accordion.item>
-                    <flux:accordion.item heading="Can I run more than one brand or ISP from one account?">
-                        Yes. The platform is multi-tenant from the ground up -- each tenant gets its own shops, routers, packages, and branded public-facing site.
+                        Yes. A CCR (Cloud Core Router) is a great fit for busy sites; it has no built-in Wi-Fi, so you connect your own access points. A CRS (Cloud Router Switch) works best as a switch behind your router. Despite the name, "Cloud" in these models doesn't mean cloud-managed; that's what {{ config('app.name', 'MMS Radius') }} adds.
                     </flux:accordion.item>
                 </flux:accordion>
             </div>
         </section>
 
-        {{-- App download --}}
-        @if ($appDownloadUrl)
-            <section class="border-t border-zinc-200 py-16 dark:border-white/10">
-                <div class="mx-auto flex max-w-5xl flex-col items-center justify-between gap-6 px-5 text-center sm:flex-row sm:px-8 sm:text-left">
-                    <div>
-                        <h2 class="text-2xl font-bold tracking-tight">Get the app</h2>
-                        <p class="mt-2 text-zinc-600 dark:text-zinc-400">Sell vouchers, set up routers and see your sales from your Android phone.</p>
-                    </div>
-                    <a href="{{ $appDownloadUrl }}" class="inline-flex items-center gap-2 rounded-lg px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:opacity-90" style="background-color: var(--brand)">
-                        <flux:icon name="arrow-down-tray" class="size-4" />
-                        Download for Android
-                    </a>
-                </div>
-            </section>
-        @endif
-
         {{-- Final CTA --}}
-        <section id="contact" class="relative overflow-hidden bg-zinc-950 py-20 sm:py-28">
-            <div class="pointer-events-none absolute inset-0" style="background: radial-gradient(50rem 25rem at 50% 0%, color-mix(in oklab, var(--brand), transparent 85%), transparent);"></div>
-            <div class="relative mx-auto max-w-2xl px-5 text-center sm:px-8">
-                <h2 class="text-3xl font-bold tracking-tight text-white sm:text-4xl">Ready to run your network like a business?</h2>
+        <section id="contact" class="bg-night relative overflow-hidden py-20 sm:py-28">
+            <div class="hero-glow pointer-events-none absolute inset-0"></div>
+            <div class="relative mx-auto max-w-3xl px-5 text-center sm:px-8">
+                <x-brand.symbol variant="on-dark" class="mx-auto h-14 w-14" />
+                <h2 class="font-display mt-6 text-3xl font-bold tracking-tight text-white sm:text-4xl">Ready to turn your Wi-Fi into a business?</h2>
                 <p class="mt-4 text-lg leading-7 text-zinc-400">Tell us about your network and we'll help you get your first router live.</p>
-                <div class="mt-9 flex flex-wrap items-center justify-center gap-4">
-                    <a href="mailto:{{ config('mail.from.address') }}" class="inline-flex items-center gap-2 rounded-lg px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-black/20 transition hover:opacity-90" style="background-color: var(--brand)">
+                <div class="mt-9 flex flex-wrap items-center justify-center gap-3">
+                    @if ($whatsappNumber)
+                        <a href="https://wa.me/{{ $whatsappNumber }}" target="_blank" rel="noopener" class="btn-mint inline-flex items-center gap-2 rounded-xl px-6 py-3.5 text-sm font-semibold shadow-lg shadow-black/30 transition">
+                            <flux:icon name="chat-bubble-oval-left-ellipsis" class="size-4" />
+                            Chat on WhatsApp
+                        </a>
+                    @endif
+                    <a href="mailto:{{ config('mail.from.address') }}" @class([
+                        'inline-flex items-center gap-2 rounded-xl px-6 py-3.5 text-sm font-semibold transition',
+                        'btn-mint shadow-lg shadow-black/30' => ! $whatsappNumber,
+                        'border border-white/15 bg-white/5 text-white hover:bg-white/10' => $whatsappNumber,
+                    ])>
                         <flux:icon name="envelope" class="size-4" />
                         {{ config('mail.from.address') }}
                     </a>
-                    <a href="{{ route('login') }}" class="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10">
-                        Admin sign in
-                    </a>
+                    @if ($appDownloadUrl)
+                        <a href="{{ $appDownloadUrl }}" class="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10">
+                            <flux:icon name="arrow-down-tray" class="size-4" />
+                            Download for Android
+                        </a>
+                    @endif
                 </div>
             </div>
         </section>
@@ -469,9 +627,9 @@
                 <div>
                     <a href="{{ route('home') }}" class="flex items-center gap-2.5">
                         <x-brand.symbol class="h-8 w-8 shrink-0" />
-                        <span class="text-sm font-semibold">{{ config('app.name', 'MMS Radius') }}</span>
+                        <span class="font-display text-sm font-semibold">{{ config('app.name', 'MMS Radius') }}</span>
                     </a>
-                    <p class="mt-4 text-sm leading-6 text-zinc-500 dark:text-zinc-400">Hotspot, PPPoE, and POS billing for MikroTik networks, built on FreeRADIUS.</p>
+                    <p class="mt-4 text-sm leading-6 text-zinc-500 dark:text-zinc-400">Hotspot, PPPoE and POS billing for MikroTik networks, run from your phone.</p>
                 </div>
 
                 <div>
@@ -487,8 +645,11 @@
                 <div>
                     <p class="text-sm font-semibold">Account</p>
                     <ul class="mt-4 space-y-3 text-sm text-zinc-500 dark:text-zinc-400">
-                        <li><a href="{{ route('login') }}" class="hover:text-zinc-950 dark:hover:text-white">Admin sign in</a></li>
+                        <li><a href="{{ route('login') }}" class="hover:text-zinc-950 dark:hover:text-white">Sign in</a></li>
                         <li><a href="{{ route('password.request') }}" class="hover:text-zinc-950 dark:hover:text-white">Forgot password</a></li>
+                        @if ($appDownloadUrl)
+                            <li><a href="{{ $appDownloadUrl }}" class="hover:text-zinc-950 dark:hover:text-white">Download the app</a></li>
+                        @endif
                     </ul>
                 </div>
 
@@ -496,11 +657,14 @@
                     <p class="text-sm font-semibold">Contact</p>
                     <ul class="mt-4 space-y-3 text-sm text-zinc-500 dark:text-zinc-400">
                         <li><a href="mailto:{{ config('mail.from.address') }}" class="hover:text-zinc-950 dark:hover:text-white">{{ config('mail.from.address') }}</a></li>
+                        @if ($whatsappNumber)
+                            <li><a href="https://wa.me/{{ $whatsappNumber }}" target="_blank" rel="noopener" class="hover:text-zinc-950 dark:hover:text-white">WhatsApp</a></li>
+                        @endif
                     </ul>
                 </div>
             </div>
 
-            <div class="mt-12 flex flex-col items-center justify-between gap-4 border-t border-zinc-200 pt-8 text-sm text-zinc-500 dark:border-white/10 dark:text-zinc-400 sm:flex-row">
+            <div class="mt-12 border-t border-zinc-200 pt-8 text-sm text-zinc-500 dark:border-white/10 dark:text-zinc-400">
                 <p>&copy; {{ now()->year }} {{ config('app.name', 'MMS Radius') }}. All rights reserved.</p>
             </div>
         </div>
