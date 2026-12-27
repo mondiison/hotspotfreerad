@@ -14,13 +14,13 @@
     <main class="flex min-h-screen items-center justify-center px-5 py-10">
         <section class="grid w-full max-w-5xl overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-sm lg:grid-cols-[0.9fr_1.1fr]">
             <div class="hidden bg-zinc-950 p-10 text-white lg:flex lg:flex-col lg:justify-between">
-                <div class="flex items-center gap-3">
+                <a href="{{ route('home') }}" class="flex w-fit items-center gap-3">
                     <x-brand.symbol variant="on-dark" class="h-10 w-10" />
                     <div>
                         <x-brand.wordmark class="block tracking-[0.08em]" />
                         <p class="mt-1 text-xs text-zinc-400 dark:text-zinc-500">Account recovery</p>
                     </div>
-                </div>
+                </a>
 
                 <div>
                     <p class="text-xs font-semibold uppercase tracking-wide text-emerald-300">Secure reset</p>

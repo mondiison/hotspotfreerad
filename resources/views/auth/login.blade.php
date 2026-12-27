@@ -16,13 +16,13 @@
     <main class="flex min-h-screen items-center justify-center px-5 py-10 sm:px-8">
         <section class="grid w-full max-w-6xl overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-sm lg:grid-cols-[1.05fr_0.95fr]">
             <div class="hidden bg-zinc-950 p-10 text-white lg:flex lg:flex-col lg:justify-between xl:p-12">
-                <div class="flex items-center gap-3">
+                <a href="{{ route('home') }}" class="flex w-fit items-center gap-3">
                     <x-brand.symbol variant="on-dark" class="h-10 w-10" />
                     <div>
                         <x-brand.wordmark class="block tracking-[0.08em]" />
                         <p class="mt-1 text-xs text-zinc-400 dark:text-zinc-500">Platform and tenant operations console</p>
                     </div>
-                </div>
+                </a>
 
                 <div class="max-w-lg">
                     <p class="text-xs font-semibold uppercase tracking-wide" style="color: var(--brand)">Wi-Fi business</p>
@@ -91,6 +91,7 @@
                     </button>
                     <p x-cloak x-show="error" x-text="error" class="mt-2 text-center text-sm text-red-600"></p>
                     <p x-cloak x-show="! supported" class="mt-2 text-center text-xs text-zinc-500 dark:text-zinc-400">Passkeys are not available in this browser.</p>
+                    <p class="mt-8 text-center text-sm"><a href="{{ route('home') }}" class="inline-flex items-center gap-1 text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white">&larr; Back to home</a></p>
                 </div>
             </div>
         </section>
