@@ -56,10 +56,10 @@
 
     {{-- Nav --}}
     <header class="sticky top-0 z-40 border-b border-zinc-200/80 bg-white/85 backdrop-blur-lg dark:border-white/10 dark:bg-zinc-950/85">
-        <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
-            <a href="{{ route('home') }}" class="flex items-center gap-2.5" aria-label="{{ config('app.name', 'MMS Radius') }} home">
-                <x-brand.symbol class="h-9 w-9 shrink-0" />
-                <x-brand.wordmark class="font-display text-lg tracking-[0.08em]" />
+        <div class="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 sm:gap-4 sm:px-8 sm:py-3.5">
+            <a href="{{ route('home') }}" class="flex min-w-0 items-center gap-2 sm:gap-2.5" aria-label="{{ config('app.name', 'MMS Radius') }} home">
+                <x-brand.symbol class="h-8 w-8 shrink-0 sm:h-9 sm:w-9" />
+                <x-brand.wordmark class="font-display whitespace-nowrap text-base tracking-[0.06em] sm:text-lg sm:tracking-[0.08em]" />
             </a>
 
             <nav class="hidden items-center gap-7 text-sm font-medium text-zinc-600 dark:text-zinc-400 lg:flex">
@@ -73,9 +73,9 @@
                 <a href="#faq" class="transition hover:text-zinc-950 dark:hover:text-white">FAQ</a>
             </nav>
 
-            <div class="flex items-center gap-2 sm:gap-3">
+            <div class="flex items-center shrink-0 gap-1.5 sm:gap-3">
                 <a href="{{ route('login') }}" class="hidden rounded-lg px-4 py-2 text-sm font-semibold text-zinc-700 transition hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-white sm:inline-flex">Sign in</a>
-                <a href="#contact" class="btn-primary inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold shadow-sm transition">Get started</a>
+                <a href="#contact" class="btn-primary inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs sm:px-4 sm:text-sm font-semibold shadow-sm transition">Get started</a>
 
                 {{-- Small-screen menu: no JavaScript needed --}}
                 <details class="relative lg:hidden">
