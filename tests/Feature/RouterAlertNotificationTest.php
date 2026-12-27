@@ -58,8 +58,8 @@ class RouterAlertNotificationTest extends TestCase
         $optedIn = User::factory()->create(['notify_by_email' => true]);
         $optedOut = User::factory()->create(['notify_by_email' => false]);
 
-        $this->assertSame(['database', 'mail'], $notification->via($optedIn));
-        $this->assertSame(['database'], $notification->via($optedOut));
+        $this->assertSame(['database', AppNotificationsChannelsFcmChannel::class, 'mail'], $notification->via($optedIn));
+        $this->assertSame(['database', AppNotificationsChannelsFcmChannel::class], $notification->via($optedOut));
     }
 
     public function test_offline_alert_fires_only_on_transition_not_while_persisting(): void
