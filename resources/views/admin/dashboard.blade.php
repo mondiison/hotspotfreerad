@@ -296,6 +296,8 @@
             </div>
         </flux:accordion.item>
 
+        {{-- Server cron status: super admin only (2026-12-27); tenants can't act on it. --}}
+        @if (auth()->user()->isSuperAdmin())
         <flux:accordion.item heading="Scheduler Health" :expanded="! $schedulerHealth['is_healthy']">
             <div class="flex flex-col justify-between gap-4 md:flex-row md:items-center">
                 <div>
@@ -316,6 +318,7 @@
                 </div>
             </div>
         </flux:accordion.item>
+        @endif
 
         <flux:accordion.item heading="POS Access Desk" :expanded="($posSummary['due_soon'] + $posSummary['expired']) > 0">
             <div class="flex flex-col justify-between gap-3 md:flex-row md:items-center">

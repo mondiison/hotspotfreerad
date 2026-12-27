@@ -64,6 +64,9 @@ class NotificationDiagnosticsTest extends TestCase
         $this->assertSame('problem', $statuses['push_configured']);
         $this->assertSame('problem', $statuses['device_registered']);
         $this->assertSame('ok', $statuses['recipient']);
+        // Production (2026-12-27): no server instructions for tenants.
+        $this->assertStringNotContainsString('.env', json_encode($response->json('checks')));
+        $this->assertStringContainsString('platform admin', json_encode($response->json('checks')));
         $this->assertSame([], $response->json('deliveries'));
         // The test still lands in the in-app list.
         $this->assertSame(1, $admin->notifications()->count());

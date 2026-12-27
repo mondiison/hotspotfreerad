@@ -149,7 +149,7 @@
                     <flux:checkbox wire:model.live="is_active" label="Active" />
 
                     <flux:field class="md:col-span-2">
-                        <flux:checkbox wire:model.live="allow_test_access" label="Allow free test access (per package, debugging only)" />
+                        <flux:checkbox wire:model.live="allow_test_access" label="Allow free test access (per package, for staff testing only)" />
                         <flux:description>Shows a "Start test access" button inside every package's details on this shop's captive portal, granting that package's full duration and bandwidth with no payment. Intended for staff to verify a router/package is working -- not a customer-facing promotion. Off by default.</flux:description>
                     </flux:field>
 

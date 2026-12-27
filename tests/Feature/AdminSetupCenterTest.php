@@ -70,14 +70,15 @@ class AdminSetupCenterTest extends TestCase
             ->assertSee(route('admin.pppoe-subscribers.index'), false)
             ->assertSee('Manage POS devices')
             ->assertSee(route('admin.pos-devices.index'), false)
-            ->assertSee('OPay and bank transfer')
+            ->assertSee('OPay/Transfer')
             ->assertSee('Card checkout')
             ->assertSee('Webhook')
-            ->assertSee('Scheduler Health')
-            ->assertSee('Healthy')
-            ->assertSee('Cron active')
             ->assertSee('Park Area')
-            ->assertSee(route('admin.routers.show', $router), false);
+            // Production (2026-12-27): server cron details and the router detail
+            // page are super-admin only.
+            ->assertDontSee('Cron active')
+            ->assertDontSee('schedule:run')
+            ->assertDontSee('href="'.route('admin.routers.show', $router).'"', false);
     }
 
     public function test_setup_center_guides_empty_tenant_to_first_shop(): void
@@ -96,8 +97,9 @@ class AdminSetupCenterTest extends TestCase
             ->get(route('admin.setup.index'))
             ->assertOk()
             ->assertSee('Add first shop')
-            ->assertSee('Enable Laravel scheduler')
-            ->assertSee('No heartbeat yet')
+            ->assertSee('Background tasks running')
+            ->assertSee('Your platform admin will turn them on')
+            ->assertDontSee('php artisan')
             ->assertSee('Create a shop first, then continue with routers, packages, and payments.')
             ->assertSee('0 OPay/transfer ready, 0 card ready, 0 webhook ready.');
     }

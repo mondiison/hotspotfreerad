@@ -31,7 +31,7 @@ class SchedulerHealth
             'description' => match (true) {
                 $isHealthy => 'Cron active. Expiry cleanup and maintenance jobs are running.',
                 $lastRun !== null => 'The scheduler has reported before, but not in the last few minutes.',
-                default => 'No scheduler heartbeat has been recorded yet. Check cron on the Pi.',
+                default => 'No scheduler heartbeat has been recorded yet. Check cron on the server.',
             },
             'last_seen' => $lastRun?->diffForHumans(),
             'command' => '* * * * * cd /var/www/hotspotfreerad && php artisan schedule:run >> /dev/null 2>&1',

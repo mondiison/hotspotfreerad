@@ -402,7 +402,8 @@ class AuthTest extends TestCase
             ->assertOk()
             ->assertSee('Add a trusted device')
             ->assertSee('Office laptop')
-            ->assertSee('Passkeys work on localhost');
+            ->assertSee('Passkeys need a secure')
+            ->assertDontSee('localhost');
     }
 
     public function test_passkey_registration_is_logged_to_security_activity(): void

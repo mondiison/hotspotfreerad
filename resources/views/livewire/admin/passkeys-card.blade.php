@@ -5,7 +5,7 @@
                 <flux:heading level="2" size="lg">Add a trusted device</flux:heading>
                 <flux:text class="text-sm text-zinc-500 dark:text-zinc-400">Register this browser or device as a passkey. Your device may ask for fingerprint, face unlock, PIN, or a hardware security key.</flux:text>
                 <div class="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                    Passkeys work on localhost during development and on trusted HTTPS domains in production. Plain IP addresses such as your Pi LAN URL usually cannot register passkeys.
+                    Passkeys need a secure (https://) connection. Open this site at its normal web address, not an IP address, to add one.
                 </div>
             </div>
 

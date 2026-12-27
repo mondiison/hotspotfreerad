@@ -28,7 +28,6 @@
                     <p class="mt-5 text-sm leading-6 text-zinc-300 dark:text-zinc-600">If the email exists, the app sends a reset link using your configured mail transport.</p>
                 </div>
 
-                <p class="text-xs text-zinc-500 dark:text-zinc-400">Use <code>php artisan hotspot:test-mail you@example.com</code> to verify SMTP delivery.</p>
             </div>
 
             <div class="flex items-center justify-center px-5 py-10 sm:px-8 lg:px-12">

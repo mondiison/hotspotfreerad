@@ -46,7 +46,7 @@
             <flux:checkbox name="is_active" value="1" :checked="(bool) old('is_active', $shop->is_active ?? true)" label="Active" />
 
             <flux:field class="md:col-span-2">
-                <flux:checkbox name="allow_test_access" value="1" :checked="(bool) old('allow_test_access', $shop->allow_test_access ?? false)" label="Allow free test access (per package, debugging only)" />
+                <flux:checkbox name="allow_test_access" value="1" :checked="(bool) old('allow_test_access', $shop->allow_test_access ?? false)" label="Allow free test access (per package, for staff testing only)" />
                 <flux:description>Shows a "Start test access" button inside every package's details on this shop's captive portal, granting that package's full duration and bandwidth with no payment. Intended for staff to verify a router/package is working -- not a customer-facing promotion. Off by default.</flux:description>
             </flux:field>
 

@@ -16,6 +16,7 @@ class SetupCenterController extends Controller
 {
     public function __invoke(Request $request, SchedulerHealth $schedulerHealth): View
     {
+        $canSeeScripts = $request->user()->isSuperAdmin();
         $user = $request->user();
         $shopQuery = TenantAccess::scopeShops(Shop::with(['tenant', 'routers']), $user);
         $shops = $shopQuery->withCount(['routers', 'packages'])->orderBy('name')->get();
@@ -64,9 +65,10 @@ class SetupCenterController extends Controller
                 'label' => 'Register MikroTik router',
                 'description' => 'Add NAS identifier, WireGuard internal IP, and shared secret, then copy the generated RouterOS script.',
                 'complete' => $routerCount > 0,
-                'route' => $firstRouter ? 'admin.routers.show' : 'admin.routers.create',
-                'route_parameters' => $firstRouter ? [$firstRouter] : [],
-                'action' => $firstRouter ? 'Open router script' : 'Add router',
+                // The router script page is super-admin only; everyone else gets the list.
+                'route' => $firstRouter ? ($canSeeScripts ? 'admin.routers.show' : 'admin.routers.index') : 'admin.routers.create',
+                'route_parameters' => $firstRouter && $canSeeScripts ? [$firstRouter] : [],
+                'action' => $firstRouter ? ($canSeeScripts ? 'Open router script' : 'View routers') : 'Add router',
                 'hint' => $routerCount > 0 ? $routerCount.' router registered in FreeRADIUS.' : 'This is what connects MikroTik hotspot login to RADIUS.',
             ],
             [
@@ -89,14 +91,19 @@ class SetupCenterController extends Controller
             ],
             [
                 'phase' => 'Automation',
-                'label' => 'Enable Laravel scheduler',
-                'description' => 'Runs expiry cleanup, hotspot revocation, POS revocation, PPPoE revocation, and recurring maintenance every minute from cron.',
+                'label' => 'Background tasks running',
+                'description' => 'Ends expired hotspot, POS and PPPoE access on time and keeps routine maintenance running every minute.',
                 'complete' => $scheduler['is_healthy'],
                 'route' => 'admin.setup.index',
-                'action' => $scheduler['is_healthy'] ? 'Scheduler healthy' : 'Review cron command',
-                'hint' => $scheduler['last_run_at']
-                    ? 'Last heartbeat '.$scheduler['last_seen'].'. '.$scheduler['description']
-                    : 'Add the cron entry on the Pi, then wait one minute or run php artisan hotspot:scheduler-heartbeat once.',
+                'action' => $scheduler['is_healthy'] ? 'Running' : ($request->user()->isSuperAdmin() ? 'Review cron command' : 'Not running yet'),
+                // Server detail only for super admins (2026-12-27).
+                'hint' => match (true) {
+                    $request->user()->isSuperAdmin() && $scheduler['last_run_at'] !== null => 'Last heartbeat '.$scheduler['last_seen'].'. '.$scheduler['description'],
+                    $request->user()->isSuperAdmin() => 'Add the cron entry on the server, then wait one minute or run php artisan hotspot:scheduler-heartbeat once.',
+                    $scheduler['is_healthy'] => 'Running normally.',
+                    $scheduler['last_run_at'] !== null => 'Background tasks are delayed. Please tell your platform admin.',
+                    default => 'Background tasks haven\'t started yet. Your platform admin will turn them on.',
+                },
             ],
             [
                 'phase' => 'Test',
@@ -117,9 +124,9 @@ class SetupCenterController extends Controller
                 'customer_identity' => 'Device MAC through captive portal',
                 'router_work' => 'Hotspot profile, walled garden, login.html redirect, RADIUS hotspot service.',
                 'billing_work' => 'Customer selects package on portal, pays, then gets automatic access.',
-                'action_route' => $firstRouter ? 'admin.routers.show' : 'admin.routers.create',
-                'action_parameters' => $firstRouter ? [$firstRouter] : [],
-                'action' => $firstRouter ? 'Open Hotspot script' : 'Add router',
+                'action_route' => $firstRouter ? ($canSeeScripts ? 'admin.routers.show' : 'admin.routers.index') : 'admin.routers.create',
+                'action_parameters' => $firstRouter && $canSeeScripts ? [$firstRouter] : [],
+                'action' => $firstRouter ? ($canSeeScripts ? 'Open Hotspot script' : 'View routers') : 'Add router',
             ],
             [
                 'label' => 'MikroTik PPPoE',

@@ -1143,7 +1143,7 @@ Artisan::command('hotspot:notifications-check {email} {--send-test}', function (
     }
 
     $this->info("{$user->name} ({$user->role})");
-    foreach ($diagnostics->check($user) as $check) {
+    foreach ($diagnostics->check($user, showServerSteps: true) as $check) {
         $mark = match ($check['status']) {
             'ok' => '<fg=green>OK</>',
             'warning' => '<fg=yellow>WARN</>',

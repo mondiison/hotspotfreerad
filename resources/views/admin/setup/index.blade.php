@@ -54,6 +54,8 @@
         @endforeach
     </section>
 
+    {{-- Server cron: super admin only (2026-12-27). --}}
+    @if (auth()->user()->isSuperAdmin())
     <section class="mt-6 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-sm">
         <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
             <div>
@@ -78,7 +80,7 @@
             </div>
 
             <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 p-4">
-                <p class="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Pi cron entry</p>
+                <p class="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Server cron entry</p>
                 <pre class="mt-3 overflow-x-auto rounded-md bg-zinc-950 p-3 text-xs leading-5 text-white"><code>{{ $schedulerHealth['command'] }}</code></pre>
                 <p class="mt-3 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
                     This keeps hotspot expiry, PPPoE expiry, security pruning, and future queued maintenance moving automatically.
@@ -86,6 +88,7 @@
             </div>
         </div>
     </section>
+    @endif
 
     <section class="mt-6 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-sm" id="pppoe">
         <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">

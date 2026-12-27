@@ -154,6 +154,8 @@
                             <flux:error name="wireguard_internal_ip" />
                         </flux:field>
 
+                        {{-- Server tunnel settings: super admin only (2026-12-27). --}}
+                        @if (auth()->user()->isSuperAdmin())
                         <flux:field class="md:col-span-2">
                             <flux:label>WireGuard endpoint override (optional)</flux:label>
                             <div class="grid gap-3 sm:grid-cols-[2fr_1fr]">
@@ -162,16 +164,17 @@
                             </div>
                             <div class="mt-2 flex flex-wrap gap-2">
                                 <flux:button type="button" size="xs" wire:click="useLocalWireguardEndpoint">
-                                    Use Pi LAN endpoint{{ $localWireguardEndpointHost ? ': '.$localWireguardEndpointHost : '' }}
+                                    Use server LAN endpoint{{ $localWireguardEndpointHost ? ': '.$localWireguardEndpointHost : '' }}
                                 </flux:button>
                                 <flux:button type="button" size="xs" variant="ghost" wire:click="clearWireguardEndpointOverride">
                                     Use public endpoint
                                 </flux:button>
                             </div>
-                            <flux:description>For a router on the same LAN as the Pi, click <strong>Use Pi LAN endpoint</strong>. For a remote router, leave this blank so the script uses <code>{{ $defaultWireguardEndpointHost }}:{{ $defaultWireguardEndpointPort }}</code>. If the Pi LAN IP changes, update <code>WIREGUARD_LOCAL_ENDPOINT_HOST</code> in the Pi <code>.env</code>, clear config cache, then regenerate the script.</flux:description>
+                            <flux:description>For a router on the same LAN as the server, click <strong>Use server LAN endpoint</strong>. For a remote router, leave this blank so the script uses <code>{{ $defaultWireguardEndpointHost }}:{{ $defaultWireguardEndpointPort }}</code>. If the Pi LAN IP changes, update <code>WIREGUARD_LOCAL_ENDPOINT_HOST</code> in the Pi <code>.env</code>, clear config cache, then regenerate the script.</flux:description>
                             <flux:error name="wireguard_endpoint_override_host" />
                             <flux:error name="wireguard_endpoint_override_port" />
                         </flux:field>
+                        @endif
 
                         <flux:field class="md:col-span-2">
                             <flux:label>Tunnel mode</flux:label>
@@ -680,13 +683,13 @@
 
                         @if ($provisioning_settings['enable_mgmt_mac_auth'] ?? false)
                             <div class="rounded-md border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950 p-3 text-sm text-amber-800 dark:text-amber-200">
-                                Only devices registered under Trusted Wi-Fi Devices (network: Management) will get internet access on the management VLAN -- including any wired laptop plugged into an extra management port. Off by default: forcing this on risks locking out the Pi's own port if its MAC is ever missing or out of sync, since that would sever the tunnel this app depends on with no remote way to fix it. Register the Pi's MAC first if you enable this.
+                                Only devices registered under Trusted Wi-Fi Devices (network: Management) will get internet access on the management VLAN -- including any wired laptop plugged into an extra management port. Off by default: forcing this on risks locking yourself out of the router if a device you rely on is missing from that list. Register your own devices first if you enable this.
                             </div>
                         @endif
 
                         @if ($provisioning_settings['skip_wired_mgmt_port'] ?? false)
                             <div class="rounded-md border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950 p-3 text-sm text-amber-800 dark:text-amber-200">
-                                Frees the Pi/management port for other use -- Winbox/WebFig/SSH/API access over the management Wi-Fi's own IP still works exactly the same. The one thing this gives up: Winbox's "Neighbors" auto-discovery and MAC-Telnet, which only ever worked over a wired port anyway. If the management Wi-Fi radio itself ever fails, there's no wired fallback short of a factory reset -- know the router's management IP/hostname before relying on this.
+                                Frees the wired management port for other use -- Winbox/WebFig/SSH/API access over the management Wi-Fi's own IP still works exactly the same. The one thing this gives up: Winbox's "Neighbors" auto-discovery and MAC-Telnet, which only ever worked over a wired port anyway. If the management Wi-Fi radio itself ever fails, there's no wired fallback short of a factory reset -- know the router's management IP/hostname before relying on this.
                             </div>
                         @endif
 
@@ -961,11 +964,13 @@
                             </div>
                         </div>
 
+                        @if (auth()->user()->isSuperAdmin())
                         <flux:field>
                             <flux:checkbox wire:model.blur="provisioning_settings.route_lan_through_tunnel" label="Route this router's management/staff networks through the WireGuard tunnel" />
-                            <flux:description>Lets an external AP on the mgmt/staff VLAN (e.g. Ruijie) reach the Pi's RADIUS server for MAC authentication &mdash; without this, its requests never reach the Pi. Requires a one-time setup on the Pi first; see <code>docs/staff-wifi-access.md</code> and <code>docs/wireguard-server-setup.md</code>. Only enable this if the Mgmt/Staff networks above are unique to this router &mdash; two routers routing overlapping subnets through the tunnel will fail to save.</flux:description>
+                            <flux:description>Lets an external AP on the mgmt/staff VLAN (e.g. Ruijie) reach the server's RADIUS for MAC authentication &mdash; without this, its requests never reach it. Requires a one-time setup on the server first; see <code>docs/staff-wifi-access.md</code> and <code>docs/wireguard-server-setup.md</code>. Only enable this if the Mgmt/Staff networks above are unique to this router &mdash; two routers routing overlapping subnets through the tunnel will fail to save.</flux:description>
                             <flux:error name="provisioning_settings.route_lan_through_tunnel" />
                         </flux:field>
+                        @endif
                     </div>
 
                     <div class="flex justify-between">

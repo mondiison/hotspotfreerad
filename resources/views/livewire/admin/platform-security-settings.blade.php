@@ -62,7 +62,7 @@
         <div class="flex flex-col justify-between gap-3 md:flex-row md:items-start">
             <div>
                 <h2 class="text-base font-semibold">Passkey Readiness</h2>
-                <p class="mt-1 text-sm leading-6 text-zinc-500 dark:text-zinc-400">Passkeys reduce password friction for platform admins, but they need localhost or a trusted HTTPS origin. Use your live domain before asking admins to register devices.</p>
+                <p class="mt-1 text-sm leading-6 text-zinc-500 dark:text-zinc-400">Passkeys reduce password friction for platform admins, but they need a secure (https://) web address. Use your live domain, not an IP address, when admins add one.</p>
             </div>
 
             <flux:badge :color="$superAdminsMissingPasskeys > 0 ? 'amber' : 'emerald'">

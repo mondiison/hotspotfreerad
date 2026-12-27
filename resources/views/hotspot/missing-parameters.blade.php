@@ -11,10 +11,13 @@
 <body class="min-h-screen bg-zinc-950 text-white antialiased">
     <main class="mx-auto flex min-h-screen w-full max-w-2xl flex-col justify-center px-5 py-8">
         <section class="rounded-lg border border-white/10 bg-white p-6 text-zinc-950">
-            <p class="text-sm font-medium text-amber-600">Redirect incomplete</p>
-            <h1 class="mt-2 text-2xl font-semibold">The portal opened, but MikroTik did not send the device details.</h1>
+            <h1 class="text-2xl font-semibold">Please reconnect to the Wi-Fi</h1>
+            <p class="mt-2 text-zinc-600">We couldn't identify your device. Turn your Wi-Fi off and on, join this network again, then open any website. If this keeps happening, please tell the shop staff.</p>
+            <details class="mt-5 text-sm">
+            <summary class="cursor-pointer text-zinc-500">Details for the shop</summary>
+            <p class="mt-3 text-xs font-medium text-amber-600">Redirect incomplete</p>
 
-            <dl class="mt-5 space-y-3 text-sm">
+            <dl class="mt-3 space-y-3 text-sm">
                 <div>
                     <dt class="text-zinc-500">Received NAS ID</dt>
                     <dd class="font-mono font-medium">{{ $nasIdentifier ?: 'Missing' }}</dd>
@@ -25,9 +28,8 @@
                 </div>
             </dl>
 
-            <div class="mt-5 rounded-md bg-zinc-100 p-4 text-sm leading-6 text-zinc-700">
-                Replace the MikroTik hotspot <span class="font-mono">login.html</span> with the latest template from {{ config('app.name') }} docs. The template must pass <span class="font-mono">$(mac)</span> and <span class="font-mono">$(identity)</span> to this portal URL.
-            </div>
+            <p class="mt-4 rounded-md bg-zinc-100 p-3 leading-6 text-zinc-700">The router's sign-in page didn't send the device details. Re-provision this router's hotspot in {{ config('app.name') }} to restore it.</p>
+            </details>
         </section>
     </main>
 </body>

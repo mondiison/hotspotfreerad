@@ -53,7 +53,7 @@
                             } catch (error) {
                                 this.cameraError = window.isSecureContext
                                     ? 'Camera permission was blocked or no camera was found.'
-                                    : 'Camera access needs localhost or HTTPS. Use upload on this connection.';
+                                    : 'The camera needs a secure (https://) connection. Upload a photo instead.';
                             }
                         },
                         stopCamera() {
@@ -239,7 +239,7 @@
                     <div>
                         <p class="text-sm font-medium text-zinc-900 dark:text-zinc-100">Trusted device sign-in</p>
                         <p class="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">Passkeys are separate from authenticator 2FA. They make sign-in smoother, while 2FA policy still controls whether admins can open protected dashboard screens.</p>
-                        <p class="mt-2 text-xs leading-5 text-zinc-500 dark:text-zinc-400">Registration works on localhost during development and on HTTPS domains in production.</p>
+                        <p class="mt-2 text-xs leading-5 text-zinc-500 dark:text-zinc-400">Adding a passkey needs a secure (https://) connection.</p>
                     </div>
 
                     <flux:button href="{{ route('admin.passkeys.index') }}" wire:navigate variant="outline" icon="key">

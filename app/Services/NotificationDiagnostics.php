@@ -30,13 +30,19 @@ class NotificationDiagnostics
     /**
      * @return list<array{key: string, label: string, status: 'ok'|'warning'|'problem', detail: string}>
      */
-    public function check(User $user): array
+    public function check(User $user, ?bool $showServerSteps = null): array
     {
+        // Server instructions only for whoever runs the server: super admins in
+        // the app, and always in the hotspot:notifications-check command.
+        $showServerSteps ??= $user->isSuperAdmin();
+
         $checks = [];
 
         $checks[] = $this->push->isConfigured()
             ? $this->row('push_configured', 'Phone push on the server', 'ok', 'Firebase is configured.')
-            : $this->row('push_configured', 'Phone push on the server', 'problem', 'Firebase is not configured, so no phone push is sent to anyone. Set FIREBASE_CREDENTIALS in the server .env to the service-account JSON file path.');
+            : $this->row('push_configured', 'Phone push on the server', 'problem', $showServerSteps
+                ? 'Firebase is not configured, so no phone push is sent to anyone. Set FIREBASE_CREDENTIALS in the server .env to the service-account JSON file path.'
+                : 'Phone notifications aren\'t switched on for this platform yet. Please tell your platform admin.');
 
         $tokens = PushDeviceToken::query()->where('user_id', $user->id)->orderByDesc('updated_at')->get();
         $checks[] = $tokens->isEmpty()
@@ -56,7 +62,7 @@ class NotificationDiagnostics
             $checks[] = $this->row('quiet_hours', 'Quiet hours', 'warning', "Quiet hours are on now ({$user->quiet_hours_start}-{$user->quiet_hours_end}): phone push is held back, the in-app list still records everything.");
         }
 
-        $checks[] = $this->queueCheck();
+        $checks[] = $this->queueCheck($showServerSteps);
         $checks[] = $this->activityCheck($user);
 
         return $checks;
@@ -113,9 +119,11 @@ class NotificationDiagnostics
         };
     }
 
-    private function queueCheck(): array
+    private function queueCheck(bool $showServerSteps): array
     {
         $label = 'Background queue';
+        // Server commands only mean something to whoever runs the server.
+        $ask = 'Please tell your platform admin.';
 
         if (config('queue.default') === 'sync') {
             return $this->row('queue', $label, 'ok', 'Notifications are sent immediately (sync queue).');
@@ -124,7 +132,7 @@ class NotificationDiagnostics
         if (config('queue.default') === 'database' && Schema::hasTable('jobs')) {
             $stuck = DB::table('jobs')->where('available_at', '<', now()->subMinutes(3)->getTimestamp())->count();
             if ($stuck > 0) {
-                return $this->row('queue', $label, 'problem', "{$stuck} job(s) waiting over 3 minutes: the queue worker isn't running. Notifications wait here until it does. On the VPS: sudo systemctl restart hotspotfreerad-worker");
+                return $this->row('queue', $label, 'problem', "{$stuck} job(s) waiting over 3 minutes: the queue worker isn't running. Notifications wait here until it does. ".($showServerSteps ? 'On the VPS: sudo systemctl restart hotspotfreerad-worker' : $ask));
             }
         }
 
@@ -134,7 +142,7 @@ class NotificationDiagnostics
                 ->where('payload', 'like', '%EventNotification%')
                 ->count();
             if ($failed > 0) {
-                return $this->row('queue', $label, 'problem', "{$failed} notification job(s) failed in the last 24 hours. On the VPS: php artisan queue:failed");
+                return $this->row('queue', $label, 'problem', "{$failed} notification job(s) failed in the last 24 hours. ".($showServerSteps ? 'On the VPS: php artisan queue:failed' : $ask));
             }
         }
 
