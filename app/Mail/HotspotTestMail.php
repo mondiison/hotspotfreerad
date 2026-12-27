@@ -10,6 +10,7 @@ class HotspotTestMail extends Mailable
     {
         return $this
             ->subject(config('app.name').' mail test')
+            ->view('mail.test-html')
             ->text('mail.test');
     }
 }
