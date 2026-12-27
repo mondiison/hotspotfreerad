@@ -7,15 +7,19 @@
     // genuinely different states from a hard "Online"/down read, and this
     // card shouldn't claim a stronger signal than RadiusAccountingStats
     // itself actually gives (see its own detected_status docblock).
+    // 2026-12-27: Offline (three missed heartbeats) is red with a flat line;
+    // "no data yet" stays grey so it isn't mistaken for a router that's down.
     $tone = match (true) {
         $status === 'Online' => 'online',
+        $status === 'Offline' => 'offline',
         in_array($status, ['Recently seen', 'Idle / no recent sessions'], true) => 'idle',
-        default => 'offline',
+        default => 'unknown',
     };
     $toneClasses = [
         'online' => ['text' => 'text-emerald-500 dark:text-emerald-400', 'dot' => 'bg-emerald-500', 'badge' => 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'],
         'idle' => ['text' => 'text-amber-500 dark:text-amber-400', 'dot' => 'bg-amber-500', 'badge' => 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'],
-        'offline' => ['text' => 'text-zinc-400 dark:text-zinc-500', 'dot' => 'bg-zinc-400', 'badge' => 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'],
+        'offline' => ['text' => 'text-red-500 dark:text-red-400', 'dot' => 'bg-red-500', 'badge' => 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400'],
+        'unknown' => ['text' => 'text-zinc-400 dark:text-zinc-500', 'dot' => 'bg-zinc-400', 'badge' => 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'],
     ][$tone];
 @endphp
 
@@ -64,13 +68,13 @@
                 @for ($copy = 0; $copy < 3; $copy++)
                     <path
                         transform="translate({{ $copy * 200 }}, 0)"
-                        d="M0,20 L20,20 L25,10 L30,30 L35,20 L100,20 L120,20 L125,10 L130,30 L135,20 L200,20"
+                        d="{{ $tone === 'offline' ? 'M0,20 L200,20' : 'M0,20 L20,20 L25,10 L30,30 L35,20 L100,20 L120,20 L125,10 L130,30 L135,20 L200,20' }}"
                         stroke="currentColor"
                         stroke-width="2"
                         fill="none"
                         stroke-linecap="round"
                         stroke-linejoin="round"
-                        opacity="{{ $tone === 'online' ? 1 : 0.4 }}"
+                        opacity="{{ in_array($tone, ['online', 'offline'], true) ? 1 : 0.4 }}"
                     />
                 @endfor
             </g>

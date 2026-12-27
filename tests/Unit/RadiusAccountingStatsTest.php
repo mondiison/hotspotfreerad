@@ -137,6 +137,76 @@ class RadiusAccountingStatsTest extends TestCase
      * apart. A fresh, reachable heartbeat sample (hotspot:sample-router-metrics)
      * now counts as online on its own, independent of accounting activity.
      */
+    /**
+     * 2026-12-27, live report: a router that went down kept showing Online.
+     * Three missed one-minute heartbeats must turn it Offline, and its
+     * never-closed customer session must not keep it online.
+     */
+    public function test_three_missed_heartbeats_mark_a_router_offline_despite_an_open_session(): void
+    {
+        $router = Router::create([
+            'shop_id' => $this->shop()->id,
+            'name' => 'Down Router',
+            'nas_identifier' => 'down-router',
+            'wireguard_internal_ip' => '10.8.0.30',
+            'shared_secret' => 'radius-secret',
+        ]);
+
+        // Last good ping 5 minutes ago, then failed checks every minute since.
+        RouterMetricSample::create(['router_id' => $router->id, 'latency_ms' => 9, 'sampled_at' => now()->subMinutes(5)]);
+        foreach ([4, 3, 2, 1] as $minutesAgo) {
+            RouterMetricSample::create(['router_id' => $router->id, 'latency_ms' => null, 'sampled_at' => now()->subMinutes($minutesAgo)]);
+        }
+        // A customer session left open when the power went, last heard from an hour ago.
+        DB::table('radacct')->insert([
+            'acctsessionid' => 'stale', 'acctuniqueid' => 'stale-1', 'username' => 'AA:BB:CC:DD:EE:01',
+            'nasipaddress' => '10.8.0.30', 'acctstarttime' => now()->subHours(2), 'acctupdatetime' => now()->subHour(), 'acctstoptime' => null,
+        ]);
+
+        $refreshed = app(RadiusAccountingStats::class)->refreshRouterHealth(Router::query()->whereKey($router->id)->get())->first();
+
+        $this->assertFalse($refreshed->is_online);
+        $this->assertSame('Offline', $refreshed->detected_status);
+        $this->assertTrue($refreshed->last_seen_at->between(now()->subMinutes(6), now()->subMinutes(4)));
+    }
+
+    public function test_a_ping_within_the_last_three_minutes_keeps_it_online(): void
+    {
+        $router = Router::create([
+            'shop_id' => $this->shop()->id,
+            'name' => 'Blip Router',
+            'nas_identifier' => 'blip-router',
+            'wireguard_internal_ip' => '10.8.0.31',
+            'shared_secret' => 'radius-secret',
+        ]);
+
+        // Two missed beats is not enough to call it down.
+        RouterMetricSample::create(['router_id' => $router->id, 'latency_ms' => 9, 'sampled_at' => now()->subMinutes(3)]);
+        RouterMetricSample::create(['router_id' => $router->id, 'latency_ms' => null, 'sampled_at' => now()->subMinutes(2)]);
+        RouterMetricSample::create(['router_id' => $router->id, 'latency_ms' => null, 'sampled_at' => now()->subMinute()]);
+
+        $refreshed = app(RadiusAccountingStats::class)->refreshRouterHealth(Router::query()->whereKey($router->id)->get())->first();
+
+        $this->assertSame('Online', $refreshed->detected_status);
+    }
+
+    public function test_fresh_radius_activity_keeps_a_router_online_when_pings_are_blocked(): void
+    {
+        $router = Router::create([
+            'shop_id' => $this->shop()->id,
+            'name' => 'No Ping Router',
+            'nas_identifier' => 'noping-router',
+            'wireguard_internal_ip' => '10.8.0.32',
+            'shared_secret' => 'radius-secret',
+        ]);
+
+        RouterMetricSample::create(['router_id' => $router->id, 'latency_ms' => null, 'sampled_at' => now()->subMinute()]);
+        $this->insertSession('10.8.0.32', 'live-1');
+
+        $refreshed = app(RadiusAccountingStats::class)->refreshRouterHealth(Router::query()->whereKey($router->id)->get())->first();
+
+        $this->assertSame('Online', $refreshed->detected_status);
+    }
     public function test_a_fresh_reachable_heartbeat_counts_as_online_with_no_accounting_activity(): void
     {
         $router = Router::create([
@@ -238,7 +308,8 @@ class RadiusAccountingStatsTest extends TestCase
 
         $this->assertFalse($refreshed->is_online);
         $this->assertNotSame('Recently seen', $refreshed->detected_status);
-        $this->assertSame('Idle / no recent sessions', $refreshed->detected_status);
+        // 2026-12-27: monitoring is running and it isn't answering -- Offline.
+        $this->assertSame('Offline', $refreshed->detected_status);
         // last_seen_at must reflect the last genuinely reachable sample
         // (two days ago), not the latest unreachable check-in attempt.
         $this->assertTrue($refreshed->last_seen_at->diffInHours(now()) >= 47);

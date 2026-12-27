@@ -20,6 +20,20 @@ class RadiusAccountingStats
      */
     private const HEARTBEAT_FRESHNESS_MINUTES = 15;
 
+    /**
+     * 2026-12-27, live report: a router that was down kept showing Online.
+     * Routers are pinged every minute, so three missed heartbeats (plus a
+     * little grace for the scheduler) marks a router Offline.
+     */
+    public const OFFLINE_AFTER_SECONDS = 210;
+
+    /**
+     * Customer traffic only proves a router is alive if RADIUS heard from it
+     * recently. An "open" session alone proves nothing: a router that loses
+     * power never sends the stop records, so its sessions stay open forever.
+     */
+    private const FRESH_SESSION_MINUTES = 10;
+
     public function hasAccounting(): bool
     {
         return Schema::hasTable('radacct');
@@ -151,10 +165,28 @@ class RadiusAccountingStats
             $lastSeenAt = $lastSeenCandidates === [] ? null : max($lastSeenCandidates);
 
             $isRecentlySeen = $lastSeenAt && $lastSeenAt->greaterThan(now()->subMinutes(10));
-            $isOnline = $heartbeatIsReachable || $hasActiveSession;
+
+            // 2026-12-27: while heartbeat monitoring is running (the latest
+            // check is fresh), the heartbeat decides. Online means a
+            // successful ping within the last three missed beats, or RADIUS
+            // activity in the last few minutes (in case pings are blocked).
+            // A stale "open" session no longer keeps a dead router online.
+            // Without monitoring (no recent checks at all), fall back to the
+            // accounting-only behaviour.
+            $monitoringActive = $heartbeatIsFresh;
+            if ($monitoringActive) {
+                $heartbeatAlive = $lastReachableSample !== null
+                    && $lastReachableSample->sampled_at->greaterThan(now()->subSeconds(self::OFFLINE_AFTER_SECONDS));
+                $recentRadiusActivity = $accountingLastSeenAt !== null
+                    && now()->parse($accountingLastSeenAt)->greaterThan(now()->subMinutes(self::FRESH_SESSION_MINUTES));
+                $isOnline = $heartbeatAlive || ($hasActiveSession && $recentRadiusActivity);
+            } else {
+                $isOnline = $heartbeatIsReachable || $hasActiveSession;
+            }
 
             $detectedStatus = match (true) {
                 $isOnline => 'Online',
+                $monitoringActive => 'Offline',
                 $isRecentlySeen => 'Recently seen',
                 $lastSeenAt !== null => 'Idle / no recent sessions',
                 $accountingReady => 'No data yet',
@@ -162,7 +194,7 @@ class RadiusAccountingStats
             };
 
             $router->forceFill([
-                'is_online' => $isOnline || $isRecentlySeen,
+                'is_online' => $isOnline || (! $monitoringActive && $isRecentlySeen),
                 'last_seen_at' => $lastSeenAt ?: $router->last_seen_at,
             ])->save();
             $router->setAttribute('detected_status', $detectedStatus);

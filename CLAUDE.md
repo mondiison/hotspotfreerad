@@ -2056,3 +2056,19 @@ Prompted by "Use php artisan hotspot:test-mail ..." showing on the public forgot
 - The shop "test access" label says "for staff testing only" instead of "debugging only".
 
 `AdminSetupCenterTest`'s older "OPay and bank transfer" mismatch was fixed to the real "OPay/Transfer" label.
+
+### Router shows Offline after three missed heartbeats (2026-12-27)
+
+Live report: a router that was down kept showing Online on web and app. `RadiusAccountingStats::refreshRouterHealth()` counted any `radacct` row with a null `acctstoptime` as proof of life. A router that loses power never sends stop records, so its sessions stayed "open" forever and kept it Online indefinitely. It also only treated a heartbeat as stale after 15 minutes. Now, while monitoring is running (latest sample within 15 min):
+- **Online** = a successful ping within `OFFLINE_AFTER_SECONDS` (210s: three missed one-minute beats plus grace), or an open session with RADIUS activity within `FRESH_SESSION_MINUTES` (10, for routers that block ping).
+- **Offline** = anything else. `Offline` is a new `detected_status` value, and `is_online` is false for it.
+
+With no monitoring at all, the old accounting-only logic still applies.
+
+UI changes:
+- The web heartbeat card turns red with a flat line (no animation) for Offline, while "no data yet" stays grey (`unknown` tone). It already showed Last seen.
+- Home, the classic dashboard and Topology colour Offline red.
+- The Routers list badge shows the real status (Online/Offline/Recently seen), and its filter labels became Online/Offline (were "Active/recent"/"No recent accounting").
+- Mobile: the Overview heartbeat dot and router icon go red and stop pulsing; the router list avatar is red.
+
+The three pre-existing `AdminIndexFilterTest` router-online failures are unchanged (confirmed identical with this change stashed).

@@ -216,7 +216,7 @@
                             <td class="px-4 py-3 font-medium">{{ $router->name }}</td>
                             <td class="px-4 py-3 text-zinc-600 dark:text-zinc-400">{{ $router->shop->name }}</td>
                             <td class="px-4 py-3">
-                                <span class="rounded-full px-2 py-1 text-xs font-medium {{ $router->detected_status === 'Online' ? 'bg-emerald-50 text-emerald-700' : ($router->detected_status === 'Recently seen' ? 'bg-blue-50 text-blue-700' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400') }}">
+                                <span class="rounded-full px-2 py-1 text-xs font-medium {{ $router->detected_status === 'Online' ? 'bg-emerald-50 text-emerald-700' : ($router->detected_status === 'Offline' ? 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400' : ($router->detected_status === 'Recently seen' ? 'bg-blue-50 text-blue-700' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400')) }}">
                                     {{ $router->detected_status ?? 'Unknown' }}
                                 </span>
                             </td>

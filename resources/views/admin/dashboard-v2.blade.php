@@ -46,6 +46,7 @@
         $launchDone = $launchSteps->where('complete', true)->count();
         $statusTone = fn (?string $status): string => match ($status) {
             'Online' => 'bg-emerald-500',
+            'Offline' => 'bg-red-500',
             'Recently seen' => 'bg-sky-500',
             default => 'bg-zinc-400',
         };

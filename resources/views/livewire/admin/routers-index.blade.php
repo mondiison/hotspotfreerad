@@ -19,7 +19,7 @@
             $routersActiveFilters[] = ['label' => 'Search: "'.$search.'"', 'clear' => "\$set('search', '')"];
         }
         if (filled($status)) {
-            $routersActiveFilters[] = ['label' => 'Status: '.($status === 'online' ? 'Active/recent' : 'No recent accounting'), 'clear' => "\$set('status', '')"];
+            $routersActiveFilters[] = ['label' => 'Status: '.($status === 'online' ? 'Online' : 'Offline'), 'clear' => "\$set('status', '')"];
         }
     @endphp
 
@@ -29,8 +29,8 @@
         </div>
         <flux:select wire:model.live="status">
             <flux:select.option value="">All statuses</flux:select.option>
-            <flux:select.option value="online">Active/recent</flux:select.option>
-            <flux:select.option value="offline">No recent accounting</flux:select.option>
+            <flux:select.option value="online">Online</flux:select.option>
+            <flux:select.option value="offline">Offline</flux:select.option>
         </flux:select>
         <flux:button type="button" variant="outline" icon="x-mark" class="w-full sm:col-span-2" wire:click="clearFilters" x-on:click="$flux.modal('filters-routers').close()" wire:loading.attr="disabled" wire:target="clearFilters,search,status">
             Reset
@@ -60,7 +60,7 @@
                         <td class="px-4 py-3 font-mono text-xs text-zinc-600 dark:text-zinc-400">{{ $router->nas_identifier }}</td>
                         <td class="px-4 py-3 font-mono text-xs text-zinc-600 dark:text-zinc-400">{{ $router->wireguard_internal_ip }}</td>
                         <td class="px-4 py-3">
-                            <flux:badge :color="$router->is_online ? 'green' : 'zinc'">{{ $router->is_online ? 'Active/recent' : 'No recent accounting' }}</flux:badge>
+                            <flux:badge :color="match ($router->detected_status ?? ($router->is_online ? 'Online' : 'Offline')) { 'Online' => 'green', 'Offline' => 'red', 'Recently seen' => 'amber', default => 'zinc' }">{{ $router->detected_status ?? ($router->is_online ? 'Online' : 'Offline') }}</flux:badge>
                         </td>
                         <td class="px-4 py-3">
                             <div class="flex justify-end gap-2">

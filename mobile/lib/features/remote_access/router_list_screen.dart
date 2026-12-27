@@ -143,7 +143,10 @@ class _RouterAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final statusColor = router.isOnline ? Colors.green : Colors.grey;
+    // 2026-12-27: Offline (three missed heartbeats) is red, not grey.
+    final statusColor = router.detectedStatus == 'Offline'
+        ? Colors.red
+        : (router.isOnline ? Colors.green : Colors.grey);
     final imageUrl = router.modelImageUrl;
 
     if (imageUrl == null) {

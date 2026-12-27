@@ -225,10 +225,12 @@ class _HeartbeatCard extends StatelessWidget {
   _Tone get _tone {
     final status = overview.detectedStatus;
     if (status == 'Online') return _Tone.online;
+    // 2026-12-27: three missed heartbeats -- red, and the dot stops pulsing.
+    if (status == 'Offline') return _Tone.offline;
     if (status == 'Recently seen' || status == 'Idle / no recent sessions') {
       return _Tone.idle;
     }
-    return _Tone.offline;
+    return _Tone.unknown;
   }
 
   @override
@@ -352,7 +354,7 @@ class _HeartbeatCard extends StatelessWidget {
   }
 }
 
-enum _Tone { online, idle, offline }
+enum _Tone { online, idle, offline, unknown }
 
 class _ToneColors {
   const _ToneColors({required this.dot, required this.icon});
@@ -364,7 +366,8 @@ _ToneColors _toneColors(BuildContext context, _Tone tone) {
   return switch (tone) {
     _Tone.online => const _ToneColors(dot: Colors.green, icon: Colors.green),
     _Tone.idle => const _ToneColors(dot: Colors.orange, icon: Colors.orange),
-    _Tone.offline => _ToneColors(
+    _Tone.offline => const _ToneColors(dot: Colors.red, icon: Colors.red),
+    _Tone.unknown => _ToneColors(
       dot: Colors.grey,
       icon: Theme.of(context).colorScheme.outline,
     ),
