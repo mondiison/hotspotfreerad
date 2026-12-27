@@ -358,7 +358,7 @@ class AuthTest extends TestCase
             ->assertOk()
             ->assertSee('Forgot password?')
             ->assertSee(route('password.request'), false)
-            ->assertSee('Continue with passkey')
+            ->assertSee('Sign in with a passkey')
             ->assertSee('autocomplete="email webauthn"', false);
     }
 
