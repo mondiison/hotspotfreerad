@@ -85,6 +85,19 @@ flutter:
   assets:
     - assets/brand/mms-radius-symbol.png
 
+  # Brand heading font (2026-12-27), the same Sora the website uses.
+  # SIL Open Font License, see assets/fonts/Sora-OFL.txt.
+  fonts:
+    - family: Sora
+      fonts:
+        - asset: assets/fonts/Sora-Regular.ttf
+        - asset: assets/fonts/Sora-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Sora-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Sora-ExtraBold.ttf
+          weight: 800
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

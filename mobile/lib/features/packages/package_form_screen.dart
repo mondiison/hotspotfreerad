@@ -251,10 +251,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
           child: TextFormField(
             controller: controller,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(
-              labelText: label,
-              border: const OutlineInputBorder(),
-            ),
+            decoration: InputDecoration(labelText: label),
             validator: _positiveNumber,
           ),
         ),
@@ -263,7 +260,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
           flex: 2,
           child: DropdownButtonFormField<String>(
             initialValue: unit,
-            decoration: const InputDecoration(border: OutlineInputBorder()),
+            decoration: const InputDecoration(),
             items: const [
               DropdownMenuItem(value: 'M', child: Text('Mb')),
               DropdownMenuItem(value: 'k', child: Text('Kb')),
@@ -281,10 +278,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
         controller: controller,
         keyboardType: TextInputType.number,
         textAlign: TextAlign.center,
-        decoration: InputDecoration(
-          labelText: label,
-          border: const OutlineInputBorder(),
-        ),
+        decoration: InputDecoration(labelText: label),
         validator: (value) {
           final n = int.tryParse(value ?? '');
           return (n == null || n < 0) ? '0+' : null;
@@ -329,10 +323,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
 
                       return DropdownButtonFormField<Shop>(
                         initialValue: _selectedShop,
-                        decoration: const InputDecoration(
-                          labelText: 'Shop',
-                          border: OutlineInputBorder(),
-                        ),
+                        decoration: const InputDecoration(labelText: 'Shop'),
                         items: shops
                             .map(
                               (shop) => DropdownMenuItem(
@@ -363,7 +354,6 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                     labelText: 'Plan name',
                     helperText:
                         'What customers see, e.g. "1 Hour" or "Daily 5GB"',
-                    border: OutlineInputBorder(),
                   ),
                   validator: (value) => (value == null || value.trim().isEmpty)
                       ? 'Required'
@@ -379,10 +369,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
-                        decoration: const InputDecoration(
-                          labelText: 'Price',
-                          border: OutlineInputBorder(),
-                        ),
+                        decoration: const InputDecoration(labelText: 'Price'),
                         validator: (value) {
                           final n = double.tryParse(value ?? '');
                           return (n == null || n < 1) ? 'Required' : null;
@@ -396,7 +383,6 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                         textCapitalization: TextCapitalization.characters,
                         decoration: const InputDecoration(
                           labelText: 'Currency',
-                          border: OutlineInputBorder(),
                         ),
                         validator: (value) =>
                             (value == null || value.trim().length != 3)
@@ -415,7 +401,6 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                     decoration: const InputDecoration(
                       labelText: 'MikroTik rate limit',
                       helperText: 'Upload/download, e.g. "2M/5M"',
-                      border: OutlineInputBorder(),
                     ),
                     validator: (value) =>
                         (value == null || value.trim().isEmpty)
@@ -452,10 +437,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   initialValue: _serviceType,
-                  decoration: const InputDecoration(
-                    labelText: 'Used for',
-                    border: OutlineInputBorder(),
-                  ),
+                  decoration: const InputDecoration(labelText: 'Used for'),
                   items: const [
                     DropdownMenuItem(value: 'hotspot', child: Text('Hotspot')),
                     DropdownMenuItem(value: 'pppoe', child: Text('PPPoE')),
@@ -489,7 +471,6 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                       decoration: const InputDecoration(
                         labelText: 'Data cap in GB (optional)',
                         helperText: 'Leave blank for unlimited data',
-                        border: OutlineInputBorder(),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -516,7 +497,6 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                             ),
                             decoration: const InputDecoration(
                               labelText: 'After (GB)',
-                              border: OutlineInputBorder(),
                             ),
                           ),
                         ),
@@ -527,7 +507,6 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                             decoration: const InputDecoration(
                               labelText: 'Slow to',
                               hintText: '1M/1M',
-                              border: OutlineInputBorder(),
                             ),
                             validator: (value) {
                               final gb = double.tryParse(

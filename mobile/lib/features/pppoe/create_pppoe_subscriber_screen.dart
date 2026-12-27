@@ -121,10 +121,7 @@ class _CreatePppoeSubscriberScreenState
                 children: [
                   DropdownButtonFormField<Shop>(
                     initialValue: _selectedShop,
-                    decoration: const InputDecoration(
-                      labelText: 'Shop',
-                      border: OutlineInputBorder(),
-                    ),
+                    decoration: const InputDecoration(labelText: 'Shop'),
                     items: shops
                         .map(
                           (shop) => DropdownMenuItem(
@@ -142,10 +139,7 @@ class _CreatePppoeSubscriberScreenState
                   const SizedBox(height: 16),
                   if (_selectedShop == null)
                     const InputDecorator(
-                      decoration: InputDecoration(
-                        labelText: 'PPPoE package',
-                        border: OutlineInputBorder(),
-                      ),
+                      decoration: InputDecoration(labelText: 'PPPoE package'),
                       child: Text('Pick a shop first'),
                     )
                   else
@@ -164,7 +158,6 @@ class _CreatePppoeSubscriberScreenState
                           initialValue: _selectedPackage,
                           decoration: const InputDecoration(
                             labelText: 'PPPoE package',
-                            border: OutlineInputBorder(),
                           ),
                           items: packages
                               .map(
@@ -188,7 +181,6 @@ class _CreatePppoeSubscriberScreenState
                     controller: _usernameController,
                     decoration: const InputDecoration(
                       labelText: 'PPPoE username',
-                      border: OutlineInputBorder(),
                     ),
                     validator: (value) =>
                         (value == null || value.trim().isEmpty)
@@ -201,7 +193,6 @@ class _CreatePppoeSubscriberScreenState
                     obscureText: true,
                     decoration: const InputDecoration(
                       labelText: 'PPPoE password',
-                      border: OutlineInputBorder(),
                     ),
                     validator: (value) => (value == null || value.length < 6)
                         ? 'At least 6 characters'
@@ -212,7 +203,6 @@ class _CreatePppoeSubscriberScreenState
                     controller: _fullNameController,
                     decoration: const InputDecoration(
                       labelText: 'Customer name (optional)',
-                      border: OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -222,7 +212,6 @@ class _CreatePppoeSubscriberScreenState
                     decoration: const InputDecoration(
                       labelText: 'Phone (optional)',
                       helperText: 'E.g. 08012345678',
-                      border: OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -231,7 +220,6 @@ class _CreatePppoeSubscriberScreenState
                     keyboardType: TextInputType.emailAddress,
                     decoration: const InputDecoration(
                       labelText: 'Email (optional)',
-                      border: OutlineInputBorder(),
                     ),
                   ),
                   if (_error != null) ...[

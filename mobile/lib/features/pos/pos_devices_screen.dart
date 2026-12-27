@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../widgets/empty_state.dart';
+
 import '../../api/api_client.dart';
 import '../../auth/auth_controller.dart';
 import '../../models/pos_device.dart';
@@ -226,14 +228,12 @@ class _PosDevicesScreenState extends ConsumerState<PosDevicesScreen> {
 
                 final devices = snapshot.data!;
                 if (devices.isEmpty) {
-                  return Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      canManagePos
-                          ? 'No POS devices here.\nTap + to register one, or try a different filter.'
-                          : 'No POS devices here.',
-                      textAlign: TextAlign.center,
-                    ),
+                  return EmptyState(
+                    icon: Icons.point_of_sale_outlined,
+                    title: 'No POS devices here',
+                    message: canManagePos
+                        ? 'Tap + to register one, or try a different filter.'
+                        : 'Try a different filter.',
                   );
                 }
 

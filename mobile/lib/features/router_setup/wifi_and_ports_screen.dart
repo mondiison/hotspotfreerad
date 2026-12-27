@@ -513,7 +513,6 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                     controller: _hotspotSsidController,
                     decoration: const InputDecoration(
                       labelText: 'Wi-Fi network name customers will see',
-                      border: OutlineInputBorder(),
                     ),
                     maxLength: 32,
                   ),
@@ -549,7 +548,6 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                                 controller: _secondBandSsidController,
                                 decoration: const InputDecoration(
                                   labelText: 'Second band Wi-Fi name',
-                                  border: OutlineInputBorder(),
                                 ),
                                 maxLength: 32,
                               ),
@@ -581,7 +579,6 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                       controller: _mgmtSsidController,
                       decoration: const InputDecoration(
                         labelText: 'Management Wi-Fi name',
-                        border: OutlineInputBorder(),
                       ),
                       maxLength: 32,
                     ),
@@ -590,7 +587,6 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                       controller: _mgmtPasswordController,
                       decoration: InputDecoration(
                         labelText: 'Management Wi-Fi password',
-                        border: const OutlineInputBorder(),
                         suffixIcon: IconButton(
                           icon: const Icon(Icons.refresh),
                           tooltip: 'Generate a new password',
@@ -696,10 +692,7 @@ class _PortDropdown extends StatelessWidget {
     // currently set to.
     return DropdownButtonFormField<String>(
       initialValue: value,
-      decoration: InputDecoration(
-        labelText: label,
-        border: const OutlineInputBorder(),
-      ),
+      decoration: InputDecoration(labelText: label),
       items: options
           .map((name) => DropdownMenuItem(value: name, child: Text(name)))
           .toList(),

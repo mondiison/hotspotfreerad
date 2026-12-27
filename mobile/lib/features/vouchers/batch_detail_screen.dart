@@ -598,10 +598,7 @@ class _ArchiveConfirmDialogState extends State<_ArchiveConfirmDialog> {
               controller: _controller,
               autofocus: true,
               maxLength: 6,
-              decoration: const InputDecoration(
-                labelText: 'Code',
-                border: OutlineInputBorder(),
-              ),
+              decoration: const InputDecoration(labelText: 'Code'),
               onChanged: (value) => setState(
                 () => _matches = value.toUpperCase() == widget.challengeCode,
               ),

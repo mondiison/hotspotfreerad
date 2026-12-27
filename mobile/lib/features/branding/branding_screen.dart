@@ -143,7 +143,6 @@ class _BrandingScreenState extends ConsumerState<BrandingScreen> {
                   decoration: const InputDecoration(
                     labelText: 'Welcome message',
                     helperText: 'Shown above your packages on the payment page',
-                    border: OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -153,7 +152,6 @@ class _BrandingScreenState extends ConsumerState<BrandingScreen> {
                   decoration: const InputDecoration(
                     labelText: 'Support phone number',
                     helperText: 'Shown to customers who need help',
-                    border: OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 16),

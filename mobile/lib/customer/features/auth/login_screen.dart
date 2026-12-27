@@ -88,7 +88,6 @@ class _CustomerLoginScreenState extends ConsumerState<CustomerLoginScreen> {
                     keyboardType: TextInputType.phone,
                     decoration: const InputDecoration(
                       labelText: 'Phone number',
-                      border: OutlineInputBorder(),
                     ),
                     validator: (value) => (value == null || value.isEmpty)
                         ? 'Enter your phone number'
@@ -99,10 +98,7 @@ class _CustomerLoginScreenState extends ConsumerState<CustomerLoginScreen> {
                     controller: _pinController,
                     obscureText: true,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'PIN',
-                      border: OutlineInputBorder(),
-                    ),
+                    decoration: const InputDecoration(labelText: 'PIN'),
                     validator: (value) => (value == null || value.isEmpty)
                         ? 'Enter your PIN'
                         : null,

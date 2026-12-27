@@ -17,17 +17,17 @@ import 'package:flutter/material.dart';
 /// across this codebase is already a bare, unstyled call with no local
 /// `shape`/`color` override (confirmed by grepping the whole `lib/` tree
 /// before this change), so this theme reaches every one of them for free
-/// with zero other file needing to change. The one thing this does NOT
-/// reach: screens that pass an explicit `InputDecoration(border: const
-/// OutlineInputBorder())` directly (most forms do) -- a widget-level
-/// border always wins over `inputDecorationTheme`'s, so text-field
-/// chrome across the app's many forms is a deliberately separate,
-/// smaller follow-up rather than a per-screen rewrite bundled into this
-/// pass.
+/// with zero other file needing to change. 2026-12-27: forms no longer pass
+/// their own `OutlineInputBorder`, so `inputDecorationTheme` below now
+/// styles every text field too. Don't add a per-field border back.
 class AppTheme {
-  static const _defaultSeed = Color(
-    0xFF10B981,
-  ); // matches the hotspot portal's own fallback brand color
+  /// MMS Radius "Radius Teal" (2026-12-27): used when a tenant hasn't set
+  /// its own brand colour.
+  static const _defaultSeed = Color(0xFF0F766E);
+
+  /// Brand heading font, bundled in assets/fonts (see pubspec.yaml). Use it
+  /// for big numbers and headings outside the text theme.
+  static const displayFont = 'Sora';
 
   /// A near-black, slightly blue-tinted ink rather than pure #000 --
   /// Starlink's own app (and most premium dashboard apps) avoid flat
@@ -37,6 +37,7 @@ class AppTheme {
   static const _mutedInk = Color(0xFF6B7280);
   static const _surface = Color(0xFFF5F6F8);
   static const _hairline = Color(0xFFE8E9ED);
+  static const _fieldBorder = Color(0xFFD4D4D8);
 
   static ThemeData build({String? brandColorHex}) {
     final seed = _parseHexColor(brandColorHex) ?? _defaultSeed;
@@ -153,24 +154,36 @@ class AppTheme {
         thickness: 1,
         space: 1,
       ),
-      // Doesn't reach every form (see class docblock), but any screen
-      // that DOESN'T hardcode its own border -- SwitchListTile dropdowns,
-      // a future form, this constructor's own fallback -- gets the same
-      // soft-filled, borderless look as everything else in this theme.
+      // 2026-12-27: white fields with a light border and a brand-colour
+      // focus ring, the same as the web sign-in pages. Forms no longer pass
+      // their own border, so this now reaches every field in the app.
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: _surface,
+        fillColor: Colors.white,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 14,
         ),
+        floatingLabelStyle: TextStyle(color: seed, fontWeight: FontWeight.w600),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide.none,
+          borderSide: const BorderSide(color: _fieldBorder),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: _fieldBorder),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: seed, width: 1.5),
+          borderSide: BorderSide(color: seed, width: 1.6),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: colorScheme.error),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: colorScheme.error, width: 1.6),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
@@ -184,12 +197,24 @@ class AppTheme {
 
   static TextTheme _textTheme() {
     return const TextTheme(
-      headlineSmall: TextStyle(
-        fontWeight: FontWeight.w800,
+      headlineMedium: TextStyle(
+        fontFamily: displayFont,
+        fontWeight: FontWeight.w700,
         color: _ink,
         letterSpacing: -0.5,
       ),
-      titleLarge: TextStyle(fontWeight: FontWeight.w700, color: _ink),
+      headlineSmall: TextStyle(
+        fontFamily: displayFont,
+        fontWeight: FontWeight.w700,
+        color: _ink,
+        letterSpacing: -0.5,
+      ),
+      titleLarge: TextStyle(
+        fontFamily: displayFont,
+        fontWeight: FontWeight.w700,
+        color: _ink,
+        letterSpacing: -0.3,
+      ),
       titleMedium: TextStyle(fontWeight: FontWeight.w700, color: _ink),
       bodyLarge: TextStyle(color: _ink),
       bodyMedium: TextStyle(color: _ink),

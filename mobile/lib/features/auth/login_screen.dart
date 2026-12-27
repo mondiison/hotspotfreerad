@@ -2,11 +2,16 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../api/api_client.dart';
 import '../../auth/auth_controller.dart';
 import '../../auth/remembered_user_storage.dart';
+import '../../theming/app_theme.dart';
 
+/// Operator sign-in (redesigned 2026-12-27 to match the web sign-in pages):
+/// a dark brand header, then a plain white form with show/hide password,
+/// one error banner and a "Forgot password?" link to the web reset page.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -15,18 +20,20 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
+  static const _night = Color(0xFF0B1110);
+  static const _teal = Color(0xFF0F766E);
+  static const _mint = Color(0xFF2EE9C9);
+
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _submitting = false;
+  bool _showPassword = false;
   String? _error;
 
   // Direct report (2026-12-12): "it should remember the last user ... or
   // when the user said not me then it login as new user" -- null while
-  // this is still loading (shows the plain blank form for that one frame,
-  // same as a device with no remembered user at all) or once "Not you?"
-  // has been tapped; set once a remembered identity is actually found on
-  // disk.
+  // this is still loading or once "Not you?" has been tapped.
   RememberedUser? _rememberedUser;
 
   @override
@@ -88,119 +95,293 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
   }
 
+  /// The web "forgot password" page on the same server the app talks to.
+  Future<void> _openForgotPassword() async {
+    var site = ApiClient.baseUrl;
+    if (site.endsWith('/')) site = site.substring(0, site.length - 1);
+    if (site.endsWith('/api')) site = site.substring(0, site.length - 4);
+    await launchUrl(
+      Uri.parse('$site/forgot-password'),
+      mode: LaunchMode.externalApplication,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final remembered = _rememberedUser;
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
 
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (remembered != null)
-                    CircleAvatar(
-                      radius: 32,
-                      child: Text(
-                        remembered.name.isNotEmpty
-                            ? remembered.name[0].toUpperCase()
-                            : '?',
-                        style: const TextStyle(fontSize: 24),
-                      ),
-                    )
-                  else
-                    Image.asset(
-                      'assets/brand/mms-radius-symbol.png',
-                      height: 72,
-                      semanticLabel: 'MMS Radius',
-                    ),
-                  const SizedBox(height: 16),
-                  Text(
-                    remembered != null
-                        ? 'Welcome back, ${remembered.name}'
-                        : 'MMS Radius',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  if (remembered != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      remembered.email,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 32),
-                  if (remembered == null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
-                      child: TextFormField(
-                        controller: _emailController,
-                        keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(
-                          labelText: 'Email',
-                          border: OutlineInputBorder(),
+      backgroundColor: Colors.white,
+      body: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _BrandHeader(night: _night, teal: _teal, mint: _mint),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (remembered != null) ...[
+                        Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 24,
+                              backgroundColor: _teal.withValues(alpha: 0.12),
+                              foregroundColor: _teal,
+                              child: Text(
+                                remembered.name.isNotEmpty
+                                    ? remembered.name[0].toUpperCase()
+                                    : '?',
+                                style: const TextStyle(
+                                  fontFamily: AppTheme.displayFont,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Welcome back, ${remembered.name}',
+                                    style: theme.textTheme.titleLarge,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    remembered.email,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: muted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ] else ...[
+                        Text('Welcome', style: theme.textTheme.headlineSmall),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Sign in to manage your Wi-Fi business.',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: muted,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 24),
+                      if (_error != null) ...[
+                        _ErrorBanner(message: _error!),
+                        const SizedBox(height: 16),
+                      ],
+                      if (remembered == null) ...[
+                        TextFormField(
+                          controller: _emailController,
+                          keyboardType: TextInputType.emailAddress,
+                          autofillHints: const [AutofillHints.email],
+                          textInputAction: TextInputAction.next,
+                          decoration: const InputDecoration(
+                            labelText: 'Email',
+                            prefixIcon: Icon(Icons.mail_outline),
+                          ),
+                          validator: (value) => (value == null || value.isEmpty)
+                              ? 'Enter your email'
+                              : null,
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+                      TextFormField(
+                        controller: _passwordController,
+                        obscureText: !_showPassword,
+                        autofocus: remembered != null,
+                        autofillHints: const [AutofillHints.password],
+                        decoration: InputDecoration(
+                          labelText: 'Password',
+                          prefixIcon: const Icon(Icons.lock_outline),
+                          suffixIcon: IconButton(
+                            tooltip: _showPassword
+                                ? 'Hide password'
+                                : 'Show password',
+                            icon: Icon(
+                              _showPassword
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                            ),
+                            onPressed: () =>
+                                setState(() => _showPassword = !_showPassword),
+                          ),
                         ),
                         validator: (value) => (value == null || value.isEmpty)
-                            ? 'Enter your email'
+                            ? 'Enter your password'
                             : null,
+                        onFieldSubmitted: (_) => _submit(),
                       ),
-                    ),
-                  TextFormField(
-                    controller: _passwordController,
-                    obscureText: true,
-                    autofocus: remembered != null,
-                    decoration: const InputDecoration(
-                      labelText: 'Password',
-                      border: OutlineInputBorder(),
-                    ),
-                    validator: (value) => (value == null || value.isEmpty)
-                        ? 'Enter your password'
-                        : null,
-                    onFieldSubmitted: (_) => _submit(),
-                  ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 16),
-                    Text(
-                      _error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: _openForgotPassword,
+                          child: const Text('Forgot password?'),
+                        ),
                       ),
-                    ),
-                  ],
-                  const SizedBox(height: 24),
-                  ElevatedButton(
-                    onPressed: _submitting ? null : _submit,
-                    child: _submitting
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : Text(remembered != null ? 'Continue' : 'Sign in'),
+                      const SizedBox(height: 8),
+                      ElevatedButton(
+                        onPressed: _submitting ? null : _submit,
+                        child: _submitting
+                            ? const SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : Text(remembered != null ? 'Continue' : 'Sign in'),
+                      ),
+                      if (remembered != null) ...[
+                        const SizedBox(height: 8),
+                        TextButton(
+                          onPressed: _submitting ? null : _useDifferentAccount,
+                          child: const Text('Not you? Use a different account'),
+                        ),
+                      ],
+                    ],
                   ),
-                  if (remembered != null) ...[
-                    const SizedBox(height: 12),
-                    TextButton(
-                      onPressed: _submitting ? null : _useDifferentAccount,
-                      child: const Text('Not you? Use a different account'),
-                    ),
-                  ],
-                ],
+                ),
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Dark brand band at the top: logo, "MMS Radius" and the tagline.
+class _BrandHeader extends StatelessWidget {
+  const _BrandHeader({
+    required this.night,
+    required this.teal,
+    required this.mint,
+  });
+
+  final Color night;
+  final Color teal;
+  final Color mint;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [teal.withValues(alpha: 0.95), night, night],
+          stops: const [0, 0.55, 1],
+        ),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Image.asset(
+                      'assets/brand/mms-radius-symbol.png',
+                      height: 32,
+                      semanticLabel: 'MMS Radius logo',
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Text.rich(
+                    const TextSpan(
+                      children: [
+                        TextSpan(
+                          text: 'MMS',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        TextSpan(text: ' Radius'),
+                      ],
+                    ),
+                    style: const TextStyle(
+                      fontFamily: AppTheme.displayFont,
+                      fontSize: 20,
+                      letterSpacing: 1.4,
+                      color: Colors.white,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 28),
+              const Text(
+                'Sell Wi-Fi. Get paid.',
+                style: TextStyle(
+                  fontFamily: AppTheme.displayFont,
+                  fontSize: 26,
+                  height: 1.15,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+              Text(
+                'Run it from your phone.',
+                style: TextStyle(
+                  fontFamily: AppTheme.displayFont,
+                  fontSize: 26,
+                  height: 1.15,
+                  fontWeight: FontWeight.w700,
+                  color: mint,
+                ),
+              ),
+            ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _ErrorBanner extends StatelessWidget {
+  const _ErrorBanner({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final error = Theme.of(context).colorScheme.error;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: error.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: error.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.error_outline, color: error, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(message, style: TextStyle(color: error)),
+          ),
+        ],
       ),
     );
   }

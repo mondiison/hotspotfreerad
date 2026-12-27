@@ -50,7 +50,6 @@ class _CustomerShopsScreenState extends ConsumerState<CustomerShopsScreen> {
             decoration: const InputDecoration(
               hintText: 'Search for a shop or location',
               prefixIcon: Icon(Icons.search),
-              border: OutlineInputBorder(),
               isDense: true,
             ),
           ),

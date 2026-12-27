@@ -337,7 +337,6 @@ class _SsidField extends StatelessWidget {
       decoration: InputDecoration(
         labelText: label,
         helperText: helperText,
-        border: const OutlineInputBorder(),
         suffixIcon: saving
             ? const Padding(
                 padding: EdgeInsets.all(12),

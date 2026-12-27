@@ -162,10 +162,7 @@ class _CustomerVoucherRedeemScreenState
           TextFormField(
             controller: _codeController,
             textCapitalization: TextCapitalization.characters,
-            decoration: const InputDecoration(
-              labelText: 'Voucher code',
-              border: OutlineInputBorder(),
-            ),
+            decoration: const InputDecoration(labelText: 'Voucher code'),
             validator: (value) => (value == null || value.trim().isEmpty)
                 ? 'Enter the voucher code'
                 : null,
@@ -176,7 +173,6 @@ class _CustomerVoucherRedeemScreenState
             decoration: const InputDecoration(
               labelText: 'Device MAC address',
               hintText: 'AA:BB:CC:DD:EE:FF',
-              border: OutlineInputBorder(),
             ),
             validator: (value) => (value == null || value.trim().isEmpty)
                 ? 'Enter the device MAC address'

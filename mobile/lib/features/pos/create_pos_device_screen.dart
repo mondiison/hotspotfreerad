@@ -111,10 +111,7 @@ class _CreatePosDeviceScreenState extends ConsumerState<CreatePosDeviceScreen> {
                 children: [
                   DropdownButtonFormField<Shop>(
                     initialValue: _selectedShop,
-                    decoration: const InputDecoration(
-                      labelText: 'Shop',
-                      border: OutlineInputBorder(),
-                    ),
+                    decoration: const InputDecoration(labelText: 'Shop'),
                     items: shops
                         .map(
                           (shop) => DropdownMenuItem(
@@ -132,10 +129,7 @@ class _CreatePosDeviceScreenState extends ConsumerState<CreatePosDeviceScreen> {
                   const SizedBox(height: 16),
                   DropdownButtonFormField<PackagePlan>(
                     initialValue: _selectedPackage,
-                    decoration: const InputDecoration(
-                      labelText: 'Package',
-                      border: OutlineInputBorder(),
-                    ),
+                    decoration: const InputDecoration(labelText: 'Package'),
                     items: (_selectedShop?.packages ?? [])
                         .map(
                           (package) => DropdownMenuItem(
@@ -159,7 +153,6 @@ class _CreatePosDeviceScreenState extends ConsumerState<CreatePosDeviceScreen> {
                     decoration: const InputDecoration(
                       labelText: 'Device name',
                       helperText: 'E.g. "Till 1" or "Front Desk POS"',
-                      border: OutlineInputBorder(),
                     ),
                     validator: (value) =>
                         (value == null || value.trim().isEmpty)
@@ -172,7 +165,6 @@ class _CreatePosDeviceScreenState extends ConsumerState<CreatePosDeviceScreen> {
                     decoration: const InputDecoration(
                       labelText: 'MAC address',
                       helperText: 'E.g. AA:BB:CC:DD:EE:FF',
-                      border: OutlineInputBorder(),
                     ),
                     validator: (value) =>
                         (value == null || value.trim().isEmpty)
@@ -184,7 +176,6 @@ class _CreatePosDeviceScreenState extends ConsumerState<CreatePosDeviceScreen> {
                     controller: _ownerNameController,
                     decoration: const InputDecoration(
                       labelText: 'Owner name (optional)',
-                      border: OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -194,7 +185,6 @@ class _CreatePosDeviceScreenState extends ConsumerState<CreatePosDeviceScreen> {
                     decoration: const InputDecoration(
                       labelText: 'Phone (optional)',
                       helperText: 'E.g. 08012345678',
-                      border: OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -203,7 +193,6 @@ class _CreatePosDeviceScreenState extends ConsumerState<CreatePosDeviceScreen> {
                     keyboardType: TextInputType.emailAddress,
                     decoration: const InputDecoration(
                       labelText: 'Email (optional)',
-                      border: OutlineInputBorder(),
                     ),
                   ),
                   if (_error != null) ...[

@@ -5,6 +5,8 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+import '../../widgets/empty_state.dart';
+
 import '../../api/api_client.dart';
 import '../../models/expense.dart';
 import '../../models/expense_summary.dart';
@@ -262,11 +264,10 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                 ],
                 const SizedBox(height: 24),
                 if (expenses.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 32),
-                    child: Center(
-                      child: Text('No expenses recorded in this period yet.'),
-                    ),
+                  const EmptyState(
+                    icon: Icons.account_balance_wallet_outlined,
+                    title: 'No expenses in this period',
+                    message: 'Record costs like rent, data and power to see your real profit.',
                   )
                 else
                   Card(

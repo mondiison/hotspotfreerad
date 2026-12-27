@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../widgets/empty_state.dart';
+
 import '../../api/api_client.dart';
 import '../../models/customer_subscription_access.dart';
 import 'customer_repository.dart';
@@ -125,7 +127,6 @@ class _CustomerAccessScreenState extends ConsumerState<CustomerAccessScreen> {
           decoration: const InputDecoration(
             labelText: 'New MAC address',
             helperText: 'E.g. AA:BB:CC:DD:EE:FF',
-            border: OutlineInputBorder(),
           ),
         ),
         actions: [
@@ -234,12 +235,10 @@ class _CustomerAccessScreenState extends ConsumerState<CustomerAccessScreen> {
 
                 final subscriptions = snapshot.data!;
                 if (subscriptions.isEmpty) {
-                  return const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text(
-                      'No access records here.',
-                      textAlign: TextAlign.center,
-                    ),
+                  return const EmptyState(
+                    icon: Icons.wifi_outlined,
+                    title: 'No access records here',
+                    message: 'Customers appear here once they buy a plan or redeem a voucher.',
                   );
                 }
 

@@ -117,7 +117,6 @@ class _CustomerVerifyOtpScreenState
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
                     labelText: 'Verification code',
-                    border: OutlineInputBorder(),
                   ),
                   validator: (value) => (value == null || value.isEmpty)
                       ? 'Enter the code'
@@ -128,10 +127,7 @@ class _CustomerVerifyOtpScreenState
                   controller: _pinController,
                   obscureText: true,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Choose a PIN',
-                    border: OutlineInputBorder(),
-                  ),
+                  decoration: const InputDecoration(labelText: 'Choose a PIN'),
                   validator: (value) => (value == null || value.length < 4)
                       ? 'PIN must be at least 4 digits'
                       : null,
@@ -141,10 +137,7 @@ class _CustomerVerifyOtpScreenState
                   controller: _pinConfirmController,
                   obscureText: true,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Confirm PIN',
-                    border: OutlineInputBorder(),
-                  ),
+                  decoration: const InputDecoration(labelText: 'Confirm PIN'),
                   validator: (value) => (value == null || value.isEmpty)
                       ? 'Confirm your PIN'
                       : null,

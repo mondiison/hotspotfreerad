@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../widgets/empty_state.dart';
+
 import '../../api/api_client.dart';
 import '../../models/staff_user.dart';
 import '../vouchers/voucher_providers.dart';
@@ -42,9 +44,10 @@ class UsersScreen extends ConsumerWidget {
             if (list.isEmpty) {
               return ListView(
                 children: const [
-                  Padding(
-                    padding: EdgeInsets.all(32),
-                    child: Center(child: Text('No users yet.')),
+                  EmptyState(
+                    icon: Icons.group_outlined,
+                    title: 'No team members yet',
+                    message: 'Add operators to give staff their own login for one shop.',
                   ),
                 ],
               );

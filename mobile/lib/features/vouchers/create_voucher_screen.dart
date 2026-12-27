@@ -132,10 +132,7 @@ class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
                 children: [
                   DropdownButtonFormField<Shop>(
                     initialValue: _selectedShop,
-                    decoration: const InputDecoration(
-                      labelText: 'Shop',
-                      border: OutlineInputBorder(),
-                    ),
+                    decoration: const InputDecoration(labelText: 'Shop'),
                     items: shops
                         .map(
                           (shop) => DropdownMenuItem(
@@ -153,10 +150,7 @@ class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
                   const SizedBox(height: 16),
                   DropdownButtonFormField<PackagePlan>(
                     initialValue: _selectedPackage,
-                    decoration: const InputDecoration(
-                      labelText: 'Plan',
-                      border: OutlineInputBorder(),
-                    ),
+                    decoration: const InputDecoration(labelText: 'Plan'),
                     items: (_selectedShop?.packages ?? [])
                         .map(
                           (package) => DropdownMenuItem(
@@ -190,10 +184,7 @@ class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _nameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Batch name',
-                      border: OutlineInputBorder(),
-                    ),
+                    decoration: const InputDecoration(labelText: 'Batch name'),
                     validator: (value) =>
                         (value == null || value.isEmpty) ? 'Required' : null,
                   ),
@@ -206,7 +197,6 @@ class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
                           keyboardType: TextInputType.number,
                           decoration: const InputDecoration(
                             labelText: 'Quantity',
-                            border: OutlineInputBorder(),
                           ),
                           validator: (value) {
                             final n = int.tryParse(value ?? '');
@@ -222,7 +212,6 @@ class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
                           keyboardType: TextInputType.number,
                           decoration: const InputDecoration(
                             labelText: 'Code length',
-                            border: OutlineInputBorder(),
                           ),
                           validator: (value) {
                             final n = int.tryParse(value ?? '');
@@ -238,7 +227,6 @@ class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
                     controller: _prefixController,
                     decoration: const InputDecoration(
                       labelText: 'Prefix (optional)',
-                      border: OutlineInputBorder(),
                       helperText: 'Letters, numbers, - and _ only',
                     ),
                   ),
@@ -248,7 +236,6 @@ class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
                     maxLines: 2,
                     decoration: const InputDecoration(
                       labelText: 'Notes (optional)',
-                      border: OutlineInputBorder(),
                     ),
                   ),
                   if (_error != null) ...[

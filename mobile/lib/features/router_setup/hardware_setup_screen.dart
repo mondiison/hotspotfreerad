@@ -123,7 +123,6 @@ class _HardwareSetupScreenState extends ConsumerState<HardwareSetupScreen> {
                       'it\'s already been touched before. Unsure? Most routers sold new today ship '
                       'with RouterOS 7.',
                   helperMaxLines: 3,
-                  border: OutlineInputBorder(),
                 ),
                 items: const [
                   DropdownMenuItem(value: '7', child: Text('RouterOS 7')),

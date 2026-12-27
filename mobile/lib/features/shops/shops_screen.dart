@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../widgets/empty_state.dart';
+
 import '../../api/api_client.dart';
 import '../vouchers/voucher_providers.dart';
 import 'shop_edit_screen.dart';
@@ -39,11 +41,10 @@ class ShopsScreen extends ConsumerWidget {
             if (list.isEmpty) {
               return ListView(
                 children: const [
-                  Padding(
-                    padding: EdgeInsets.all(32),
-                    child: Center(
-                      child: Text('No shops yet. Add your first one.'),
-                    ),
+                  EmptyState(
+                    icon: Icons.storefront_outlined,
+                    title: 'No shops yet',
+                    message: 'A shop is a location you sell Wi-Fi from. Add your first one.',
                   ),
                 ],
               );

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../widgets/empty_state.dart';
+
 import '../../api/api_client.dart';
 import '../../auth/auth_controller.dart';
 import '../../models/pppoe_subscriber.dart';
@@ -230,14 +232,12 @@ class _PppoeSubscribersScreenState
 
                 final subscribers = snapshot.data!;
                 if (subscribers.isEmpty) {
-                  return Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      canManagePppoe
-                          ? 'No PPPoE subscribers here.\nTap + to create one, or try a different filter.'
-                          : 'No PPPoE subscribers here.',
-                      textAlign: TextAlign.center,
-                    ),
+                  return EmptyState(
+                    icon: Icons.settings_ethernet,
+                    title: 'No PPPoE subscribers here',
+                    message: canManagePppoe
+                        ? 'Tap + to add one, or try a different filter.'
+                        : 'Try a different filter.',
                   );
                 }
 

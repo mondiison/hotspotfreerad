@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../widgets/empty_state.dart';
+
 import '../../api/api_client.dart';
 import '../../models/customer_contact.dart';
 import '../../widgets/phone_actions_row.dart';
@@ -68,11 +70,10 @@ class _CustomerContactsScreenState
             if (contacts.isEmpty) {
               return ListView(
                 children: const [
-                  Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Center(
-                      child: Text('No customer phone numbers collected yet.'),
-                    ),
+                  EmptyState(
+                    icon: Icons.contacts_outlined,
+                    title: 'No customer numbers yet',
+                    message: 'Turn on "Ask for phone number" in shop settings to collect them at checkout.',
                   ),
                 ],
               );

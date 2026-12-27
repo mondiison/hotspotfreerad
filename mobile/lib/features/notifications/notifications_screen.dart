@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../widgets/empty_state.dart';
+
 import 'notification_repository.dart';
 import 'notification_settings_screen.dart';
 
@@ -101,9 +103,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             if (items.isEmpty) {
               return ListView(
                 children: const [
-                  Padding(
-                    padding: EdgeInsets.all(32),
-                    child: Center(child: Text('No notifications yet.')),
+                  EmptyState(
+                    icon: Icons.notifications_none,
+                    title: 'No notifications yet',
+                    message: 'Sales, router alerts and billing reminders will show up here.',
                   ),
                 ],
               );

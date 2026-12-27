@@ -192,7 +192,6 @@ class _PaymentSettingsScreenState extends ConsumerState<PaymentSettingsScreen> {
                   initialValue: _selectedGateway,
                   decoration: const InputDecoration(
                     labelText: 'Payment gateway',
-                    border: OutlineInputBorder(),
                   ),
                   items: data.gateways
                       .map(
@@ -213,10 +212,7 @@ class _PaymentSettingsScreenState extends ConsumerState<PaymentSettingsScreen> {
                   if (currentGatewayOption.selectFields.containsKey(entry.key))
                     DropdownButtonFormField<String>(
                       initialValue: _selectValues[entry.key],
-                      decoration: InputDecoration(
-                        labelText: entry.value,
-                        border: const OutlineInputBorder(),
-                      ),
+                      decoration: InputDecoration(labelText: entry.value),
                       items: currentGatewayOption
                           .selectFields[entry.key]!
                           .entries
@@ -243,7 +239,6 @@ class _PaymentSettingsScreenState extends ConsumerState<PaymentSettingsScreen> {
                         helperText: data.readiness[entry.key]?.ready == true
                             ? data.readiness[entry.key]!.hint
                             : 'Leave blank to keep the saved value',
-                        border: const OutlineInputBorder(),
                       ),
                     ),
                   const SizedBox(height: 16),

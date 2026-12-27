@@ -83,10 +83,7 @@ class _CustomerRegisterScreenState
                 TextFormField(
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'Phone number',
-                    border: OutlineInputBorder(),
-                  ),
+                  decoration: const InputDecoration(labelText: 'Phone number'),
                   validator: (value) => (value == null || value.isEmpty)
                       ? 'Enter your phone number'
                       : null,
@@ -96,17 +93,13 @@ class _CustomerRegisterScreenState
                   controller: _nameController,
                   decoration: const InputDecoration(
                     labelText: 'Name (optional)',
-                    border: OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    labelText: 'Email',
-                    border: OutlineInputBorder(),
-                  ),
+                  decoration: const InputDecoration(labelText: 'Email'),
                   validator: (value) => (value == null || value.isEmpty)
                       ? 'Enter your email'
                       : null,

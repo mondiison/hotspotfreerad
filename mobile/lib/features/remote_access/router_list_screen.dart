@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../widgets/empty_state.dart';
+
 import '../../api/api_client.dart';
 import '../../auth/auth_controller.dart';
 import '../../models/mikrotik_router.dart';
@@ -77,14 +79,12 @@ class RouterListScreen extends ConsumerWidget {
           data: (routers) {
             if (routers.isEmpty) {
               return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    canProvisionRouters
-                        ? 'No routers yet.\nTap + to set up your first one.'
-                        : 'No routers yet.',
-                    textAlign: TextAlign.center,
-                  ),
+                child: EmptyState(
+                  icon: Icons.router_outlined,
+                  title: 'No routers yet',
+                  message: canProvisionRouters
+                      ? 'Tap + to set up your first router from your phone.'
+                      : 'Routers your admin adds will show here.',
                 ),
               );
             }

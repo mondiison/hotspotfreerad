@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../widgets/empty_state.dart';
+
 import '../../api/api_client.dart';
 import '../../auth/auth_controller.dart';
 import '../../models/voucher_batch.dart';
@@ -370,14 +372,12 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
                   children: [
                     _VoucherSummaryRow(summary: result.summary),
                     if (batches.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(
-                          canManageVouchers
-                              ? 'No voucher batches here.\nTap + to create one, or try a different filter.'
-                              : 'No voucher batches here.',
-                          textAlign: TextAlign.center,
-                        ),
+                      EmptyState(
+                        icon: Icons.confirmation_number_outlined,
+                        title: 'No voucher batches here',
+                        message: canManageVouchers
+                            ? 'Tap + to create one, or try a different filter.'
+                            : 'Try a different filter.',
                       )
                     else
                       ListView.separated(

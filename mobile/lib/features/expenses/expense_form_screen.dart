@@ -112,7 +112,6 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                   decoration: const InputDecoration(
                     labelText: 'Title',
                     helperText: 'E.g. "Router repair at Main Shop"',
-                    border: OutlineInputBorder(),
                   ),
                   validator: (value) => (value == null || value.trim().isEmpty)
                       ? 'Required'
@@ -128,10 +127,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
-                        decoration: const InputDecoration(
-                          labelText: 'Amount',
-                          border: OutlineInputBorder(),
-                        ),
+                        decoration: const InputDecoration(labelText: 'Amount'),
                         validator: (value) {
                           final n = double.tryParse(value ?? '');
                           return (n == null || n <= 0) ? 'Required' : null;
@@ -145,7 +141,6 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                         textCapitalization: TextCapitalization.characters,
                         decoration: const InputDecoration(
                           labelText: 'Currency',
-                          border: OutlineInputBorder(),
                         ),
                         validator: (value) =>
                             (value == null || value.trim().length != 3)
@@ -159,10 +154,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                 InkWell(
                   onTap: _pickDate,
                   child: InputDecorator(
-                    decoration: const InputDecoration(
-                      labelText: 'Date',
-                      border: OutlineInputBorder(),
-                    ),
+                    decoration: const InputDecoration(labelText: 'Date'),
                     child: Text(_dateFormat.format(_incurredOn)),
                   ),
                 ),
@@ -176,7 +168,6 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                         initialValue: _category,
                         decoration: const InputDecoration(
                           labelText: 'Category (optional)',
-                          border: OutlineInputBorder(),
                         ),
                         items: categories
                             .map(
@@ -195,7 +186,6 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                   controller: _vendorController,
                   decoration: const InputDecoration(
                     labelText: 'Vendor (optional)',
-                    border: OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -210,10 +200,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
                     initialValue: _recurringFrequency,
-                    decoration: const InputDecoration(
-                      labelText: 'Frequency',
-                      border: OutlineInputBorder(),
-                    ),
+                    decoration: const InputDecoration(labelText: 'Frequency'),
                     items: _frequencies.entries
                         .map(
                           (entry) => DropdownMenuItem(
@@ -233,7 +220,6 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                   maxLines: 3,
                   decoration: const InputDecoration(
                     labelText: 'Notes (optional)',
-                    border: OutlineInputBorder(),
                   ),
                 ),
                 if (_error != null) ...[

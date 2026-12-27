@@ -103,10 +103,7 @@ class _AddRouterScreenState extends ConsumerState<AddRouterScreen> {
                   const SizedBox(height: 16),
                   DropdownButtonFormField<Shop>(
                     initialValue: _selectedShop,
-                    decoration: const InputDecoration(
-                      labelText: 'Shop',
-                      border: OutlineInputBorder(),
-                    ),
+                    decoration: const InputDecoration(labelText: 'Shop'),
                     items: shops
                         .map(
                           (shop) => DropdownMenuItem(
@@ -124,7 +121,6 @@ class _AddRouterScreenState extends ConsumerState<AddRouterScreen> {
                     decoration: const InputDecoration(
                       labelText: 'Router name',
                       helperText: 'E.g. "Front desk router" -- just for you to recognize it later',
-                      border: OutlineInputBorder(),
                     ),
                     validator: (value) =>
                         (value == null || value.trim().isEmpty)
@@ -141,7 +137,6 @@ class _AddRouterScreenState extends ConsumerState<AddRouterScreen> {
                           'site is behind CGNAT (common on Starlink/mobile data) and a plain '
                           'WireGuard tunnel never comes online.',
                       helperMaxLines: 3,
-                      border: OutlineInputBorder(),
                     ),
                     items: const [
                       DropdownMenuItem(

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../widgets/empty_state.dart';
+
 import '../../models/client_package.dart';
 import 'package_form_screen.dart';
 import 'package_providers.dart';
@@ -79,14 +81,14 @@ class _PackagesListScreenState extends ConsumerState<PackagesListScreen> {
               return ListView(
                 children: [
                   if (allPackages.isNotEmpty) chips,
-                  Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Text(
-                      allPackages.isEmpty
-                          ? 'No plans yet.\nTap + to create your first one.'
-                          : 'No plans of this type.',
-                      textAlign: TextAlign.center,
-                    ),
+                  EmptyState(
+                    icon: Icons.sell_outlined,
+                    title: allPackages.isEmpty
+                        ? 'No plans yet'
+                        : 'No plans of this type',
+                    message: allPackages.isEmpty
+                        ? 'Plans are what customers buy. Tap + to create your first one.'
+                        : 'Try a different filter.',
                   ),
                 ],
               );

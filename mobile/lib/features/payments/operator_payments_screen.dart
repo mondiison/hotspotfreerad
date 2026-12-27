@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../widgets/empty_state.dart';
+
 import '../../api/api_client.dart';
 import '../../models/client_payment.dart';
 import '../../widgets/phone_actions_row.dart';
@@ -435,12 +437,10 @@ class _OperatorPaymentsScreenState
             final payments = snapshot.data!;
             if (payments.isEmpty) {
               return const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text(
-                    'No transactions match this view.',
-                    textAlign: TextAlign.center,
-                  ),
+                child: EmptyState(
+                  icon: Icons.receipt_long_outlined,
+                  title: 'No transactions here',
+                  message: 'Payments will show here as customers buy. Try a different date range or filter.',
                 ),
               );
             }
