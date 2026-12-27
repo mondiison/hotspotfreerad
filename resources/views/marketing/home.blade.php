@@ -620,55 +620,7 @@
         </section>
     </main>
 
-    {{-- Footer --}}
-    <footer class="border-t border-zinc-200 bg-white dark:border-white/10 dark:bg-zinc-950">
-        <div class="mx-auto max-w-7xl px-5 py-12 sm:px-8">
-            <div class="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
-                <div>
-                    <a href="{{ route('home') }}" class="flex items-center gap-2.5">
-                        <x-brand.symbol class="h-8 w-8 shrink-0" />
-                        <span class="font-display text-sm font-semibold">{{ config('app.name', 'MMS Radius') }}</span>
-                    </a>
-                    <p class="mt-4 text-sm leading-6 text-zinc-500 dark:text-zinc-400">Hotspot, PPPoE and POS billing for MikroTik networks, run from your phone.</p>
-                </div>
-
-                <div>
-                    <p class="text-sm font-semibold">Product</p>
-                    <ul class="mt-4 space-y-3 text-sm text-zinc-500 dark:text-zinc-400">
-                        <li><a href="#features" class="hover:text-zinc-950 dark:hover:text-white">Features</a></li>
-                        <li><a href="#how-it-works" class="hover:text-zinc-950 dark:hover:text-white">How it works</a></li>
-                        <li><a href="#pricing" class="hover:text-zinc-950 dark:hover:text-white">Pricing</a></li>
-                        <li><a href="#faq" class="hover:text-zinc-950 dark:hover:text-white">FAQ</a></li>
-                    </ul>
-                </div>
-
-                <div>
-                    <p class="text-sm font-semibold">Account</p>
-                    <ul class="mt-4 space-y-3 text-sm text-zinc-500 dark:text-zinc-400">
-                        <li><a href="{{ route('login') }}" class="hover:text-zinc-950 dark:hover:text-white">Sign in</a></li>
-                        <li><a href="{{ route('password.request') }}" class="hover:text-zinc-950 dark:hover:text-white">Forgot password</a></li>
-                        @if ($appDownloadUrl)
-                            <li><a href="{{ $appDownloadUrl }}" class="hover:text-zinc-950 dark:hover:text-white">Download the app</a></li>
-                        @endif
-                    </ul>
-                </div>
-
-                <div>
-                    <p class="text-sm font-semibold">Contact</p>
-                    <ul class="mt-4 space-y-3 text-sm text-zinc-500 dark:text-zinc-400">
-                        <li><a href="{{ $mailtoUrl }}" class="hover:text-zinc-950 dark:hover:text-white">{{ config('mail.from.address') }}</a></li>
-                        @if ($whatsappNumber)
-                            <li><a href="{{ $whatsappUrl }}" target="_blank" rel="noopener" class="hover:text-zinc-950 dark:hover:text-white">WhatsApp</a></li>
-                        @endif
-                    </ul>
-                </div>
-            </div>
-
-            <div class="mt-12 border-t border-zinc-200 pt-8 text-sm text-zinc-500 dark:border-white/10 dark:text-zinc-400">
-                <p>&copy; {{ now()->year }} {{ config('app.name', 'MMS Radius') }}. All rights reserved.</p>
-            </div>
-        </div>
-    </footer>
+    <x-site-footer />
 
     @if ($whatsappNumber)
         <a href="{{ $whatsappUrl }}" target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp"

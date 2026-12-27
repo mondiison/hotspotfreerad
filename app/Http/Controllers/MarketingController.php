@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\BillingPlan;
 use App\Models\SupportedRouterModel;
 use App\Models\Testimonial;
+use App\Support\MarketingLinks;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,10 +29,10 @@ class MarketingController extends Controller
             'testimonials' => Testimonial::query()->public()->get(),
             'showcase' => $this->showcaseImages(),
             'videoEmbedUrl' => $this->videoEmbedUrl(config('marketing.video_url')),
-            'appDownloadUrl' => config('marketing.app_download_url'),
-            'whatsappNumber' => preg_replace('/\D/', '', (string) config('marketing.whatsapp_number')),
-            'whatsappUrl' => $this->whatsappUrl(),
-            'mailtoUrl' => $this->mailtoUrl(),
+            'appDownloadUrl' => MarketingLinks::appDownloadUrl(),
+            'whatsappNumber' => MarketingLinks::whatsappNumber(),
+            'whatsappUrl' => MarketingLinks::whatsappUrl(),
+            'mailtoUrl' => MarketingLinks::mailtoUrl(),
         ]);
     }
 
@@ -68,28 +69,5 @@ class MarketingController extends Controller
         }
 
         return $url;
-    }
-
-    /** WhatsApp chat link with a ready-made first message; null when no number is set. */
-    private function whatsappUrl(): ?string
-    {
-        $number = preg_replace('/\D/', '', (string) config('marketing.whatsapp_number'));
-        if ($number === '') {
-            return null;
-        }
-        $message = trim((string) config('marketing.whatsapp_message'));
-
-        return 'https://wa.me/'.$number.($message !== '' ? '?text='.rawurlencode($message) : '');
-    }
-
-    /** Email link with a subject and a short template body. */
-    private function mailtoUrl(): string
-    {
-        $query = http_build_query(array_filter([
-            'subject' => config('marketing.email_subject'),
-            'body' => config('marketing.email_body'),
-        ]), '', '&', PHP_QUERY_RFC3986);
-
-        return 'mailto:'.config('mail.from.address').($query !== '' ? '?'.$query : '');
     }
 }

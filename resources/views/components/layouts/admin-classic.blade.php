@@ -332,9 +332,9 @@
                 @endif
 
                 {{ $slot }}
-
-                @include('partials.app-footer')
             </div>
+
+            <x-site-footer class="mt-6" />
         </main>
     </div>
 

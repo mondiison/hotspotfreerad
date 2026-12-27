@@ -110,7 +110,7 @@
             </div>
         </header>
 
-        <main class="mx-auto min-w-0 max-w-6xl px-4 pb-28 pt-5 lg:px-8 lg:pb-10">
+        <main class="mx-auto min-w-0 max-w-6xl px-4 pb-10 pt-5 lg:px-8">
             <div wire:loading.delay.longest.flex class="pointer-events-none fixed inset-0 z-40 hidden items-start justify-center pt-32">
                 <flux:icon icon="loading" class="size-8 text-zinc-400" />
             </div>
@@ -133,9 +133,9 @@
             @endif
 
             {{ $slot }}
-
-            @include('partials.app-footer')
         </main>
+
+        <x-site-footer class="mt-6 pb-24 lg:pb-0" />
     </div>
 
     {{-- Bottom tab bar (phone) --}}
