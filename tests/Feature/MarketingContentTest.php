@@ -128,4 +128,14 @@ class MarketingContentTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0.model_image_url', fn ($url) => str_ends_with((string) $url, 'router-models/hap.png'));
     }
+
+    public function test_contact_links_carry_a_ready_made_message(): void
+    {
+        config(['marketing.whatsapp_number' => '+234 801 234 5678', 'marketing.whatsapp_message' => 'Hi there']);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('https://wa.me/2348012345678?text=Hi%20there', false)
+            ->assertSee('?subject=Getting%20started%20with%20MMS%20Radius', false);
+    }
 }

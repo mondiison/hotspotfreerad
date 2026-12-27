@@ -18,4 +18,19 @@ return [
     // WhatsApp number for the floating chat button, international format
     // without "+" (e.g. 2348012345678).
     'whatsapp_number' => env('MARKETING_WHATSAPP_NUMBER'),
+
+    // Ready-made text when someone taps WhatsApp or email on the landing
+    // page (2026-12-27). They can edit it before sending.
+    'whatsapp_message' => env('MARKETING_WHATSAPP_MESSAGE', "Hi, I found MMS Radius and I'd like to know more about setting up Wi-Fi billing for my business."),
+    'email_subject' => env('MARKETING_EMAIL_SUBJECT', 'Getting started with MMS Radius'),
+    'email_body' => env('MARKETING_EMAIL_BODY', "Hi,
+
+I'd like to know more about MMS Radius for my Wi-Fi business.
+
+Business name:
+Location:
+Number of routers/sites:
+Phone number:
+
+Thanks."),
 ];

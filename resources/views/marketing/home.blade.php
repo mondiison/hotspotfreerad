@@ -596,12 +596,12 @@
                 <p class="mt-4 text-lg leading-7 text-zinc-400">Tell us about your network and we'll help you get your first router live.</p>
                 <div class="mt-9 flex flex-wrap items-center justify-center gap-3">
                     @if ($whatsappNumber)
-                        <a href="https://wa.me/{{ $whatsappNumber }}" target="_blank" rel="noopener" class="btn-mint inline-flex items-center gap-2 rounded-xl px-6 py-3.5 text-sm font-semibold shadow-lg shadow-black/30 transition">
+                        <a href="{{ $whatsappUrl }}" target="_blank" rel="noopener" class="btn-mint inline-flex items-center gap-2 rounded-xl px-6 py-3.5 text-sm font-semibold shadow-lg shadow-black/30 transition">
                             <flux:icon name="chat-bubble-oval-left-ellipsis" class="size-4" />
                             Chat on WhatsApp
                         </a>
                     @endif
-                    <a href="mailto:{{ config('mail.from.address') }}" @class([
+                    <a href="{{ $mailtoUrl }}" @class([
                         'inline-flex items-center gap-2 rounded-xl px-6 py-3.5 text-sm font-semibold transition',
                         'btn-mint shadow-lg shadow-black/30' => ! $whatsappNumber,
                         'border border-white/15 bg-white/5 text-white hover:bg-white/10' => $whatsappNumber,
@@ -656,9 +656,9 @@
                 <div>
                     <p class="text-sm font-semibold">Contact</p>
                     <ul class="mt-4 space-y-3 text-sm text-zinc-500 dark:text-zinc-400">
-                        <li><a href="mailto:{{ config('mail.from.address') }}" class="hover:text-zinc-950 dark:hover:text-white">{{ config('mail.from.address') }}</a></li>
+                        <li><a href="{{ $mailtoUrl }}" class="hover:text-zinc-950 dark:hover:text-white">{{ config('mail.from.address') }}</a></li>
                         @if ($whatsappNumber)
-                            <li><a href="https://wa.me/{{ $whatsappNumber }}" target="_blank" rel="noopener" class="hover:text-zinc-950 dark:hover:text-white">WhatsApp</a></li>
+                            <li><a href="{{ $whatsappUrl }}" target="_blank" rel="noopener" class="hover:text-zinc-950 dark:hover:text-white">WhatsApp</a></li>
                         @endif
                     </ul>
                 </div>
@@ -671,7 +671,7 @@
     </footer>
 
     @if ($whatsappNumber)
-        <a href="https://wa.me/{{ $whatsappNumber }}" target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp"
+        <a href="{{ $whatsappUrl }}" target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp"
            class="fixed bottom-5 right-5 z-50 inline-flex items-center gap-2 rounded-full bg-[#25D366] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-black/20 transition hover:brightness-95">
             <flux:icon name="chat-bubble-oval-left-ellipsis" class="size-5" />
             <span class="hidden sm:inline">Chat with us</span>
