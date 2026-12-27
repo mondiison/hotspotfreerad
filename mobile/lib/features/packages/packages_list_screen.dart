@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../widgets/empty_state.dart';
+import '../../theming/app_theme.dart';
 
 import '../../models/client_package.dart';
 import 'package_form_screen.dart';
@@ -96,9 +97,8 @@ class _PackagesListScreenState extends ConsumerState<PackagesListScreen> {
 
             return ListView.separated(
               itemCount: packages.length + 1,
-              separatorBuilder: (_, index) => index == 0
-                  ? const SizedBox.shrink()
-                  : const Divider(height: 1),
+              padding: const EdgeInsets.only(bottom: 88),
+              separatorBuilder: (_, _) => const SizedBox.shrink(),
               itemBuilder: (context, index) => index == 0
                   ? chips
                   : _PackageTile(package: packages[index - 1]),
@@ -157,36 +157,83 @@ class _PackageTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return ListTile(
-      leading: CircleAvatar(
-        backgroundColor: package.isActive
-            ? Theme.of(context).colorScheme.primaryContainer
-            : Theme.of(context).colorScheme.surfaceContainerHighest,
-        child: Icon(package.isActive ? Icons.wifi : Icons.wifi_off),
-      ),
-      title: Text(package.name),
-      subtitle: Text(
-        '${package.shopName ?? 'Shop #${package.shopId}'} • ${package.currency} ${package.price.toStringAsFixed(0)}\n'
-        '${package.durationLabel} • ${package.dataLabel} • ${package.speedLimitProfile}'
-        '${package.isActive ? '' : ' • INACTIVE'}',
-      ),
-      isThreeLine: true,
-      trailing: PopupMenuButton<String>(
-        onSelected: (value) {
-          if (value == 'edit') {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => PackageFormScreen(existing: package),
+    final theme = Theme.of(context);
+    final primary = theme.colorScheme.primary;
+
+    return Card(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 4, 14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          package.name,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                      ),
+                      if (!package.isActive) ...[
+                        const SizedBox(width: 8),
+                        Text(
+                          'INACTIVE',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: theme.colorScheme.error,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    package.shopName ?? 'Shop #${package.shopId}',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${package.currency} ${package.price.toStringAsFixed(0)}',
+                    style: TextStyle(
+                      fontFamily: AppTheme.displayFont,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: package.isActive ? primary : theme.disabledColor,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${package.durationLabel} • ${package.dataLabel} • ${package.speedLimitProfile}',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
               ),
-            );
-          } else if (value == 'delete') {
-            _delete(context, ref);
-          }
-        },
-        itemBuilder: (context) => const [
-          PopupMenuItem(value: 'edit', child: Text('Edit')),
-          PopupMenuItem(value: 'delete', child: Text('Delete')),
-        ],
+            ),
+            PopupMenuButton<String>(
+              onSelected: (value) {
+                if (value == 'edit') {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => PackageFormScreen(existing: package),
+                    ),
+                  );
+                } else if (value == 'delete') {
+                  _delete(context, ref);
+                }
+              },
+              itemBuilder: (context) => const [
+                PopupMenuItem(value: 'edit', child: Text('Edit')),
+                PopupMenuItem(value: 'delete', child: Text('Delete')),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

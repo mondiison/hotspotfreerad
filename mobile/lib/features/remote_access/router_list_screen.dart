@@ -91,25 +91,69 @@ class RouterListScreen extends ConsumerWidget {
 
             return ListView.separated(
               itemCount: routers.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
               itemBuilder: (context, index) {
                 final router = routers[index];
-                final statusLine = [
+                final status =
+                    router.detectedStatus ??
+                    (router.isOnline ? 'Online' : 'Offline');
+                final detailLine = [
                   if (router.shopName != null) router.shopName,
-                  router.detectedStatus ??
-                      (router.isOnline ? 'Online' : 'Offline'),
                   if (router.lastSeenAt != null)
                     'last seen ${_relativeTime(router.lastSeenAt!)}',
                 ].join(' • ');
 
-                return ListTile(
-                  leading: _RouterAvatar(router: router),
-                  title: Text(router.name),
-                  subtitle: Text(statusLine),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => RouterDetailScreen(router: router),
+                return Card(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => RouterDetailScreen(router: router),
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        children: [
+                          _RouterAvatar(router: router),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  router.name,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium,
+                                ),
+                                if (detailLine.isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    detailLine,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall,
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          _StatusPill(
+                            label: status,
+                            color: router.detectedStatus == 'Offline'
+                                ? Colors.red
+                                : (router.isOnline
+                                      ? const Color(0xFF059669)
+                                      : Colors.grey),
+                          ),
+                          const Icon(Icons.chevron_right),
+                        ],
+                      ),
                     ),
                   ),
                 );
@@ -188,6 +232,33 @@ class _RouterAvatar extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Small coloured status label for a router row (2026-12-27).
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
       ),
     );
   }

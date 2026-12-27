@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/auth_controller.dart';
+import '../../theming/app_theme.dart';
 import '../notifications/notification_settings_screen.dart';
 import '../printing/printers_screen.dart';
 import '../billing/billing_status_screen.dart';
@@ -115,11 +116,18 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               children: [
                 CircleAvatar(
                   radius: 28,
+                  backgroundColor: Theme.of(context).colorScheme.primary
+                      .withValues(alpha: 0.12),
+                  foregroundColor: Theme.of(context).colorScheme.primary,
                   child: Text(
                     (user?.name.isNotEmpty ?? false)
                         ? user!.name[0].toUpperCase()
                         : '?',
-                    style: const TextStyle(fontSize: 20),
+                    style: const TextStyle(
+                      fontFamily: AppTheme.displayFont,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 16),
@@ -166,17 +174,22 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               canManagePppoe ||
               canManagePos ||
               canManageReports) ...[
-            const Divider(height: 1),
+            const SizedBox(height: 8),
             const Padding(
-              padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+              padding: EdgeInsets.fromLTRB(20, 16, 16, 6),
               child: Text(
                 'Accounting',
-                style: TextStyle(fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                  color: Color(0xFF6B7280),
+                ),
               ),
             ),
             if (canManagePayments)
               ListTile(
-                leading: const Icon(Icons.receipt_outlined),
+                leading: const MoreTileIcon(Icons.receipt_outlined),
                 title: const Text('Transactions'),
                 subtitle: const Text(
                   'Payments, access status, and recovery codes',
@@ -190,7 +203,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               ),
             if (canManageExpenses)
               ListTile(
-                leading: const Icon(Icons.receipt_long_outlined),
+                leading: const MoreTileIcon(Icons.receipt_long_outlined),
                 title: const Text('Expenses'),
                 subtitle: const Text('Track and export expense reports'),
                 trailing: const Icon(Icons.chevron_right),
@@ -200,7 +213,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               ),
             if (canManagePppoe)
               ListTile(
-                leading: const Icon(Icons.wifi_outlined),
+                leading: const MoreTileIcon(Icons.wifi_outlined),
                 title: const Text('PPPoE Subscribers'),
                 subtitle: const Text('Create, renew, and track PPPoE clients'),
                 trailing: const Icon(Icons.chevron_right),
@@ -212,7 +225,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               ),
             if (canManagePos)
               ListTile(
-                leading: const Icon(Icons.point_of_sale_outlined),
+                leading: const MoreTileIcon(Icons.point_of_sale_outlined),
                 title: const Text('POS Devices'),
                 subtitle: const Text(
                   'Register, renew, and track POS terminals',
@@ -224,7 +237,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               ),
             if (canManageReports)
               ListTile(
-                leading: const Icon(Icons.bar_chart_outlined),
+                leading: const MoreTileIcon(Icons.bar_chart_outlined),
                 title: const Text('Reports'),
                 subtitle: const Text('Sales, expenses, and profit by shop'),
                 trailing: const Icon(Icons.chevron_right),
@@ -239,17 +252,22 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               canManageUsers ||
               canManageHotspotTemplate ||
               canManageContentFilter) ...[
-            const Divider(height: 1),
+            const SizedBox(height: 8),
             const Padding(
-              padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+              padding: EdgeInsets.fromLTRB(20, 16, 16, 6),
               child: Text(
                 'Team & shops',
-                style: TextStyle(fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                  color: Color(0xFF6B7280),
+                ),
               ),
             ),
             if (canManageShops)
               ListTile(
-                leading: const Icon(Icons.storefront_outlined),
+                leading: const MoreTileIcon(Icons.storefront_outlined),
                 title: const Text('Shops'),
                 subtitle: const Text('Add, edit and view your shops'),
                 trailing: const Icon(Icons.chevron_right),
@@ -260,7 +278,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
             // Brand (2026-12-26): same tenant_admin-only reach as Shops.
             if (canManageShops)
               ListTile(
-                leading: const Icon(Icons.brush_outlined),
+                leading: const MoreTileIcon(Icons.brush_outlined),
                 title: const Text('Brand'),
                 subtitle: const Text(
                   'Logo, colour, public site and contact details',
@@ -272,7 +290,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               ),
             if (canManageUsers)
               ListTile(
-                leading: const Icon(Icons.group_outlined),
+                leading: const MoreTileIcon(Icons.group_outlined),
                 title: const Text('Users'),
                 subtitle: const Text(
                   'Register staff and restrict them to one shop',
@@ -284,7 +302,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               ),
             if (canManageHotspotTemplate)
               ListTile(
-                leading: const Icon(Icons.palette_outlined),
+                leading: const MoreTileIcon(Icons.palette_outlined),
                 title: const Text('Hotspot Template'),
                 subtitle: const Text('Customize your hotspot login screen'),
                 trailing: const Icon(Icons.chevron_right),
@@ -296,7 +314,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               ),
             if (canManageContentFilter)
               ListTile(
-                leading: const Icon(Icons.block_outlined),
+                leading: const MoreTileIcon(Icons.block_outlined),
                 title: const Text('Content Filter'),
                 subtitle: const Text('Block adult sites and chosen websites'),
                 trailing: const Icon(Icons.chevron_right),
@@ -308,16 +326,21 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               ),
           ],
           if (canManageCustomers) ...[
-            const Divider(height: 1),
+            const SizedBox(height: 8),
             const Padding(
-              padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+              padding: EdgeInsets.fromLTRB(20, 16, 16, 6),
               child: Text(
                 'Customers',
-                style: TextStyle(fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                  color: Color(0xFF6B7280),
+                ),
               ),
             ),
             ListTile(
-              leading: const Icon(Icons.key_outlined),
+              leading: const MoreTileIcon(Icons.key_outlined),
               title: const Text('Access'),
               subtitle: const Text(
                 'Hotspot device access, and fixing a changed MAC address',
@@ -328,7 +351,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               ),
             ),
             ListTile(
-              leading: const Icon(Icons.contacts_outlined),
+              leading: const MoreTileIcon(Icons.contacts_outlined),
               title: const Text('Customer Contacts'),
               subtitle: const Text(
                 'Every collected phone number, for WhatsApp follow-up',
@@ -342,17 +365,22 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
             ),
           ],
           if (isClient) ...[
-            const Divider(height: 1),
+            const SizedBox(height: 8),
             const Padding(
-              padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+              padding: EdgeInsets.fromLTRB(20, 16, 16, 6),
               child: Text(
                 'Business',
-                style: TextStyle(fontWeight: FontWeight.w600),
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                  color: Color(0xFF6B7280),
+                ),
               ),
             ),
             if (canManageBilling)
               ListTile(
-                leading: const Icon(Icons.receipt_long_outlined),
+                leading: const MoreTileIcon(Icons.receipt_long_outlined),
                 title: const Text('Billing'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(
@@ -363,7 +391,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               ),
             if (canManagePaymentSettings)
               ListTile(
-                leading: const Icon(Icons.payments_outlined),
+                leading: const MoreTileIcon(Icons.payments_outlined),
                 title: const Text('Payment settings'),
                 subtitle: const Text('How customers pay for your packages'),
                 trailing: const Icon(Icons.chevron_right),
@@ -374,7 +402,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                 ),
               ),
             ListTile(
-              leading: const Icon(Icons.palette_outlined),
+              leading: const MoreTileIcon(Icons.palette_outlined),
               title: const Text('Branding'),
               subtitle: const Text('Welcome message and support number'),
               trailing: const Icon(Icons.chevron_right),
@@ -385,7 +413,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               ),
             ),
             ListTile(
-              leading: const Icon(Icons.receipt_outlined),
+              leading: const MoreTileIcon(Icons.receipt_outlined),
               title: const Text('Transactions'),
               subtitle: const Text('Your payment history'),
               trailing: const Icon(Icons.chevron_right),
@@ -394,7 +422,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               ),
             ),
             ListTile(
-              leading: const Icon(Icons.bar_chart_outlined),
+              leading: const MoreTileIcon(Icons.bar_chart_outlined),
               title: const Text('Reports'),
               subtitle: const Text('Sales by shop and package'),
               trailing: const Icon(Icons.chevron_right),
@@ -403,7 +431,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               ).push(MaterialPageRoute(builder: (_) => const ReportsScreen())),
             ),
             ListTile(
-              leading: const Icon(Icons.help_outline),
+              leading: const MoreTileIcon(Icons.help_outline),
               title: const Text('Support'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(
@@ -411,12 +439,17 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               ).push(MaterialPageRoute(builder: (_) => const SupportScreen())),
             ),
           ],
-          const Divider(height: 1),
+          const SizedBox(height: 8),
           const Padding(
-            padding: EdgeInsets.fromLTRB(16, 16, 16, 4),
+            padding: EdgeInsets.fromLTRB(20, 16, 16, 6),
             child: Text(
               'Security',
-              style: TextStyle(fontWeight: FontWeight.w600),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
+                color: Color(0xFF6B7280),
+              ),
             ),
           ),
           // Phase 4 (2026-12-18): which events to be notified about, and
@@ -424,7 +457,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
           Card(
             margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: ListTile(
-              leading: const Icon(Icons.notifications_outlined),
+              leading: const MoreTileIcon(Icons.notifications_outlined),
               title: const Text('Notifications'),
               subtitle: const Text(
                 'Choose what you\'re told about, and quiet hours',
@@ -460,7 +493,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
           ),
           // Phase 5 (2026-12-18): saved thermal printers.
           ListTile(
-            leading: const Icon(Icons.print_outlined),
+            leading: const MoreTileIcon(Icons.print_outlined),
             title: const Text('Printers'),
             subtitle: const Text('Bluetooth and network receipt printers'),
             trailing: const Icon(Icons.chevron_right),
@@ -474,14 +507,14 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
           // gated by any canManage* permission since it only ever acts
           // on this account's own devices.
           ListTile(
-            leading: const Icon(Icons.devices_other_outlined),
+            leading: const MoreTileIcon(Icons.devices_other_outlined),
             title: const Text('Devices'),
             subtitle: const Text('Phones signed in to this account'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => Navigator.of(context)
                 .push(MaterialPageRoute(builder: (_) => const DevicesScreen())),
           ),
-          const Divider(height: 1),
+          const SizedBox(height: 12),
           ListTile(
             leading: Icon(
               Icons.logout,
@@ -495,6 +528,28 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Icon for a "More" row (2026-12-27): the brand colour in a soft rounded
+/// square, so the list reads as app settings rather than a plain menu.
+class MoreTileIcon extends StatelessWidget {
+  const MoreTileIcon(this.icon, {super.key});
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return Container(
+      width: 38,
+      height: 38,
+      decoration: BoxDecoration(
+        color: primary.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(icon, size: 20, color: primary),
     );
   }
 }

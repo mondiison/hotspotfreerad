@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../widgets/empty_state.dart';
+import '../../theming/app_theme.dart';
 
 import '../../api/api_client.dart';
 import '../../auth/auth_controller.dart';
@@ -380,13 +381,21 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
                             : 'Try a different filter.',
                       )
                     else
-                      ListView.separated(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: batches.length,
-                        separatorBuilder: (_, _) => const Divider(height: 1),
-                        itemBuilder: (context, index) =>
-                            _BatchTile(batch: batches[index]),
+                      // One rounded card holding the rows (2026-12-27):
+                      // keeps the list compact but in the app's card style.
+                      Card(
+                        margin: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+                        clipBehavior: Clip.antiAlias,
+                        child: ListView.separated(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          itemCount: batches.length,
+                          separatorBuilder: (_, _) =>
+                              const Divider(height: 1, indent: 64),
+                          itemBuilder: (context, index) =>
+                              _BatchTile(batch: batches[index]),
+                        ),
                       ),
                   ],
                 );
@@ -448,11 +457,12 @@ class _VoucherSummaryRow extends StatelessWidget {
                       children: [
                         Text(
                           '${stat.$2}',
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: stat.$3,
-                              ),
+                          style: TextStyle(
+                            fontFamily: AppTheme.displayFont,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            color: stat.$3,
+                          ),
                         ),
                         Text(
                           stat.$1,
