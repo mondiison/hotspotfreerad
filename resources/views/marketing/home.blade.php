@@ -120,18 +120,18 @@
                         Set up your MikroTik router in minutes, sell vouchers and online plans, and watch every shop, router and naira from one app.
                     </p>
 
-                    <div class="mt-9 flex flex-wrap items-center gap-3">
-                        <a href="#contact" class="btn-mint inline-flex items-center gap-2 rounded-xl px-6 py-3.5 text-sm font-semibold shadow-lg shadow-black/30 transition">
+                    <div class="mt-9 flex items-center gap-2 sm:gap-3">
+                        <a href="#contact" class="btn-mint inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-3 text-[13px] sm:flex-none sm:gap-2 sm:px-6 sm:py-3.5 sm:text-sm font-semibold shadow-lg shadow-black/30 transition">
                             Get started
                             <flux:icon name="arrow-right" class="size-4" />
                         </a>
                         @if ($appDownloadUrl)
-                            <a href="{{ $appDownloadUrl }}" class="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10">
+                            <a href="{{ $appDownloadUrl }}" class="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-white/15 bg-white/5 px-3 py-3 text-[13px] sm:flex-none sm:gap-2 sm:px-6 sm:py-3.5 sm:text-sm font-semibold text-white transition hover:bg-white/10">
                                 <flux:icon name="arrow-down-tray" class="size-4" />
                                 Download the app
                             </a>
                         @else
-                            <a href="#how-it-works" class="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10">
+                            <a href="#how-it-works" class="inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-white/15 bg-white/5 px-3 py-3 text-[13px] sm:flex-none sm:gap-2 sm:px-6 sm:py-3.5 sm:text-sm font-semibold text-white transition hover:bg-white/10">
                                 See how it works
                             </a>
                         @endif
