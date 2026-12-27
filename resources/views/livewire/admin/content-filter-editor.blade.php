@@ -38,18 +38,30 @@
                     <flux:switch wire:model.live="blockAdult" />
                 </label>
 
-                <label class="flex cursor-pointer items-start gap-4 rounded-xl border border-zinc-200 p-4 dark:border-zinc-700 {{ $blockMalware ? 'bg-zinc-50 dark:bg-zinc-800' : '' }}">
-                    <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-300">
-                        <flux:icon icon="bug-ant" variant="mini" />
-                    </span>
-                    <span class="min-w-0 flex-1">
-                        <span class="block font-medium">Block malware & scam sites</span>
-                        <span class="block text-sm text-zinc-500 dark:text-zinc-400">
-                            {{ $blockAdult ? 'Included with "Block adult content".' : 'Phishing, fake login pages and sites that spread viruses.' }}
+                {{-- 2026-12-27: the adult filter always blocks malware too, so
+                     instead of a locked switch, say so plainly. --}}
+                @if ($blockAdult)
+                    <div class="flex items-start gap-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900 dark:bg-emerald-950/40">
+                        <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300">
+                            <flux:icon icon="check-circle" variant="mini" />
                         </span>
-                    </span>
-                    <flux:switch wire:model.live="blockMalware" :disabled="$blockAdult" />
-                </label>
+                        <span class="min-w-0 flex-1">
+                            <span class="block font-medium">Malware & scam sites are blocked too</span>
+                            <span class="block text-sm text-zinc-600 dark:text-zinc-400">Included with adult blocking. Turn adult blocking off to choose this separately.</span>
+                        </span>
+                    </div>
+                @else
+                    <label class="flex cursor-pointer items-start gap-4 rounded-xl border border-zinc-200 p-4 dark:border-zinc-700 {{ $blockMalware ? 'bg-zinc-50 dark:bg-zinc-800' : '' }}">
+                        <span class="flex size-10 shrink-0 items-center justify-center rounded-full bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-300">
+                            <flux:icon icon="bug-ant" variant="mini" />
+                        </span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block font-medium">Block malware & scam sites</span>
+                            <span class="block text-sm text-zinc-500 dark:text-zinc-400">Phishing, fake login pages and sites that spread viruses.</span>
+                        </span>
+                        <flux:switch wire:model.live="blockMalware" />
+                    </label>
+                @endif
             </div>
         </section>
 

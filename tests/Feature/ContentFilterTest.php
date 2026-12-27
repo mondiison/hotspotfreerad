@@ -57,6 +57,7 @@ class ContentFilterTest extends TestCase
         Livewire::actingAs($admin)->test(ContentFilterEditor::class)
             ->set('blockAdult', true)
             ->assertSet('blockMalware', true)
+            ->assertSee('Malware & scam sites are blocked too')
             ->call('toggleCategory', 'betting')
             ->set('newDomain', 'https://www.example.com/page, games.example.org')
             ->call('addDomains')

@@ -247,19 +247,24 @@ class _ContentFilterScreenState extends ConsumerState<ContentFilterScreen> {
                 if (v) _blockMalware = true;
               }),
             ),
-            SwitchListTile(
-              secondary: const Icon(Icons.bug_report_outlined),
-              title: const Text('Block malware & scam sites'),
-              subtitle: Text(
-                _blockAdult
-                    ? 'Included with "Block adult content".'
-                    : 'Phishing and sites that spread viruses.',
+            // 2026-12-27: the adult filter always blocks malware too, so
+            // instead of a locked switch, say so plainly.
+            if (_blockAdult)
+              const ListTile(
+                leading: Icon(Icons.check_circle, color: Colors.green),
+                title: Text('Malware & scam sites are blocked too'),
+                subtitle: Text(
+                  'Included with adult blocking. Turn adult blocking off to choose this separately.',
+                ),
+              )
+            else
+              SwitchListTile(
+                secondary: const Icon(Icons.bug_report_outlined),
+                title: const Text('Block malware & scam sites'),
+                subtitle: const Text('Phishing and sites that spread viruses.'),
+                value: _blockMalware,
+                onChanged: (v) => _changed(() => _blockMalware = v),
               ),
-              value: _blockMalware,
-              onChanged: _blockAdult
-                  ? null
-                  : (v) => _changed(() => _blockMalware = v),
-            ),
           ]),
           _card('Block a category', 'Tap to block a whole group of sites.', [
             Padding(
