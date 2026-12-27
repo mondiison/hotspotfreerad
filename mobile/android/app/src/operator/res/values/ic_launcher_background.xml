@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Operator app (MMS Radius Business, 2026-12-27): Night ground, so it
+         is easy to tell apart from the teal customer app on a phone. -->
+    <color name="ic_launcher_background">#0B1110</color>
+</resources>

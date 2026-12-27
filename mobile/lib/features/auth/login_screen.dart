@@ -115,7 +115,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const BrandHeroHeader(),
+            const BrandHeroHeader(product: 'Business'),
             SafeArea(
               top: false,
               child: Padding(

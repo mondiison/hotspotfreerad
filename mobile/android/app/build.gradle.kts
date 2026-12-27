@@ -89,7 +89,7 @@ android {
         create("operator") {
             dimension = "app"
             applicationId = "com.hotspotfreerad.mobile"
-            resValue("string", "app_name", "MMS Radius")
+            resValue("string", "app_name", "MMS Radius Business")
         }
         create("customer") {
             dimension = "app"

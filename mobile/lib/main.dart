@@ -44,7 +44,7 @@ class HotspotFreeRadApp extends ConsumerWidget {
 
     return MaterialApp(
       builder: (context, child) => SystemNavInset(child: child!),
-      title: 'MMS Radius',
+      title: 'MMS Radius Business',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.build(brandColorHex: auth.user?.tenant?.brandColor),
       home: switch (auth.status) {

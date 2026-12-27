@@ -163,7 +163,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
 
 /// Home's bell: opens the list and shows the unread count.
 class NotificationBell extends ConsumerWidget {
-  const NotificationBell({super.key});
+  const NotificationBell({super.key, this.color});
+
+  /// Icon colour; defaults to the app bar's (white on the Home header).
+  final Color? color;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -174,7 +177,7 @@ class NotificationBell extends ConsumerWidget {
       icon: Badge(
         isLabelVisible: unread > 0,
         label: Text(unread > 99 ? '99+' : '$unread'),
-        child: const Icon(Icons.notifications_outlined),
+        child: Icon(Icons.notifications_outlined, color: color),
       ),
       onPressed: () async {
         await Navigator.of(

@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../auth/auth_controller.dart';
+import '../../theming/app_theme.dart';
+import '../../widgets/brand_hero_header.dart';
 import '../../models/client_sales_report.dart';
 import '../../models/dashboard_attention.dart';
 import '../notifications/notifications_screen.dart';
@@ -98,127 +100,248 @@ class HomeScreen extends ConsumerWidget {
     // of this screen's Client-only sections already are.
     final isClient = user?.isClient ?? false;
 
-    return SafeArea(
-      child: RefreshIndicator(
-        onRefresh: () async {
-          ref.invalidate(shopsProvider);
-          ref.invalidate(voucherBatchesProvider);
-          ref.invalidate(remoteAccessRoutersProvider);
-          if (canManageBilling) ref.invalidate(clientBillingStatusProvider);
-          if (canManagePackages) ref.invalidate(clientPackagesProvider);
-          if (isClient) {
-            ref.invalidate(onlineSessionsProvider);
-            ref.invalidate(_financeSummaryProvider);
-          } else {
-            ref.invalidate(_attentionSummaryProvider);
-          }
-          ref.invalidate(unreadNotificationCountProvider);
-        },
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Welcome back${user != null ? ', ${user.name.split(' ').first}' : ''}',
-                    style: Theme.of(context).textTheme.headlineSmall,
+    return RefreshIndicator(
+      onRefresh: () async {
+        ref.invalidate(shopsProvider);
+        ref.invalidate(voucherBatchesProvider);
+        ref.invalidate(remoteAccessRoutersProvider);
+        if (canManageBilling) ref.invalidate(clientBillingStatusProvider);
+        if (canManagePackages) ref.invalidate(clientPackagesProvider);
+        if (isClient) {
+          ref.invalidate(onlineSessionsProvider);
+          ref.invalidate(_financeSummaryProvider);
+        } else {
+          ref.invalidate(_attentionSummaryProvider);
+        }
+        ref.invalidate(unreadNotificationCountProvider);
+      },
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          _HomeHeader(
+            firstName: user?.name.split(' ').first,
+            businessName: user?.tenant?.companyName,
+          ),
+          // Content lifts up over the bottom of the header.
+          Transform.translate(
+            offset: const Offset(0, -32),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (canManageBilling) const _BillingBanner(),
+                  if (isClient) const _FinanceCard(),
+                  if (!isClient) const _AttentionCard(),
+                  GridView(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    // A fixed pixel height (mainAxisExtent), not an aspect ratio --
+                    // an aspect-ratio cell grows/shrinks with the grid's own width,
+                    // so it has no floor against a label wrapping to two lines on a
+                    // narrow phone (confirmed live: "Routers online"/"Voucher
+                    // batches" wrapped and overflowed the cell's bottom edge). A
+                    // fixed extent plus _StatCard's own maxLines:1/ellipsis below
+                    // guarantees this can never happen regardless of label length.
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          mainAxisSpacing: 12,
+                          crossAxisSpacing: 12,
+                          mainAxisExtent: 100,
+                        ),
+                    children: [
+                      _ShopsStatCard(
+                        onTap: canManageShops
+                            ? () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const ShopsScreen(),
+                                ),
+                              )
+                            : null,
+                      ),
+                      if (canSeeRouters) _RoutersStatCard(onTap: onOpenRouters),
+                      if (canManageVouchers)
+                        _VoucherStatCard(onTap: onOpenVouchers),
+                      if (canManagePackages)
+                        _PackagesStatCard(onTap: onOpenPackages),
+                      if (isClient) const _UsersOnlineStatCard(),
+                    ],
                   ),
-                ),
-                // Phase 4 (2026-12-18): in-app notifications with an
-                // unread badge.
-                const NotificationBell(),
-              ],
-            ),
-            if (user?.tenant?.companyName != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: Text(
-                  user!.tenant!.companyName,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            const SizedBox(height: 16),
-            if (canManageBilling) const _BillingBanner(),
-            if (isClient) const _FinanceCard(),
-            if (!isClient) const _AttentionCard(),
-            GridView(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              // A fixed pixel height (mainAxisExtent), not an aspect ratio --
-              // an aspect-ratio cell grows/shrinks with the grid's own width,
-              // so it has no floor against a label wrapping to two lines on a
-              // narrow phone (confirmed live: "Routers online"/"Voucher
-              // batches" wrapped and overflowed the cell's bottom edge). A
-              // fixed extent plus _StatCard's own maxLines:1/ellipsis below
-              // guarantees this can never happen regardless of label length.
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                mainAxisExtent: 100,
-              ),
-              children: [
-                _ShopsStatCard(
-                  onTap: canManageShops
-                      ? () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const ShopsScreen(),
+                  const SizedBox(height: 24),
+                  if (canManageVouchers ||
+                      canManagePackages ||
+                      canProvisionRouters) ...[
+                    Text(
+                      'Quick actions',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        if (canManageVouchers)
+                          Expanded(
+                            child: _ActionTile(
+                              icon: Icons.confirmation_number_outlined,
+                              label: 'New vouchers',
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const CreateVoucherScreen(),
+                                ),
+                              ),
+                            ),
                           ),
-                        )
-                      : null,
+                        if (canManagePackages)
+                          Expanded(
+                            child: _ActionTile(
+                              icon: Icons.sell_outlined,
+                              label: 'New plan',
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const PackageFormScreen(),
+                                ),
+                              ),
+                            ),
+                          ),
+                        if (canProvisionRouters)
+                          Expanded(
+                            child: _ActionTile(
+                              icon: Icons.router_outlined,
+                              label: 'Add router',
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const AddRouterScreen(),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Branded top of Home (2026-12-27): the tenant's brand colour fading into
+/// the MMS Radius night colour, with the greeting, business name and the
+/// notifications bell.
+class _HomeHeader extends StatelessWidget {
+  const _HomeHeader({this.firstName, this.businessName});
+
+  final String? firstName;
+  final String? businessName;
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [primary, BrandColors.night],
+        ),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 8, 56),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const BrandWordmark(size: 14, product: 'Business'),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Welcome back${firstName != null ? ', $firstName' : ''}',
+                      style: const TextStyle(
+                        fontFamily: AppTheme.displayFont,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                    if (businessName != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        businessName!,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.75),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-                if (canSeeRouters) _RoutersStatCard(onTap: onOpenRouters),
-                if (canManageVouchers) _VoucherStatCard(onTap: onOpenVouchers),
-                if (canManagePackages) _PackagesStatCard(onTap: onOpenPackages),
-                if (isClient) const _UsersOnlineStatCard(),
-              ],
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'Quick actions',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              ),
+              // Phase 4 (2026-12-18): in-app notifications with an unread
+              // badge.
+              const NotificationBell(color: Colors.white),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ActionTile extends StatelessWidget {
+  const _ActionTile({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Card(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 6),
+            child: Column(
               children: [
-                if (canManageVouchers)
-                  FilledButton.tonalIcon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const CreateVoucherScreen(),
-                      ),
-                    ),
-                    icon: const Icon(Icons.confirmation_number_outlined),
-                    label: const Text('New voucher batch'),
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: primary.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                if (canManagePackages)
-                  FilledButton.tonalIcon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const PackageFormScreen(),
-                      ),
-                    ),
-                    icon: const Icon(Icons.inventory_2_outlined),
-                    label: const Text('New plan'),
+                  child: Icon(icon, color: primary),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                   ),
-                if (canProvisionRouters)
-                  FilledButton.tonalIcon(
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const AddRouterScreen(),
-                      ),
-                    ),
-                    icon: const Icon(Icons.router_outlined),
-                    label: const Text('Add router'),
-                  ),
+                ),
               ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -642,6 +765,8 @@ class _StatCard extends StatelessWidget {
       // that and is exactly what caused a real, test-caught 4px overflow
       // even after the mainAxisExtent fix above.
       margin: EdgeInsets.zero,
+      elevation: 2,
+      shadowColor: Colors.black.withValues(alpha: 0.25),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(20),
@@ -671,8 +796,9 @@ class _StatCard extends StatelessWidget {
               Text(
                 value,
                 style: const TextStyle(
+                  fontFamily: AppTheme.displayFont,
                   fontSize: 19,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

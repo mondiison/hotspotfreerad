@@ -81,7 +81,7 @@ class CustomerApp extends ConsumerWidget {
 
     return MaterialApp(
       builder: (context, child) => SystemNavInset(child: child!),
-      title: 'MMS Radius',
+      title: 'MMS Radius Wi-Fi',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.build(),
       home: switch (auth.status) {

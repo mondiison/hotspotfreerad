@@ -103,7 +103,7 @@ class _Header extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const BrandWordmark(size: 15),
+                    const BrandWordmark(size: 15, product: 'Wi-Fi'),
                     const SizedBox(height: 18),
                     Text(
                       firstName.isEmpty ? 'Hi there' : 'Hi, $firstName',

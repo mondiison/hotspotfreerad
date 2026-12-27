@@ -67,6 +67,7 @@ class _CustomerLoginScreenState extends ConsumerState<CustomerLoginScreen> {
             const BrandHeroHeader(
               line1: 'Wi-Fi when you need it.',
               line2: 'Buy, top up, connect.',
+              product: 'Wi-Fi',
             ),
             SafeArea(
               top: false,
