@@ -48,7 +48,7 @@
                     <x-brand.auth-mark class="lg:hidden" />
                     <div class="mb-8">
                         <p class="text-sm font-medium" style="color: var(--brand)">Welcome back</p>
-                        <h2 class="mt-2 text-3xl font-semibold">Sign in to {{ config('app.name') }}</h2>
+                        <h2 class="mt-2 text-3xl font-semibold">Sign in to your account</h2>
                     </div>
 
                     <form method="POST" action="{{ route('login.store') }}" class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 p-6">
