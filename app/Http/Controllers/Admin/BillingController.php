@@ -30,14 +30,14 @@ class BillingController extends Controller
 
         if ($user->isSuperAdmin()) {
             $platformPayments = PlatformBillingPayment::with(['tenant', 'billingPlan'])
-                ->latest()
+                ->latest('id')
                 ->paginate(10, ['*'], 'payments_page');
 
             return view('admin.billing.index', [
                 'plans' => BillingPlan::orderBy('monthly_price')->get(),
                 'tenants' => Tenant::with('currentBillingSubscription.billingPlan')->orderBy('company_name')->get(),
                 'subscriptions' => TenantBillingSubscription::with(['tenant', 'billingPlan'])
-                    ->latest()
+                    ->latest('id')
                     ->paginate(15),
                 'platformPayments' => $platformPayments,
                 'platformPaymentSummary' => $this->platformPaymentSummary(),
@@ -54,10 +54,10 @@ class BillingController extends Controller
             'plans' => BillingPlan::where('is_active', true)->orderBy('monthly_price')->get(),
             'tenant' => $tenant,
             'currentSubscription' => $tenant->currentBillingSubscription,
-            'subscriptions' => $tenant->billingSubscriptions()->with('billingPlan')->latest()->paginate(15),
+            'subscriptions' => $tenant->billingSubscriptions()->with('billingPlan')->latest('id')->paginate(15),
             'platformPayments' => PlatformBillingPayment::with(['billingPlan'])
                 ->where('tenant_id', $tenant->id)
-                ->latest()
+                ->latest('id')
                 ->paginate(10, ['*'], 'payments_page'),
             'platformPaymentSummary' => $this->platformPaymentSummary($tenant->id),
             'platformFlutterwaveConfigured' => $this->platformGatewayIsConfigured(),
