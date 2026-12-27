@@ -59,8 +59,12 @@
             </div>
         </div>
 
-        <div class="mt-12 border-t border-zinc-200 pt-8 text-sm text-zinc-500 dark:border-white/10 dark:text-zinc-400">
+        <div class="mt-12 flex flex-col gap-3 border-t border-zinc-200 pt-8 text-sm text-zinc-500 sm:flex-row sm:items-center sm:justify-between dark:border-white/10 dark:text-zinc-400">
             <p>&copy; {{ now()->year }} {{ config('app.name', 'MMS Radius') }}. All rights reserved.</p>
+            <div class="flex gap-5">
+                <a href="{{ route('privacy') }}" class="{{ $linkClass }}">Privacy Policy</a>
+                <a href="{{ route('terms') }}" class="{{ $linkClass }}">Terms of Service</a>
+            </div>
         </div>
     </div>
 </footer>

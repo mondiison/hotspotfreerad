@@ -62,6 +62,10 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', MarketingController::class)->name('home');
 
+// Public legal pages (2026-12-27); defined before the /{tenant:slug} catch-all.
+Route::view('/privacy', 'legal.privacy')->name('privacy');
+Route::view('/terms', 'legal.terms')->name('terms');
+
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
     // Security audit (2026-12-12): neither of these two routes had any
