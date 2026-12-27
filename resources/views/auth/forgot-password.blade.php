@@ -17,7 +17,7 @@
                 <div class="flex items-center gap-3">
                     <x-brand.symbol variant="on-dark" class="h-10 w-10" />
                     <div>
-                        <p class="font-semibold">{{ config('app.name') }}</p>
+                        <x-brand.wordmark class="block tracking-[0.08em]" />
                         <p class="mt-1 text-xs text-zinc-400 dark:text-zinc-500">Account recovery</p>
                     </div>
                 </div>
@@ -32,6 +32,7 @@
 
             <div class="flex items-center justify-center px-5 py-10 sm:px-8 lg:px-12">
                 <div class="w-full max-w-md">
+                    <x-brand.auth-mark class="lg:hidden" />
                     <div class="mb-8">
                         <p class="text-sm font-medium text-emerald-700">{{ config('app.name') }}</p>
                         <h1 class="mt-2 text-3xl font-semibold">Reset your password</h1>

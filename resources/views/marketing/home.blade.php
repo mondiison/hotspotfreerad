@@ -59,7 +59,7 @@
         <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
             <a href="{{ route('home') }}" class="flex items-center gap-2.5" aria-label="{{ config('app.name', 'MMS Radius') }} home">
                 <x-brand.symbol class="h-9 w-9 shrink-0" />
-                <span class="font-display text-lg tracking-[0.08em]"><span class="font-bold">{{ \Illuminate\Support\Str::before(config('app.name', 'MMS Radius'), ' ') }}</span> <span class="font-normal">{{ \Illuminate\Support\Str::after(config('app.name', 'MMS Radius'), ' ') }}</span></span>
+                <x-brand.wordmark class="font-display text-lg tracking-[0.08em]" />
             </a>
 
             <nav class="hidden items-center gap-7 text-sm font-medium text-zinc-600 dark:text-zinc-400 lg:flex">

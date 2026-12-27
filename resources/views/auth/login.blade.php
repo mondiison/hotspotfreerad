@@ -19,24 +19,21 @@
                 <div class="flex items-center gap-3">
                     <x-brand.symbol variant="on-dark" class="h-10 w-10" />
                     <div>
-                        <p class="font-semibold">{{ config('app.name') }}</p>
+                        <x-brand.wordmark class="block tracking-[0.08em]" />
                         <p class="mt-1 text-xs text-zinc-400 dark:text-zinc-500">Platform and tenant operations console</p>
                     </div>
                 </div>
 
                 <div class="max-w-lg">
-                    <p class="text-xs font-semibold uppercase tracking-wide" style="color: var(--brand)">SaaS operations</p>
-                    <h1 class="mt-4 text-4xl font-semibold leading-tight xl:text-5xl">Operate tenants, billing, routers, and captive portal access from one console.</h1>
-                    <p class="mt-5 text-sm leading-6 text-zinc-300 dark:text-zinc-600">
-                        Built for hotspot operators that need tenant separation, branded public pages, payment routing, and RADIUS-backed access control.
-                    </p>
+                    <p class="text-xs font-semibold uppercase tracking-wide" style="color: var(--brand)">Wi-Fi business</p>
+                    <h1 class="mt-4 text-4xl font-semibold leading-tight xl:text-5xl">Sell Wi-Fi, take payments and manage your routers.</h1>
                 </div>
 
                 <div class="grid grid-cols-3 gap-3 text-sm">
                     @foreach ([
-                        ['value' => '01', 'label' => 'Tenant scope'],
+                        ['value' => '01', 'label' => 'Vouchers'],
                         ['value' => '02', 'label' => 'Router health'],
-                        ['value' => '03', 'label' => 'Billing control'],
+                        ['value' => '03', 'label' => 'Payments'],
                     ] as $item)
                         <div class="rounded-lg border border-white/10 bg-white/[0.03] p-4">
                             <p class="text-xl font-semibold">{{ $item['value'] }}</p>
@@ -48,10 +45,10 @@
 
             <div class="flex items-center justify-center px-5 py-10 sm:px-8 lg:px-12" x-data="passkeyLogin()">
                 <div class="w-full max-w-md">
+                    <x-brand.auth-mark class="lg:hidden" />
                     <div class="mb-8">
                         <p class="text-sm font-medium" style="color: var(--brand)">Welcome back</p>
                         <h2 class="mt-2 text-3xl font-semibold">Sign in to {{ config('app.name') }}</h2>
-                        <p class="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">Use your super admin or tenant admin credentials. Tenant admins are routed to their own tenant workspace after login.</p>
                     </div>
 
                     <form method="POST" action="{{ route('login.store') }}" class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 p-6">

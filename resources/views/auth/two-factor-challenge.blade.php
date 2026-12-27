@@ -13,6 +13,7 @@
 <body class="min-h-screen bg-zinc-100 dark:bg-zinc-950 text-zinc-950 dark:text-zinc-100 antialiased" style="--brand: #047857">
     <main class="flex min-h-screen items-center justify-center px-5 py-10">
         <section class="w-full max-w-md rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-6 shadow-sm">
+            <x-brand.auth-mark />
             <div>
                 <p class="text-sm font-medium" style="color: var(--brand)">Secure sign in</p>
                 <h1 class="mt-2 text-2xl font-semibold">Enter your 2FA code</h1>
