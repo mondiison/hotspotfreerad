@@ -133,10 +133,23 @@ class ServiceHealthMonitor
                 continue;
             }
 
-            $notConnected = $shopGrants->filter(fn (Subscription $grant): bool => ! DB::table('radacct')
-                ->where('username', $grant->mac_address)
-                ->where('acctstarttime', '>=', $grant->starts_at->copy()->subMinutes(2))
-                ->exists());
+            // 2026-12-27: a customer who was already online when they got
+            // access (free trial, or topping up mid-session) keeps their
+            // existing session, so a session that is still open, or was
+            // updated after access was given, counts as connected too. The
+            // first version only accepted a brand-new session and raised a
+            // false "can't get online" alert at a busy shop.
+            $notConnected = $shopGrants->filter(function (Subscription $grant): bool {
+                $since = $grant->starts_at->copy()->subMinutes(2);
+
+                return ! DB::table('radacct')
+                    ->where('username', $grant->mac_address)
+                    ->where(fn ($session) => $session
+                        ->where('acctstarttime', '>=', $since)
+                        ->orWhere('acctupdatetime', '>=', $since)
+                        ->orWhereNull('acctstoptime'))
+                    ->exists();
+            });
 
             $shop = Shop::query()->find($shopId);
             $failing = $notConnected->count() / $shopGrants->count() >= $ratio;

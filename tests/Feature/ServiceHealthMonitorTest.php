@@ -118,6 +118,26 @@ class ServiceHealthMonitorTest extends TestCase
         Notification::assertNothingSent();
     }
 
+    public function test_customers_already_online_when_given_access_do_not_alert(): void
+    {
+        // 2026-12-27: trial users who buy a plan (or top up) keep their
+        // existing session, which started before the new access did.
+        Notification::fake();
+        [$tenant] = $this->users();
+        $this->services('active');
+        $shop = Shop::create(['tenant_id' => $tenant->id, 'name' => 'Maidata']);
+        $package = Package::create(['shop_id' => $shop->id, 'name' => 'Daily', 'price' => 500, 'currency' => 'NGN', 'limit_uptime_seconds' => 86400, 'speed_limit_profile' => '5M/5M', 'is_active' => true]);
+
+        foreach (['CC:00:00:00:00:01', 'CC:00:00:00:00:02', 'CC:00:00:00:00:03'] as $i => $mac) {
+            Subscription::create(['shop_id' => $shop->id, 'package_id' => $package->id, 'mac_address' => $mac, 'starts_at' => now()->subMinutes(10), 'expires_at' => now()->addDay()]);
+            DB::table('radacct')->insert(['acctsessionid' => "t{$i}", 'acctuniqueid' => "v{$i}", 'username' => $mac, 'nasipaddress' => '10.8.0.12', 'acctstarttime' => now()->subHour(), 'acctupdatetime' => now()->subMinutes(3)]);
+        }
+
+        Artisan::call('hotspot:health-check');
+
+        Notification::assertNothingSent();
+    }
+
     public function test_service_problems_setting_is_only_offered_to_super_admins(): void
     {
         [, $super, $tenantAdmin] = $this->users();
