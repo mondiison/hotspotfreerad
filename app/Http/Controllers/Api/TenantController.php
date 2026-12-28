@@ -109,7 +109,12 @@ class TenantController extends Controller
         return response()->json([
             'data' => $this->summary($tenant),
             'plans' => BillingPlan::query()->where('is_active', true)->orderBy('monthly_price')->get(['id', 'name', 'monthly_price', 'currency']),
-            'payments' => PlatformBillingPayment::query()->with('billingPlan')->where('tenant_id', $tenant->id)->latest('id')->limit(10)->get()
+            // Pick the 10 newest ids first, then load those rows: sorting whole
+            // rows (large JSON payloads) ran MySQL out of sort memory (2026-12-28).
+            'payments' => PlatformBillingPayment::query()->with('billingPlan')
+                ->whereIn('id', PlatformBillingPayment::query()->where('tenant_id', $tenant->id)->orderByDesc('id')->limit(10)->pluck('id'))
+                ->orderByDesc('id')
+                ->get()
                 ->map(fn (PlatformBillingPayment $p): array => [
                     'id' => $p->id,
                     'plan' => $p->billingPlan?->name,
