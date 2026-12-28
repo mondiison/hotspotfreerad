@@ -7,6 +7,7 @@ use App\Models\BillingPlan;
 use App\Models\Coupon;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\BillingReminderService;
 use App\Services\RenewalCouponService;
 use App\Services\TenantManagementService;
 use Illuminate\Support\Facades\DB;
@@ -299,6 +300,16 @@ class TenantsIndex extends Component
         $this->subscription_ends_at = $payment->tenantBillingSubscription?->current_period_ends_at?->format('Y-m-d') ?? $this->subscription_ends_at;
         $this->billing_plan_id = (string) $payment->billing_plan_id;
         $this->resetPaymentForm($this->billing_plan_id);
+    }
+
+    public function sendRenewalReminder(BillingReminderService $reminders): void
+    {
+        if (! $this->editingTenantId) {
+            return;
+        }
+
+        $count = $reminders->sendNow(Tenant::findOrFail($this->editingTenantId), auth()->user());
+        $this->savedMessage = 'Renewal reminder sent to '.$count.' '.($count === 1 ? 'admin' : 'admins').'.';
     }
 
     public function saveRenewalCoupon(RenewalCouponService $renewal): void

@@ -7,6 +7,7 @@ use App\Models\BillingPlan;
 use App\Models\Coupon;
 use App\Models\PlatformBillingPayment;
 use App\Models\Tenant;
+use App\Services\BillingReminderService;
 use App\Services\RenewalCouponService;
 use App\Services\TenantManagementService;
 use App\Support\SubscriptionTimeline;
@@ -92,6 +93,15 @@ class TenantController extends Controller
         $renewal->setForTenant($tenant, $data['coupon_id'] ?? null, $request->user());
 
         return response()->json(['message' => filled($data['coupon_id'] ?? null) ? 'Renewal coupon set' : 'Renewal coupon removed'] + $this->show($request, $tenant->refresh())->getData(true));
+    }
+
+    /** Send this tenant a renewal reminder now (2026-12-28). */
+    public function sendReminder(Request $request, Tenant $tenant, BillingReminderService $reminders): JsonResponse
+    {
+        $this->superAdminOnly($request);
+        $count = $reminders->sendNow($tenant, $request->user());
+
+        return response()->json(['message' => 'Reminder sent to '.$count.' '.($count === 1 ? 'admin' : 'admins').'.']);
     }
 
     /** Record a renewal paid outside the app (cash, bank transfer). */

@@ -157,4 +157,35 @@ class RenewalCouponTest extends TestCase
 
         $this->withToken($owner->createToken('Phone')->plainTextToken)->getJson('/api/platform/renewal-coupon')->assertForbidden();
     }
+
+    public function test_super_admin_sends_one_tenant_a_reminder_now_with_its_coupon(): void
+    {
+        Notification::fake();
+        [$tenant, , , $owner, $super] = $this->fixture();
+        app(RenewalCouponService::class)->setForTenant($tenant, $this->coupon('NOW10', 'percentage', 10)->id, $super);
+
+        $this->withToken($super->createToken('Phone')->plainTextToken)
+            ->postJson("/api/tenants/{$tenant->id}/remind")
+            ->assertOk()
+            ->assertJsonPath('message', 'Reminder sent to 1 admin.');
+
+        Notification::assertSentTo($owner, EventNotification::class, fn (EventNotification $n): bool => str_contains($n->body, 'Use code NOW10 for 10% off'));
+        $this->assertDatabaseHas('security_activities', ['action' => 'tenant_renewal_reminder_sent']);
+        $this->app['auth']->forgetGuards();
+
+        $this->withToken($owner->createToken('Phone')->plainTextToken)
+            ->postJson("/api/tenants/{$tenant->id}/remind")
+            ->assertForbidden();
+    }
+
+    public function test_a_tenant_with_no_admin_cannot_be_reminded(): void
+    {
+        [, , , , $super] = $this->fixture();
+        $lonely = Tenant::create(['company_name' => 'No Admin ISP', 'owner_email' => 'none@example.com', 'is_active' => true]);
+
+        $this->withToken($super->createToken('Phone')->plainTextToken)
+            ->postJson("/api/tenants/{$lonely->id}/remind")
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('reminder');
+    }
 }

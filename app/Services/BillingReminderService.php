@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
@@ -46,6 +47,50 @@ class BillingReminderService
         });
 
         return ['tenants' => $tenants, 'clients' => $clients];
+    }
+
+    /**
+     * Send one tenant a renewal reminder right now (2026-12-28), from the
+     * super admin's Tenants page. Same channels and coupon as the scheduled
+     * ones, but it ignores the schedule and doesn't count as one of them.
+     *
+     * @return int how many people it went to
+     */
+    public function sendNow(Tenant $tenant, User $actor): int
+    {
+        abort_unless($actor->isSuperAdmin(), 403);
+
+        $recipients = NotificationRecipients::tenantAdmins($tenant);
+        if ($recipients->isEmpty()) {
+            throw ValidationException::withMessages(['reminder' => 'This tenant has no active admin to remind.']);
+        }
+
+        $subscription = $tenant->loadMissing('currentBillingSubscription')->currentBillingSubscription;
+        $offer = app(RenewalCouponService::class)->offerFor($tenant);
+        $url = route('admin.billing.index', $offer ? ['coupon' => $offer['code']] : []);
+        $endsAt = SubscriptionTimeline::endsAt($subscription);
+        $trial = SubscriptionTimeline::isTrial($subscription);
+        $stage = SubscriptionTimeline::dueStage($subscription);
+
+        if ($stage) {
+            [$title, $body] = $this->message($stage, $endsAt->format('M j'), 'Your platform subscription', $trial);
+        } elseif (! $subscription) {
+            [$title, $body] = ['Choose a plan', 'Choose a plan to keep selling on MMS Radius.'];
+        } elseif (SubscriptionTimeline::isLapsed($subscription)) {
+            [$title, $body] = ['Subscription expired', ($trial ? 'Your free trial' : 'Your platform subscription').' has ended. Some features are paused until you renew.'];
+        } else {
+            [$title, $body] = ['Renewal reminder', ($trial ? 'Your free trial ends on ' : 'Your platform subscription renews on ').$endsAt?->format('M j').'. Renew early so nothing stops.'];
+        }
+
+        if ($offer) {
+            $body .= " Use code {$offer['code']} for {$offer['summary']}.";
+        }
+
+        Notification::send($recipients, new EventNotification(NotificationEvents::BILLING_EXPIRING, $title, $body, $url));
+
+        app(SecurityActivityService::class)->log($actor, 'tenant_renewal_reminder_sent', 'Renewal reminder sent to a tenant.', ['tenant_id' => $tenant->id, 'coupon' => $offer['code'] ?? null]);
+
+        return $recipients->count();
     }
 
     /** @param  array{code: string, summary: string}|null  $offer */

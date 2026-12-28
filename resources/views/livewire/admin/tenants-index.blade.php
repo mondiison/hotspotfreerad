@@ -316,7 +316,9 @@
                                             <flux:error name="renewal_coupon_id" />
                                         </flux:field>
                                         <flux:button type="button" variant="outline" wire:click="saveRenewalCoupon">Save coupon</flux:button>
+                                        <flux:button type="button" variant="primary" icon="bell-alert" wire:click="sendRenewalReminder" wire:confirm="Send this tenant's admins a renewal reminder now?">Send reminder now</flux:button>
                                     </div>
+                                    <flux:error name="reminder" />
                                 </div>
 
                                 {{-- Offline renewal payment (2026-12-28): cash or a direct bank transfer. --}}
