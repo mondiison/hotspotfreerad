@@ -137,8 +137,52 @@ class User extends Authenticatable implements PasskeyUser
      * Client reaches its own, completely separate client.* route group,
      * gated by AuthorizeClient instead.
      */
+    /**
+     * Pages that only exist for a plan feature (2026-12-27): a tenant whose
+     * plan doesn't include PPPoE or POS doesn't see those pages anywhere.
+     */
+    private const PLAN_FEATURE_ROUTES = [
+        'pppoe' => ['admin.pppoe-subscribers', 'api.pppoe-subscribers'],
+        'pos' => ['admin.pos-devices', 'api.pos-devices'],
+    ];
+
+    /** @var array<string, bool>|null */
+    private ?array $planFeatureCache = null;
+
+    /**
+     * Whether this user's tenant's plan includes a feature (supports_pppoe,
+     * supports_pos, ...). Looks at the plan itself, not whether it's paid
+     * up (lapsing is handled elsewhere). No plan assigned means nothing is
+     * hidden. Super admins always see everything.
+     */
+    public function planIncludes(string $feature): bool
+    {
+        if ($this->isSuperAdmin() || ! $this->tenant_id) {
+            return true;
+        }
+
+        if ($this->planFeatureCache === null) {
+            $plan = Tenant::query()->with('currentBillingSubscription.billingPlan')->find($this->tenant_id)
+                ?->currentBillingSubscription?->billingPlan;
+            $this->planFeatureCache = [];
+            foreach (array_keys(self::PLAN_FEATURE_ROUTES) as $key) {
+                $this->planFeatureCache[$key] = $plan ? (bool) ($plan->{"supports_{$key}"} ?? true) : true;
+            }
+        }
+
+        return $this->planFeatureCache[$feature] ?? true;
+    }
+
     public function canAccessRoute(?string $routeName): bool
     {
+        foreach (self::PLAN_FEATURE_ROUTES as $feature => $prefixes) {
+            foreach ($prefixes as $prefix) {
+                if ($routeName !== null && ($routeName === $prefix || str_starts_with($routeName, $prefix.'.')) && ! $this->planIncludes($feature)) {
+                    return false;
+                }
+            }
+        }
+
         if ($this->isSuperAdmin() || $this->isTenantAdmin()) {
             return true;
         }

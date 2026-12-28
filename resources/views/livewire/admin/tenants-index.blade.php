@@ -271,6 +271,27 @@
                                         <span wire:loading wire:target="saveBillingPlan">Saving...</span>
                                     </flux:button>
                                 </div>
+
+                                @if ($editingTenant?->currentBillingSubscription)
+                                    <div class="mt-4 border-t border-blue-200 pt-4 dark:border-blue-800">
+                                        <p class="text-sm text-zinc-600 dark:text-zinc-400">
+                                            {{ $editingTenant->currentBillingSubscription->status === 'trialing' ? 'Free trial ends' : 'Subscription ends' }} on the date below. Moving it forward extends access; a lapsed subscription becomes active again.
+                                        </p>
+                                        @if ($subscriptionEndError)
+                                            <p class="mt-2 text-sm text-red-600 dark:text-red-400">{{ $subscriptionEndError }}</p>
+                                        @endif
+                                        <div class="mt-3 flex flex-wrap items-end gap-3">
+                                            <flux:field class="w-56">
+                                                <flux:label>Ends on</flux:label>
+                                                <flux:input type="date" wire:model="subscription_ends_at" />
+                                            </flux:field>
+                                            <flux:button type="button" variant="outline" wire:click="saveSubscriptionEndDate" wire:loading.attr="disabled" wire:target="saveSubscriptionEndDate">
+                                                <span wire:loading.remove wire:target="saveSubscriptionEndDate">Save end date</span>
+                                                <span wire:loading wire:target="saveSubscriptionEndDate">Saving...</span>
+                                            </flux:button>
+                                        </div>
+                                    </div>
+                                @endif
                             </section>
                         @endif
 

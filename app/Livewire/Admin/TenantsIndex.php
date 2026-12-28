@@ -97,6 +97,11 @@ class TenantsIndex extends Component
 
     public ?string $billingPlanError = null;
 
+    /** End date of the current subscription (2026-12-27), Y-m-d. */
+    public string $subscription_ends_at = '';
+
+    public ?string $subscriptionEndError = null;
+
     // 2026-10-10: automated subaccount settlement pilot (Paystack only) --
     // deliberately separate from the main tenant form's properties/save()
     // above, since this is a super-admin-only "save vs. provision" pair
@@ -182,6 +187,9 @@ class TenantsIndex extends Component
         $this->commissionSubaccountError = null;
         $this->billing_plan_id = (string) ($tenant->currentBillingSubscription?->billing_plan_id ?? '');
         $this->billingPlanError = null;
+        $currentSub = $tenant->currentBillingSubscription;
+        $this->subscription_ends_at = ($currentSub?->status === 'trialing' ? $currentSub?->trial_ends_at : $currentSub?->current_period_ends_at)?->format('Y-m-d') ?? '';
+        $this->subscriptionEndError = null;
         $this->savedMessage = null;
         $this->showFormModal = true;
     }
@@ -209,6 +217,29 @@ class TenantsIndex extends Component
             $this->savedMessage = 'Platform billing plan updated.';
         } catch (ValidationException $exception) {
             $this->billingPlanError = $exception->errors()['billing'][0] ?? 'Unable to update the billing plan.';
+        }
+    }
+
+    /** See TenantManagementService::setSubscriptionEndDate(). */
+    public function saveSubscriptionEndDate(TenantManagementService $tenants): void
+    {
+        if (! $this->editingTenantId) {
+            return;
+        }
+
+        $this->subscriptionEndError = null;
+
+        if ($this->subscription_ends_at === '') {
+            $this->subscriptionEndError = 'Pick a date.';
+
+            return;
+        }
+
+        try {
+            $tenants->setSubscriptionEndDate(Tenant::findOrFail($this->editingTenantId), $this->subscription_ends_at, auth()->user());
+            $this->savedMessage = 'Subscription end date updated.';
+        } catch (ValidationException $exception) {
+            $this->subscriptionEndError = $exception->errors()['subscription_ends_at'][0] ?? 'Unable to update the end date.';
         }
     }
 
@@ -465,6 +496,8 @@ class TenantsIndex extends Component
         $this->commissionSubaccountError = null;
         $this->billing_plan_id = '';
         $this->billingPlanError = null;
+        $this->subscription_ends_at = '';
+        $this->subscriptionEndError = null;
         $this->resetValidation();
     }
 

@@ -26,6 +26,11 @@ class UserResource extends JsonResource
             'avatar_url' => $this->avatarUrl(),
             'role' => $this->role,
             'permissions' => $this->isTenantStaff() ? ($this->permissions ?? []) : null,
+            // Plan features (2026-12-27): the app hides PPPoE/POS when the plan doesn't include them.
+            'features' => [
+                'pppoe' => $this->planIncludes('pppoe'),
+                'pos' => $this->planIncludes('pos'),
+            ],
             'tenant' => $tenant ? [
                 'id' => $tenant->id,
                 'company_name' => $tenant->company_name,

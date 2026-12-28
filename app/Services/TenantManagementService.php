@@ -12,6 +12,7 @@ use App\Services\Payments\Gateways\PaystackGateway;
 use App\Support\BillingPlanLimits;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
@@ -183,6 +184,49 @@ class TenantManagementService
      * the same plan while LAPSED (past_due/expired period/expired trial)
      * creates a fresh, active subscription, which is exactly "renew."
      */
+    /**
+     * Change when the tenant's current subscription ends (2026-12-27), from
+     * the Tenants edit panel: the trial end for a trial, otherwise the paid
+     * period end. Moving a lapsed subscription's end into the future makes
+     * it active again. Every change is kept in the row's payload and the
+     * security log.
+     */
+    public function setSubscriptionEndDate(Tenant $tenant, string $date, User $actor): Tenant
+    {
+        $this->assertSuperAdmin($actor);
+
+        $subscription = $tenant->loadMissing('currentBillingSubscription')->currentBillingSubscription;
+        if (! $subscription) {
+            throw ValidationException::withMessages(['subscription_ends_at' => 'This tenant has no subscription yet. Assign a plan first.']);
+        }
+
+        $endsAt = Carbon::parse($date)->endOfDay();
+        $isTrial = $subscription->status === 'trialing';
+        $before = [
+            'status' => $subscription->status,
+            'trial_ends_at' => $subscription->trial_ends_at?->toIso8601String(),
+            'current_period_ends_at' => $subscription->current_period_ends_at?->toIso8601String(),
+        ];
+
+        $changes = $isTrial ? ['trial_ends_at' => $endsAt] : ['current_period_ends_at' => $endsAt];
+        if (! $isTrial && $endsAt->isFuture() && in_array($subscription->status, ['past_due', 'expired', 'canceled', 'cancelled'], true)) {
+            $changes['status'] = 'active';
+        }
+
+        $payload = (array) ($subscription->payload ?? []);
+        $payload['edits'][] = ['by' => $actor->email, 'at' => now()->toIso8601String(), 'from' => $before, 'note' => 'End date changed from the Tenants page.'];
+        $subscription->forceFill($changes + ['payload' => $payload])->save();
+
+        app(SecurityActivityService::class)->log(
+            $actor,
+            'tenant_subscription_end_changed',
+            'Tenant subscription end date changed.',
+            ['tenant_id' => $tenant->id, 'subscription_id' => $subscription->id, 'ends_at' => $endsAt->toIso8601String()],
+        );
+
+        return $tenant->refresh();
+    }
+
     public function setBillingPlan(Tenant $tenant, ?int $billingPlanId, User $actor): Tenant
     {
         $this->assertSuperAdmin($actor);

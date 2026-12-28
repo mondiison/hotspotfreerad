@@ -164,13 +164,13 @@
         <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Expiring access, unredeemed vouchers, and payment issues worth a look before a customer complains.</p>
 
         <div class="mt-5 grid gap-4 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
-            @foreach ([
+            @foreach (array_filter([
                 ['label' => 'Hotspot Expiring', 'value' => $hotspotDueSoonCount, 'hint' => 'Access expires within 24 hours', 'href' => route('admin.subscriptions.index', ['status' => 'expiring_soon'])],
-                ['label' => 'PPPoE Due Soon', 'value' => $pppoeSummary['due_soon'], 'hint' => 'Subscriber expires within 7 days', 'href' => route('admin.pppoe-subscribers.index', ['status' => 'expiring_soon'])],
-                ['label' => 'POS Due Soon', 'value' => $posSummary['due_soon'], 'hint' => 'Device expires within 7 days', 'href' => route('admin.pos-devices.index', ['status' => 'expiring_soon'])],
+                auth()->user()->planIncludes('pppoe') ? ['label' => 'PPPoE Due Soon', 'value' => $pppoeSummary['due_soon'], 'hint' => 'Subscriber expires within 7 days', 'href' => route('admin.pppoe-subscribers.index', ['status' => 'expiring_soon'])] : null,
+                auth()->user()->planIncludes('pos') ? ['label' => 'POS Due Soon', 'value' => $posSummary['due_soon'], 'hint' => 'Device expires within 7 days', 'href' => route('admin.pos-devices.index', ['status' => 'expiring_soon'])] : null,
                 ['label' => 'Vouchers Unclaimed', 'value' => $awaitingRedemptionSummary['count'], 'hint' => 'NGN '.number_format($awaitingRedemptionSummary['total_value'], 2).' paid, not yet redeemed', 'href' => route('admin.vouchers.index', ['status' => 'awaiting_redemption'])],
                 ['label' => 'Payment Issues (24h)', 'value' => $paymentHealth24h['attention_count'], 'hint' => $paymentHealth24h['attention_rate'] !== null ? $paymentHealth24h['attention_rate'].'% of last 24h attempts' : 'No payment attempts in the last 24h', 'href' => route('admin.payments.index', ['status' => 'attention', 'preset' => 'today'])],
-            ] as $stat)
+            ]) as $stat)
                 <a href="{{ $stat['href'] }}" wire:navigate class="rounded-lg border p-4 transition {{ $stat['value'] > 0 ? 'border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20 hover:border-amber-400' : 'border-zinc-200 dark:border-zinc-700 hover:border-zinc-400 dark:hover:border-zinc-500' }}">
                     <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">{{ $stat['label'] }}</p>
                     <p class="mt-3 text-2xl font-semibold">{{ number_format($stat['value']) }}</p>
@@ -320,6 +320,7 @@
         </flux:accordion.item>
         @endif
 
+        @if (auth()->user()->planIncludes('pos'))
         <flux:accordion.item heading="POS Access Desk" :expanded="($posSummary['due_soon'] + $posSummary['expired']) > 0">
             <div class="flex flex-col justify-between gap-3 md:flex-row md:items-center">
                 <div>
@@ -387,7 +388,9 @@
                 </table>
             </div>
         </flux:accordion.item>
+        @endif
 
+        @if (auth()->user()->planIncludes('pppoe'))
         <flux:accordion.item heading="PPPoE Service Desk" :expanded="($pppoeSummary['due_soon'] + $pppoeSummary['expired']) > 0">
             <div class="flex flex-col justify-between gap-3 md:flex-row md:items-center">
                 <div>
@@ -455,6 +458,7 @@
                 </table>
             </div>
         </flux:accordion.item>
+        @endif
 
         <flux:accordion.item heading="Security Attention" :expanded="$securityAttention['count'] > 0">
             <div class="flex flex-col justify-between gap-3 md:flex-row md:items-center">

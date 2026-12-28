@@ -88,7 +88,8 @@ class AdminNavigationTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('POS');
-        $response->assertDontSee('PPPoE');
+        // The tab link itself (the site footer mentions PPPoE in plain text).
+        $response->assertDontSee('href="'.route('admin.pppoe-subscribers.index').'"', false);
         $response->assertDontSee('Staff &amp; Mgmt Wi-Fi', false);
     }
 

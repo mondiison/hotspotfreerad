@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\Admin\TenantsIndex;
 use App\Models\BillingPlan;
 use App\Models\Client;
 use App\Models\ClientBillingPlan;
@@ -9,8 +10,10 @@ use App\Models\ClientBillingSubscription;
 use App\Models\Tenant;
 use App\Models\TenantBillingSubscription;
 use App\Models\User;
+use App\Services\TenantManagementService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 /** Subscription reminders, the app's subscription card and the web Home card (2026-12-27). */
@@ -38,7 +41,7 @@ class SubscriptionRemindersTest extends TestCase
 
     public function test_tenant_gets_one_reminder_per_stage_up_to_and_after_the_end(): void
     {
-        [, $sub, $admin] = $this->tenantWithSubscription(['current_period_ends_at' => now()->addDays(2)->setTime(12, 0)]);
+        [, $sub, $admin] = $this->tenantWithSubscription(['current_period_ends_at' => now()->addDays(2)->endOfDay()]);
 
         Artisan::call('hotspot:notify-billing-expiring');
         Artisan::call('hotspot:notify-billing-expiring');
@@ -106,5 +109,37 @@ class SubscriptionRemindersTest extends TestCase
             ->assertOk()
             ->assertSee('Some features are paused until you renew.')
             ->assertSee('Renew now');
+    }
+
+    public function test_super_admin_moves_the_end_date_and_reactivates_a_lapsed_subscription(): void
+    {
+        [$tenant, $sub] = $this->tenantWithSubscription(['status' => 'past_due', 'current_period_ends_at' => now()->subDays(2)]);
+        $super = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+        $newEnd = now()->addDays(20)->toDateString();
+
+        Livewire::actingAs($super)
+            ->test(TenantsIndex::class)
+            ->call('edit', $tenant->id)
+            ->set('subscription_ends_at', $newEnd)
+            ->call('saveSubscriptionEndDate')
+            ->assertSet('subscriptionEndError', null)
+            ->assertSet('savedMessage', 'Subscription end date updated.');
+
+        $sub->refresh();
+        $this->assertSame('active', $sub->status);
+        $this->assertSame($newEnd, $sub->current_period_ends_at->toDateString());
+        $this->assertNotEmpty($sub->payload['edits'] ?? []);
+    }
+
+    public function test_changing_a_trial_end_date_moves_the_trial(): void
+    {
+        [$tenant, $sub] = $this->tenantWithSubscription(['status' => 'trialing', 'trial_ends_at' => now()->addDay()]);
+        $super = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+
+        app(TenantManagementService::class)->setSubscriptionEndDate($tenant, now()->addDays(10)->toDateString(), $super);
+
+        $sub->refresh();
+        $this->assertSame(now()->addDays(10)->toDateString(), $sub->trial_ends_at->toDateString());
+        $this->assertSame('trialing', $sub->status);
     }
 }

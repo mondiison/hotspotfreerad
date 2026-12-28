@@ -501,6 +501,7 @@ class _AttentionCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final attentionAsync = ref.watch(_attentionSummaryProvider);
+    final viewer = ref.watch(authControllerProvider).user;
 
     return attentionAsync.when(
       loading: () => const SizedBox.shrink(),
@@ -518,7 +519,7 @@ class _AttentionCard extends ConsumerWidget {
                 MaterialPageRoute(builder: (_) => const CustomerAccessScreen()),
               ),
             ),
-          if (attention.pppoeDueSoon > 0)
+          if (attention.pppoeDueSoon > 0 && (viewer?.canManagePppoe ?? false))
             _AttentionRow(
               icon: Icons.cable_outlined,
               label: 'PPPoE due soon (7d)',
@@ -529,7 +530,7 @@ class _AttentionCard extends ConsumerWidget {
                 ),
               ),
             ),
-          if (attention.posDueSoon > 0)
+          if (attention.posDueSoon > 0 && (viewer?.canManagePos ?? false))
             _AttentionRow(
               icon: Icons.point_of_sale_outlined,
               label: 'POS due soon (7d)',

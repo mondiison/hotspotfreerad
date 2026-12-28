@@ -13,6 +13,9 @@ class AppUser {
   final List<String>? permissions;
   final Tenant? tenant;
 
+  /// Plan features (2026-12-27); a missing key means included.
+  final Map<String, bool> features;
+
   AppUser({
     required this.id,
     required this.name,
@@ -21,7 +24,10 @@ class AppUser {
     required this.role,
     this.permissions,
     this.tenant,
+    this.features = const {},
   });
+
+  bool planIncludes(String feature) => features[feature] ?? true;
 
   bool get isSuperAdmin => role == 'super_admin';
 
@@ -153,7 +159,8 @@ class AppUser {
   /// super-admin-tenant-picker or Client-self-service equivalent on web
   /// either.
   bool get canManagePppoe =>
-      isTenantAdmin || (permissions?.contains('pppoe') ?? false);
+      planIncludes('pppoe') &&
+      (isTenantAdmin || (permissions?.contains('pppoe') ?? false));
 
   /// "another gap left... POS devices" (2026-12-12) -- mirrors
   /// canManagePppoe's exact shape (StaffPermissions::POS, the same
@@ -161,7 +168,8 @@ class AppUser {
   /// identical reasoning -- no super-admin-tenant-picker or Client-self-
   /// service equivalent on web either.
   bool get canManagePos =>
-      isTenantAdmin || (permissions?.contains('pos') ?? false);
+      planIncludes('pos') &&
+      (isTenantAdmin || (permissions?.contains('pos') ?? false));
 
   /// "Customer/subscription management" mobile gap (2026-12-12) -- gates
   /// both the Access (hotspot subscription/MAC-change) and Customer
@@ -182,6 +190,9 @@ class AppUser {
       permissions: (json['permissions'] as List<dynamic>?)
           ?.map((e) => e as String)
           .toList(),
+      features: (json['features'] as Map<String, dynamic>? ?? const {}).map(
+        (key, value) => MapEntry(key, value == true),
+      ),
       tenant: json['tenant'] != null
           ? Tenant.fromJson(json['tenant'] as Map<String, dynamic>)
           : null,
