@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PackageController;
 use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\PlatformAdminController;
 use App\Http\Controllers\Api\PlatformBillingController;
 use App\Http\Controllers\Api\PosDeviceController;
 use App\Http\Controllers\Api\PppoeSubscriberController;
@@ -51,6 +52,11 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     Route::post('/tenants/{tenant:id}/end-date', [TenantController::class, 'setEndDate'])->name('api.tenants.end-date');
     Route::post('/tenants/{tenant:id}/active', [TenantController::class, 'setActive'])->name('api.tenants.active');
     Route::post('/tenants/{tenant:id}/reset-link', [TenantController::class, 'sendResetLink'])->name('api.tenants.reset-link');
+    // Super-admin platform screens (2026-12-28); the controller checks the role.
+    Route::get('/platform/withdrawals', [PlatformAdminController::class, 'withdrawals'])->name('api.platform.withdrawals');
+    Route::post('/platform/withdrawals/{withdrawal}', [PlatformAdminController::class, 'updateWithdrawal'])->name('api.platform.withdrawals.update');
+    Route::get('/platform/billing', [PlatformAdminController::class, 'billing'])->name('api.platform.billing');
+    Route::get('/platform/security-activity', [PlatformAdminController::class, 'securityActivity'])->name('api.platform.security-activity');
 
     // Own profile from the app (2026-12-27): name, photo, password.
     Route::post('/profile', [ProfileController::class, 'update'])->name('api.profile.update');
