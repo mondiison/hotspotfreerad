@@ -263,6 +263,38 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
     );
   }
 
+  /// Remind this tenant to renew right now (2026-12-28): push, in-app and,
+  /// when switched on, email, with their renewal coupon.
+  Future<void> _sendReminder() async {
+    final tenant = _tenant!;
+    final offer = _offer?['code'] as String?;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Send a renewal reminder?'),
+        content: Text(
+          'Their admins get it now as a notification'
+          '${offer != null ? ', with code $offer' : ''}.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Send'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await _run(
+      () => ref.read(apiClientProvider).post('/tenants/${tenant.id}/remind'),
+      'Reminder sent',
+    );
+  }
+
   Future<void> _sendResetLink() async {
     await _run(
       () => ref
@@ -351,6 +383,13 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
                                   icon: const Icon(Icons.swap_horiz),
                                   label: const Text('Change plan'),
                                 ),
+                              OutlinedButton.icon(
+                                onPressed: _sendReminder,
+                                icon: const Icon(
+                                  Icons.notifications_active_outlined,
+                                ),
+                                label: const Text('Send reminder'),
+                              ),
                             ],
                           ),
                         ],
