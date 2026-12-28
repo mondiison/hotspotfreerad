@@ -4,11 +4,14 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\BillingPlan;
+use App\Models\PlatformBillingPayment;
 use App\Models\Tenant;
 use App\Services\TenantManagementService;
 use App\Support\SubscriptionTimeline;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -41,6 +44,60 @@ class TenantController extends Controller
         return response()->json(['data' => $tenants]);
     }
 
+    /**
+     * Create a tenant from the app (2026-12-28): the same
+     * TenantManagementService::create() the web form uses (the owner gets
+     * an email with a temporary password), plus an optional free trial on
+     * a chosen plan.
+     */
+    public function store(Request $request, TenantManagementService $tenants): JsonResponse
+    {
+        $this->superAdminOnly($request);
+        $extra = $request->validate([
+            'billing_plan_id' => ['nullable', 'integer', 'exists:billing_plans,id'],
+            'trial_days' => ['nullable', 'integer', 'min:0', 'max:365'],
+        ]);
+        $plan = filled($extra['billing_plan_id'] ?? null) ? BillingPlan::find($extra['billing_plan_id']) : null;
+
+        $data = Validator::make([
+            'company_name' => $request->input('company_name'),
+            'owner_email' => $request->input('owner_email'),
+            'contact_phone' => $request->input('contact_phone'),
+            'subscription_plan' => $plan?->name ?? 'basic',
+            'brand_color' => '#0f766e',
+            'is_active' => true,
+            'online_payments_enabled' => true,
+        ], $tenants->rules())->validate();
+
+        $tenant = $tenants->create($data, $request->user());
+
+        $trialDays = (int) ($extra['trial_days'] ?? 0);
+        if ($plan && $trialDays > 0) {
+            $tenants->startTrial($tenant, $plan->id, $trialDays, $request->user());
+        }
+
+        return response()->json(['message' => 'Tenant created. The owner has been emailed a temporary password.'] + $this->show($request, $tenant->refresh())->getData(true), 201);
+    }
+
+    /** Record a renewal paid outside the app (cash, bank transfer). */
+    public function recordPayment(Request $request, Tenant $tenant, TenantManagementService $tenants): JsonResponse
+    {
+        $this->superAdminOnly($request);
+        $data = $request->validate([
+            'billing_plan_id' => ['required', 'integer', 'exists:billing_plans,id'],
+            'months' => ['required', 'integer', 'min:1', 'max:24'],
+            'amount' => ['nullable', 'numeric', 'min:0'],
+            'method' => ['required', Rule::in(['cash', 'bank_transfer', 'other'])],
+            'reference' => ['nullable', 'string', 'max:255'],
+            'note' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $payment = $tenants->recordOfflinePayment($tenant, $data, $request->user());
+        $ends = $payment->tenantBillingSubscription?->current_period_ends_at?->format('j M Y');
+
+        return response()->json(['message' => 'Payment recorded'.($ends ? ". Subscription now runs to {$ends}." : '.')] + $this->show($request, $tenant->refresh())->getData(true));
+    }
+
     public function show(Request $request, Tenant $tenant): JsonResponse
     {
         $this->superAdminOnly($request);
@@ -49,6 +106,19 @@ class TenantController extends Controller
         return response()->json([
             'data' => $this->summary($tenant),
             'plans' => BillingPlan::query()->where('is_active', true)->orderBy('monthly_price')->get(['id', 'name', 'monthly_price', 'currency']),
+            'payments' => PlatformBillingPayment::query()->with('billingPlan')->where('tenant_id', $tenant->id)->latest('id')->limit(10)->get()
+                ->map(fn (PlatformBillingPayment $p): array => [
+                    'id' => $p->id,
+                    'plan' => $p->billingPlan?->name,
+                    'amount' => (float) $p->amount,
+                    'currency' => $p->currency,
+                    'status' => $p->status,
+                    'provider' => $p->provider,
+                    'method' => $p->payload['method'] ?? null,
+                    'reference' => $p->provider_reference,
+                    'paid_at' => $p->paid_at?->toIso8601String(),
+                    'created_at' => $p->created_at?->toIso8601String(),
+                ])->values(),
         ]);
     }
 

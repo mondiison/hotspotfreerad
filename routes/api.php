@@ -47,7 +47,9 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     Route::get('/me', [MeController::class, 'show'])->name('api.me');
     // Super admins manage tenants from the app (2026-12-27); the controller checks the role.
     Route::get('/tenants', [TenantController::class, 'index'])->name('api.tenants.index');
+    Route::post('/tenants', [TenantController::class, 'store'])->name('api.tenants.store');
     Route::get('/tenants/{tenant:id}', [TenantController::class, 'show'])->name('api.tenants.show');
+    Route::post('/tenants/{tenant:id}/payments', [TenantController::class, 'recordPayment'])->name('api.tenants.payments');
     Route::post('/tenants/{tenant:id}/plan', [TenantController::class, 'setPlan'])->name('api.tenants.plan');
     Route::post('/tenants/{tenant:id}/end-date', [TenantController::class, 'setEndDate'])->name('api.tenants.end-date');
     Route::post('/tenants/{tenant:id}/active', [TenantController::class, 'setActive'])->name('api.tenants.active');

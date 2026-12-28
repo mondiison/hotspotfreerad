@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\BillingPlan;
+use App\Models\PlatformBillingPayment;
 use App\Models\Tenant;
 use App\Models\TenantBillingSubscription;
 use App\Models\User;
@@ -10,6 +11,7 @@ use App\Notifications\TenantAdminTemporaryPassword;
 use App\Services\Payments\GatewayCredentials;
 use App\Services\Payments\Gateways\PaystackGateway;
 use App\Support\BillingPlanLimits;
+use App\Support\SubscriptionTimeline;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -290,6 +292,112 @@ class TenantManagementService
         );
 
         return $tenant->refresh();
+    }
+
+    /**
+     * Start a free trial on a plan for a tenant that has no subscription yet
+     * (2026-12-28, used when a super admin creates a tenant from the app).
+     */
+    public function startTrial(Tenant $tenant, int $billingPlanId, int $days, User $actor): Tenant
+    {
+        $this->assertSuperAdmin($actor);
+        $plan = BillingPlan::findOrFail($billingPlanId);
+        $endsAt = now()->addDays(max(1, $days))->endOfDay();
+
+        TenantBillingSubscription::create([
+            'tenant_id' => $tenant->id,
+            'billing_plan_id' => $plan->id,
+            'status' => 'trialing',
+            'amount' => $plan->monthly_price,
+            'currency' => $plan->currency,
+            'trial_ends_at' => $endsAt,
+            'current_period_starts_at' => now(),
+            'current_period_ends_at' => $endsAt,
+            'payload' => ['created_by' => $actor->email, 'note' => 'Trial started when the tenant was created.'],
+        ]);
+        $tenant->forceFill(['trial_ends_at' => $endsAt])->saveQuietly();
+
+        return $tenant->refresh();
+    }
+
+    /**
+     * Record a renewal the tenant paid outside the app -- cash, a bank
+     * transfer straight to the platform's account, etc. (2026-12-28).
+     *
+     * Writes a successful PlatformBillingPayment (so it shows in platform
+     * revenue and payment history like a gateway payment) and a new active
+     * subscription row. A tenant still inside a paid period or trial is
+     * extended from its current end date, so paying early never loses
+     * days; a lapsed tenant starts from today.
+     *
+     * @param  array{billing_plan_id: int, months: int, amount?: float|null, method: string, reference?: string|null, note?: string|null}  $data
+     */
+    public function recordOfflinePayment(Tenant $tenant, array $data, User $actor): PlatformBillingPayment
+    {
+        $this->assertSuperAdmin($actor);
+        $plan = BillingPlan::findOrFail($data['billing_plan_id']);
+        $months = max(1, (int) $data['months']);
+        $amount = isset($data['amount']) && $data['amount'] !== null
+            ? round((float) $data['amount'], 2)
+            : round((float) $plan->monthly_price * $months, 2);
+
+        return DB::transaction(function () use ($tenant, $plan, $months, $amount, $data, $actor): PlatformBillingPayment {
+            $current = $tenant->loadMissing('currentBillingSubscription')->currentBillingSubscription;
+            $currentEnd = SubscriptionTimeline::endsAt($current);
+            $startsAt = ($currentEnd && $currentEnd->isFuture() && ! SubscriptionTimeline::isLapsed($current))
+                ? Carbon::parse($currentEnd)
+                : now();
+            $endsAt = $startsAt->copy()->addMonths($months)->endOfDay();
+            $reference = filled($data['reference'] ?? null) ? $data['reference'] : null;
+            $txRef = 'OFF-'.$tenant->id.'-'.now()->format('YmdHis').'-'.Str::upper(Str::random(4));
+
+            $subscription = TenantBillingSubscription::create([
+                'tenant_id' => $tenant->id,
+                'billing_plan_id' => $plan->id,
+                'status' => 'active',
+                'amount' => $amount,
+                'currency' => $plan->currency,
+                'current_period_starts_at' => $startsAt,
+                'current_period_ends_at' => $endsAt,
+                'provider' => 'offline',
+                'provider_reference' => $reference ?? $txRef,
+                'payload' => [
+                    'created_by' => $actor->email,
+                    'note' => 'Offline payment recorded.',
+                    'method' => $data['method'],
+                    'months' => $months,
+                    'admin_note' => $data['note'] ?? null,
+                ],
+            ]);
+
+            $payment = PlatformBillingPayment::create([
+                'tenant_id' => $tenant->id,
+                'billing_plan_id' => $plan->id,
+                'tenant_billing_subscription_id' => $subscription->id,
+                'provider' => 'offline',
+                'tx_ref' => $txRef,
+                'provider_reference' => $reference,
+                'amount' => $amount,
+                'currency' => $plan->currency,
+                'status' => 'successful',
+                'paid_at' => now(),
+                'payload' => [
+                    'method' => $data['method'],
+                    'months' => $months,
+                    'recorded_by' => $actor->email,
+                    'note' => $data['note'] ?? null,
+                ],
+            ]);
+
+            app(SecurityActivityService::class)->log(
+                $actor,
+                'tenant_offline_payment_recorded',
+                'Offline subscription payment recorded.',
+                ['tenant_id' => $tenant->id, 'payment_id' => $payment->id, 'amount' => $amount, 'months' => $months, 'ends_at' => $endsAt->toIso8601String()],
+            );
+
+            return $payment;
+        });
     }
 
     public function setSubaccountGateway(Tenant $tenant, ?string $gateway, User $actor): Tenant
