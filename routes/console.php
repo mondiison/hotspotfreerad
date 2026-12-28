@@ -18,6 +18,7 @@ use App\Models\Voucher;
 use App\Models\VoucherBatch;
 use App\Services\AbandonedPaymentCleanupService;
 use App\Services\ActivityNotifier;
+use App\Services\BillingReminderService;
 use App\Services\CustomerNotificationService;
 use App\Services\FreeRadiusClientSyncService;
 use App\Services\HotspotPaymentConfirmationService;
@@ -1081,36 +1082,13 @@ Artisan::command('hotspot:migrate-wireguard-endpoint {router? : Router ID to mig
  * date is stamped into the subscription's payload so daily runs don't
  * repeat it, while a renewed period (a new end date) gets its own reminder.
  */
-Artisan::command('hotspot:notify-billing-expiring {--days=3}', function (ActivityNotifier $notifier) {
-    $horizon = now()->addDays((int) $this->option('days'));
-    $sent = 0;
-
-    Tenant::query()->with('currentBillingSubscription')->get()
-        ->each(function (Tenant $tenant) use ($notifier, $horizon, &$sent): void {
-            $subscription = $tenant->currentBillingSubscription;
-            if (! $subscription || ! in_array($subscription->status, ['active', 'trialing'], true)) {
-                return;
-            }
-
-            $endsAt = $subscription->status === 'trialing' && $subscription->trial_ends_at
-                ? $subscription->trial_ends_at
-                : $subscription->current_period_ends_at;
-            if (! $endsAt || $endsAt->isPast() || $endsAt->gt($horizon)) {
-                return;
-            }
-
-            $payload = (array) ($subscription->payload ?? []);
-            if (($payload['expiry_notified_for'] ?? null) === $endsAt->toDateString()) {
-                return;
-            }
-
-            $notifier->billingExpiring($subscription, $endsAt);
-            $subscription->forceFill(['payload' => array_merge($payload, ['expiry_notified_for' => $endsAt->toDateString()])])->save();
-            $sent++;
-        });
-
-    $this->info("Sent {$sent} subscription-expiry reminder(s).");
-})->purpose('Remind tenant admins a few days before their platform subscription ends');
+// Subscription reminders (2026-12-27): 3 days before, 1 day before, on the
+// day, and once after it lapses, for tenants (platform subscription) and
+// Clients (their subscription to a tenant). See BillingReminderService.
+Artisan::command('hotspot:notify-billing-expiring', function (BillingReminderService $reminders) {
+    $sent = $reminders->run();
+    $this->info("Sent {$sent['tenants']} tenant and {$sent['clients']} client subscription reminder(s).");
+})->purpose('Remind tenant admins and Clients before (and after) their subscription ends');
 
 Schedule::command('hotspot:notify-billing-expiring')->dailyAt('09:05')->withoutOverlapping();
 

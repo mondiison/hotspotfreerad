@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PackageController;
 use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\PlatformBillingController;
 use App\Http\Controllers\Api\PosDeviceController;
 use App\Http\Controllers\Api\PppoeSubscriberController;
 use App\Http\Controllers\Api\ReportController;
@@ -64,6 +65,8 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     // the Home screen's own window onto the same "Needs Your Attention"
     // oversight figures the web admin dashboard already shows.
     Route::get('/dashboard/attention', [DashboardController::class, 'attention'])->name('api.dashboard.attention');
+    // The tenant's own platform subscription (2026-12-27); tenant admins only.
+    Route::get('/platform-billing', [PlatformBillingController::class, 'status'])->name('api.platform-billing.status');
 
     // "report section with statistic of expenses, income per shop filter
     // available" (2026-12-11) -- the operator app's own window onto the

@@ -3,14 +3,12 @@
 namespace App\Services;
 
 use App\Models\Payment;
-use App\Models\TenantBillingSubscription;
 use App\Models\Voucher;
 use App\Models\WalletWithdrawal;
 use App\Notifications\EventNotification;
 use App\Support\NotificationEvents;
 use App\Support\NotificationRecipients;
 use App\Support\PaymentGatewayCatalog;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Throwable;
@@ -100,18 +98,6 @@ class ActivityNotifier
 
             Notification::send(NotificationRecipients::tenantAdmins($tenantId), new EventNotification(
                 NotificationEvents::WITHDRAWAL_UPDATE, $title, $body, route('admin.wallet.index'),
-            ));
-        });
-    }
-
-    public function billingExpiring(TenantBillingSubscription $subscription, \DateTimeInterface $endsAt): void
-    {
-        $this->safely(function () use ($subscription, $endsAt): void {
-            Notification::send(NotificationRecipients::tenantAdmins($subscription->tenant_id), new EventNotification(
-                NotificationEvents::BILLING_EXPIRING,
-                'Subscription ending soon',
-                'Your platform subscription ends on '.Carbon::instance($endsAt)->format('M j').'. Renew to keep selling without interruption.',
-                route('admin.billing.index'),
             ));
         });
     }

@@ -34,7 +34,7 @@ class NotificationEvents
             self::VOUCHER_REDEEMED => ['label' => 'Voucher used', 'description' => 'A customer activated a voucher.'],
             self::PAYMENT_ATTENTION => ['label' => 'Payment needs attention', 'description' => 'An online payment still isn\'t confirmed after automatic retries.'],
             self::ROUTER_ALERT => ['label' => 'Router alerts', 'description' => 'A router went offline, came back, or is running hot.'],
-            self::BILLING_EXPIRING => ['label' => 'Subscription expiring', 'description' => 'Your platform subscription ends within 3 days.'],
+            self::BILLING_EXPIRING => ['label' => 'Subscription reminders', 'description' => 'Before your subscription ends (3 days, 1 day, on the day) and if it lapses.'],
             self::WITHDRAWAL_UPDATE => ['label' => 'Withdrawal updates', 'description' => 'A wallet withdrawal was approved, paid or rejected.'],
             self::SERVICE_HEALTH => ['label' => 'Service problems', 'description' => 'Customers can\'t get online: logins failing, or a server service is down. Sent even during quiet hours.'],
         ];

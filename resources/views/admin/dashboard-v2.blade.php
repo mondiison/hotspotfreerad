@@ -12,6 +12,24 @@
         $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
         $firstName = \Illuminate\Support\Str::before($user->name, ' ');
 
+        // 2026-12-27: the tenant admin's own platform subscription.
+        $platformSub = $user->isTenantAdmin() ? $user->tenant?->currentBillingSubscription : null;
+        $subCard = $user->isTenantAdmin()
+            ? \App\Support\SubscriptionTimeline::summary($platformSub, $platformSub?->billingPlan?->name, route('admin.billing.index'))
+            : null;
+        $subTone = match ($subCard['state'] ?? null) {
+            'lapsed' => 'border-red-200 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200',
+            'ending_soon' => 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200',
+            default => 'border-zinc-200 bg-white text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100',
+        };
+        $subEnds = !empty($subCard['ends_at']) ? \Illuminate\Support\Carbon::parse($subCard['ends_at'])->format('j M Y') : null;
+        $subDays = $subCard['days_left'] ?? null;
+        $subLine = match ($subCard['state'] ?? 'none') {
+            'none' => 'No active subscription. Choose a plan to keep selling.',
+            'lapsed' => ($subCard['is_trial'] ? 'Your free trial' : 'Your subscription').' ended'.($subEnds ? ' on '.$subEnds : '').'. Some features are paused until you renew.',
+            default => ($subCard['is_trial'] ? 'Free trial ends ' : 'Renews ').($subDays === 0 ? 'today' : ($subDays === 1 ? 'tomorrow' : 'in '.$subDays.' days')).($subEnds ? ' ('.$subEnds.')' : '').'.',
+        };
+
         $tiles = array_values(array_filter([
             ['label' => 'Sales this month', 'value' => $money($monthFinanceSummary['gross_sales']), 'icon' => 'banknotes', 'route' => $can('admin.reports.sales') ? route('admin.reports.sales') : null],
             ['label' => 'Users online', 'value' => number_format($onlineUserCount), 'icon' => 'users', 'route' => $can('admin.subscriptions.index') ? route('admin.subscriptions.index', ['status' => 'active']) : null],
@@ -75,6 +93,21 @@
                 </div>
             @endif
         </section>
+
+        @if ($subCard)
+            <section class="flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between {{ $subTone }}">
+                <div class="flex items-start gap-3">
+                    <flux:icon name="credit-card" class="mt-0.5 size-5 shrink-0" />
+                    <div>
+                        <p class="text-sm font-semibold">{{ $subCard['plan'] ?? 'Subscription' }}{{ $subCard['is_trial'] ? ' · Free trial' : '' }}</p>
+                        <p class="text-sm opacity-80">{{ $subLine }}</p>
+                    </div>
+                </div>
+                <flux:button size="sm" :variant="in_array($subCard['state'], ['lapsed', 'ending_soon', 'none'], true) ? 'primary' : 'ghost'" href="{{ $subCard['renew_url'] }}" wire:navigate>
+                    {{ in_array($subCard['state'], ['lapsed', 'none'], true) ? 'Renew now' : 'Manage' }}
+                </flux:button>
+            </section>
+        @endif
 
         {{-- Stat tiles --}}
         <section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
