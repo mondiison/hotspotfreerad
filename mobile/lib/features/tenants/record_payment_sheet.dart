@@ -13,12 +13,16 @@ class RecordPaymentSheet extends StatefulWidget {
     this.currentPlanName,
     this.currentEndsAt,
     this.isLapsed = false,
+    this.offerCode,
   });
 
   final List<BillingPlanOption> plans;
   final String? currentPlanName;
   final DateTime? currentEndsAt;
   final bool isLapsed;
+
+  /// The coupon this tenant is being offered, pre-filled (2026-12-28).
+  final String? offerCode;
 
   @override
   State<RecordPaymentSheet> createState() => _RecordPaymentSheetState();
@@ -38,6 +42,7 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
   final _amount = TextEditingController();
   final _reference = TextEditingController();
   final _note = TextEditingController();
+  late final _coupon = TextEditingController(text: widget.offerCode ?? '');
   bool _amountEdited = false;
 
   @override
@@ -55,6 +60,7 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
     _amount.dispose();
     _reference.dispose();
     _note.dispose();
+    _coupon.dispose();
     super.dispose();
   }
 
@@ -165,6 +171,18 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
               ),
               const SizedBox(height: 12),
               TextField(
+                controller: _coupon,
+                textCapitalization: TextCapitalization.characters,
+                decoration: const InputDecoration(
+                  labelText: 'Coupon code (optional)',
+                  helperText: 'Checked like online checkout. Leave the amount untouched and the discount is applied for you.',
+                  helperMaxLines: 2,
+                  prefixIcon: Icon(Icons.local_offer_outlined),
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 12),
+              TextField(
                 controller: _note,
                 decoration: const InputDecoration(labelText: 'Note (optional)'),
               ),
@@ -194,10 +212,14 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
                     );
                     return;
                   }
+                  final coupon = _coupon.text.trim();
                   Navigator.of(context).pop(<String, dynamic>{
                     'billing_plan_id': _plan.id,
                     'months': _months,
-                    'amount': amount,
+                    // With a coupon and an untouched amount, the server
+                    // works out the discounted amount itself.
+                    if (coupon.isEmpty || _amountEdited) 'amount': amount,
+                    if (coupon.isNotEmpty) 'coupon_code': coupon,
                     'method': _method,
                     if (_reference.text.trim().isNotEmpty)
                       'reference': _reference.text.trim(),

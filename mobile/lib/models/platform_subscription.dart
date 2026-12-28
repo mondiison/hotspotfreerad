@@ -12,6 +12,10 @@ class PlatformSubscription {
   /// Where to pay by bank transfer (2026-12-28); null when not set up.
   final OfflinePaymentDetails? offlinePayment;
 
+  /// A coupon offered on renewal (2026-12-28), e.g. code SAVE20, "20% off".
+  final String? couponCode;
+  final String? couponSummary;
+
   PlatformSubscription({
     required this.state,
     this.plan,
@@ -20,7 +24,14 @@ class PlatformSubscription {
     this.daysLeft,
     required this.renewUrl,
     this.offlinePayment,
+    this.couponCode,
+    this.couponSummary,
   });
+
+  /// The renew link, with the coupon filled in when there is one.
+  String get renewUrlWithCoupon => couponCode == null || renewUrl.isEmpty
+      ? renewUrl
+      : '$renewUrl${renewUrl.contains('?') ? '&' : '?'}coupon=${Uri.encodeQueryComponent(couponCode!)}';
 
   bool get isLapsed => state == 'lapsed';
   bool get isEndingSoon => state == 'ending_soon';
@@ -43,6 +54,7 @@ class PlatformSubscription {
   factory PlatformSubscription.fromJson(
     Map<String, dynamic> json, {
     Map<String, dynamic>? offlinePayment,
+    Map<String, dynamic>? renewalCoupon,
   }) {
     return PlatformSubscription(
       state: json['state'] as String? ?? 'none',
@@ -56,6 +68,8 @@ class PlatformSubscription {
       offlinePayment: offlinePayment == null
           ? null
           : OfflinePaymentDetails.fromJson(offlinePayment),
+      couponCode: renewalCoupon?['code'] as String?,
+      couponSummary: renewalCoupon?['summary'] as String?,
     );
   }
 }

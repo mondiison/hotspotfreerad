@@ -24,6 +24,11 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
   TenantSummary? _tenant;
   List<BillingPlanOption> _plans = const [];
   List<Map<String, dynamic>> _payments = const [];
+
+  // Renewal coupon (2026-12-28).
+  int? _tenantCouponId;
+  Map<String, dynamic>? _offer;
+  List<Map<String, dynamic>> _coupons = const [];
   String? _error;
   bool _busy = false;
 
@@ -54,6 +59,11 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
           .map((e) => BillingPlanOption.fromJson(e as Map<String, dynamic>))
           .toList();
       _payments = ((response['payments'] as List<dynamic>?) ?? const [])
+          .cast<Map<String, dynamic>>();
+      final renewal = response['renewal_coupon'] as Map<String, dynamic>?;
+      _tenantCouponId = renewal?['tenant_coupon_id'] as int?;
+      _offer = renewal?['offer'] as Map<String, dynamic>?;
+      _coupons = ((response['coupons'] as List<dynamic>?) ?? const [])
           .cast<Map<String, dynamic>>();
       _error = null;
     });
@@ -193,6 +203,7 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
         currentPlanName: tenant.subscription.plan,
         currentEndsAt: tenant.subscription.endsAt,
         isLapsed: tenant.subscription.isLapsed,
+        offerCode: _offer?['code'] as String?,
       ),
     );
     if (body == null) return;
@@ -201,6 +212,54 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
           .read(apiClientProvider)
           .post('/tenants/${tenant.id}/payments', data: body),
       'Payment recorded',
+    );
+  }
+
+  Future<void> _changeRenewalCoupon() async {
+    final tenant = _tenant!;
+    // -1 = cancelled, 0 = use the coupon for all tenants.
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text(
+                'Offered in their renewal reminders and on their Billing page.',
+              ),
+            ),
+            ListTile(
+              title: const Text('Use the one for all tenants'),
+              trailing: _tenantCouponId == null
+                  ? const Icon(Icons.check)
+                  : null,
+              onTap: () => Navigator.pop(sheetContext, 0),
+            ),
+            for (final c in _coupons)
+              ListTile(
+                title: Text(c['code'] as String),
+                subtitle: Text(c['summary'] as String? ?? ''),
+                trailing: _tenantCouponId == c['id']
+                    ? const Icon(Icons.check)
+                    : null,
+                onTap: () => Navigator.pop(sheetContext, c['id'] as int),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || picked == -1) return;
+    await _run(
+      () => ref
+          .read(apiClientProvider)
+          .post(
+            '/tenants/${tenant.id}/renewal-coupon',
+            data: {'coupon_id': picked == 0 ? null : picked},
+          ),
+      'Renewal coupon updated',
     );
   }
 
@@ -295,6 +354,22 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
                             ],
                           ),
                         ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.local_offer_outlined),
+                      title: const Text('Renewal coupon'),
+                      subtitle: Text(
+                        _offer != null
+                            ? '${_offer!['code']} · ${_offer!['summary']}${_tenantCouponId == null ? ' (for all tenants)' : ''}'
+                            : 'None offered',
+                      ),
+                      trailing: TextButton(
+                        onPressed: _changeRenewalCoupon,
+                        child: const Text('Change'),
                       ),
                     ),
                   ),

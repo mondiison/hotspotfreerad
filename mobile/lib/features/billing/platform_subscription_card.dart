@@ -15,6 +15,7 @@ final platformSubscriptionProvider =
       return PlatformSubscription.fromJson(
         response['data'] as Map<String, dynamic>,
         offlinePayment: response['offline_payment'] as Map<String, dynamic>?,
+        renewalCoupon: response['renewal_coupon'] as Map<String, dynamic>?,
       );
     });
 
@@ -98,7 +99,7 @@ class PlatformSubscriptionCard extends ConsumerWidget {
                 if (sub.renewUrl.isNotEmpty)
                   needsAction
                       ? FilledButton(
-                          onPressed: () => _open(sub.renewUrl),
+                          onPressed: () => _open(sub.renewUrlWithCoupon),
                           style: FilledButton.styleFrom(
                             backgroundColor: fg,
                             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -106,16 +107,27 @@ class PlatformSubscriptionCard extends ConsumerWidget {
                           child: Text(sub.isEndingSoon ? 'Renew' : 'Renew now'),
                         )
                       : TextButton(
-                          onPressed: () => _open(sub.renewUrl),
+                          onPressed: () => _open(sub.renewUrlWithCoupon),
                           child: const Text('Manage'),
                         ),
               ],
             ),
+            if (needsAction && sub.couponCode != null)
+              Padding(
+                padding: const EdgeInsets.only(left: 36, top: 6),
+                child: Text(
+                  'Renewal offer: code ${sub.couponCode} for ${sub.couponSummary ?? 'a discount'}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: fg,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
             if (offline != null)
               Padding(
                 padding: const EdgeInsets.only(left: 36, top: 4),
                 child: TextButton.icon(
-                  onPressed: () => _showTransferDetails(context, offline),
+                  onPressed: () => _showTransferDetails(context, offline, sub),
                   icon: Icon(
                     Icons.account_balance_outlined,
                     color: fg,
@@ -137,7 +149,11 @@ class PlatformSubscriptionCard extends ConsumerWidget {
   }
 
   /// Bank details plus "send proof on WhatsApp" (2026-12-28).
-  void _showTransferDetails(BuildContext context, OfflinePaymentDetails d) {
+  void _showTransferDetails(
+    BuildContext context,
+    OfflinePaymentDetails d, [
+    PlatformSubscription? sub,
+  ]) {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -182,6 +198,15 @@ class PlatformSubscriptionCard extends ConsumerWidget {
                 row('Bank', d.bankName),
                 row('Account number', d.accountNumber, copy: true),
                 row('Account name', d.accountName),
+                if (sub?.couponCode != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Your renewal offer: ${sub!.couponCode} (${sub.couponSummary ?? 'discount'}). Mention it when you send proof and we\'ll apply it.',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
                 if (d.note != null) ...[
                   const SizedBox(height: 4),
                   Text(d.note!, style: theme.textTheme.bodyMedium),
