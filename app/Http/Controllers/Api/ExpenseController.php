@@ -85,6 +85,7 @@ class ExpenseController extends Controller
             'budget_variance' => $budgetVariance,
             'budget_usage' => $budgetTotal > 0 ? round(($expenseTotal / $budgetTotal) * 100, 1) : null,
             'overdue_count' => TenantAccess::scopeExpenses(Expense::query(), $request->user())
+                ->when($request->user()->isSuperAdmin() && $request->integer('tenant_id') > 0, fn ($query) => $query->where('tenant_id', $request->integer('tenant_id')))
                 ->where('is_recurring', true)
                 ->whereDate('next_due_on', '<', now()->toDateString())
                 ->count(),
@@ -94,14 +95,15 @@ class ExpenseController extends Controller
 
     public function categories(Request $request): AnonymousResourceCollection
     {
-        $tenantId = $request->user()->tenant_id;
+        // A super admin picks the tenant (2026-12-28); everyone else uses their own.
+        $tenantId = $request->user()->isSuperAdmin() ? $request->integer('tenant_id') : $request->user()->tenant_id;
 
         $categories = ExpenseCategory::query()
             ->where('is_active', true)
-            ->where(function ($query) use ($tenantId, $request): void {
+            ->where(function ($query) use ($tenantId): void {
                 $query->whereNull('tenant_id');
 
-                if (! $request->user()->isSuperAdmin() && $tenantId) {
+                if ($tenantId) {
                     $query->orWhere('tenant_id', $tenantId);
                 }
             })
@@ -144,6 +146,7 @@ class ExpenseController extends Controller
             'category' => ['nullable', 'integer', 'exists:expense_categories,id'],
             'search' => ['nullable', 'string', 'max:255'],
             'schedule' => ['nullable', Rule::in(['recurring', 'due_soon', 'overdue'])],
+            'tenant_id' => ['nullable', 'integer', 'exists:tenants,id'],
         ]);
 
         if (filled($data['preset'] ?? null)) {
@@ -154,6 +157,8 @@ class ExpenseController extends Controller
         }
 
         $query = TenantAccess::scopeExpenses(Expense::query(), $request->user())
+            // A super admin acting for one tenant (2026-12-28).
+            ->when($request->user()->isSuperAdmin() && filled($data['tenant_id'] ?? null), fn ($query) => $query->where('tenant_id', (int) $data['tenant_id']))
             ->when(
                 filled($data['schedule'] ?? null),
                 function ($query) use ($data): void {

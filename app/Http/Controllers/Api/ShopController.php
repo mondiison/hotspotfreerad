@@ -21,7 +21,13 @@ class ShopController extends Controller
 {
     public function index(Request $request): AnonymousResourceCollection
     {
-        $shops = TenantAccess::scopeShops(Shop::query(), $request->user())
+        $user = $request->user();
+        // A super admin acting for one tenant (2026-12-28) can narrow to it.
+        $tenantId = $user->isSuperAdmin() ? $request->integer('tenant_id') : 0;
+
+        $shops = TenantAccess::scopeShops(Shop::query(), $user)
+            ->when($tenantId > 0, fn ($query) => $query->where('tenant_id', $tenantId))
+            ->when($user->isSuperAdmin(), fn ($query) => $query->with('tenant:id,company_name'))
             ->with(['packages' => fn ($query) => $query
                 ->where('is_active', true)
                 ->whereIn('service_type', ['hotspot', 'both'])

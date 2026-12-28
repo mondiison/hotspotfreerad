@@ -19,6 +19,8 @@ class ShopResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'location_city' => $this->location_city,
+            'tenant_id' => $this->tenant_id,
+            'tenant_name' => $this->whenLoaded('tenant', fn () => $this->tenant?->company_name),
             'packages' => PackageResource::collection($this->whenLoaded('packages')),
         ];
     }

@@ -34,8 +34,10 @@ class UserController extends Controller
         abort_unless($actor->isSuperAdmin() || $actor->isTenantAdmin(), 403);
 
         $users = User::query()
-            ->with('shop')
+            ->with(['shop', 'tenant:id,company_name'])
             ->when(! $actor->isSuperAdmin(), fn ($query) => $query->where('tenant_id', $actor->tenant_id))
+            // A super admin acting for one tenant (2026-12-28) can narrow to it.
+            ->when($actor->isSuperAdmin() && $request->integer('tenant_id') > 0, fn ($query) => $query->where('tenant_id', $request->integer('tenant_id')))
             ->orderBy('name')
             ->get();
 
@@ -49,7 +51,7 @@ class UserController extends Controller
 
         $user = $users->create($users->validated($request), $actor);
 
-        return (new StaffUserResource($user->load('shop')))
+        return (new StaffUserResource($user->load(['shop', 'tenant:id,company_name'])))
             ->response()
             ->setStatusCode(201);
     }

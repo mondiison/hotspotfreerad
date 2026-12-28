@@ -117,6 +117,16 @@ class UserManagementService
             ? ($data['shop_id'] ?? null)
             : null;
 
+        // A super admin picks the tenant (2026-12-28): a tenant admin or staff
+        // member needs one, and a staff member's shop must belong to it.
+        if (in_array($data['role'] ?? null, ['tenant_admin', 'tenant_staff'], true) && blank($data['tenant_id'] ?? null)) {
+            throw ValidationException::withMessages(['tenant_id' => 'Choose which tenant this user belongs to.']);
+        }
+
+        if (filled($data['shop_id']) && ! Shop::whereKey($data['shop_id'])->where('tenant_id', $data['tenant_id'])->exists()) {
+            throw ValidationException::withMessages(['shop_id' => 'That shop belongs to a different tenant.']);
+        }
+
         if (blank($data['password'] ?? null)) {
             unset($data['password']);
         }

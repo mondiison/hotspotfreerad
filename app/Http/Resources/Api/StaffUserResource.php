@@ -20,6 +20,8 @@ class StaffUserResource extends JsonResource
             'email' => $this->email,
             'role' => $this->role,
             'permissions' => $this->permissions ?? [],
+            'tenant_id' => $this->tenant_id,
+            'tenant_name' => $this->whenLoaded('tenant', fn () => $this->tenant?->company_name),
             'shop_id' => $this->shop_id,
             'shop_name' => $this->whenLoaded('shop', fn () => $this->shop?->name),
             'is_active' => (bool) $this->is_active,
