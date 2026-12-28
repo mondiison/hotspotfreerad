@@ -7,9 +7,12 @@ final userRepositoryProvider = Provider<UserRepository>((ref) {
   return UserRepository(ref);
 });
 
-final staffUsersProvider = FutureProvider.autoDispose<List<StaffUser>>((ref) {
-  return ref.read(userRepositoryProvider).fetchUsers();
-});
+/// Keyed by tenant: a super admin acting for one tenant (2026-12-28) sees
+/// only that tenant's users; null = everyone the caller can see.
+final staffUsersProvider = FutureProvider.autoDispose
+    .family<List<StaffUser>, int?>((ref, tenantId) {
+      return ref.read(userRepositoryProvider).fetchUsers(tenantId: tenantId);
+    });
 
 /// "add register/assigned user to a shop the user only see the data of
 /// that shop" (2026-12-11) -- a thin wrapper over the new
@@ -23,9 +26,12 @@ class UserRepository {
 
   UserRepository(this._ref);
 
-  Future<List<StaffUser>> fetchUsers() async {
+  Future<List<StaffUser>> fetchUsers({int? tenantId}) async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.get('/users');
+    final response = await client.get(
+      '/users',
+      query: {'tenant_id': ?tenantId},
+    );
     final data = response['data'] as List<dynamic>;
     return data
         .map((e) => StaffUser.fromJson(e as Map<String, dynamic>))
@@ -39,6 +45,7 @@ class UserRepository {
     required String role,
     List<String> permissions = const [],
     int? shopId,
+    int? tenantId,
   }) async {
     final client = _ref.read(apiClientProvider);
     final response = await client.post(
@@ -48,6 +55,7 @@ class UserRepository {
         'email': email,
         'password': password,
         'role': role,
+        'tenant_id': ?tenantId,
         // Matches UsersIndex's own web form default (resetForm() sets
         // is_active=true for a brand-new user) -- without this, the new
         // account can't sign in at all until someone separately flips it

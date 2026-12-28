@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../widgets/empty_state.dart';
 
 import '../../api/api_client.dart';
+import '../../auth/auth_controller.dart';
+import '../tenants/acting_tenant.dart';
 import '../vouchers/voucher_providers.dart';
 import 'shop_edit_screen.dart';
 import 'shop_repository.dart';
@@ -20,12 +22,16 @@ class ShopsScreen extends ConsumerWidget {
         .push<bool>(MaterialPageRoute(builder: (_) => const _AddShopScreen()));
     if (created == true) {
       ref.invalidate(shopsProvider);
+      ref.invalidate(shopsForTenantProvider);
     }
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final shops = ref.watch(shopsProvider);
+    final isSuperAdmin =
+        ref.watch(authControllerProvider).user?.isSuperAdmin ?? false;
+    final tenantId = ref.watch(actingTenantProvider);
+    final shops = ref.watch(shopsForTenantProvider(tenantId));
 
     return Scaffold(
       appBar: AppBar(title: const Text('Shops')),
@@ -34,60 +40,77 @@ class ShopsScreen extends ConsumerWidget {
         icon: const Icon(Icons.add),
         label: const Text('Add shop'),
       ),
-      body: RefreshIndicator(
-        onRefresh: () async => ref.invalidate(shopsProvider),
-        child: shops.when(
-          data: (list) {
-            if (list.isEmpty) {
-              return ListView(
-                children: const [
-                  EmptyState(
-                    icon: Icons.storefront_outlined,
-                    title: 'No shops yet',
-                    message: 'A shop is a location you sell Wi-Fi from. Add your first one.',
-                  ),
-                ],
-              );
-            }
+      body: Column(
+        children: [
+          const ActingTenantBar(),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: () async =>
+                  ref.invalidate(shopsForTenantProvider(tenantId)),
+              child: shops.when(
+                data: (list) {
+                  if (list.isEmpty) {
+                    return ListView(
+                      children: const [
+                        EmptyState(
+                          icon: Icons.storefront_outlined,
+                          title: 'No shops yet',
+                          message: 'A shop is a location you sell Wi-Fi from. Add your first one.',
+                        ),
+                      ],
+                    );
+                  }
 
-            return ListView.separated(
-              padding: const EdgeInsets.all(16),
-              itemCount: list.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 8),
-              itemBuilder: (context, index) {
-                final shop = list[index];
+                  return ListView.separated(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: list.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (context, index) {
+                      final shop = list[index];
 
-                return Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.storefront_outlined),
-                    title: Text(shop.name),
-                    subtitle: shop.locationCity != null
-                        ? Text(shop.locationCity!)
-                        : null,
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => ShopEditScreen(shopId: shop.id),
-                      ),
+                      return Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.storefront_outlined),
+                          title: Text(shop.name),
+                          subtitle: () {
+                            final parts = [
+                              if (isSuperAdmin &&
+                                  tenantId == null &&
+                                  shop.tenantName != null)
+                                shop.tenantName!,
+                              if (shop.locationCity != null) shop.locationCity!,
+                            ];
+                            return parts.isEmpty
+                                ? null
+                                : Text(parts.join(' · '));
+                          }(),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => ShopEditScreen(shopId: shop.id),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  );
+                },
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (error, _) => Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      error is ApiException
+                          ? error.displayMessage
+                          : 'Could not load shops: $error',
+                      textAlign: TextAlign.center,
                     ),
                   ),
-                );
-              },
-            );
-          },
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                error is ApiException
-                    ? error.displayMessage
-                    : 'Could not load shops: $error',
-                textAlign: TextAlign.center,
+                ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -106,6 +129,13 @@ class _AddShopScreenState extends ConsumerState<_AddShopScreen> {
   final _cityController = TextEditingController();
   bool _saving = false;
   String? _error;
+  int? _tenantId;
+
+  @override
+  void initState() {
+    super.initState();
+    _tenantId = ref.read(actingTenantProvider);
+  }
 
   @override
   void dispose() {
@@ -128,6 +158,7 @@ class _AddShopScreenState extends ConsumerState<_AddShopScreen> {
           .createShop(
             name: _nameController.text.trim(),
             locationCity: _cityController.text.trim(),
+            tenantId: _tenantId,
           );
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
@@ -152,6 +183,14 @@ class _AddShopScreenState extends ConsumerState<_AddShopScreen> {
               Text(
                 _error!,
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (ref.read(authControllerProvider).user?.isSuperAdmin ??
+                false) ...[
+              TenantFormField(
+                value: _tenantId,
+                onChanged: (v) => setState(() => _tenantId = v),
               ),
               const SizedBox(height: 12),
             ],

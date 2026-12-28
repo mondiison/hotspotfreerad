@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../widgets/empty_state.dart';
 
 import '../../api/api_client.dart';
+import '../../models/shop.dart';
 import '../../models/staff_user.dart';
-import '../vouchers/voucher_providers.dart';
+import '../../auth/auth_controller.dart';
+import '../tenants/acting_tenant.dart';
 import 'user_repository.dart';
 
 /// "add register/assigned user to a shop the user only see the data of
@@ -28,7 +30,10 @@ class UsersScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final users = ref.watch(staffUsersProvider);
+    final isSuperAdmin =
+        ref.watch(authControllerProvider).user?.isSuperAdmin ?? false;
+    final tenantId = ref.watch(actingTenantProvider);
+    final users = ref.watch(staffUsersProvider(tenantId));
 
     return Scaffold(
       appBar: AppBar(title: const Text('Users')),
@@ -37,71 +42,85 @@ class UsersScreen extends ConsumerWidget {
         icon: const Icon(Icons.person_add_outlined),
         label: const Text('Add user'),
       ),
-      body: RefreshIndicator(
-        onRefresh: () async => ref.invalidate(staffUsersProvider),
-        child: users.when(
-          data: (list) {
-            if (list.isEmpty) {
-              return ListView(
-                children: const [
-                  EmptyState(
-                    icon: Icons.group_outlined,
-                    title: 'No team members yet',
-                    message: 'Add operators to give staff their own login for one shop.',
-                  ),
-                ],
-              );
-            }
+      body: Column(
+        children: [
+          const ActingTenantBar(),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: () async =>
+                  ref.invalidate(staffUsersProvider(tenantId)),
+              child: users.when(
+                data: (list) {
+                  if (list.isEmpty) {
+                    return ListView(
+                      children: const [
+                        EmptyState(
+                          icon: Icons.group_outlined,
+                          title: 'No team members yet',
+                          message: 'Add operators to give staff their own login for one shop.',
+                        ),
+                      ],
+                    );
+                  }
 
-            return ListView.separated(
-              padding: const EdgeInsets.all(16),
-              itemCount: list.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 8),
-              itemBuilder: (context, index) {
-                final user = list[index];
-                final roleLabel = switch (user.role) {
-                  'super_admin' => 'Super admin',
-                  'tenant_admin' => 'Tenant admin',
-                  'tenant_staff' => 'Staff',
-                  _ => user.role,
-                };
+                  return ListView.separated(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: list.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (context, index) {
+                      final user = list[index];
+                      final roleLabel = switch (user.role) {
+                        'super_admin' => 'Super admin',
+                        'tenant_admin' => 'Tenant admin',
+                        'tenant_staff' => 'Staff',
+                        _ => user.role,
+                      };
 
-                return Card(
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      child: Text(
-                        user.name.isNotEmpty ? user.name[0].toUpperCase() : '?',
-                      ),
+                      return Card(
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            child: Text(
+                              user.name.isNotEmpty
+                                  ? user.name[0].toUpperCase()
+                                  : '?',
+                            ),
+                          ),
+                          title: Text(user.name),
+                          subtitle: Text(
+                            [
+                              user.email,
+                              roleLabel,
+                              if (isSuperAdmin &&
+                                  tenantId == null &&
+                                  user.tenantName != null)
+                                user.tenantName!,
+                              if (user.shopName != null) user.shopName!,
+                            ].join(' · '),
+                          ),
+                          trailing: !user.isActive
+                              ? const Icon(Icons.pause_circle_outline, size: 20)
+                              : null,
+                        ),
+                      );
+                    },
+                  );
+                },
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (error, _) => Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      error is ApiException
+                          ? error.displayMessage
+                          : 'Could not load users: $error',
+                      textAlign: TextAlign.center,
                     ),
-                    title: Text(user.name),
-                    subtitle: Text(
-                      [
-                        user.email,
-                        roleLabel,
-                        if (user.shopName != null) user.shopName!,
-                      ].join(' · '),
-                    ),
-                    trailing: !user.isActive
-                        ? const Icon(Icons.pause_circle_outline, size: 20)
-                        : null,
                   ),
-                );
-              },
-            );
-          },
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                error is ApiException
-                    ? error.displayMessage
-                    : 'Could not load users: $error',
-                textAlign: TextAlign.center,
+                ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -124,6 +143,16 @@ class _AddUserScreenState extends ConsumerState<_AddUserScreen> {
   final Set<String> _permissions = {};
   bool _saving = false;
   String? _error;
+  int? _tenantId;
+
+  bool get _isSuperAdmin =>
+      ref.read(authControllerProvider).user?.isSuperAdmin ?? false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tenantId = ref.read(actingTenantProvider);
+  }
 
   @override
   void dispose() {
@@ -151,6 +180,7 @@ class _AddUserScreenState extends ConsumerState<_AddUserScreen> {
             role: _role,
             permissions: _permissions.toList(),
             shopId: _shopId,
+            tenantId: _tenantId,
           );
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
@@ -164,7 +194,12 @@ class _AddUserScreenState extends ConsumerState<_AddUserScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final shops = ref.watch(shopsProvider);
+    // A super admin only sees the chosen tenant's shops here.
+    final shops = _isSuperAdmin
+        ? (_tenantId == null
+              ? const AsyncValue<List<Shop>>.data([])
+              : ref.watch(shopsForTenantProvider(_tenantId)))
+        : ref.watch(shopsForTenantProvider(null));
 
     return Scaffold(
       appBar: AppBar(title: const Text('Add user')),
@@ -177,6 +212,16 @@ class _AddUserScreenState extends ConsumerState<_AddUserScreen> {
               Text(
                 _error!,
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (_isSuperAdmin) ...[
+              TenantFormField(
+                value: _tenantId,
+                onChanged: (v) => setState(() {
+                  _tenantId = v;
+                  _shopId = null;
+                }),
               ),
               const SizedBox(height: 12),
             ],
@@ -222,6 +267,7 @@ class _AddUserScreenState extends ConsumerState<_AddUserScreen> {
               const SizedBox(height: 12),
               shops.when(
                 data: (list) => DropdownButtonFormField<int?>(
+                  key: ValueKey('shop-for-$_tenantId'),
                   initialValue: _shopId,
                   decoration: const InputDecoration(
                     labelText: 'Assigned shop',

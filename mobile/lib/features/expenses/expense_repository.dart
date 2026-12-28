@@ -19,13 +19,19 @@ class ExpenseRepository {
 
   ExpenseRepository(this._ref);
 
-  Future<List<Expense>> fetchExpenses({String? preset, int? categoryId}) async {
+  // tenantId: a super admin acting for one tenant (2026-12-28).
+  Future<List<Expense>> fetchExpenses({
+    String? preset,
+    int? categoryId,
+    int? tenantId,
+  }) async {
     final client = _ref.read(apiClientProvider);
     final response = await client.get(
       '/expenses',
       query: {
         if (preset != null) 'preset': preset,
         if (categoryId != null) 'category': categoryId,
+        'tenant_id': ?tenantId,
       },
     );
     final data = response['data'] as List<dynamic>;
@@ -34,18 +40,21 @@ class ExpenseRepository {
         .toList();
   }
 
-  Future<ExpenseSummary> fetchSummary({String? preset}) async {
+  Future<ExpenseSummary> fetchSummary({String? preset, int? tenantId}) async {
     final client = _ref.read(apiClientProvider);
     final response = await client.get(
       '/expenses/summary',
-      query: {if (preset != null) 'preset': preset},
+      query: {'preset': ?preset, 'tenant_id': ?tenantId},
     );
     return ExpenseSummary.fromJson(response);
   }
 
-  Future<List<ExpenseCategory>> fetchCategories() async {
+  Future<List<ExpenseCategory>> fetchCategories({int? tenantId}) async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.get('/expense-categories');
+    final response = await client.get(
+      '/expense-categories',
+      query: {'tenant_id': ?tenantId},
+    );
     final data = response['data'] as List<dynamic>;
     return data
         .map((e) => ExpenseCategory.fromJson(e as Map<String, dynamic>))
@@ -62,11 +71,13 @@ class ExpenseRepository {
     bool isRecurring = false,
     String? recurringFrequency,
     String? notes,
+    int? tenantId,
   }) async {
     final client = _ref.read(apiClientProvider);
     await client.post(
       '/expenses',
       data: {
+        'tenant_id': ?tenantId,
         'title': title,
         'amount': amount,
         'currency': currency,

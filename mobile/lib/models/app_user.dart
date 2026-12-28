@@ -101,8 +101,11 @@ class AppUser {
   /// picker this mobile form doesn't have), so showing this tab to a
   /// super_admin here would offer a "create" button that just 403s.
   /// Mirrors StaffPermissions::EXPENSES exactly for tenant_staff.
+  /// Super admins too (2026-12-28): they pick the tenant on the screen.
   bool get canManageExpenses =>
-      isTenantAdmin || (permissions?.contains('expenses') ?? false);
+      isSuperAdmin ||
+      isTenantAdmin ||
+      (permissions?.contains('expenses') ?? false);
 
   /// 2026-12-11: "Transactions is missing in the features" -- the
   /// operator app's own payments list (GET /api/payments), distinct from
@@ -134,12 +137,12 @@ class AppUser {
   /// canManageExpenses already documents -- POST /api/shops auto-fills
   /// tenant_id from the caller's own tenant, which a super_admin doesn't
   /// have.
-  bool get canManageShops => isTenantAdmin;
+  bool get canManageShops => isTenantAdmin || isSuperAdmin;
 
   /// Sibling of canManageShops -- "add register/assigned user to a shop"
   /// is the same tenant_admin-only reach as admin.users on web (never
   /// listed in StaffPermissions::ROUTE_PERMISSIONS either).
-  bool get canManageUsers => isTenantAdmin;
+  bool get canManageUsers => isTenantAdmin || isSuperAdmin;
 
   /// "custom hotspot login screen, template builder... tenant admin and
   /// shop staff" (2026-12-12) -- mirrors StaffPermissions::HOTSPOT_TEMPLATE

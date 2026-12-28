@@ -12,7 +12,10 @@ import 'expense_repository.dart';
 /// No receipt-photo upload in this first mobile pass, matching this
 /// feature's own scoping note in ExpenseController's docblock.
 class ExpenseFormScreen extends ConsumerStatefulWidget {
-  const ExpenseFormScreen({super.key});
+  const ExpenseFormScreen({super.key, this.tenantId});
+
+  /// Set when a super admin records an expense for a tenant.
+  final int? tenantId;
 
   @override
   ConsumerState<ExpenseFormScreen> createState() => _ExpenseFormScreenState();
@@ -82,6 +85,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
             isRecurring: _isRecurring,
             recurringFrequency: _isRecurring ? _recurringFrequency : null,
             notes: _notesController.text.trim(),
+            tenantId: widget.tenantId,
           );
 
       if (!mounted) return;
@@ -95,7 +99,9 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final categoriesAsync = ref.watch(expenseCategoriesProvider);
+    final categoriesAsync = ref.watch(
+      expenseCategoriesProvider(widget.tenantId),
+    );
 
     return Scaffold(
       appBar: AppBar(title: const Text('Record expense')),

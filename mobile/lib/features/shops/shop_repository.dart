@@ -17,12 +17,17 @@ class ShopRepository {
 
   ShopRepository(this._ref);
 
-  Future<Shop> createShop({required String name, String? locationCity}) async {
+  Future<Shop> createShop({
+    required String name,
+    String? locationCity,
+    int? tenantId,
+  }) async {
     final client = _ref.read(apiClientProvider);
     final response = await client.post(
       '/shops',
       data: {
         'name': name,
+        'tenant_id': ?tenantId,
         if (locationCity != null && locationCity.isNotEmpty)
           'location_city': locationCity,
       },

@@ -9,6 +9,7 @@ class StaffUser {
   final int? shopId;
   final String? shopName;
   final bool isActive;
+  final String? tenantName;
 
   StaffUser({
     required this.id,
@@ -19,6 +20,7 @@ class StaffUser {
     required this.shopId,
     required this.shopName,
     required this.isActive,
+    this.tenantName,
   });
 
   factory StaffUser.fromJson(Map<String, dynamic> json) {
@@ -33,6 +35,7 @@ class StaffUser {
       shopId: json['shop_id'] as int?,
       shopName: json['shop_name'] as String?,
       isActive: json['is_active'] as bool,
+      tenantName: json['tenant_name'] as String?,
     );
   }
 }

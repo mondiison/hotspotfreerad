@@ -333,8 +333,8 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                   context,
                 ).push(MaterialPageRoute(builder: (_) => const ShopsScreen())),
               ),
-            // Brand (2026-12-26): same tenant_admin-only reach as Shops.
-            if (canManageShops)
+            // Brand (2026-12-26): a tenant's own; super admins have none.
+            if (canManageShops && !(user?.isSuperAdmin ?? false))
               ListTile(
                 leading: const MoreTileIcon(Icons.brush_outlined),
                 title: const Text('Brand'),

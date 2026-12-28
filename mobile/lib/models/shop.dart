@@ -5,12 +5,16 @@ class Shop {
   final String name;
   final String? locationCity;
   final List<PackagePlan> packages;
+  final int? tenantId;
+  final String? tenantName;
 
   Shop({
     required this.id,
     required this.name,
     this.locationCity,
     required this.packages,
+    this.tenantId,
+    this.tenantName,
   });
 
   factory Shop.fromJson(Map<String, dynamic> json) {
@@ -21,6 +25,8 @@ class Shop {
       packages: (json['packages'] as List<dynamic>? ?? [])
           .map((e) => PackagePlan.fromJson(e as Map<String, dynamic>))
           .toList(),
+      tenantId: json['tenant_id'] as int?,
+      tenantName: json['tenant_name'] as String?,
     );
   }
 }
