@@ -1,0 +1,324 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../api/api_client.dart';
+import '../../auth/auth_controller.dart';
+import '../../widgets/phone_actions_row.dart';
+import 'tenant_models.dart';
+
+/// One tenant, for a super admin (2026-12-27): change the plan, change when
+/// the subscription or trial ends, switch the tenant on or off, and send the
+/// owner a password reset link.
+class TenantDetailScreen extends ConsumerStatefulWidget {
+  const TenantDetailScreen({super.key, required this.tenantId});
+
+  final int tenantId;
+
+  @override
+  ConsumerState<TenantDetailScreen> createState() => _TenantDetailScreenState();
+}
+
+class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
+  TenantSummary? _tenant;
+  List<BillingPlanOption> _plans = const [];
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final response = await ref
+          .read(apiClientProvider)
+          .get('/tenants/${widget.tenantId}');
+      _apply(response);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.displayMessage);
+    }
+  }
+
+  void _apply(Map<String, dynamic> response) {
+    if (!mounted) return;
+    setState(() {
+      _tenant = TenantSummary.fromJson(
+        response['data'] as Map<String, dynamic>,
+      );
+      _plans = ((response['plans'] as List<dynamic>?) ?? const [])
+          .map((e) => BillingPlanOption.fromJson(e as Map<String, dynamic>))
+          .toList();
+      _error = null;
+    });
+  }
+
+  Future<void> _run(
+    Future<Map<String, dynamic>> Function() action,
+    String done,
+  ) async {
+    setState(() => _busy = true);
+    try {
+      final response = await action();
+      if (response.containsKey('data')) _apply(response);
+      _toast(response['message'] as String? ?? done);
+    } on ApiException catch (e) {
+      _toast(e.displayMessage);
+    } catch (_) {
+      _toast('Something went wrong. Please try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _toast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _changeEndDate() async {
+    final tenant = _tenant!;
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate:
+          tenant.subscription.endsAt ?? now.add(const Duration(days: 14)),
+      firstDate: now.subtract(const Duration(days: 365)),
+      lastDate: now.add(const Duration(days: 365 * 3)),
+      helpText: tenant.subscription.isTrial
+          ? 'Trial ends on'
+          : 'Subscription ends on',
+    );
+    if (picked == null) return;
+    await _run(
+      () => ref
+          .read(apiClientProvider)
+          .post(
+            '/tenants/${tenant.id}/end-date',
+            data: {'ends_on': DateFormat('yyyy-MM-dd').format(picked)},
+          ),
+      'End date updated',
+    );
+  }
+
+  Future<void> _changePlan() async {
+    final tenant = _tenant!;
+    final plan = await showModalBottomSheet<BillingPlanOption>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 4),
+              child: Text(
+                'Assigning a plan starts a new month on it, paid and active.',
+              ),
+            ),
+            for (final option in _plans)
+              ListTile(
+                title: Text(option.name),
+                subtitle: Text(
+                  '${option.currency} ${NumberFormat('#,##0').format(option.monthlyPrice)} / month',
+                ),
+                trailing: option.name == tenant.subscription.plan
+                    ? const Icon(Icons.check)
+                    : null,
+                onTap: () => Navigator.pop(sheetContext, option),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (plan == null) return;
+    await _run(
+      () => ref
+          .read(apiClientProvider)
+          .post(
+            '/tenants/${tenant.id}/plan',
+            data: {'billing_plan_id': plan.id},
+          ),
+      'Plan updated',
+    );
+  }
+
+  Future<void> _toggleActive(bool value) async {
+    final tenant = _tenant!;
+    if (!value) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Switch this tenant off?'),
+          content: Text(
+            '${tenant.companyName} and its owner won\'t be able to sign in until you switch it back on.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Switch off'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+    }
+    await _run(
+      () => ref
+          .read(apiClientProvider)
+          .post('/tenants/${tenant.id}/active', data: {'is_active': value}),
+      value ? 'Tenant switched on' : 'Tenant switched off',
+    );
+  }
+
+  Future<void> _sendResetLink() async {
+    await _run(
+      () => ref
+          .read(apiClientProvider)
+          .post('/tenants/${_tenant!.id}/reset-link'),
+      'Reset link sent',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tenant = _tenant;
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(title: Text(tenant?.companyName ?? 'Tenant')),
+      body: tenant == null
+          ? Center(
+              child: _error != null
+                  ? Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(_error!, textAlign: TextAlign.center),
+                    )
+                  : const CircularProgressIndicator(),
+            )
+          : AbsorbPointer(
+              absorbing: _busy,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                children: [
+                  if (_busy) const LinearProgressIndicator(),
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Subscription',
+                            style: theme.textTheme.titleSmall,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            [
+                              tenant.subscription.plan ?? 'No plan',
+                              if (tenant.subscription.isTrial) 'Free trial',
+                            ].join(' · '),
+                            style: theme.textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            tenant.subscription.isNone
+                                ? 'No subscription yet'
+                                : '${tenant.subscription.headline}'
+                                      '${tenant.subscription.endsAt != null ? ' (${DateFormat('d MMM yyyy').format(tenant.subscription.endsAt!)})' : ''}',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: tenant.subscription.isLapsed
+                                  ? theme.colorScheme.error
+                                  : null,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              if (!tenant.subscription.isNone)
+                                OutlinedButton.icon(
+                                  onPressed: _changeEndDate,
+                                  icon: const Icon(Icons.event_outlined),
+                                  label: Text(
+                                    tenant.subscription.isTrial
+                                        ? 'Change trial end'
+                                        : 'Change end date',
+                                  ),
+                                ),
+                              if (_plans.isNotEmpty)
+                                OutlinedButton.icon(
+                                  onPressed: _changePlan,
+                                  icon: const Icon(Icons.swap_horiz),
+                                  label: const Text('Change plan'),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Card(
+                    child: Column(
+                      children: [
+                        SwitchListTile(
+                          title: const Text('Tenant active'),
+                          subtitle: const Text(
+                            'Off stops the tenant and its owner from signing in.',
+                          ),
+                          value: tenant.isActive,
+                          onChanged: _toggleActive,
+                        ),
+                        const Divider(height: 1),
+                        ListTile(
+                          leading: const Icon(Icons.mail_outline),
+                          title: Text(tenant.ownerEmail ?? 'No owner email'),
+                          subtitle: const Text('Owner'),
+                          trailing: tenant.ownerEmail != null
+                              ? TextButton(
+                                  onPressed: _sendResetLink,
+                                  child: const Text('Send reset link'),
+                                )
+                              : null,
+                        ),
+                        if (tenant.contactPhone != null &&
+                            tenant.contactPhone!.isNotEmpty) ...[
+                          const Divider(height: 1),
+                          ListTile(
+                            leading: const Icon(Icons.phone_outlined),
+                            title: Text(tenant.contactPhone!),
+                            subtitle: PhoneActionsRow(
+                              phone: tenant.contactPhone!,
+                            ),
+                          ),
+                        ],
+                        const Divider(height: 1),
+                        ListTile(
+                          leading: const Icon(Icons.storefront_outlined),
+                          title: Text(
+                            '${tenant.shopsCount} shop${tenant.shopsCount == 1 ? '' : 's'}',
+                          ),
+                          subtitle: tenant.createdAt != null
+                              ? Text(
+                                  'Joined ${DateFormat('d MMM yyyy').format(tenant.createdAt!)}',
+                                )
+                              : null,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+}

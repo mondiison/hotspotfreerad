@@ -5,6 +5,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../../auth/auth_controller.dart';
 import '../billing/platform_subscription_card.dart';
 import '../profile/profile_screen.dart';
+import '../tenants/tenants_screen.dart';
 import '../../widgets/user_avatar.dart';
 import '../notifications/notification_settings_screen.dart';
 import '../printing/printers_screen.dart';
@@ -166,6 +167,30 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
               child: PlatformSubscriptionCard(compact: true),
             ),
+          if (user?.isSuperAdmin ?? false) ...[
+            const SizedBox(height: 8),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 16, 16, 6),
+              child: Text(
+                'Platform',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                  color: Color(0xFF6B7280),
+                ),
+              ),
+            ),
+            ListTile(
+              leading: const MoreTileIcon(Icons.business_outlined),
+              title: const Text('Tenants'),
+              subtitle: const Text('Plans, trial and end dates, on/off'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const TenantsScreen())),
+            ),
+          ],
           if (canManageExpenses ||
               canManagePayments ||
               canManagePppoe ||
