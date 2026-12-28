@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\PaymentResource;
 use App\Models\Payment;
 use App\Support\ClientAccess;
+use App\Support\SlimPaginator;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
@@ -24,11 +25,14 @@ class PaymentController extends Controller
             'status' => ['nullable', 'string'],
         ]);
 
-        $payments = ClientAccess::scopePayments(Payment::query()->with(['shop', 'package']), $request->user())
-            ->when($validated['shop_id'] ?? null, fn ($query, $shopId) => $query->where('shop_id', $shopId))
-            ->when($validated['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
-            ->latest('created_at')
-            ->paginate(20);
+        $payments = SlimPaginator::paginate(
+            ClientAccess::scopePayments(Payment::query()->with(['shop', 'package']), $request->user())
+                ->when($validated['shop_id'] ?? null, fn ($query, $shopId) => $query->where('shop_id', $shopId))
+                ->when($validated['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
+                ->latest('created_at')
+                ->orderByDesc('id'),
+            20,
+        );
 
         return PaymentResource::collection($payments);
     }

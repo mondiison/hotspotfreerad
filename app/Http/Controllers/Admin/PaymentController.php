@@ -73,9 +73,10 @@ class PaymentController extends Controller
                 'Provisioned',
             ]);
 
+            // Newest first, paged by id: sorting wide rows by date ran MySQL
+            // out of sort memory (2026-12-28).
             $reports->query($request->user(), $filters)
-                ->latest()
-                ->chunk(200, function ($payments) use ($handle): void {
+                ->chunkByIdDesc(200, function ($payments) use ($handle): void {
                     foreach ($payments as $payment) {
                         fputcsv($handle, [
                             $payment->created_at?->toDateTimeString(),

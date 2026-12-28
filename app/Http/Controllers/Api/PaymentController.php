@@ -12,6 +12,7 @@ use App\Services\HotspotPaymentConfirmationService;
 use App\Services\PaymentReportService;
 use App\Services\VoucherManagementService;
 use App\Support\PaymentGatewayCatalog;
+use App\Support\SlimPaginator;
 use App\Support\TenantAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -53,7 +54,7 @@ class PaymentController extends Controller
         $filters = $reports->filters($request->all());
         $query = $reports->query($request->user(), $filters);
 
-        $payments = $query->orderByDesc('created_at')->paginate(20);
+        $payments = SlimPaginator::paginate((clone $query)->orderByDesc('created_at')->orderByDesc('id'), 20);
 
         return PaymentResource::collection($payments)
             ->additional(['meta_summary' => $reports->summary(clone $query)]);

@@ -13,6 +13,7 @@ use App\Services\HotspotPaymentConfirmationService;
 use App\Services\PaymentReportService;
 use App\Services\VoucherManagementService;
 use App\Support\PaymentGatewayCatalog;
+use App\Support\SlimPaginator;
 use App\Support\TenantAccess;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
@@ -405,7 +406,8 @@ class PaymentsIndex extends Component
         $query = $reports->query(auth()->user(), $filters);
 
         return view('livewire.admin.payments-index', [
-            'payments' => $query->orderBy($this->sortBy, $this->sortDirection)->paginate(20),
+            // Sorted on ids only: payments carry large JSON (2026-12-28).
+            'payments' => SlimPaginator::paginate($query->orderBy($this->sortBy, $this->sortDirection)->orderByDesc('id'), 20),
             'summary' => $reports->summary(clone $query),
             'filters' => $filters,
             'presets' => $reports->presets(),

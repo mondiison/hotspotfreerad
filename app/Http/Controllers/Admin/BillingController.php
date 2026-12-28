@@ -14,6 +14,7 @@ use App\Services\Payments\PlatformHostedCheckoutManager;
 use App\Services\PlatformBillingConfirmationService;
 use App\Services\PlatformPaymentSettingsService;
 use App\Support\PaymentGatewayCatalog;
+use App\Support\SlimPaginator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -29,9 +30,11 @@ class BillingController extends Controller
         $user = $request->user();
 
         if ($user->isSuperAdmin()) {
-            $platformPayments = PlatformBillingPayment::with(['tenant', 'billingPlan'])
-                ->latest('id')
-                ->paginate(10, ['*'], 'payments_page');
+            $platformPayments = SlimPaginator::paginate(
+                PlatformBillingPayment::with(['tenant', 'billingPlan'])->latest('id'),
+                10,
+                'payments_page',
+            );
 
             return view('admin.billing.index', [
                 'plans' => BillingPlan::orderBy('monthly_price')->get(),
@@ -55,10 +58,11 @@ class BillingController extends Controller
             'tenant' => $tenant,
             'currentSubscription' => $tenant->currentBillingSubscription,
             'subscriptions' => $tenant->billingSubscriptions()->with('billingPlan')->latest('id')->paginate(15),
-            'platformPayments' => PlatformBillingPayment::with(['billingPlan'])
-                ->where('tenant_id', $tenant->id)
-                ->latest('id')
-                ->paginate(10, ['*'], 'payments_page'),
+            'platformPayments' => SlimPaginator::paginate(
+                PlatformBillingPayment::with(['billingPlan'])->where('tenant_id', $tenant->id)->latest('id'),
+                10,
+                'payments_page',
+            ),
             'platformPaymentSummary' => $this->platformPaymentSummary($tenant->id),
             'platformFlutterwaveConfigured' => $this->platformGatewayIsConfigured(),
             'platformGateway' => PaymentGatewayCatalog::platformProvider(),
