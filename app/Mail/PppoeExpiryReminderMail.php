@@ -3,6 +3,7 @@
 namespace App\Mail;
 
 use App\Models\PppoeSubscriber;
+use App\Notifications\Concerns\ThrottlesMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -17,7 +18,7 @@ use Illuminate\Mail\Mailable;
  */
 class PppoeExpiryReminderMail extends Mailable implements ShouldQueue
 {
-    use Queueable;
+    use Queueable, ThrottlesMail;
 
     public const STAGE_THREE_DAY = 'three_day';
 

@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Models\Router;
 use App\Notifications\Channels\FcmChannel;
+use App\Notifications\Concerns\ThrottlesMail;
 use App\Support\NotificationEvents;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -12,7 +13,7 @@ use Illuminate\Notifications\Notification;
 
 class RouterAlertNotification extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use Queueable, ThrottlesMail;
 
     public const TYPE_OFFLINE = 'offline';
 

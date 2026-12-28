@@ -110,6 +110,13 @@ return [
     |
     */
 
+    /*
+    | Emails sent per minute at most (2026-12-28). Hostinger refuses mail
+    | beyond its own per-mailbox limit; queued email waits instead.
+    */
+
+    'per_minute' => (int) env('MAIL_PER_MINUTE', 6),
+
     'from' => [
         'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),

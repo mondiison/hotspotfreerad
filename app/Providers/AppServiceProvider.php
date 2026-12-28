@@ -114,6 +114,9 @@ class AppServiceProvider extends ServiceProvider
 
             return Limit::perMinute(10)->by('two-factor|'.$key);
         });
+
+        // Queued email (2026-12-28), see App\Notifications\Concerns\ThrottlesMail.
+        RateLimiter::for('outgoing-mail', fn (): Limit => Limit::perMinute(max(1, (int) config('mail.per_minute', 6))));
     }
 
     /**

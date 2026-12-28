@@ -7,6 +7,7 @@ use App\Models\RouterMetricSample;
 use App\Models\User;
 use App\Notifications\RouterAlertNotification;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Process;
 
@@ -15,6 +16,12 @@ class RouterMetricSamplingService
     private const CPU_ALERT_THRESHOLD = 85;
 
     private const RAM_ALERT_THRESHOLD = 85;
+
+    /** Readings in a row (one a minute) before an alert is sent. */
+    private const CONFIRM_SAMPLES = 3;
+
+    /** At most one high CPU/RAM alert per router per this many minutes. */
+    private const REPEAT_MINUTES = 60;
 
     public function __construct(private readonly RouterOsConnectionService $routerOs) {}
 
@@ -66,38 +73,83 @@ class RouterMetricSamplingService
     }
 
     /**
-     * Edge-triggered alerting: only notify when a condition *starts* (the
-     * previous sample didn't have it, this one does), not on every sample
-     * while it persists. This avoids re-notifying every 5 minutes for as
-     * long as, say, a router stays offline -- at the cost of not sending
-     * periodic reminders for a still-ongoing issue. There is no separate
-     * cooldown/dedup table; the transition check against the immediately
-     * preceding sample is what prevents repeat notifications.
+     * Alerting with confirmation (2026-12-28). The first version alerted on
+     * every crossing between two consecutive samples, which became noisy
+     * once routers were sampled every minute: one dropped ping sent an
+     * "offline" and an "online" email, and a CPU hovering around 85% sent a
+     * "high CPU" email every other minute -- each to every super admin and
+     * tenant admin, enough to hit the mail provider's sending limit.
+     *
+     * Now:
+     * - Offline only after CONFIRM_SAMPLES unreachable samples in a row,
+     *   and only for a router that has been reachable before.
+     * - "Back online" only when an offline alert was actually sent.
+     * - High CPU/RAM only after CONFIRM_SAMPLES high samples in a row, once
+     *   per episode (it must drop below the threshold to reset) and at most
+     *   once per REPEAT_MINUTES for the same router.
+     * State lives in the cache under router-alert:{id}:*.
      */
     private function evaluateAlerts(Router $router, ?RouterMetricSample $previous, RouterMetricSample $current): void
     {
-        $wasReachable = $previous !== null && $previous->latency_ms !== null;
-        $isReachable = $current->latency_ms !== null;
+        $recent = RouterMetricSample::query()
+            ->where('router_id', $router->id)
+            ->where('sampled_at', '<=', $current->sampled_at)
+            ->orderByDesc('sampled_at')
+            ->orderByDesc('id')
+            ->limit(self::CONFIRM_SAMPLES)
+            ->get();
+        $confirmed = fn (callable $test): bool => $recent->count() >= self::CONFIRM_SAMPLES && $recent->every($test);
 
-        if ($wasReachable && ! $isReachable) {
-            $this->notify($router, RouterAlertNotification::TYPE_OFFLINE, "{$router->name} stopped responding to ping.");
-        } elseif ($previous !== null && ! $wasReachable && $isReachable) {
-            $this->notify($router, RouterAlertNotification::TYPE_ONLINE, "{$router->name} is responding to ping again.");
+        $offlineKey = "router-alert:{$router->id}:offline";
+        if ($current->latency_ms !== null) {
+            if (Cache::pull($offlineKey)) {
+                $this->notify($router, RouterAlertNotification::TYPE_ONLINE, "{$router->name} is responding to ping again.");
+            }
+        } elseif (! Cache::has($offlineKey) && $confirmed(fn (RouterMetricSample $s): bool => $s->latency_ms === null)) {
+            $wasReachableBefore = RouterMetricSample::query()
+                ->where('router_id', $router->id)
+                ->whereNotNull('latency_ms')
+                ->where('sampled_at', '<', $recent->last()->sampled_at)
+                ->exists();
+
+            if ($wasReachableBefore) {
+                Cache::forever($offlineKey, now()->toIso8601String());
+                $this->notify($router, RouterAlertNotification::TYPE_OFFLINE, "{$router->name} stopped responding to ping.");
+            }
         }
 
-        $previousCpu = $previous?->cpu_percent;
-        $currentCpu = $current->cpu_percent;
+        $this->thresholdAlert($router, 'high_cpu', $recent, $current, fn (RouterMetricSample $s) => $s->cpu_percent, self::CPU_ALERT_THRESHOLD, RouterAlertNotification::TYPE_HIGH_CPU, 'CPU');
+        $this->thresholdAlert($router, 'high_ram', $recent, $current, fn (RouterMetricSample $s) => $s->ramUsagePercent(), self::RAM_ALERT_THRESHOLD, RouterAlertNotification::TYPE_HIGH_RAM, 'RAM');
+    }
 
-        if ($currentCpu !== null && $currentCpu >= self::CPU_ALERT_THRESHOLD && ($previousCpu === null || $previousCpu < self::CPU_ALERT_THRESHOLD)) {
-            $this->notify($router, RouterAlertNotification::TYPE_HIGH_CPU, "{$router->name} CPU usage is {$currentCpu}%.");
+    /** @param  Collection<int, RouterMetricSample>  $recent */
+    private function thresholdAlert(Router $router, string $name, Collection $recent, RouterMetricSample $current, \Closure $read, int $threshold, string $type, string $label): void
+    {
+        $value = $read($current);
+        if ($value === null) {
+            return;
         }
 
-        $previousRam = $previous?->ramUsagePercent();
-        $currentRam = $current->ramUsagePercent();
+        $episodeKey = "router-alert:{$router->id}:{$name}";
+        if ($value < $threshold) {
+            Cache::forget($episodeKey);
 
-        if ($currentRam !== null && $currentRam >= self::RAM_ALERT_THRESHOLD && ($previousRam === null || $previousRam < self::RAM_ALERT_THRESHOLD)) {
-            $this->notify($router, RouterAlertNotification::TYPE_HIGH_RAM, "{$router->name} RAM usage is {$currentRam}%.");
+            return;
         }
+
+        $sustained = $recent->count() >= self::CONFIRM_SAMPLES
+            && $recent->every(fn (RouterMetricSample $s): bool => ($v = $read($s)) !== null && $v >= $threshold);
+
+        if (! $sustained || Cache::has($episodeKey)) {
+            return;
+        }
+
+        Cache::forever($episodeKey, now()->toIso8601String());
+        if (! Cache::add("router-alert:{$router->id}:{$name}:cooldown", true, now()->addMinutes(self::REPEAT_MINUTES))) {
+            return;
+        }
+
+        $this->notify($router, $type, "{$router->name} {$label} usage is {$value}% and has been high for ".self::CONFIRM_SAMPLES.' minutes.');
     }
 
     private function notify(Router $router, string $type, string $message): void
