@@ -111,6 +111,8 @@ class _PlatformBillingScreenState extends ConsumerState<PlatformBillingScreen> {
                   ],
                 ),
                 const SizedBox(height: 20),
+                const _RenewalCouponCard(),
+                const SizedBox(height: 20),
                 Text('Needs attention', style: theme.textTheme.titleMedium),
                 const SizedBox(height: 8),
                 if (attention.isEmpty)
@@ -218,8 +220,9 @@ class _PlatformBillingScreenState extends ConsumerState<PlatformBillingScreen> {
     final plan = s['plan'] as String? ?? 'No plan';
     final trial = s['is_trial'] == true ? ' trial' : '';
     if (days == null) return plan;
-    if (days < 0)
+    if (days < 0) {
       return '$plan$trial · ended ${-days} day${days == -1 ? '' : 's'} ago';
+    }
     if (days == 0) return '$plan$trial · ends today';
     return '$plan$trial · ends in $days day${days == 1 ? '' : 's'}';
   }
@@ -263,6 +266,138 @@ class _Stat extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The coupon offered to every tenant on renewal (2026-12-28). A tenant's
+/// own coupon, set on their Tenants page, replaces this for them.
+class _RenewalCouponCard extends ConsumerStatefulWidget {
+  const _RenewalCouponCard();
+
+  @override
+  ConsumerState<_RenewalCouponCard> createState() => _RenewalCouponCardState();
+}
+
+class _RenewalCouponCardState extends ConsumerState<_RenewalCouponCard> {
+  int? _couponId;
+  List<Map<String, dynamic>> _coupons = const [];
+  bool _loaded = false;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  void _apply(Map<String, dynamic> response) {
+    if (!mounted) return;
+    setState(() {
+      _couponId = response['coupon_id'] as int?;
+      _coupons = ((response['coupons'] as List<dynamic>?) ?? const [])
+          .cast<Map<String, dynamic>>();
+      _loaded = true;
+    });
+  }
+
+  Future<void> _load() async {
+    try {
+      _apply(await ref.read(apiClientProvider).get('/platform/renewal-coupon'));
+    } catch (_) {
+      if (mounted) setState(() => _loaded = true);
+    }
+  }
+
+  Future<void> _change() async {
+    // 0 = none.
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text(
+                'Put in every tenant\'s renewal reminders and pre-filled on their Billing page. Only offered while they can still use it.',
+              ),
+            ),
+            ListTile(
+              title: const Text('None'),
+              trailing: _couponId == null ? const Icon(Icons.check) : null,
+              onTap: () => Navigator.pop(sheetContext, 0),
+            ),
+            for (final c in _coupons)
+              ListTile(
+                title: Text(c['code'] as String),
+                subtitle: Text(c['summary'] as String? ?? ''),
+                trailing: _couponId == c['id'] ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(sheetContext, c['id'] as int),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null) return;
+
+    setState(() => _saving = true);
+    try {
+      final response = await ref
+          .read(apiClientProvider)
+          .put(
+            '/platform/renewal-coupon',
+            data: {'coupon_id': picked == 0 ? null : picked},
+          );
+      _apply(response);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(response['message'] as String? ?? 'Saved')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              e is ApiException
+                  ? e.displayMessage
+                  : 'Couldn\'t save. Try again.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = _coupons.where((c) => c['id'] == _couponId).firstOrNull;
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.local_offer_outlined),
+        title: const Text('Renewal coupon for all tenants'),
+        subtitle: Text(
+          !_loaded
+              ? 'Loading...'
+              : current != null
+              ? '${current['code']} · ${current['summary']}'
+              : 'None',
+        ),
+        trailing: _saving
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : TextButton(
+                onPressed: _loaded ? _change : null,
+                child: const Text('Change'),
+              ),
       ),
     );
   }
