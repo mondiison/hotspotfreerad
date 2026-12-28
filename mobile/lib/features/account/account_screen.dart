@@ -5,6 +5,9 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../../auth/auth_controller.dart';
 import '../billing/platform_subscription_card.dart';
 import '../profile/profile_screen.dart';
+import '../platform/platform_billing_screen.dart';
+import '../platform/security_activity_screen.dart';
+import '../platform/withdrawals_screen.dart';
 import '../tenants/tenants_screen.dart';
 import '../../widgets/user_avatar.dart';
 import '../notifications/notification_settings_screen.dart';
@@ -189,6 +192,39 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
               onTap: () => Navigator.of(
                 context,
               ).push(MaterialPageRoute(builder: (_) => const TenantsScreen())),
+            ),
+            ListTile(
+              leading: const MoreTileIcon(
+                Icons.account_balance_wallet_outlined,
+              ),
+              title: const Text('Withdrawals'),
+              subtitle: const Text('Approve, reject or mark paid'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const WithdrawalsScreen()),
+              ),
+            ),
+            ListTile(
+              leading: const MoreTileIcon(Icons.receipt_long_outlined),
+              title: const Text('Platform billing'),
+              subtitle: const Text('Revenue, lapsed tenants, payments'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const PlatformBillingScreen(),
+                ),
+              ),
+            ),
+            ListTile(
+              leading: const MoreTileIcon(Icons.shield_outlined),
+              title: const Text('Security activity'),
+              subtitle: const Text('Sign-ins and security events'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const SecurityActivityScreen(),
+                ),
+              ),
             ),
           ],
           if (canManageExpenses ||

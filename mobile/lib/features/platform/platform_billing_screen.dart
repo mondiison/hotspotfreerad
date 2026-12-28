@@ -1,0 +1,269 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../api/api_client.dart';
+import '../../auth/auth_controller.dart';
+import '../../widgets/empty_state.dart';
+import '../tenants/tenant_detail_screen.dart';
+
+/// Super admin: platform billing at a glance (2026-12-28) -- how many
+/// tenants are on trial, active, ending soon or lapsed, who needs chasing,
+/// platform revenue, and the latest subscription payments.
+class PlatformBillingScreen extends ConsumerStatefulWidget {
+  const PlatformBillingScreen({super.key});
+
+  @override
+  ConsumerState<PlatformBillingScreen> createState() =>
+      _PlatformBillingScreenState();
+}
+
+class _PlatformBillingScreenState extends ConsumerState<PlatformBillingScreen> {
+  late Future<Map<String, dynamic>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  Future<Map<String, dynamic>> _load() =>
+      ref.read(apiClientProvider).get('/platform/billing');
+
+  void _reload() => setState(() => _future = _load());
+
+  static String _money(dynamic value) =>
+      'NGN ${NumberFormat('#,##0').format((value as num?) ?? 0)}';
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Platform billing')),
+      body: RefreshIndicator(
+        onRefresh: () async => _reload(),
+        child: FutureBuilder<Map<String, dynamic>>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError) {
+              final error = snapshot.error;
+              return ListView(
+                children: [
+                  EmptyState(
+                    icon: Icons.cloud_off_outlined,
+                    title: 'Couldn\'t load billing',
+                    message: error is ApiException
+                        ? error.displayMessage
+                        : 'Pull down to try again.',
+                  ),
+                ],
+              );
+            }
+            final data = snapshot.data!;
+            final tenants = data['tenants'] as Map<String, dynamic>;
+            final payments = data['payments'] as Map<String, dynamic>;
+            final attention = (data['attention'] as List<dynamic>)
+                .cast<Map<String, dynamic>>();
+            final recent = (data['recent_payments'] as List<dynamic>)
+                .cast<Map<String, dynamic>>();
+
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+              children: [
+                GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  padding: EdgeInsets.zero,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: 2.1,
+                  children: [
+                    _Stat(
+                      'Revenue this month',
+                      _money(payments['revenue_this_month']),
+                    ),
+                    _Stat(
+                      'Revenue all time',
+                      _money(payments['revenue_total']),
+                    ),
+                    _Stat('Tenants', '${tenants['total']}'),
+                    _Stat('On trial', '${tenants['trial']}'),
+                    _Stat('Active (paid)', '${tenants['active']}'),
+                    _Stat(
+                      'Ending soon',
+                      '${tenants['ending_soon']}',
+                      warn: (tenants['ending_soon'] as int? ?? 0) > 0,
+                    ),
+                    _Stat(
+                      'Lapsed',
+                      '${tenants['lapsed']}',
+                      warn: (tenants['lapsed'] as int? ?? 0) > 0,
+                    ),
+                    _Stat(
+                      'Failed payments',
+                      '${payments['failed']}',
+                      warn: (payments['failed'] as int? ?? 0) > 0,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                Text('Needs attention', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 8),
+                if (attention.isEmpty)
+                  const Card(
+                    child: ListTile(
+                      leading: Icon(Icons.check_circle_outline),
+                      title: Text('Every tenant is paid up'),
+                    ),
+                  )
+                else
+                  Card(
+                    child: Column(
+                      children: [
+                        for (final t in attention)
+                          ListTile(
+                            title: Text(t['company_name'] as String? ?? ''),
+                            subtitle: Text(_subLine(t['subscription'])),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () async {
+                              await Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => TenantDetailScreen(
+                                    tenantId: t['id'] as int,
+                                  ),
+                                ),
+                              );
+                              _reload();
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 20),
+                Text('Recent payments', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 8),
+                if (recent.isEmpty)
+                  const Card(
+                    child: ListTile(title: Text('No platform payments yet')),
+                  )
+                else
+                  Card(
+                    child: Column(
+                      children: [
+                        for (final p in recent)
+                          ListTile(
+                            title: Text(
+                              p['tenant_name'] as String? ?? 'Tenant',
+                            ),
+                            subtitle: Text(
+                              [
+                                p['plan'],
+                                _date(p['paid_at'] ?? p['created_at']),
+                              ].whereType<String>().join(' · '),
+                            ),
+                            trailing: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  _money(p['amount']),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Text(
+                                  _statusLabel(p['status'] as String?),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: p['status'] == 'successful'
+                                        ? const Color(0xFF059669)
+                                        : p['status'] == 'pending'
+                                        ? const Color(0xFFB45309)
+                                        : theme.colorScheme.error,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  static String _statusLabel(String? status) => switch (status) {
+    'successful' => 'Paid',
+    'pending' => 'Pending',
+    null => '',
+    _ => 'Failed',
+  };
+
+  static String? _date(dynamic value) {
+    final parsed = DateTime.tryParse(value as String? ?? '')?.toLocal();
+    return parsed == null ? null : DateFormat('d MMM yyyy').format(parsed);
+  }
+
+  static String _subLine(dynamic sub) {
+    final s = sub as Map<String, dynamic>;
+    final days = s['days_left'] as int?;
+    final plan = s['plan'] as String? ?? 'No plan';
+    final trial = s['is_trial'] == true ? ' trial' : '';
+    if (days == null) return plan;
+    if (days < 0)
+      return '$plan$trial · ended ${-days} day${days == -1 ? '' : 's'} ago';
+    if (days == 0) return '$plan$trial · ends today';
+    return '$plan$trial · ends in $days day${days == 1 ? '' : 's'}';
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat(this.label, this.value, {this.warn = false});
+
+  final String label;
+  final String value;
+  final bool warn;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  color: warn ? const Color(0xFFB45309) : null,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

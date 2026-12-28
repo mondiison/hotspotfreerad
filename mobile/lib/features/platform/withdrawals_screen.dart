@@ -1,0 +1,366 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+
+import '../../api/api_client.dart';
+import '../../auth/auth_controller.dart';
+import '../../widgets/empty_state.dart';
+import '../../widgets/phone_actions_row.dart';
+
+/// Super admin: the wallet withdrawal queue (2026-12-28). Approve, reject
+/// (refunds the wallet) or mark paid once the money has been sent from the
+/// bank app -- the same WalletWithdrawalService actions as the web queue.
+class WithdrawalsScreen extends ConsumerStatefulWidget {
+  const WithdrawalsScreen({super.key});
+
+  @override
+  ConsumerState<WithdrawalsScreen> createState() => _WithdrawalsScreenState();
+}
+
+class _WithdrawalsScreenState extends ConsumerState<WithdrawalsScreen> {
+  static const _filters = [
+    ('pending', 'Pending'),
+    ('approved', 'Approved'),
+    ('paid', 'Paid'),
+    ('rejected', 'Rejected'),
+    ('all', 'All'),
+  ];
+
+  String _status = 'pending';
+  late Future<Map<String, dynamic>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+  }
+
+  Future<Map<String, dynamic>> _load() => ref
+      .read(apiClientProvider)
+      .get('/platform/withdrawals', query: {'status': _status});
+
+  void _reload() => setState(() => _future = _load());
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Withdrawals')),
+      body: FutureBuilder<Map<String, dynamic>>(
+        future: _future,
+        builder: (context, snapshot) {
+          final counts =
+              (snapshot.data?['meta']?['counts'] as Map<String, dynamic>?) ??
+              const {};
+          return Column(
+            children: [
+              SizedBox(
+                height: 48,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  children: [
+                    for (final (value, label) in _filters)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: ChoiceChip(
+                          label: Text(
+                            counts[value] != null && counts[value] > 0
+                                ? '$label (${counts[value]})'
+                                : label,
+                          ),
+                          selected: _status == value,
+                          onSelected: (_) {
+                            _status = value;
+                            _reload();
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: () async => _reload(),
+                  child: _body(snapshot),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _body(AsyncSnapshot<Map<String, dynamic>> snapshot) {
+    if (snapshot.connectionState != ConnectionState.done) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (snapshot.hasError) {
+      final error = snapshot.error;
+      return ListView(
+        children: [
+          EmptyState(
+            icon: Icons.cloud_off_outlined,
+            title: 'Couldn\'t load withdrawals',
+            message: error is ApiException
+                ? error.displayMessage
+                : 'Pull down to try again.',
+          ),
+        ],
+      );
+    }
+    final items = (snapshot.data!['data'] as List<dynamic>)
+        .cast<Map<String, dynamic>>();
+    if (items.isEmpty) {
+      return ListView(
+        children: [
+          EmptyState(
+            icon: Icons.account_balance_wallet_outlined,
+            title: _status == 'pending'
+                ? 'Nothing waiting'
+                : 'No withdrawals here',
+            message: _status == 'pending'
+                ? 'New withdrawal requests from tenants will show up here.'
+                : 'Try a different filter.',
+          ),
+        ],
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      itemCount: items.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (context, i) =>
+          _WithdrawalCard(withdrawal: items[i], onChanged: _reload),
+    );
+  }
+}
+
+class _WithdrawalCard extends ConsumerStatefulWidget {
+  const _WithdrawalCard({required this.withdrawal, required this.onChanged});
+
+  final Map<String, dynamic> withdrawal;
+  final VoidCallback onChanged;
+
+  @override
+  ConsumerState<_WithdrawalCard> createState() => _WithdrawalCardState();
+}
+
+class _WithdrawalCardState extends ConsumerState<_WithdrawalCard> {
+  bool _busy = false;
+
+  Map<String, dynamic> get w => widget.withdrawal;
+
+  String _money(dynamic value) =>
+      'NGN ${NumberFormat('#,##0.00').format((value as num?) ?? 0)}';
+
+  Future<void> _act(String action, String title, String confirmLabel) async {
+    final notesController = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(title),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${w['tenant_name'] ?? 'Tenant'} · ${_money(w['amount'])}'
+                '${action == 'reject' ? '\n\nThe full amount (including the fee) goes back to their wallet.' : ''}'
+                '${action == 'mark_paid' ? '\n\nOnly do this once the money has left your bank account.' : ''}',
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: notesController,
+                decoration: InputDecoration(
+                  labelText: action == 'reject'
+                      ? 'Reason (shown to the tenant)'
+                      : 'Note (optional)',
+                ),
+                maxLines: 2,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(confirmLabel),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    setState(() => _busy = true);
+    try {
+      final response = await ref
+          .read(apiClientProvider)
+          .post(
+            '/platform/withdrawals/${w['id']}',
+            data: {'action': action, 'notes': notesController.text.trim()},
+          );
+      _toast(response['message'] as String? ?? 'Updated');
+      widget.onChanged();
+    } on ApiException catch (e) {
+      _toast(e.displayMessage);
+    } catch (_) {
+      _toast('Something went wrong. Please try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _toast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final status = w['status'] as String? ?? 'pending';
+    final created = DateTime.tryParse(w['created_at'] as String? ?? '')
+        ?.toLocal();
+    final (Color color, String label) = switch (status) {
+      'approved' => (const Color(0xFF2563EB), 'Approved'),
+      'paid' => (const Color(0xFF059669), 'Paid'),
+      'rejected' => (theme.colorScheme.error, 'Rejected'),
+      _ => (const Color(0xFFB45309), 'Pending'),
+    };
+    final phone = w['tenant_phone'] as String?;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    w['tenant_name'] as String? ?? 'Tenant',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: color,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              _money(w['amount']),
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            Text(
+              'Fee ${_money(w['fee_amount'])} · ${_money(w['gross_amount'])} left the wallet',
+              style: theme.textTheme.bodySmall,
+            ),
+            const Divider(height: 20),
+            Text(
+              '${w['bank_name']}',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${w['account_number']} · ${w['account_name']}',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Copy account number',
+                  icon: const Icon(Icons.copy, size: 18),
+                  onPressed: () {
+                    Clipboard.setData(
+                      ClipboardData(text: '${w['account_number']}'),
+                    );
+                    _toast('Account number copied');
+                  },
+                ),
+              ],
+            ),
+            if (created != null)
+              Text(
+                'Requested ${DateFormat('d MMM yyyy, h:mm a').format(created)}'
+                '${w['requested_by'] != null ? ' by ${w['requested_by']}' : ''}',
+                style: theme.textTheme.bodySmall,
+              ),
+            if ((w['admin_notes'] as String?)?.isNotEmpty ?? false) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Note: ${w['admin_notes']}',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+            if (phone != null && phone.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              PhoneActionsRow(phone: phone),
+            ],
+            if (status == 'pending' || status == 'approved') ...[
+              const SizedBox(height: 10),
+              if (_busy)
+                const LinearProgressIndicator()
+              else
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (status == 'pending')
+                      OutlinedButton(
+                        onPressed: () =>
+                            _act('reject', 'Reject this withdrawal?', 'Reject'),
+                        child: const Text('Reject'),
+                      ),
+                    if (status == 'pending')
+                      OutlinedButton(
+                        onPressed: () => _act(
+                          'approve',
+                          'Approve this withdrawal?',
+                          'Approve',
+                        ),
+                        child: const Text('Approve'),
+                      ),
+                    FilledButton(
+                      onPressed: () =>
+                          _act('mark_paid', 'Mark as paid?', 'Mark paid'),
+                      child: const Text('Mark paid'),
+                    ),
+                  ],
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
