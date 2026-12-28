@@ -17,6 +17,10 @@
         $subCard = $user->isTenantAdmin()
             ? \App\Support\SubscriptionTimeline::summary($platformSub, $platformSub?->billingPlan?->name, route('admin.billing.index'))
             : null;
+        // 2026-12-28: pay-by-transfer details, only once payment is due.
+        $offlinePayment = ($subCard && in_array($subCard['state'], ['lapsed', 'ending_soon', 'none'], true))
+            ? app(\App\Services\OfflineBillingPaymentService::class)->detailsFor($user->tenant, $platformSub?->billingPlan?->name, $platformSub?->billingPlan ? (float) $platformSub->billingPlan->monthly_price : null)
+            : null;
         $subTone = match ($subCard['state'] ?? null) {
             'lapsed' => 'border-red-200 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200',
             'ending_soon' => 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200',
@@ -107,6 +111,7 @@
                     {{ in_array($subCard['state'], ['lapsed', 'none'], true) ? 'Renew now' : 'Manage' }}
                 </flux:button>
             </section>
+            @include('admin.partials.offline-billing-payment', ['offlinePayment' => $offlinePayment])
         @endif
 
         {{-- Stat tiles --}}

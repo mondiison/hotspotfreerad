@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
+use App\Services\OfflineBillingPaymentService;
 use App\Support\SubscriptionTimeline;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,6 +27,8 @@ class PlatformBillingController extends Controller
 
         return response()->json([
             'data' => SubscriptionTimeline::summary($subscription, $subscription?->billingPlan?->name, route('admin.billing.index')),
+            // Pay by bank transfer (2026-12-28); null when not set up.
+            'offline_payment' => $tenant ? app(OfflineBillingPaymentService::class)->detailsFor($tenant, $subscription?->billingPlan?->name, $subscription?->billingPlan ? (float) $subscription->billingPlan->monthly_price : null) : null,
         ]);
     }
 }
