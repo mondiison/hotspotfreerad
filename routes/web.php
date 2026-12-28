@@ -52,6 +52,7 @@ use App\Http\Controllers\Client\SupportController as ClientSupportController;
 use App\Http\Controllers\Client\VoucherController as ClientVoucherController;
 use App\Http\Controllers\Hotspot\HotspotTemplatePreviewController;
 use App\Http\Controllers\Hotspot\PortalController;
+use App\Http\Controllers\LookController;
 use App\Http\Controllers\MarketingController;
 use App\Http\Controllers\PppoeRenewalController;
 use App\Http\Controllers\TenantPublicSiteController;
@@ -88,7 +89,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/redirect-after-login', RedirectAfterLoginController::class)->name('redirect-after-login');
     Route::get('/change-password', [ForcePasswordChangeController::class, 'edit'])->name('password.force-change');
     Route::put('/change-password', [ForcePasswordChangeController::class, 'update'])->name('password.force-update');
-    Route::post('/look', \App\Http\Controllers\LookController::class)->name('look.toggle');
+    Route::post('/look', LookController::class)->name('look.toggle');
 });
 
 Route::get('/hotspot/portal', [PortalController::class, 'show'])->name('hotspot.portal');
@@ -175,6 +176,8 @@ Route::middleware(['auth', AuthorizeTenantStaff::class])->prefix('admin')->name(
     Route::get('tools/pppoe-generator', StandalonePppoeGeneratorController::class)->name('tools.pppoe-generator');
     Route::get('docs', DocsController::class)->name('docs.index');
     Route::get('router-catalog', [MarketingContentController::class, 'routerCatalog'])->name('router-catalog.index');
+    // Super admin only; the component checks the role (2026-12-28).
+    Route::view('email-settings', 'admin.settings.email')->name('email-settings.index');
     Route::get('testimonials', [MarketingContentController::class, 'testimonials'])->name('testimonials.index');
     Route::get('billing', [BillingController::class, 'index'])->name('billing.index');
     Route::get('billing/plans/create', [BillingController::class, 'createPlan'])->name('billing.plans.create');

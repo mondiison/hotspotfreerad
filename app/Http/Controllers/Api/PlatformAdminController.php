@@ -7,6 +7,7 @@ use App\Models\PlatformBillingPayment;
 use App\Models\SecurityActivity;
 use App\Models\Tenant;
 use App\Models\WalletWithdrawal;
+use App\Services\PlatformEmailSettingsService;
 use App\Services\SecurityActivityReportService;
 use App\Services\WalletWithdrawalService;
 use App\Support\SubscriptionTimeline;
@@ -193,6 +194,34 @@ class PlatformAdminController extends Controller
                 'date_presets' => collect($reports->datePresets())->map(fn ($label, $key) => ['key' => (string) $key, 'label' => $label])->values(),
             ],
         ]);
+    }
+
+    /** Which kinds of email the platform sends (2026-12-28), see PlatformEmailSettingsService. */
+    public function emailSettings(Request $request, PlatformEmailSettingsService $settings): JsonResponse
+    {
+        $this->superAdminOnly($request);
+
+        return response()->json(['data' => $this->emailSettingsPayload($settings)]);
+    }
+
+    public function updateEmailSettings(Request $request, PlatformEmailSettingsService $settings): JsonResponse
+    {
+        $this->superAdminOnly($request);
+        $rules = collect(PlatformEmailSettingsService::catalog())->mapWithKeys(fn ($meta, $key) => [$key => ['required', 'boolean']])->all();
+        $settings->update($request->validate($rules), $request->user());
+
+        return response()->json(['message' => 'Email settings saved', 'data' => $this->emailSettingsPayload($settings)]);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function emailSettingsPayload(PlatformEmailSettingsService $settings): array
+    {
+        $values = $settings->settings();
+
+        return collect(PlatformEmailSettingsService::catalog())
+            ->map(fn (array $meta, string $key): array => ['key' => $key, 'enabled' => $values[$key]] + $meta)
+            ->values()
+            ->all();
     }
 
     private function superAdminOnly(Request $request): void

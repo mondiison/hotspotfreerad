@@ -60,6 +60,8 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     Route::post('/platform/withdrawals/{withdrawal}', [PlatformAdminController::class, 'updateWithdrawal'])->name('api.platform.withdrawals.update');
     Route::get('/platform/billing', [PlatformAdminController::class, 'billing'])->name('api.platform.billing');
     Route::get('/platform/security-activity', [PlatformAdminController::class, 'securityActivity'])->name('api.platform.security-activity');
+    Route::get('/platform/email-settings', [PlatformAdminController::class, 'emailSettings'])->name('api.platform.email-settings');
+    Route::put('/platform/email-settings', [PlatformAdminController::class, 'updateEmailSettings'])->name('api.platform.email-settings.update');
 
     // Own profile from the app (2026-12-27): name, photo, password.
     Route::post('/profile', [ProfileController::class, 'update'])->name('api.profile.update');

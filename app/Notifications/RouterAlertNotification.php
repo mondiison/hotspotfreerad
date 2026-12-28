@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Models\Router;
 use App\Notifications\Channels\FcmChannel;
 use App\Notifications\Concerns\ThrottlesMail;
+use App\Services\PlatformEmailSettingsService;
 use App\Support\NotificationEvents;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -49,7 +50,12 @@ class RouterAlertNotification extends Notification implements ShouldQueue
 
         $channels = ['database', FcmChannel::class];
 
-        if ($notifiable->notify_by_email ?? true) {
+        // A super admin can switch a whole kind of router email off for everyone (2026-12-28).
+        $kind = in_array($this->type, [self::TYPE_OFFLINE, self::TYPE_ONLINE], true)
+            ? PlatformEmailSettingsService::ROUTER_STATUS
+            : PlatformEmailSettingsService::ROUTER_LOAD;
+
+        if (($notifiable->notify_by_email ?? true) && app(PlatformEmailSettingsService::class)->enabled($kind)) {
             $channels[] = 'mail';
         }
 

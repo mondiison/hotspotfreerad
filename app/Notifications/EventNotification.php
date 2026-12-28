@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Notifications\Channels\FcmChannel;
 use App\Notifications\Concerns\ThrottlesMail;
+use App\Services\PlatformEmailSettingsService;
 use App\Support\NotificationEvents;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -43,7 +44,8 @@ class EventNotification extends Notification implements ShouldQueue
 
         // Subscription reminders are also emailed (2026-12-28), throttled by
         // ThrottlesMail so they never trip the mail provider's limit.
-        if ($this->event === NotificationEvents::BILLING_EXPIRING && ($notifiable->notify_by_email ?? true) && filled($notifiable->email ?? null)) {
+        if ($this->event === NotificationEvents::BILLING_EXPIRING && ($notifiable->notify_by_email ?? true) && filled($notifiable->email ?? null)
+            && app(PlatformEmailSettingsService::class)->enabled(PlatformEmailSettingsService::BILLING_REMINDERS)) {
             $channels[] = 'mail';
         }
 

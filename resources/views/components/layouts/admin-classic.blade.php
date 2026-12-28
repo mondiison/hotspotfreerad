@@ -94,6 +94,7 @@
                         'admin.docs.*',
                         'admin.router-catalog.*',
                         'admin.testimonials.*',
+                        'admin.email-settings.*',
                         'admin.hotspot-template.*',
                         'admin.content-filter.*',
                     ];

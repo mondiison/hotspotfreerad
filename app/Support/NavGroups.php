@@ -140,6 +140,7 @@ class NavGroups
                     ['label' => 'Docs', 'route' => 'admin.docs.index', 'icon' => 'book-open', 'super_admin' => true],
                     ['label' => 'Router Catalog', 'route' => 'admin.router-catalog.index', 'icon' => 'signal', 'super_admin' => true],
                     ['label' => 'Testimonials', 'route' => 'admin.testimonials.index', 'icon' => 'chat-bubble-left-right', 'super_admin' => true],
+                    ['label' => 'Email settings', 'route' => 'admin.email-settings.index', 'icon' => 'envelope', 'super_admin' => true],
                 ],
             ],
             [
