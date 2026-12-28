@@ -212,7 +212,7 @@
                         <flux:field>
                             <flux:label>RADIUS group name</flux:label>
                             <flux:input wire:model.blur="radius_group_name" icon="server-stack" placeholder="Auto-generated if blank" />
-                            <flux:description>Leave blank unless you need a specific FreeRADIUS group name.</flux:description>
+                            <flux:description>Leave blank; it is set automatically.</flux:description>
                             <flux:error name="radius_group_name" />
                         </flux:field>
 

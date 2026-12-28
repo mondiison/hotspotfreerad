@@ -8,6 +8,7 @@ use App\Models\Router;
 use App\Services\RemoteSshForwardService;
 use App\Services\RouterOsConnectionService;
 use App\Services\SecurityActivityService;
+use App\Support\AudienceMessage;
 use App\Support\BillingPlanLimits;
 use App\Support\RadiusAccountingStats;
 use App\Support\RouterAvailabilityHistory;
@@ -131,7 +132,7 @@ class RouterConsoleController extends Controller
                 'uptime_seconds' => $resource['uptime_seconds'],
                 'version' => $resource['version'],
             ] : null,
-            'resource_error' => $resource['success'] ? null : ($resource['error'] ?? 'Could not reach this router.'),
+            'resource_error' => $resource['success'] ? null : AudienceMessage::for($request->user(), $resource['error'] ?? 'Could not reach this router.', 'Could not reach this router right now. Check that it is powered on and connected to the internet.'),
         ]);
     }
 
@@ -173,7 +174,7 @@ class RouterConsoleController extends Controller
             'message' => $result['success']
                 ? ($enabled ? 'Sharing prevention is on.' : 'Sharing prevention is off.')
                 : 'Saved. The router couldn\'t be reached just now, so it will be applied on the next sync.',
-            'error' => $error,
+            'error' => AudienceMessage::for($request->user(), $error, 'The router could not be reached.'),
         ]);
     }
 
@@ -427,9 +428,7 @@ class RouterConsoleController extends Controller
             ]);
         }
 
-        $result = $routerOs->applySsid($router, $validated['ssid']);
-
-        return response()->json($result);
+        return response()->json($this->plainForNonAdmins($request, $routerOs->applySsid($router, $validated['ssid'])));
     }
 
     /**
@@ -454,7 +453,7 @@ class RouterConsoleController extends Controller
             ]);
         }
 
-        return response()->json($routerOs->applyMgmtSsid($router, $validated['ssid']));
+        return response()->json($this->plainForNonAdmins($request, $routerOs->applyMgmtSsid($router, $validated['ssid'])));
     }
 
     public function updateMgmtWifiPassword(Request $request, Router $router, RouterOsConnectionService $routerOs): JsonResponse
@@ -473,12 +472,28 @@ class RouterConsoleController extends Controller
             ]);
         }
 
-        return response()->json($routerOs->applyMgmtWifiPassword($router, $validated['password']));
+        return response()->json($this->plainForNonAdmins($request, $routerOs->applyMgmtWifiPassword($router, $validated['password'])));
     }
 
     private function mgmtWifiEnabled(Router $router): bool
     {
         return ($router->provisioning_settings['enable_builtin_wifi'] ?? false)
             && ($router->provisioning_settings['enable_mgmt_wifi'] ?? false);
+    }
+
+    /**
+     * A failed Wi-Fi change keeps its router error for super admins only
+     * (2026-12-28); everyone else gets a plain sentence.
+     *
+     * @param  array<string, mixed>  $result
+     * @return array<string, mixed>
+     */
+    private function plainForNonAdmins(Request $request, array $result): array
+    {
+        if (! empty($result['error'])) {
+            $result['error'] = AudienceMessage::for($request->user(), (string) $result['error'], 'Saved, but the router could not be updated right now. Make sure it is online and try again.');
+        }
+
+        return $result;
     }
 }

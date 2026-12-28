@@ -100,9 +100,7 @@ class RouterController extends Controller
             ]);
         }
 
-        $result = $routerOs->applySsid($router, $validated['ssid']);
-
-        return response()->json($result);
+        return response()->json($this->plain($routerOs->applySsid($router, $validated['ssid'])));
     }
 
     /**
@@ -126,7 +124,7 @@ class RouterController extends Controller
             ]);
         }
 
-        return response()->json($routerOs->applyMgmtSsid($router, $validated['ssid']));
+        return response()->json($this->plain($routerOs->applyMgmtSsid($router, $validated['ssid'])));
     }
 
     public function updateMgmtWifiPassword(Request $request, Router $router, RouterOsConnectionService $routerOs): JsonResponse
@@ -145,12 +143,27 @@ class RouterController extends Controller
             ]);
         }
 
-        return response()->json($routerOs->applyMgmtWifiPassword($router, $validated['password']));
+        return response()->json($this->plain($routerOs->applyMgmtWifiPassword($router, $validated['password'])));
     }
 
     private function mgmtWifiEnabled(Router $router): bool
     {
         return ($router->provisioning_settings['enable_builtin_wifi'] ?? false)
             && ($router->provisioning_settings['enable_mgmt_wifi'] ?? false);
+    }
+
+    /**
+     * Clients never see raw router errors (2026-12-28).
+     *
+     * @param  array<string, mixed>  $result
+     * @return array<string, mixed>
+     */
+    private function plain(array $result): array
+    {
+        if (! empty($result['error'])) {
+            $result['error'] = 'Saved, but the router could not be updated right now. Make sure it is online and try again.';
+        }
+
+        return $result;
     }
 }

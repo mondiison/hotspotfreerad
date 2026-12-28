@@ -177,7 +177,7 @@ class _ProvisioningScreenState extends ConsumerState<ProvisioningScreen> {
                 child: Text(switch (_stage) {
                   _Stage.detecting =>
                     'Looking for the router on this Wi-Fi network...',
-                  _Stage.registeringZeroTier => 'Registering with ZeroTier...',
+                  _Stage.registeringZeroTier => 'Setting up the backup link...',
                   _ =>
                     'Found it${_detectedBoard != null ? ' ($_detectedBoard)' : ''} -- sending setup instructions...',
                 }, textAlign: TextAlign.center),

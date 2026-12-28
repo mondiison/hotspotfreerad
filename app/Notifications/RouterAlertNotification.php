@@ -6,6 +6,7 @@ use App\Models\Router;
 use App\Notifications\Channels\FcmChannel;
 use App\Notifications\Concerns\ThrottlesMail;
 use App\Services\PlatformEmailSettingsService;
+use App\Support\AudienceMessage;
 use App\Support\NotificationEvents;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -69,7 +70,7 @@ class RouterAlertNotification extends Notification implements ShouldQueue
         return (new MailMessage)
             ->subject('MMS Radius alert: '.$this->label().' -- '.$this->router->name)
             ->greeting($this->label())
-            ->line($this->message)
+            ->line($this->messageFor($notifiable))
             ->line('Router: '.$this->router->name.' ('.$this->router->shop?->name.')')
             ->action('View router', $this->routerUrl($notifiable));
     }
@@ -85,7 +86,7 @@ class RouterAlertNotification extends Notification implements ShouldQueue
             'type' => $this->type,
             'event' => NotificationEvents::ROUTER_ALERT,
             'label' => $this->label(),
-            'message' => $this->message,
+            'message' => $this->messageFor($notifiable),
             'url' => $this->routerUrl($notifiable),
         ];
     }
@@ -106,7 +107,7 @@ class RouterAlertNotification extends Notification implements ShouldQueue
     {
         return [
             'title' => $this->label(),
-            'body' => $this->message,
+            'body' => $this->messageFor($notifiable),
             'data' => ['event' => NotificationEvents::ROUTER_ALERT, 'router_id' => (string) $this->router->id],
         ];
     }
@@ -114,5 +115,21 @@ class RouterAlertNotification extends Notification implements ShouldQueue
     private function label(): string
     {
         return self::LABELS[$this->type] ?? 'Router alert';
+    }
+
+    /**
+     * Super admins get the technical message (ping, CPU %); tenant admins
+     * get plain words (2026-12-28).
+     */
+    public function messageFor(object $notifiable): string
+    {
+        $name = $this->router->name;
+        $plain = match ($this->type) {
+            self::TYPE_OFFLINE => "{$name} has gone offline. Customers on it may not be able to connect.",
+            self::TYPE_ONLINE => "{$name} is back online.",
+            default => "{$name} is very busy right now, so customers may notice slower internet.",
+        };
+
+        return AudienceMessage::for($notifiable, $this->message, $plain) ?? $plain;
     }
 }

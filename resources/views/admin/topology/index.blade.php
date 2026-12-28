@@ -1,7 +1,7 @@
 <x-layouts.admin
     title="Topology"
     heading="Topology"
-    subheading="Tenant, shop, and router hierarchy. Router status comes from FreeRADIUS accounting, refreshed on load."
+    subheading="Tenant, shop, and router hierarchy. Router status comes from live customer activity, refreshed on load."
 >
     <x-app.switcher :items="[['Routers', 'admin.routers.index', 'admin.routers.*'], ['Topology', 'admin.topology.index', 'admin.topology.*']]" />
     <div class="space-y-6">

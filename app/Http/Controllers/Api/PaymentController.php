@@ -11,6 +11,7 @@ use App\Models\Voucher;
 use App\Services\HotspotPaymentConfirmationService;
 use App\Services\PaymentReportService;
 use App\Services\VoucherManagementService;
+use App\Support\AudienceMessage;
 use App\Support\PaymentGatewayCatalog;
 use App\Support\SlimPaginator;
 use App\Support\TenantAccess;
@@ -154,7 +155,7 @@ class PaymentController extends Controller
                 $this->paymentResourceType((string) $payment->provider_reference)
             );
         } catch (\Throwable $exception) {
-            return response()->json(['message' => 'Could not verify this payment: '.$exception->getMessage()], 422);
+            return response()->json(['message' => AudienceMessage::for($request->user(), 'Could not verify this payment: '.$exception->getMessage(), 'Could not check this payment with the payment provider right now. Please try again shortly.')], 422);
         }
 
         if (! $result) {

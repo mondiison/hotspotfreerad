@@ -25,7 +25,7 @@
 
     <x-admin.filter-bar modal-name="filters-routers" :active="$routersActiveFilters">
         <div class="sm:col-span-2">
-            <flux:input wire:model.live.debounce.350ms="search" icon="magnifying-glass" placeholder="Search router, NAS ID, WireGuard IP, or shop" />
+            <flux:input wire:model.live.debounce.350ms="search" icon="magnifying-glass" placeholder="{{ auth()->user()->isSuperAdmin() ? 'Search router, NAS ID, WireGuard IP, or shop' : 'Search router or shop' }}" />
         </div>
         <flux:select wire:model.live="status">
             <flux:select.option value="">All statuses</flux:select.option>
@@ -43,8 +43,10 @@
                 <tr>
                     <x-admin.sortable-th column="name" :sort-by="$sortBy" :sort-direction="$sortDirection">Router</x-admin.sortable-th>
                     <th class="px-4 py-3 font-medium">Shop</th>
-                    <th class="px-4 py-3 font-medium">NAS ID</th>
-                    <th class="px-4 py-3 font-medium">WireGuard IP</th>
+                    @if (auth()->user()->isSuperAdmin())
+                        <th class="px-4 py-3 font-medium">NAS ID</th>
+                        <th class="px-4 py-3 font-medium">WireGuard IP</th>
+                    @endif
                     <x-admin.sortable-th column="is_online" :sort-by="$sortBy" :sort-direction="$sortDirection">Status</x-admin.sortable-th>
                     <th class="px-4 py-3 text-right font-medium">Actions</th>
                 </tr>
@@ -57,8 +59,10 @@
                             <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Last seen {{ $router->last_seen_at?->diffForHumans() ?? 'never' }}</p>
                         </td>
                         <td class="px-4 py-3 text-zinc-600 dark:text-zinc-400">{{ $router->shop->name }} / {{ $router->shop->tenant->company_name }}</td>
-                        <td class="px-4 py-3 font-mono text-xs text-zinc-600 dark:text-zinc-400">{{ $router->nas_identifier }}</td>
-                        <td class="px-4 py-3 font-mono text-xs text-zinc-600 dark:text-zinc-400">{{ $router->wireguard_internal_ip }}</td>
+                        @if (auth()->user()->isSuperAdmin())
+                            <td class="px-4 py-3 font-mono text-xs text-zinc-600 dark:text-zinc-400">{{ $router->nas_identifier }}</td>
+                            <td class="px-4 py-3 font-mono text-xs text-zinc-600 dark:text-zinc-400">{{ $router->wireguard_internal_ip }}</td>
+                        @endif
                         <td class="px-4 py-3">
                             <flux:badge :color="match ($router->detected_status ?? ($router->is_online ? 'Online' : 'Offline')) { 'Online' => 'green', 'Offline' => 'red', 'Recently seen' => 'amber', default => 'zinc' }">{{ $router->detected_status ?? ($router->is_online ? 'Online' : 'Offline') }}</flux:badge>
                         </td>
@@ -80,7 +84,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="px-4 py-10 text-center">
+                        <td colspan="{{ auth()->user()->isSuperAdmin() ? 6 : 4 }}" class="px-4 py-10 text-center">
                             <p class="font-medium">No routers match this view.</p>
                             <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Register the MikroTik router that will redirect customers to the captive portal.</p>
                             <flux:button type="button" variant="primary" icon="plus" class="mt-4" wire:click="create">Add Router</flux:button>
@@ -97,7 +101,7 @@
         <div class="space-y-5">
             <div>
                 <flux:heading size="lg">{{ $editingRouterId ? 'Edit Router' : 'Add Router' }}</flux:heading>
-                <flux:text class="mt-2">Router saves are mirrored into the FreeRADIUS nas table.</flux:text>
+                <flux:text class="mt-2">{{ auth()->user()->isSuperAdmin() ? 'Router saves are mirrored into the FreeRADIUS nas table.' : 'Add a router to one of your shops.' }}</flux:text>
             </div>
 
             @include('admin.partials.billing-usage', ['usage' => $billingUsage])
@@ -126,7 +130,7 @@
                                     <option value="{{ $shop->id }}">{{ $shop->name }} / {{ $shop->tenant->company_name }}</option>
                                 @endforeach
                             </flux:select>
-                            <flux:description>Create a tenant and shop first, then attach each MikroTik router to its shop. Selecting a shop fills in a suggested NAS identifier below.</flux:description>
+                            <flux:description>Create a shop first, then attach each MikroTik router to it.</flux:description>
                             <flux:error name="shop_id" />
                         </flux:field>
 
@@ -137,6 +141,7 @@
                             <flux:error name="name" />
                         </flux:field>
 
+                        @if (auth()->user()->isSuperAdmin())
                         <flux:field>
                             <flux:label>NAS identifier</flux:label>
                             <flux:input wire:model.blur="nas_identifier" icon="finger-print" placeholder="lagos-shop-01" required />
@@ -229,6 +234,12 @@
                                 <flux:input value="{{ $wireguard_public_key }}" icon="key" readonly copyable />
                                 <flux:description>Generated by MMS Radius and baked into this router's script. The scheduled WireGuard sync uses this to register the router as a peer on the Pi automatically &mdash; no manual copying needed.</flux:description>
                             </flux:field>
+                        @endif
+                        @else
+                            {{-- Tenants never see tunnel/RADIUS details (2026-12-28); they are filled in automatically. --}}
+                            @if ($errors->hasAny(['nas_identifier', 'wireguard_internal_ip', 'shared_secret', 'zerotier_ip', 'zerotier_node_id', 'tunnel_mode']))
+                                <p class="md:col-span-2 text-sm text-red-600 dark:text-red-400">This router's connection settings could not be generated. Please contact your platform admin.</p>
+                            @endif
                         @endif
                     </div>
 

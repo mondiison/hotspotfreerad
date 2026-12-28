@@ -178,10 +178,6 @@
                     <p class="mt-1 text-xs {{ $theme['muted'] }} sm:mt-2 sm:text-sm">Device {{ $macAddress }}</p>
                 </div>
             </div>
-            <div class="hidden rounded-md border {{ $theme['border'] }} px-3 py-2 text-right text-xs {{ $theme['muted'] }} sm:block">
-                <p>{{ $router->nas_identifier }}</p>
-                <p>{{ $router->wireguard_internal_ip }}</p>
-            </div>
         </header>
 
         @if ($design['show_banner'] && ($heroImageUrl || $flyerImageUrl || $slideImageUrls->isNotEmpty()))

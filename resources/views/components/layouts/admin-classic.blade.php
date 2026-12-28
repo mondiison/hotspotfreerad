@@ -47,7 +47,7 @@
                     <x-brand.symbol class="h-10 w-10 shrink-0" />
                     <span class="min-w-0" :class="{ 'lg:hidden': sidebarCollapsed }">
                         <span class="block truncate text-lg font-semibold">{{ config('app.name') }}</span>
-                        <span class="mt-1 block truncate text-sm text-zinc-500 dark:text-zinc-400">FreeRADIUS control</span>
+                        <span class="mt-1 block truncate text-sm text-zinc-500 dark:text-zinc-400">Wi-Fi billing</span>
                     </span>
                 </a>
 

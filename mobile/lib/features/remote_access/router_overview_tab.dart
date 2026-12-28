@@ -337,11 +337,13 @@ class _HeartbeatCard extends StatelessWidget {
     );
   }
 
+  // Plain names only (2026-12-28): the tunnel products are how the
+  // platform works inside, not something tenants need to see.
   String _tunnelLabel(String mode) {
     return switch (mode) {
-      'wireguard_zerotier' => 'WireGuard + ZeroTier',
-      'zerotier' => 'ZeroTier',
-      _ => 'WireGuard',
+      'wireguard_zerotier' => 'Standard + backup',
+      'zerotier' => 'Backup link',
+      _ => 'Standard',
     };
   }
 

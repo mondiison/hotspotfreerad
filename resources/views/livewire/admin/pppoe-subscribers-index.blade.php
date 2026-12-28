@@ -209,7 +209,7 @@
         <form wire:submit="save" class="space-y-6">
             <div>
                 <flux:heading size="lg">{{ $editingSubscriberId ? 'Edit PPPoE Customer' : 'Add PPPoE Customer' }}</flux:heading>
-                <flux:text class="mt-2">Credentials are synced to FreeRADIUS when the customer is active and not expired.</flux:text>
+                <flux:text class="mt-2">The login works while the customer is active and not expired.</flux:text>
             </div>
 
             <div class="grid gap-5 md:grid-cols-2">
@@ -281,7 +281,7 @@
                 </flux:field>
             </div>
 
-            <flux:checkbox wire:model.live="is_active" label="Active and provisioned to FreeRADIUS" />
+            <flux:checkbox wire:model.live="is_active" label="Active (can connect)" />
 
             <div class="flex justify-end gap-3">
                 <flux:button type="button" variant="ghost" wire:click="$set('showFormModal', false)">Cancel</flux:button>
@@ -367,7 +367,7 @@
                 <section class="overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900">
                     <div class="border-b border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-4 py-3">
                         <h3 class="font-semibold">RADIUS accounting sessions</h3>
-                        <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">These are the latest FreeRADIUS records for this PPPoE username.</p>
+                        <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">These are the latest connections for this PPPoE username.</p>
                     </div>
 
                     <div class="overflow-x-auto overflow-y-hidden">
@@ -554,7 +554,7 @@
                 </flux:field>
 
                 <div class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">
-                    Keep this password between the customer and installer. If it is exposed, use Edit to reset the PPPoE password and resync FreeRADIUS.
+                    Keep this password between the customer and installer. If it is exposed, use Edit to reset the PPPoE password.
                 </div>
 
                 <div class="flex flex-col justify-end gap-3 sm:flex-row">
@@ -573,7 +573,7 @@
         <div class="space-y-5">
             <div>
                 <flux:heading size="lg">Delete PPPoE Customer</flux:heading>
-                <flux:text class="mt-2">This removes the subscriber from MMS Radius and FreeRADIUS.</flux:text>
+                <flux:text class="mt-2">This removes the subscriber and stops their login.</flux:text>
             </div>
 
             @if ($deletingSubscriber)

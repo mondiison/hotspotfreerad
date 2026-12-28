@@ -124,7 +124,7 @@
             ['label' => 'Routers Online', 'value' => "{$onlineRouterCount}/{$routerCount}", 'hint' => 'Reachable on a 5-minute heartbeat ping, or with an active accounting session', 'href' => route('admin.routers.index', ['status' => 'online'])],
             ['label' => 'Active Plans', 'value' => "{$activePackageCount}/{$packageCount}", 'hint' => 'Published packages customers can select', 'href' => route('admin.packages.index', ['status' => 'active'])],
             ['label' => 'Active Access', 'value' => $activeSubscriptionCount, 'hint' => 'Unexpired app subscriptions', 'href' => route('admin.subscriptions.index', ['status' => 'active'])],
-            ['label' => 'Users Online', 'value' => is_null($onlineUserCount) ? 'Not ready' : $onlineUserCount, 'hint' => $radiusAccountingReady ? 'Unique active RADIUS usernames' : 'radacct table has not been created', 'href' => route('admin.dashboard', ['open' => 'users-online']).'#users-online-section'],
+            ['label' => 'Users Online', 'value' => is_null($onlineUserCount) ? 'Not ready' : $onlineUserCount, 'hint' => $radiusAccountingReady ? 'Devices connected right now' : 'Not available yet', 'href' => route('admin.dashboard', ['open' => 'users-online']).'#users-online-section'],
             ['label' => 'Gross Sales', 'value' => 'NGN '.number_format($paidRevenue, 2), 'hint' => 'Successful customer payments', 'href' => route('admin.reports.sales')],
             ['label' => 'Estimated Profit', 'value' => 'NGN '.number_format($estimatedProfit, 2), 'hint' => 'Tenant net sales minus expenses', 'href' => route('admin.reports.sales')],
         ] as $stat)
@@ -189,7 +189,7 @@
                         <flux:badge color="amber">{{ $offlineRouterCount }} need{{ $offlineRouterCount === 1 ? 's' : '' }} attention</flux:badge>
                     @endif
                 </div>
-                <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Status combines a 5-minute heartbeat ping with recent FreeRADIUS accounting activity. Routers needing attention are sorted first below.</p>
+                <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Status combines a regular router check with recent customer activity. Routers needing attention are sorted first below.</p>
             </div>
             <div class="flex shrink-0 gap-2">
                 @if ($offlineRouterCount > 0)
@@ -272,7 +272,7 @@
                 @foreach ([
                     ['label' => 'Tenants', 'value' => $tenantCount, 'hint' => auth()->user()->isSuperAdmin() ? 'Total platform customers' : 'Your assigned tenant', 'href' => auth()->user()->isSuperAdmin() ? route('admin.tenants.index') : null],
                     ['label' => 'Locations', 'value' => $shopCount, 'hint' => 'Active hotspot shops/sites', 'href' => route('admin.shops.index')],
-                    ['label' => 'RADIUS Sessions', 'value' => is_null($activeSessionCount) ? 'Not ready' : $activeSessionCount, 'hint' => $radiusAccountingReady ? 'Live accounting sessions' : 'radacct table has not been created', 'href' => route('admin.dashboard', ['open' => 'users-online']).'#users-online-section'],
+                    ['label' => 'RADIUS Sessions', 'value' => is_null($activeSessionCount) ? 'Not ready' : $activeSessionCount, 'hint' => $radiusAccountingReady ? 'Live connections' : 'Not available yet', 'href' => route('admin.dashboard', ['open' => 'users-online']).'#users-online-section'],
                     ['label' => 'Usage Today', 'value' => $formatBytes($todayUsageBytes), 'hint' => 'Upload + download from sessions started today', 'href' => null],
                     ['label' => 'Total Usage', 'value' => $formatBytes($totalUsageBytes), 'hint' => 'All accounting traffic for scoped routers', 'href' => null],
                     ['label' => auth()->user()->isSuperAdmin() ? 'Platform Commission' : 'Platform Fees', 'value' => 'NGN '.number_format($platformCommission, 2), 'hint' => 'Commission deducted from sales', 'href' => route('admin.reports.sales')],
@@ -338,7 +338,7 @@
             <div class="mt-5 grid gap-3 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
                 @foreach ([
                     ['label' => 'Active', 'value' => $posSummary['active'], 'href' => route('admin.pos-devices.index', ['status' => 'active']), 'hint' => 'Can authenticate now'],
-                    ['label' => 'Online', 'value' => is_null($posSummary['online']) ? 'Not ready' : $posSummary['online'], 'href' => route('admin.pos-devices.index', ['status' => 'active']), 'hint' => $posSummary['accounting_ready'] ? 'Open accounting sessions' : 'radacct not ready'],
+                    ['label' => 'Online', 'value' => is_null($posSummary['online']) ? 'Not ready' : $posSummary['online'], 'href' => route('admin.pos-devices.index', ['status' => 'active']), 'hint' => $posSummary['accounting_ready'] ? 'Connected right now' : 'Not available yet'],
                     ['label' => 'Due Soon', 'value' => $posSummary['due_soon'], 'href' => route('admin.pos-devices.index', ['status' => 'expiring_soon']), 'hint' => 'Expires within 7 days'],
                     ['label' => 'Expired', 'value' => $posSummary['expired'], 'href' => route('admin.pos-devices.index', ['status' => 'expired']), 'hint' => 'Needs renewal'],
                     ['label' => 'Unsynced', 'value' => $posSummary['unsynced'], 'href' => route('admin.pos-devices.index', ['status' => 'unsynced']), 'hint' => 'Not pushed to RADIUS'],
@@ -408,7 +408,7 @@
             <div class="mt-5 grid gap-3 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
                 @foreach ([
                     ['label' => 'Active', 'value' => $pppoeSummary['active'], 'href' => route('admin.pppoe-subscribers.index', ['status' => 'active']), 'hint' => 'Can authenticate now'],
-                    ['label' => 'Online', 'value' => is_null($pppoeSummary['online']) ? 'Not ready' : $pppoeSummary['online'], 'href' => route('admin.pppoe-subscribers.index', ['status' => 'active']), 'hint' => $pppoeSummary['accounting_ready'] ? 'Open accounting sessions' : 'radacct not ready'],
+                    ['label' => 'Online', 'value' => is_null($pppoeSummary['online']) ? 'Not ready' : $pppoeSummary['online'], 'href' => route('admin.pppoe-subscribers.index', ['status' => 'active']), 'hint' => $pppoeSummary['accounting_ready'] ? 'Connected right now' : 'Not available yet'],
                     ['label' => 'Due Soon', 'value' => $pppoeSummary['due_soon'], 'href' => route('admin.pppoe-subscribers.index', ['status' => 'expiring_soon']), 'hint' => 'Expires within 7 days'],
                     ['label' => 'Expired', 'value' => $pppoeSummary['expired'], 'href' => route('admin.pppoe-subscribers.index', ['status' => 'expired']), 'hint' => 'Needs renewal'],
                     ['label' => 'Unsynced', 'value' => $pppoeSummary['unsynced'], 'href' => route('admin.pppoe-subscribers.index', ['status' => 'unsynced']), 'hint' => 'Not pushed to RADIUS'],
@@ -1039,7 +1039,7 @@
 
         <flux:accordion.item id="users-online-section" heading="Users Online" :expanded="request()->query('open') === 'users-online'">
             <div class="flex items-center justify-between gap-4">
-                <p class="text-sm text-zinc-500 dark:text-zinc-400">Live sessions from FreeRADIUS accounting, grouped by routers this admin can access.</p>
+                <p class="text-sm text-zinc-500 dark:text-zinc-400">Devices connected right now, grouped by the routers you can access.</p>
             </div>
 
             <div class="mt-5 overflow-x-auto overflow-y-hidden rounded-lg border border-zinc-200 dark:border-zinc-700">
@@ -1071,7 +1071,7 @@
                         @empty
                             <tr>
                                 <td colspan="5" class="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">
-                                    {{ $radiusAccountingReady ? 'No users are online right now.' : 'FreeRADIUS accounting is not available yet.' }}
+                                    {{ $radiusAccountingReady ? 'No users are online right now.' : 'Live connection data is not available yet.' }}
                                 </td>
                             </tr>
                         @endforelse

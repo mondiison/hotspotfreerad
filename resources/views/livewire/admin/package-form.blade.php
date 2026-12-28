@@ -43,7 +43,7 @@
                     <flux:field>
                         <flux:label>RADIUS group name</flux:label>
                         <flux:input wire:model.blur="radius_group_name" icon="server-stack" placeholder="Auto-generated if blank" />
-                        <flux:description>Leave blank unless you need a specific FreeRADIUS group name.</flux:description>
+                        <flux:description>Leave blank; it is set automatically.</flux:description>
                         <flux:error name="radius_group_name" />
                     </flux:field>
 
@@ -69,7 +69,7 @@
                         <h2 class="text-base font-semibold">Access Rules</h2>
                         <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
                             @if ($service_type === 'pppoe')
-                                PPPoE bandwidth is sent to MikroTik through FreeRADIUS as <code>Mikrotik-Rate-Limit</code>.
+                                PPPoE customers get this speed on the router automatically.
                             @elseif ($service_type === 'both')
                                 The same bandwidth profile applies to hotspot customers and PPPoE subscribers.
                             @else

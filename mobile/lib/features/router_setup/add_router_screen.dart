@@ -133,23 +133,23 @@ class _AddRouterScreenState extends ConsumerState<AddRouterScreen> {
                     decoration: const InputDecoration(
                       labelText: 'Connection type',
                       helperText:
-                          'Unsure? Leave this as WireGuard -- switch to ZeroTier only if this '
-                          'site is behind CGNAT (common on Starlink/mobile data) and a plain '
-                          'WireGuard tunnel never comes online.',
+                          'Unsure? Leave this as Standard. Choose the backup link only if '
+                          'this site uses Starlink or mobile data and Standard never comes '
+                          'online.',
                       helperMaxLines: 3,
                     ),
                     items: const [
                       DropdownMenuItem(
                         value: 'wireguard',
-                        child: Text('WireGuard (default)'),
+                        child: Text('Standard (recommended)'),
                       ),
                       DropdownMenuItem(
                         value: 'wireguard_zerotier',
-                        child: Text('WireGuard + ZeroTier fallback'),
+                        child: Text('Standard + backup link'),
                       ),
                       DropdownMenuItem(
                         value: 'zerotier',
-                        child: Text('ZeroTier only (CGNAT sites)'),
+                        child: Text('Backup link only (Starlink / mobile data)'),
                       ),
                     ],
                     onChanged: (value) =>

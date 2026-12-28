@@ -152,7 +152,7 @@
         <form wire:submit="save" class="space-y-6">
             <div>
                 <flux:heading size="lg">{{ $editingDeviceId ? 'Edit POS Device' : 'Add POS Device' }}</flux:heading>
-                <flux:text class="mt-2">Active POS devices are synced to FreeRADIUS by MAC address for the POS SSID/VLAN.</flux:text>
+                <flux:text class="mt-2">Active POS devices are allowed onto the POS Wi-Fi by their device (MAC) address.</flux:text>
             </div>
 
             <div class="grid gap-5 md:grid-cols-2">
@@ -227,7 +227,7 @@
             </div>
 
             <section class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 p-4 text-sm text-zinc-600 dark:text-zinc-400">
-                POS terminals should connect to the password-protected POS SSID on VLAN 50. The Wi-Fi password protects the radio, while this record controls renewal, expiry, and bandwidth through FreeRADIUS.
+                POS terminals should connect to the password-protected POS SSID on VLAN 50. The Wi-Fi password protects the radio, while this record controls renewal, expiry, and speed.
             </section>
 
             <div class="flex justify-end gap-3">
