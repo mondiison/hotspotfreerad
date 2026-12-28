@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -13,6 +14,7 @@ final platformSubscriptionProvider =
       final response = await client.get('/platform-billing');
       return PlatformSubscription.fromJson(
         response['data'] as Map<String, dynamic>,
+        offlinePayment: response['offline_payment'] as Map<String, dynamic>?,
       );
     });
 
@@ -55,56 +57,148 @@ class PlatformSubscriptionCard extends ConsumerWidget {
         ? DateFormat('d MMM yyyy').format(sub.endsAt!)
         : null;
 
+    final offline = needsAction ? sub.offlinePayment : null;
+
     return Card(
       color: bg,
       margin: EdgeInsets.only(bottom: compact ? 0 : 16),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: fg),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    [
-                      sub.plan ?? 'Your plan',
-                      if (sub.isTrial) 'Free trial',
-                    ].join(' · '),
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    sub.headline,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: needsAction ? fg : null,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (endsText != null && !sub.isNone)
-                    Text(endsText, style: theme.textTheme.bodySmall),
-                ],
-              ),
-            ),
-            if (sub.renewUrl.isNotEmpty)
-              needsAction
-                  ? FilledButton(
-                      onPressed: () => _open(sub.renewUrl),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: fg,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
+            Row(
+              children: [
+                Icon(icon, color: fg),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        [
+                          sub.plan ?? 'Your plan',
+                          if (sub.isTrial) 'Free trial',
+                        ].join(' · '),
+                        style: theme.textTheme.bodySmall,
                       ),
-                      child: Text(sub.isEndingSoon ? 'Renew' : 'Renew now'),
-                    )
-                  : TextButton(
-                      onPressed: () => _open(sub.renewUrl),
-                      child: const Text('Manage'),
-                    ),
+                      const SizedBox(height: 2),
+                      Text(
+                        sub.headline,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: needsAction ? fg : null,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (endsText != null && !sub.isNone)
+                        Text(endsText, style: theme.textTheme.bodySmall),
+                    ],
+                  ),
+                ),
+                if (sub.renewUrl.isNotEmpty)
+                  needsAction
+                      ? FilledButton(
+                          onPressed: () => _open(sub.renewUrl),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: fg,
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                          ),
+                          child: Text(sub.isEndingSoon ? 'Renew' : 'Renew now'),
+                        )
+                      : TextButton(
+                          onPressed: () => _open(sub.renewUrl),
+                          child: const Text('Manage'),
+                        ),
+              ],
+            ),
+            if (offline != null)
+              Padding(
+                padding: const EdgeInsets.only(left: 36, top: 4),
+                child: TextButton.icon(
+                  onPressed: () => _showTransferDetails(context, offline),
+                  icon: Icon(
+                    Icons.account_balance_outlined,
+                    color: fg,
+                    size: 18,
+                  ),
+                  label: Text(
+                    'Pay by bank transfer',
+                    style: TextStyle(color: fg, fontWeight: FontWeight.w600),
+                  ),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
+    );
+  }
+
+  /// Bank details plus "send proof on WhatsApp" (2026-12-28).
+  void _showTransferDetails(BuildContext context, OfflinePaymentDetails d) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        Widget row(String label, String value, {bool copy = false}) => ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(label, style: theme.textTheme.bodySmall),
+          subtitle: Text(
+            value,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          trailing: copy
+              ? IconButton(
+                  tooltip: 'Copy',
+                  icon: const Icon(Icons.copy),
+                  onPressed: () {
+                    Clipboard.setData(ClipboardData(text: value));
+                    ScaffoldMessenger.of(sheetContext).showSnackBar(
+                      const SnackBar(content: Text('Account number copied')),
+                    );
+                  },
+                )
+              : null,
+        );
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Pay by bank transfer', style: theme.textTheme.titleLarge),
+                const SizedBox(height: 4),
+                Text(
+                  'Transfer to this account, then send us proof of payment. We\'ll renew your subscription once it\'s confirmed.',
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 8),
+                row('Bank', d.bankName),
+                row('Account number', d.accountNumber, copy: true),
+                row('Account name', d.accountName),
+                if (d.note != null) ...[
+                  const SizedBox(height: 4),
+                  Text(d.note!, style: theme.textTheme.bodyMedium),
+                ],
+                if (d.whatsappUrl != null) ...[
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: () => _open(d.whatsappUrl!),
+                    icon: const Icon(Icons.chat_outlined),
+                    label: const Text('Send proof on WhatsApp'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 

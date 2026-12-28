@@ -9,6 +9,9 @@ class PlatformSubscription {
   final int? daysLeft;
   final String renewUrl;
 
+  /// Where to pay by bank transfer (2026-12-28); null when not set up.
+  final OfflinePaymentDetails? offlinePayment;
+
   PlatformSubscription({
     required this.state,
     this.plan,
@@ -16,6 +19,7 @@ class PlatformSubscription {
     this.endsAt,
     this.daysLeft,
     required this.renewUrl,
+    this.offlinePayment,
   });
 
   bool get isLapsed => state == 'lapsed';
@@ -36,7 +40,10 @@ class PlatformSubscription {
     return isTrial ? 'Free trial ends $when' : 'Renews $when';
   }
 
-  factory PlatformSubscription.fromJson(Map<String, dynamic> json) {
+  factory PlatformSubscription.fromJson(
+    Map<String, dynamic> json, {
+    Map<String, dynamic>? offlinePayment,
+  }) {
     return PlatformSubscription(
       state: json['state'] as String? ?? 'none',
       plan: json['plan'] as String?,
@@ -46,6 +53,35 @@ class PlatformSubscription {
           : null,
       daysLeft: json['days_left'] as int?,
       renewUrl: json['renew_url'] as String? ?? '',
+      offlinePayment: offlinePayment == null
+          ? null
+          : OfflinePaymentDetails.fromJson(offlinePayment),
+    );
+  }
+}
+
+class OfflinePaymentDetails {
+  final String bankName;
+  final String accountNumber;
+  final String accountName;
+  final String? note;
+  final String? whatsappUrl;
+
+  OfflinePaymentDetails({
+    required this.bankName,
+    required this.accountNumber,
+    required this.accountName,
+    this.note,
+    this.whatsappUrl,
+  });
+
+  factory OfflinePaymentDetails.fromJson(Map<String, dynamic> json) {
+    return OfflinePaymentDetails(
+      bankName: json['bank_name'] as String? ?? '',
+      accountNumber: json['account_number'] as String? ?? '',
+      accountName: json['account_name'] as String? ?? '',
+      note: json['note'] as String?,
+      whatsappUrl: json['whatsapp_url'] as String?,
     );
   }
 }
