@@ -328,7 +328,8 @@
             @include('admin.partials.offline-billing-payment', ['offlinePayment' => app(\App\Services\OfflineBillingPaymentService::class)->detailsFor($tenant, $currentSubscription?->billingPlan?->name, $currentSubscription?->billingPlan ? (float) $currentSubscription->billingPlan->monthly_price : null)])
         </div>
 
-        <section class="mt-6 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-6" x-data="{ couponCode: '{{ old('coupon_code', '') }}' }">
+        <?php $renewalOffer = app(\App\Services\RenewalCouponService::class)->offerFor($tenant); ?>
+        <section class="mt-6 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-6" x-data="{ couponCode: @js(old('coupon_code', request('coupon', $renewalOffer['code'] ?? ''))) }">
             <div class="flex flex-col justify-between gap-3 md:flex-row md:items-start">
                 <div>
                     <h2 class="font-semibold">Choose Platform Plan</h2>
@@ -338,6 +339,12 @@
                     <flux:badge color="amber">Platform gateway not ready</flux:badge>
                 @endunless
             </div>
+
+            @if ($renewalOffer)
+                <div class="mt-4 rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900 dark:border-teal-900 dark:bg-teal-950/30 dark:text-teal-200">
+                    Renewal offer: use code <strong class="font-mono">{{ $renewalOffer['code'] }}</strong> for {{ $renewalOffer['summary'] }}. It's filled in below.
+                </div>
+            @endif
 
             <div class="mt-4 max-w-xs">
                 <flux:field>

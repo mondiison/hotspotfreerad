@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\BillingPlan;
+use App\Models\Coupon;
 use App\Models\PlatformBillingPayment;
 use App\Models\Tenant;
+use App\Services\RenewalCouponService;
 use App\Services\TenantManagementService;
 use App\Support\SubscriptionTimeline;
 use Illuminate\Http\JsonResponse;
@@ -82,6 +84,16 @@ class TenantController extends Controller
         return response()->json(['message' => 'Tenant created. The owner has been emailed a temporary password.'] + $this->show($request, $tenant->refresh())->getData(true), 201);
     }
 
+    /** The coupon offered to this tenant on renewal; null clears it (2026-12-28). */
+    public function setRenewalCoupon(Request $request, Tenant $tenant, RenewalCouponService $renewal): JsonResponse
+    {
+        $this->superAdminOnly($request);
+        $data = $request->validate(['coupon_id' => ['nullable', 'integer', 'exists:coupons,id']]);
+        $renewal->setForTenant($tenant, $data['coupon_id'] ?? null, $request->user());
+
+        return response()->json(['message' => filled($data['coupon_id'] ?? null) ? 'Renewal coupon set' : 'Renewal coupon removed'] + $this->show($request, $tenant->refresh())->getData(true));
+    }
+
     /** Record a renewal paid outside the app (cash, bank transfer). */
     public function recordPayment(Request $request, Tenant $tenant, TenantManagementService $tenants): JsonResponse
     {
@@ -93,6 +105,7 @@ class TenantController extends Controller
             'method' => ['required', Rule::in(['cash', 'bank_transfer', 'other'])],
             'reference' => ['nullable', 'string', 'max:255'],
             'note' => ['nullable', 'string', 'max:1000'],
+            'coupon_code' => ['nullable', 'string', 'max:50'],
         ]);
 
         $payment = $tenants->recordOfflinePayment($tenant, $data, $request->user());
@@ -109,6 +122,13 @@ class TenantController extends Controller
         return response()->json([
             'data' => $this->summary($tenant),
             'plans' => BillingPlan::query()->where('is_active', true)->orderBy('monthly_price')->get(['id', 'name', 'monthly_price', 'currency']),
+            // Renewal coupon (2026-12-28): this tenant's own pick, what they're actually offered, and the choices.
+            'renewal_coupon' => [
+                'tenant_coupon_id' => $tenant->renewal_coupon_id,
+                'offer' => app(RenewalCouponService::class)->offerFor($tenant),
+            ],
+            'coupons' => Coupon::query()->where('is_active', true)->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))->orderBy('code')->get()
+                ->map(fn (Coupon $c): array => ['id' => $c->id, 'code' => $c->code, 'summary' => app(RenewalCouponService::class)->describe($c)])->values(),
             // Pick the 10 newest ids first, then load those rows: sorting whole
             // rows (large JSON payloads) ran MySQL out of sort memory (2026-12-28).
             'payments' => PlatformBillingPayment::query()->with('billingPlan')

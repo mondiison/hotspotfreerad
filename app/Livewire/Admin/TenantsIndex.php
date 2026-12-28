@@ -4,8 +4,10 @@ namespace App\Livewire\Admin;
 
 use App\Livewire\Concerns\SortsTable;
 use App\Models\BillingPlan;
+use App\Models\Coupon;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\RenewalCouponService;
 use App\Services\TenantManagementService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -115,6 +117,11 @@ class TenantsIndex extends Component
 
     public string $payment_note = '';
 
+    public string $payment_coupon_code = '';
+
+    /** This tenant's own renewal coupon (2026-12-28), see RenewalCouponService. */
+    public string $renewal_coupon_id = '';
+
     public ?string $paymentError = null;
 
     // 2026-10-10: automated subaccount settlement pilot (Paystack only) --
@@ -206,6 +213,7 @@ class TenantsIndex extends Component
         $this->subscription_ends_at = ($currentSub?->status === 'trialing' ? $currentSub?->trial_ends_at : $currentSub?->current_period_ends_at)?->format('Y-m-d') ?? '';
         $this->subscriptionEndError = null;
         $this->resetPaymentForm($this->billing_plan_id);
+        $this->renewal_coupon_id = (string) ($tenant->renewal_coupon_id ?? '');
         $this->savedMessage = null;
         $this->showFormModal = true;
     }
@@ -273,6 +281,7 @@ class TenantsIndex extends Component
             'method' => $this->payment_method,
             'reference' => $this->payment_reference,
             'note' => $this->payment_note,
+            'coupon_code' => $this->payment_coupon_code,
         ], [
             'billing_plan_id' => ['required', 'integer', 'exists:billing_plans,id'],
             'months' => ['required', 'integer', 'min:1', 'max:24'],
@@ -280,6 +289,7 @@ class TenantsIndex extends Component
             'method' => ['required', 'in:cash,bank_transfer,other'],
             'reference' => ['nullable', 'string', 'max:255'],
             'note' => ['nullable', 'string', 'max:1000'],
+            'coupon_code' => ['nullable', 'string', 'max:50'],
         ], [], ['billing_plan_id' => 'plan'])->validate();
 
         $payment = $tenants->recordOfflinePayment(Tenant::findOrFail($this->editingTenantId), $data, auth()->user());
@@ -291,6 +301,17 @@ class TenantsIndex extends Component
         $this->resetPaymentForm($this->billing_plan_id);
     }
 
+    public function saveRenewalCoupon(RenewalCouponService $renewal): void
+    {
+        if (! $this->editingTenantId) {
+            return;
+        }
+
+        $this->validate(['renewal_coupon_id' => ['nullable', 'integer', 'exists:coupons,id']]);
+        $renewal->setForTenant(Tenant::findOrFail($this->editingTenantId), $this->renewal_coupon_id !== '' ? (int) $this->renewal_coupon_id : null, auth()->user());
+        $this->savedMessage = $this->renewal_coupon_id !== '' ? 'Renewal coupon set for this tenant.' : 'This tenant now gets the coupon for all tenants (if any).';
+    }
+
     private function resetPaymentForm(string $planId = ''): void
     {
         $this->payment_plan_id = $planId;
@@ -299,6 +320,7 @@ class TenantsIndex extends Component
         $this->payment_method = 'bank_transfer';
         $this->payment_reference = '';
         $this->payment_note = '';
+        $this->payment_coupon_code = '';
         $this->paymentError = null;
     }
 
@@ -471,6 +493,8 @@ class TenantsIndex extends Component
             'deletingTenant' => $this->deletingTenantId ? Tenant::find($this->deletingTenantId) : null,
             'securitySummary' => $this->securitySummary(),
             'billingPlans' => BillingPlan::where('is_active', true)->orderBy('monthly_price')->get(),
+            'renewalCoupons' => Coupon::query()->where('is_active', true)->orderBy('code')->get(['id', 'code']),
+            'renewalOffer' => $this->editingTenantId && ($t = Tenant::find($this->editingTenantId)) ? app(RenewalCouponService::class)->offerFor($t) : null,
         ]);
     }
 

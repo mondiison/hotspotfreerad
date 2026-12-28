@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use App\Models\BillingPlan;
 use App\Models\Coupon;
 use App\Services\CouponService;
+use App\Services\RenewalCouponService;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
@@ -46,9 +47,20 @@ class CouponsManager extends Component
 
     public ?string $savedMessage = null;
 
-    public function mount(CouponService $coupons): void
+    /** The coupon offered to every tenant on renewal (2026-12-28), see RenewalCouponService. */
+    public string $renewal_coupon_id = '';
+
+    public function mount(CouponService $coupons, RenewalCouponService $renewal): void
     {
         $coupons->assertSuperAdmin(auth()->user());
+        $this->renewal_coupon_id = (string) ($renewal->globalCouponId() ?? '');
+    }
+
+    public function saveRenewalCoupon(RenewalCouponService $renewal): void
+    {
+        $this->validate(['renewal_coupon_id' => ['nullable', 'integer', 'exists:coupons,id']]);
+        $renewal->setGlobal($this->renewal_coupon_id !== '' ? (int) $this->renewal_coupon_id : null, auth()->user());
+        $this->savedMessage = $this->renewal_coupon_id !== '' ? 'Renewal coupon saved: tenants will see it in their reminders and on their Billing page.' : 'Renewal coupon removed.';
     }
 
     public function create(): void

@@ -19,6 +19,25 @@
         </flux:button>
     </div>
 
+    {{-- Renewal coupon for every tenant (2026-12-28). A tenant's own coupon, set on the Tenants page, wins over this. --}}
+    <div class="mb-4 rounded-lg border border-teal-200 bg-teal-50 p-4 dark:border-teal-900 dark:bg-teal-950/30">
+        <p class="text-sm font-semibold text-zinc-950 dark:text-zinc-100">Renewal coupon for all tenants</p>
+        <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">Put in every tenant's renewal reminders (in-app, push and email), pre-filled on their Billing page, and shown with the bank transfer details. A coupon set for one tenant on the Tenants page replaces this for them. It is only offered while the tenant can still use it.</p>
+        <div class="mt-3 flex flex-wrap items-end gap-3">
+            <flux:field class="w-72">
+                <flux:label>Coupon</flux:label>
+                <flux:select wire:model="renewal_coupon_id">
+                    <flux:select.option value="">None</flux:select.option>
+                    @foreach ($coupons->where('is_active', true) as $renewalOption)
+                        <flux:select.option value="{{ $renewalOption->id }}">{{ $renewalOption->code }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+                <flux:error name="renewal_coupon_id" />
+            </flux:field>
+            <flux:button type="button" variant="outline" wire:click="saveRenewalCoupon">Save</flux:button>
+        </div>
+    </div>
+
     @if ($coupons->isEmpty())
         <p class="text-sm text-zinc-500 dark:text-zinc-400">No coupons yet -- create one to let a tenant apply a discount at platform billing checkout.</p>
     @endif

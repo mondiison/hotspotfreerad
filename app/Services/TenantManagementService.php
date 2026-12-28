@@ -337,17 +337,30 @@ class TenantManagementService
         $this->assertSuperAdmin($actor);
         $plan = BillingPlan::findOrFail($data['billing_plan_id']);
         $months = max(1, (int) $data['months']);
+        $fullPrice = round((float) $plan->monthly_price * $months, 2);
+
+        // A coupon (2026-12-28) is checked exactly like online checkout, so
+        // its limits hold either way. Percentage off applies to the whole
+        // payment, a fixed amount comes off once, free months are added.
+        $coupon = null;
+        $discount = ['charge_amount' => $fullPrice, 'discount_amount' => 0.0, 'free_months' => 0];
+        if (filled($data['coupon_code'] ?? null)) {
+            $coupons = app(CouponService::class);
+            $coupon = $coupons->resolveForCheckout((string) $data['coupon_code'], $plan, $tenant);
+            $discount = $coupons->previewDiscount($coupon, $fullPrice);
+        }
+
         $amount = isset($data['amount']) && $data['amount'] !== null
             ? round((float) $data['amount'], 2)
-            : round((float) $plan->monthly_price * $months, 2);
+            : (float) $discount['charge_amount'];
 
-        return DB::transaction(function () use ($tenant, $plan, $months, $amount, $data, $actor): PlatformBillingPayment {
+        return DB::transaction(function () use ($tenant, $plan, $months, $amount, $data, $actor, $coupon, $discount, $fullPrice): PlatformBillingPayment {
             $current = $tenant->loadMissing('currentBillingSubscription')->currentBillingSubscription;
             $currentEnd = SubscriptionTimeline::endsAt($current);
             $startsAt = ($currentEnd && $currentEnd->isFuture() && ! SubscriptionTimeline::isLapsed($current))
                 ? Carbon::parse($currentEnd)
                 : now();
-            $endsAt = $startsAt->copy()->addMonths($months)->endOfDay();
+            $endsAt = $startsAt->copy()->addMonths($months + (int) $discount['free_months'])->endOfDay();
             $reference = filled($data['reference'] ?? null) ? $data['reference'] : null;
             $txRef = 'OFF-'.$tenant->id.'-'.now()->format('YmdHis').'-'.Str::upper(Str::random(4));
 
@@ -381,13 +394,21 @@ class TenantManagementService
                 'currency' => $plan->currency,
                 'status' => 'successful',
                 'paid_at' => now(),
+                'coupon_id' => $coupon?->id,
+                'coupon_free_months' => (int) $discount['free_months'],
                 'payload' => [
                     'method' => $data['method'],
                     'months' => $months,
                     'recorded_by' => $actor->email,
                     'note' => $data['note'] ?? null,
+                    'coupon_code' => $coupon?->code,
+                    'coupon_discount_amount' => $coupon ? (float) $discount['discount_amount'] : null,
                 ],
             ]);
+
+            if ($coupon) {
+                app(CouponService::class)->recordRedemption($coupon, $tenant, $subscription, max(0.0, $fullPrice - $amount), (int) $discount['free_months']);
+            }
 
             app(SecurityActivityService::class)->log(
                 $actor,

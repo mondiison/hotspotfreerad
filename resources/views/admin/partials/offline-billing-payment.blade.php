@@ -17,6 +17,9 @@
                     </div>
                     <div><dt class="text-xs text-zinc-500">Account name</dt><dd class="font-medium">{{ $offlinePayment['account_name'] }}</dd></div>
                 </dl>
+                @if (! empty($offlinePayment['coupon']))
+                    <p class="mt-2 text-sm text-teal-800 dark:text-teal-300">Your renewal offer: <strong class="font-mono">{{ $offlinePayment['coupon']['code'] }}</strong> ({{ $offlinePayment['coupon']['summary'] }}). Mention it when you send proof and we'll apply it.</p>
+                @endif
                 @if (! empty($offlinePayment['note']))
                     <p class="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{{ $offlinePayment['note'] }}</p>
                 @endif

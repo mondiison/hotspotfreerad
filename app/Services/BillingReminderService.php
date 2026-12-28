@@ -29,7 +29,10 @@ class BillingReminderService
     {
         $tenants = 0;
         Tenant::query()->with('currentBillingSubscription')->get()->each(function (Tenant $tenant) use (&$tenants): void {
-            if ($this->remind($tenant->currentBillingSubscription, NotificationRecipients::tenantAdmins($tenant), route('admin.billing.index'), 'Your platform subscription')) {
+            // A renewal coupon (2026-12-28) goes in the message and pre-fills the Billing page.
+            $offer = app(RenewalCouponService::class)->offerFor($tenant);
+            $url = route('admin.billing.index', $offer ? ['coupon' => $offer['code']] : []);
+            if ($this->remind($tenant->currentBillingSubscription, NotificationRecipients::tenantAdmins($tenant), $url, 'Your platform subscription', $offer)) {
                 $tenants++;
             }
         });
@@ -45,7 +48,8 @@ class BillingReminderService
         return ['tenants' => $tenants, 'clients' => $clients];
     }
 
-    private function remind(?Model $subscription, Collection $recipients, string $url, string $what): bool
+    /** @param  array{code: string, summary: string}|null  $offer */
+    private function remind(?Model $subscription, Collection $recipients, string $url, string $what, ?array $offer = null): bool
     {
         $stage = SubscriptionTimeline::dueStage($subscription);
         if (! $stage || $recipients->isEmpty()) {
@@ -66,6 +70,9 @@ class BillingReminderService
         }
 
         [$title, $body] = $this->message($stage, $endsAt->format('M j'), $what, SubscriptionTimeline::isTrial($subscription));
+        if ($offer) {
+            $body .= " Use code {$offer['code']} for {$offer['summary']}.";
+        }
 
         try {
             Notification::send($recipients, new EventNotification(NotificationEvents::BILLING_EXPIRING, $title, $body, $url));

@@ -3,9 +3,11 @@
 namespace App\Notifications;
 
 use App\Notifications\Channels\FcmChannel;
+use App\Notifications\Concerns\ThrottlesMail;
 use App\Support\NotificationEvents;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /**
@@ -20,7 +22,7 @@ use Illuminate\Notifications\Notification;
  */
 class EventNotification extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use Queueable, ThrottlesMail;
 
     public function __construct(
         public readonly string $event,
@@ -37,7 +39,22 @@ class EventNotification extends Notification implements ShouldQueue
             return [];
         }
 
-        return ['database', FcmChannel::class];
+        $channels = ['database', FcmChannel::class];
+
+        // Subscription reminders are also emailed (2026-12-28), throttled by
+        // ThrottlesMail so they never trip the mail provider's limit.
+        if ($this->event === NotificationEvents::BILLING_EXPIRING && ($notifiable->notify_by_email ?? true) && filled($notifiable->email ?? null)) {
+            $channels[] = 'mail';
+        }
+
+        return $channels;
+    }
+
+    public function toMail(object $notifiable): MailMessage
+    {
+        $mail = (new MailMessage)->subject($this->title)->line($this->body);
+
+        return $this->url ? $mail->action('Renew now', $this->url) : $mail;
     }
 
     /** @return array<string, mixed> */

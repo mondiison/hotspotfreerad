@@ -83,17 +83,23 @@ class OfflineBillingPaymentService
         $local = NigerianPhoneNumber::normalize($whatsapp);
         $digits = str_starts_with($local, '0') ? '234'.substr($local, 1) : $local;
 
+        // A renewal coupon (2026-12-28) is mentioned so the super admin applies it when recording.
+        $offer = $tenant ? app(RenewalCouponService::class)->offerFor($tenant) : null;
+
         $message = 'Hi, I have paid'
             .($amount ? ' NGN '.number_format($amount) : '')
             .' for '.($tenant?->company_name ?? 'my account')
             .($planName ? " ({$planName} plan)" : '')
-            .' by bank transfer. Here is my proof of payment.';
+            .' by bank transfer'
+            .($offer ? " with coupon {$offer['code']}" : '')
+            .'. Here is my proof of payment.';
 
         return [
             'bank_name' => $bank['bank_name'],
             'account_number' => $bank['account_number'],
             'account_name' => $bank['account_name'],
             'note' => $settings['note'] !== '' ? $settings['note'] : null,
+            'coupon' => $offer,
             'whatsapp_number' => $digits !== '' ? $digits : null,
             'whatsapp_url' => $digits !== '' ? 'https://wa.me/'.$digits.'?text='.rawurlencode($message) : null,
         ];

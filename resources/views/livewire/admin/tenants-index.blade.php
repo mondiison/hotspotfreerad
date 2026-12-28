@@ -293,6 +293,32 @@
                                     </div>
                                 @endif
 
+                                {{-- Renewal coupon for this tenant (2026-12-28). --}}
+                                <div class="mt-4 border-t border-blue-200 pt-4 dark:border-blue-800">
+                                    <h3 class="text-sm font-semibold text-zinc-950 dark:text-zinc-100">Renewal coupon</h3>
+                                    <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+                                        Offered in this tenant's renewal reminders and on their Billing page. "Use the one for all tenants" falls back to the coupon set on the Billing page.
+                                        @if ($renewalOffer)
+                                            They're currently offered <strong class="font-mono">{{ $renewalOffer['code'] }}</strong> ({{ $renewalOffer['summary'] }}).
+                                        @else
+                                            They're not offered a coupon right now.
+                                        @endif
+                                    </p>
+                                    <div class="mt-3 flex flex-wrap items-end gap-3">
+                                        <flux:field class="w-56">
+                                            <flux:label>Coupon</flux:label>
+                                            <flux:select wire:model="renewal_coupon_id">
+                                                <flux:select.option value="">Use the one for all tenants</flux:select.option>
+                                                @foreach ($renewalCoupons as $renewalCoupon)
+                                                    <flux:select.option value="{{ $renewalCoupon->id }}">{{ $renewalCoupon->code }}</flux:select.option>
+                                                @endforeach
+                                            </flux:select>
+                                            <flux:error name="renewal_coupon_id" />
+                                        </flux:field>
+                                        <flux:button type="button" variant="outline" wire:click="saveRenewalCoupon">Save coupon</flux:button>
+                                    </div>
+                                </div>
+
                                 {{-- Offline renewal payment (2026-12-28): cash or a direct bank transfer. --}}
                                 <div class="mt-4 border-t border-blue-200 pt-4 dark:border-blue-800">
                                     <h3 class="text-sm font-semibold text-zinc-950 dark:text-zinc-100">Record offline payment</h3>
@@ -343,6 +369,12 @@
                                             <flux:label>Note (optional)</flux:label>
                                             <flux:input wire:model="payment_note" />
                                             <flux:error name="note" />
+                                        </flux:field>
+                                        <flux:field>
+                                            <flux:label>Coupon code (optional)</flux:label>
+                                            <flux:input wire:model="payment_coupon_code" icon="ticket" placeholder="{{ $renewalOffer['code'] ?? 'e.g. WELCOME20' }}" />
+                                            <flux:description>Checked like online checkout. With no amount entered, the discount is applied for you.</flux:description>
+                                            <flux:error name="coupon_code" />
                                         </flux:field>
                                     </div>
                                     <div class="mt-3">

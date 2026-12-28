@@ -50,6 +50,7 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     Route::post('/tenants', [TenantController::class, 'store'])->name('api.tenants.store');
     Route::get('/tenants/{tenant:id}', [TenantController::class, 'show'])->name('api.tenants.show');
     Route::post('/tenants/{tenant:id}/payments', [TenantController::class, 'recordPayment'])->name('api.tenants.payments');
+    Route::post('/tenants/{tenant:id}/renewal-coupon', [TenantController::class, 'setRenewalCoupon'])->name('api.tenants.renewal-coupon');
     Route::post('/tenants/{tenant:id}/plan', [TenantController::class, 'setPlan'])->name('api.tenants.plan');
     Route::post('/tenants/{tenant:id}/end-date', [TenantController::class, 'setEndDate'])->name('api.tenants.end-date');
     Route::post('/tenants/{tenant:id}/active', [TenantController::class, 'setActive'])->name('api.tenants.active');
