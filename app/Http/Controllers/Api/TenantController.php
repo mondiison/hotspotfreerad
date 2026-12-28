@@ -41,7 +41,10 @@ class TenantController extends Controller
             ->when($state !== '', fn ($list) => $list->filter(fn (array $t): bool => $t['subscription']['state'] === $state || ($state === 'trial' && $t['subscription']['is_trial'])))
             ->values();
 
-        return response()->json(['data' => $tenants]);
+        return response()->json([
+            'data' => $tenants,
+            'plans' => BillingPlan::query()->where('is_active', true)->orderBy('monthly_price')->get(['id', 'name', 'monthly_price', 'currency']),
+        ]);
     }
 
     /**

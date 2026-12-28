@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../api/api_client.dart';
 import '../../auth/auth_controller.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/filtered_loader.dart';
 
 /// Super admin: the security activity log across every tenant (2026-12-28)
 /// -- sign-ins, failed 2FA, password and passkey changes. "Needs attention"
@@ -18,8 +19,8 @@ class SecurityActivityScreen extends ConsumerStatefulWidget {
       _SecurityActivityScreenState();
 }
 
-class _SecurityActivityScreenState
-    extends ConsumerState<SecurityActivityScreen> {
+class _SecurityActivityScreenState extends ConsumerState<SecurityActivityScreen>
+    with FilteredLoader {
   static const _presets = [
     ('7', '7 days'),
     ('30', '30 days'),
@@ -31,140 +32,125 @@ class _SecurityActivityScreenState
   String _group = '';
   String _preset = '30';
   String _search = '';
-  late Future<Map<String, dynamic>> _future;
+  // Kept once loaded so the row never disappears while a filter reloads.
+  List<Map<String, dynamic>> _groups = const [];
 
   @override
   void initState() {
     super.initState();
-    _future = _load();
+    reload();
   }
 
-  Future<Map<String, dynamic>> _load() => ref
-      .read(apiClientProvider)
-      .get(
-        '/platform/security-activity',
-        query: {
-          'date_preset': _preset,
-          if (_attentionOnly) 'attention': '1',
-          if (_group.isNotEmpty) 'action_group': _group,
-          if (_search.isNotEmpty) 'search': _search,
-        },
-      );
+  @override
+  Future<Map<String, dynamic>> fetch() async {
+    final result = await ref
+        .read(apiClientProvider)
+        .get(
+          '/platform/security-activity',
+          query: {
+            'date_preset': _preset,
+            if (_attentionOnly) 'attention': '1',
+            if (_group.isNotEmpty) 'action_group': _group,
+            if (_search.isNotEmpty) 'search': _search,
+          },
+        );
+    final groups = (result['meta']?['groups'] as List<dynamic>?)
+        ?.cast<Map<String, dynamic>>();
+    if (groups != null && groups.isNotEmpty) _groups = groups;
+    return result;
+  }
 
-  void _reload() => setState(() => _future = _load());
+  void _set(VoidCallback change) {
+    setState(change);
+    reload();
+  }
+
+  Widget _chip(String label, bool selected, VoidCallback onTap) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 4),
+    child: ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      onSelected: (_) => onTap(),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Security activity')),
-      body: FutureBuilder<Map<String, dynamic>>(
-        future: _future,
-        builder: (context, snapshot) {
-          final groups =
-              ((snapshot.data?['meta']?['groups'] as List<dynamic>?) ??
-                      const [])
-                  .cast<Map<String, dynamic>>();
-          return Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-                child: TextField(
-                  decoration: const InputDecoration(
-                    hintText: 'Search user, tenant or IP',
-                    prefixIcon: Icon(Icons.search),
-                  ),
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: (value) {
-                    _search = value.trim();
-                    _reload();
-                  },
-                ),
-              ),
-              SizedBox(
-                height: 44,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: FilterChip(
-                        avatar: const Icon(Icons.flag_outlined, size: 16),
-                        label: const Text('Needs attention'),
-                        selected: _attentionOnly,
-                        onSelected: (value) {
-                          _attentionOnly = value;
-                          _reload();
-                        },
-                      ),
-                    ),
-                    for (final (value, label) in _presets)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: ChoiceChip(
-                          label: Text(label),
-                          selected: _preset == value,
-                          onSelected: (_) {
-                            _preset = value;
-                            _reload();
-                          },
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              if (groups.isNotEmpty)
-                SizedBox(
-                  height: 44,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: ChoiceChip(
-                          label: const Text('All events'),
-                          selected: _group.isEmpty,
-                          onSelected: (_) {
-                            _group = '';
-                            _reload();
-                          },
-                        ),
-                      ),
-                      for (final g in groups)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: ChoiceChip(
-                            label: Text(g['label'] as String),
-                            selected: _group == g['key'],
-                            onSelected: (_) {
-                              _group = g['key'] as String;
-                              _reload();
-                            },
-                          ),
-                        ),
-                    ],
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+            child: LiveSearchField(
+              hint: 'Search user, tenant or IP',
+              onChanged: (value) {
+                if (value == _search) return;
+                _set(() => _search = value);
+              },
+            ),
+          ),
+          SizedBox(
+            height: 44,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: FilterChip(
+                    avatar: const Icon(Icons.flag_outlined, size: 16),
+                    label: const Text('Needs attention'),
+                    selected: _attentionOnly,
+                    onSelected: (value) => _set(() => _attentionOnly = value),
                   ),
                 ),
-              Expanded(
-                child: RefreshIndicator(
-                  onRefresh: () async => _reload(),
-                  child: _body(snapshot),
-                ),
+                for (final (value, label) in _presets)
+                  _chip(label, _preset == value, () {
+                    if (_preset != value) _set(() => _preset = value);
+                  }),
+              ],
+            ),
+          ),
+          if (_groups.isNotEmpty)
+            SizedBox(
+              height: 44,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                children: [
+                  _chip('All events', _group.isEmpty, () {
+                    if (_group.isNotEmpty) _set(() => _group = '');
+                  }),
+                  for (final g in _groups)
+                    _chip(g['label'] as String, _group == g['key'], () {
+                      if (_group != g['key']) {
+                        _set(() => _group = g['key'] as String);
+                      }
+                    }),
+                ],
               ),
-            ],
-          );
-        },
+            ),
+          SizedBox(
+            height: 3,
+            child: loading && data != null
+                ? const LinearProgressIndicator()
+                : null,
+          ),
+          Expanded(
+            child: RefreshIndicator(onRefresh: reload, child: _body()),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _body(AsyncSnapshot<Map<String, dynamic>> snapshot) {
-    if (snapshot.connectionState != ConnectionState.done) {
+  Widget _body() {
+    if (data == null && loadError == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (snapshot.hasError) {
-      final error = snapshot.error;
+    if (loadError != null) {
+      final error = loadError;
       return ListView(
         children: [
           EmptyState(
@@ -177,9 +163,8 @@ class _SecurityActivityScreenState
         ],
       );
     }
-    final items = (snapshot.data!['data'] as List<dynamic>)
-        .cast<Map<String, dynamic>>();
-    final total = snapshot.data!['meta']?['total'] as int? ?? items.length;
+    final items = (data!['data'] as List<dynamic>).cast<Map<String, dynamic>>();
+    final total = data!['meta']?['total'] as int? ?? items.length;
     if (items.isEmpty) {
       return ListView(
         children: const [

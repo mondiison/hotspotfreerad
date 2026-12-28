@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../api/api_client.dart';
 import '../../auth/auth_controller.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/filtered_loader.dart';
+import 'tenant_create_screen.dart';
 import 'tenant_detail_screen.dart';
 import 'tenant_models.dart';
 
@@ -17,7 +19,8 @@ class TenantsScreen extends ConsumerStatefulWidget {
   ConsumerState<TenantsScreen> createState() => _TenantsScreenState();
 }
 
-class _TenantsScreenState extends ConsumerState<TenantsScreen> {
+class _TenantsScreenState extends ConsumerState<TenantsScreen>
+    with FilteredLoader {
   static const _filters = [
     ('', 'All'),
     ('trial', 'On trial'),
@@ -27,48 +30,54 @@ class _TenantsScreenState extends ConsumerState<TenantsScreen> {
 
   String _state = '';
   String _search = '';
-  late Future<List<TenantSummary>> _future;
 
   @override
   void initState() {
     super.initState();
-    _future = _load();
+    reload();
   }
 
-  Future<List<TenantSummary>> _load() async {
-    final response = await ref
-        .read(apiClientProvider)
-        .get(
-          '/tenants',
-          query: {
-            if (_state.isNotEmpty) 'state': _state,
-            if (_search.isNotEmpty) 'search': _search,
-          },
-        );
-    return (response['data'] as List<dynamic>)
-        .map((e) => TenantSummary.fromJson(e as Map<String, dynamic>))
-        .toList();
-  }
+  @override
+  Future<Map<String, dynamic>> fetch() => ref
+      .read(apiClientProvider)
+      .get(
+        '/tenants',
+        query: {
+          if (_state.isNotEmpty) 'state': _state,
+          if (_search.isNotEmpty) 'search': _search,
+        },
+      );
 
-  void _reload() => setState(() => _future = _load());
+  Future<void> _addTenant() async {
+    final created = await Navigator.of(
+      context,
+    ).push<int>(MaterialPageRoute(builder: (_) => const TenantCreateScreen()));
+    if (created == null || !mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => TenantDetailScreen(tenantId: created)),
+    );
+    reload();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Tenants')),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _addTenant,
+        icon: const Icon(Icons.add_business_outlined),
+        label: const Text('Add tenant'),
+      ),
       body: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: TextField(
-              decoration: const InputDecoration(
-                hintText: 'Search name or owner email',
-                prefixIcon: Icon(Icons.search),
-              ),
-              textInputAction: TextInputAction.search,
-              onSubmitted: (value) {
-                _search = value.trim();
-                _reload();
+            child: LiveSearchField(
+              hint: 'Search name or owner email',
+              onChanged: (value) {
+                if (value == _search) return;
+                setState(() => _search = value);
+                reload();
               },
             ),
           ),
@@ -85,62 +94,67 @@ class _TenantsScreenState extends ConsumerState<TenantsScreen> {
                       label: Text(label),
                       selected: _state == value,
                       onSelected: (_) {
-                        _state = value;
-                        _reload();
+                        if (_state == value) return;
+                        setState(() => _state = value);
+                        reload();
                       },
                     ),
                   ),
               ],
             ),
           ),
+          SizedBox(
+            height: 3,
+            child: loading && data != null
+                ? const LinearProgressIndicator()
+                : null,
+          ),
           Expanded(
-            child: RefreshIndicator(
-              onRefresh: () async => _reload(),
-              child: FutureBuilder<List<TenantSummary>>(
-                future: _future,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState != ConnectionState.done) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  if (snapshot.hasError) {
-                    final error = snapshot.error;
-                    return ListView(
-                      children: [
-                        EmptyState(
-                          icon: Icons.cloud_off_outlined,
-                          title: 'Couldn\'t load tenants',
-                          message: error is ApiException
-                              ? error.displayMessage
-                              : 'Pull down to try again.',
-                        ),
-                      ],
-                    );
-                  }
-                  final tenants = snapshot.data!;
-                  if (tenants.isEmpty) {
-                    return ListView(
-                      children: const [
-                        EmptyState(
-                          icon: Icons.business_outlined,
-                          title: 'No tenants here',
-                          message: 'Try a different filter or search.',
-                        ),
-                      ],
-                    );
-                  }
-                  return ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                    itemCount: tenants.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (context, index) =>
-                        _TenantCard(tenant: tenants[index], onChanged: _reload),
-                  );
-                },
-              ),
-            ),
+            child: RefreshIndicator(onRefresh: reload, child: _body()),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _body() {
+    if (data == null && loadError == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (loadError != null) {
+      final error = loadError;
+      return ListView(
+        children: [
+          EmptyState(
+            icon: Icons.cloud_off_outlined,
+            title: 'Couldn\'t load tenants',
+            message: error is ApiException
+                ? error.displayMessage
+                : 'Pull down to try again.',
+          ),
+        ],
+      );
+    }
+    final tenants = (data!['data'] as List<dynamic>)
+        .map((e) => TenantSummary.fromJson(e as Map<String, dynamic>))
+        .toList();
+    if (tenants.isEmpty) {
+      return ListView(
+        children: const [
+          EmptyState(
+            icon: Icons.business_outlined,
+            title: 'No tenants here',
+            message: 'Try a different filter or search.',
+          ),
+        ],
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+      itemCount: tenants.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemBuilder: (context, index) =>
+          _TenantCard(tenant: tenants[index], onChanged: reload),
     );
   }
 }

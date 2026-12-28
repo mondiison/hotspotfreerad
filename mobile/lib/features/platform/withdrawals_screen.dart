@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../api/api_client.dart';
 import '../../auth/auth_controller.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/filtered_loader.dart';
 import '../../widgets/phone_actions_row.dart';
 
 /// Super admin: the wallet withdrawal queue (2026-12-28). Approve, reject
@@ -18,7 +19,8 @@ class WithdrawalsScreen extends ConsumerStatefulWidget {
   ConsumerState<WithdrawalsScreen> createState() => _WithdrawalsScreenState();
 }
 
-class _WithdrawalsScreenState extends ConsumerState<WithdrawalsScreen> {
+class _WithdrawalsScreenState extends ConsumerState<WithdrawalsScreen>
+    with FilteredLoader {
   static const _filters = [
     ('pending', 'Pending'),
     ('approved', 'Approved'),
@@ -28,76 +30,74 @@ class _WithdrawalsScreenState extends ConsumerState<WithdrawalsScreen> {
   ];
 
   String _status = 'pending';
-  late Future<Map<String, dynamic>> _future;
 
   @override
   void initState() {
     super.initState();
-    _future = _load();
+    reload();
   }
 
-  Future<Map<String, dynamic>> _load() => ref
+  @override
+  Future<Map<String, dynamic>> fetch() => ref
       .read(apiClientProvider)
       .get('/platform/withdrawals', query: {'status': _status});
 
-  void _reload() => setState(() => _future = _load());
+  void _pick(String status) {
+    if (status == _status) return;
+    setState(() => _status = status);
+    reload();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final counts =
+        (data?['meta']?['counts'] as Map<String, dynamic>?) ?? const {};
     return Scaffold(
       appBar: AppBar(title: const Text('Withdrawals')),
-      body: FutureBuilder<Map<String, dynamic>>(
-        future: _future,
-        builder: (context, snapshot) {
-          final counts =
-              (snapshot.data?['meta']?['counts'] as Map<String, dynamic>?) ??
-              const {};
-          return Column(
-            children: [
-              SizedBox(
-                height: 48,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  children: [
-                    for (final (value, label) in _filters)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: ChoiceChip(
-                          label: Text(
-                            counts[value] != null && counts[value] > 0
-                                ? '$label (${counts[value]})'
-                                : label,
-                          ),
-                          selected: _status == value,
-                          onSelected: (_) {
-                            _status = value;
-                            _reload();
-                          },
-                        ),
+      body: Column(
+        children: [
+          SizedBox(
+            height: 48,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              children: [
+                for (final (value, label) in _filters)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: ChoiceChip(
+                      label: Text(
+                        (counts[value] as int? ?? 0) > 0
+                            ? '$label (${counts[value]})'
+                            : label,
                       ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: RefreshIndicator(
-                  onRefresh: () async => _reload(),
-                  child: _body(snapshot),
-                ),
-              ),
-            ],
-          );
-        },
+                      selected: _status == value,
+                      onSelected: (_) => _pick(value),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          SizedBox(
+            height: 3,
+            child: loading && data != null
+                ? const LinearProgressIndicator()
+                : null,
+          ),
+          Expanded(
+            child: RefreshIndicator(onRefresh: reload, child: _body()),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _body(AsyncSnapshot<Map<String, dynamic>> snapshot) {
-    if (snapshot.connectionState != ConnectionState.done) {
+  Widget _body() {
+    if (data == null && loadError == null) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (snapshot.hasError) {
-      final error = snapshot.error;
+    if (loadError != null) {
+      final error = loadError;
       return ListView(
         children: [
           EmptyState(
@@ -110,8 +110,7 @@ class _WithdrawalsScreenState extends ConsumerState<WithdrawalsScreen> {
         ],
       );
     }
-    final items = (snapshot.data!['data'] as List<dynamic>)
-        .cast<Map<String, dynamic>>();
+    final items = (data!['data'] as List<dynamic>).cast<Map<String, dynamic>>();
     if (items.isEmpty) {
       return ListView(
         children: [
@@ -131,14 +130,21 @@ class _WithdrawalsScreenState extends ConsumerState<WithdrawalsScreen> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       itemCount: items.length,
       separatorBuilder: (_, _) => const SizedBox(height: 10),
-      itemBuilder: (context, i) =>
-          _WithdrawalCard(withdrawal: items[i], onChanged: _reload),
+      itemBuilder: (context, i) => _WithdrawalCard(
+        key: ValueKey(items[i]['id']),
+        withdrawal: items[i],
+        onChanged: reload,
+      ),
     );
   }
 }
 
 class _WithdrawalCard extends ConsumerStatefulWidget {
-  const _WithdrawalCard({required this.withdrawal, required this.onChanged});
+  const _WithdrawalCard({
+    super.key,
+    required this.withdrawal,
+    required this.onChanged,
+  });
 
   final Map<String, dynamic> withdrawal;
   final VoidCallback onChanged;

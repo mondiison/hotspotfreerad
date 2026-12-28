@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../api/api_client.dart';
 import '../../auth/auth_controller.dart';
 import '../../widgets/phone_actions_row.dart';
+import 'record_payment_sheet.dart';
 import 'tenant_models.dart';
 
 /// One tenant, for a super admin (2026-12-27): change the plan, change when
@@ -22,6 +23,7 @@ class TenantDetailScreen extends ConsumerStatefulWidget {
 class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
   TenantSummary? _tenant;
   List<BillingPlanOption> _plans = const [];
+  List<Map<String, dynamic>> _payments = const [];
   String? _error;
   bool _busy = false;
 
@@ -51,6 +53,8 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
       _plans = ((response['plans'] as List<dynamic>?) ?? const [])
           .map((e) => BillingPlanOption.fromJson(e as Map<String, dynamic>))
           .toList();
+      _payments = ((response['payments'] as List<dynamic>?) ?? const [])
+          .cast<Map<String, dynamic>>();
       _error = null;
     });
   }
@@ -178,6 +182,28 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
     );
   }
 
+  Future<void> _recordPayment() async {
+    final tenant = _tenant!;
+    final body = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => RecordPaymentSheet(
+        plans: _plans,
+        currentPlanName: tenant.subscription.plan,
+        currentEndsAt: tenant.subscription.endsAt,
+        isLapsed: tenant.subscription.isLapsed,
+      ),
+    );
+    if (body == null) return;
+    await _run(
+      () => ref
+          .read(apiClientProvider)
+          .post('/tenants/${tenant.id}/payments', data: body),
+      'Payment recorded',
+    );
+  }
+
   Future<void> _sendResetLink() async {
     await _run(
       () => ref
@@ -244,6 +270,12 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
                             spacing: 8,
                             runSpacing: 8,
                             children: [
+                              if (_plans.isNotEmpty)
+                                FilledButton.icon(
+                                  onPressed: _recordPayment,
+                                  icon: const Icon(Icons.payments_outlined),
+                                  label: const Text('Record payment'),
+                                ),
                               if (!tenant.subscription.isNone)
                                 OutlinedButton.icon(
                                   onPressed: _changeEndDate,
@@ -266,6 +298,24 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
                       ),
                     ),
                   ),
+                  if (_payments.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Card(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                            child: Text(
+                              'Payments',
+                              style: theme.textTheme.titleSmall,
+                            ),
+                          ),
+                          for (final p in _payments) _PaymentRow(payment: p),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   Card(
                     child: Column(
@@ -319,6 +369,53 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
                 ],
               ),
             ),
+    );
+  }
+}
+
+class _PaymentRow extends StatelessWidget {
+  const _PaymentRow({required this.payment});
+
+  final Map<String, dynamic> payment;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final status = payment['status'] as String?;
+    final when = DateTime.tryParse(
+      (payment['paid_at'] ?? payment['created_at']) as String? ?? '',
+    )?.toLocal();
+    final method = switch (payment['method'] as String?) {
+      'bank_transfer' => 'Bank transfer',
+      'cash' => 'Cash',
+      'other' => 'Other',
+      _ => switch (payment['provider'] as String?) {
+        null => null,
+        final p => p[0].toUpperCase() + p.substring(1),
+      },
+    };
+    final (Color color, String label) = switch (status) {
+      'successful' => (const Color(0xFF059669), 'Paid'),
+      'pending' => (const Color(0xFFB45309), 'Pending'),
+      _ => (theme.colorScheme.error, 'Failed'),
+    };
+    return ListTile(
+      dense: true,
+      title: Text(
+        '${payment['currency'] ?? 'NGN'} ${NumberFormat('#,##0').format((payment['amount'] as num?) ?? 0)}'
+        '${payment['plan'] != null ? ' · ${payment['plan']}' : ''}',
+      ),
+      subtitle: Text(
+        [
+          if (when != null) DateFormat('d MMM yyyy').format(when),
+          ?method,
+          if (payment['reference'] != null) payment['reference'] as String,
+        ].join(' · '),
+      ),
+      trailing: Text(
+        label,
+        style: TextStyle(color: color, fontWeight: FontWeight.w700),
+      ),
     );
   }
 }
