@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../auth/auth_controller.dart';
+import '../billing/platform_subscription_card.dart';
 import '../../theming/app_theme.dart';
 import '../notifications/notification_settings_screen.dart';
 import '../printing/printers_screen.dart';
@@ -168,6 +170,11 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
+            ),
+          if (user?.isTenantAdmin ?? false)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
+              child: PlatformSubscriptionCard(compact: true),
             ),
           if (canManageExpenses ||
               canManagePayments ||
@@ -526,6 +533,7 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
             ),
             onTap: () => ref.read(authControllerProvider.notifier).logout(),
           ),
+          const _AppVersion(),
         ],
       ),
     );
@@ -550,6 +558,31 @@ class MoreTileIcon extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Icon(icon, size: 20, color: primary),
+    );
+  }
+}
+
+/// App name and version at the bottom of More (2026-12-27), e.g.
+/// "MMS Radius Business 1.0.1 (2)", so it's always clear what's installed.
+class _AppVersion extends StatelessWidget {
+  const _AppVersion();
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<PackageInfo>(
+      future: PackageInfo.fromPlatform(),
+      builder: (context, snapshot) {
+        final info = snapshot.data;
+        if (info == null) return const SizedBox(height: 24);
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          child: Text(
+            '${info.appName} ${info.version} (${info.buildNumber})',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        );
+      },
     );
   }
 }

@@ -18,6 +18,9 @@ import '../payments/operator_payments_screen.dart';
 import '../pos/pos_devices_screen.dart';
 import '../pppoe/pppoe_subscribers_screen.dart';
 import '../remote_access/remote_access_providers.dart';
+import '../billing/platform_subscription_card.dart';
+import '../../models/operator_sales_report.dart';
+import '../reports/operator_reports_screen.dart';
 import '../reports/reports_repository.dart';
 import '../reports/reports_screen.dart';
 import '../router_setup/add_router_screen.dart';
@@ -99,6 +102,8 @@ class HomeScreen extends ConsumerWidget {
     // ReportsRepository's own docblocks) -- gated the same way the rest
     // of this screen's Client-only sections already are.
     final isClient = user?.isClient ?? false;
+    final isTenantAdmin = user?.isTenantAdmin ?? false;
+    final canSeeFinance = !isClient && (user?.canManageReports ?? false);
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -114,6 +119,11 @@ class HomeScreen extends ConsumerWidget {
           ref.invalidate(_attentionSummaryProvider);
         }
         ref.invalidate(unreadNotificationCountProvider);
+        if (isTenantAdmin) ref.invalidate(platformSubscriptionProvider);
+        if (canSeeFinance) {
+          ref.invalidate(_todaySalesProvider);
+          ref.invalidate(_monthSalesProvider);
+        }
       },
       child: ListView(
         padding: EdgeInsets.zero,
@@ -130,8 +140,10 @@ class HomeScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (isTenantAdmin) const PlatformSubscriptionCard(),
                   if (canManageBilling) const _BillingBanner(),
                   if (isClient) const _FinanceCard(),
+                  if (canSeeFinance) const _OperatorFinanceCard(),
                   if (!isClient) const _AttentionCard(),
                   GridView(
                     shrinkWrap: true,
@@ -813,6 +825,177 @@ class _StatCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "At a glance finance also not shown on app" (2026-12-27): today's and
+/// this month's sales for tenant admins and operators who can see reports
+/// (the Client version above is a separate, Client-only report).
+final _todaySalesProvider = FutureProvider.autoDispose<OperatorSalesReport>((
+  ref,
+) {
+  return ref
+      .read(reportsRepositoryProvider)
+      .fetchOperatorSales(preset: 'today');
+});
+
+final _monthSalesProvider = FutureProvider.autoDispose<OperatorSalesReport>((
+  ref,
+) {
+  return ref
+      .read(reportsRepositoryProvider)
+      .fetchOperatorSales(preset: 'this_month');
+});
+
+class _OperatorFinanceCard extends ConsumerWidget {
+  const _OperatorFinanceCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final today = ref.watch(_todaySalesProvider).value;
+    final month = ref.watch(_monthSalesProvider).value;
+    if (today == null && month == null) return const SizedBox.shrink();
+
+    final money = NumberFormat.currency(symbol: '₦', decimalDigits: 0);
+    final theme = Theme.of(context);
+    final change = month?.summary.revenueChange;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Card(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const OperatorReportsScreen()),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text('At a glance', style: theme.textTheme.titleSmall),
+                    const Spacer(),
+                    Text(
+                      'Reports',
+                      style: TextStyle(
+                        color: theme.colorScheme.primary,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right,
+                      size: 18,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _FinanceFigure(
+                        label: 'Today',
+                        value: today != null
+                            ? money.format(today.summary.revenue)
+                            : '--',
+                        note: today != null
+                            ? '${today.summary.salesCount} sale${today.summary.salesCount == 1 ? '' : 's'}'
+                            : null,
+                      ),
+                    ),
+                    Expanded(
+                      child: _FinanceFigure(
+                        label: 'This month',
+                        value: month != null
+                            ? money.format(month.summary.revenue)
+                            : '--',
+                        note: change != null
+                            ? '${change >= 0 ? '▲' : '▼'} ${change.abs().toStringAsFixed(0)}% vs last month'
+                            : null,
+                        noteColor: change == null
+                            ? null
+                            : (change >= 0
+                                  ? const Color(0xFF059669)
+                                  : theme.colorScheme.error),
+                      ),
+                    ),
+                  ],
+                ),
+                if (month != null) ...[
+                  const SizedBox(height: 10),
+                  const Divider(height: 1),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Expenses ${money.format(month.summary.expenses)}',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                      Text(
+                        'Est. profit ${money.format(month.summary.estimatedProfit)}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FinanceFigure extends StatelessWidget {
+  const _FinanceFigure({
+    required this.label,
+    required this.value,
+    this.note,
+    this.noteColor,
+  });
+
+  final String label;
+  final String value;
+  final String? note;
+  final Color? noteColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: theme.textTheme.bodySmall),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            style: const TextStyle(
+              fontFamily: AppTheme.displayFont,
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        if (note != null)
+          Text(
+            note!,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(color: noteColor),
+          ),
+      ],
     );
   }
 }
