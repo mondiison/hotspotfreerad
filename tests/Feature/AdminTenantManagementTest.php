@@ -485,6 +485,50 @@ class AdminTenantManagementTest extends TestCase
         $this->assertSame('active', $tenant->currentBillingSubscription->status);
     }
 
+    public function test_super_admin_records_an_offline_payment_from_the_tenants_edit_modal(): void
+    {
+        $superAdmin = User::factory()->create(['role' => 'super_admin', 'tenant_id' => null, 'is_active' => true]);
+        $tenant = Tenant::create(['company_name' => 'Cash Payer ISP', 'owner_email' => 'cash-payer@example.com']);
+        $plan = BillingPlan::create(['name' => 'Growth', 'slug' => 'growth-offline', 'monthly_price' => 10000, 'currency' => 'NGN', 'is_active' => true]);
+
+        Livewire::actingAs($superAdmin)
+            ->test(TenantsIndex::class)
+            ->call('edit', $tenant->id)
+            ->assertSee('Record offline payment')
+            ->set('payment_plan_id', (string) $plan->id)
+            ->set('payment_months', '3')
+            ->set('payment_method', 'cash')
+            ->call('recordOfflinePayment')
+            ->assertHasNoErrors()
+            ->assertSee('Payment recorded.');
+
+        $subscription = $tenant->refresh()->currentBillingSubscription;
+        $this->assertSame('active', $subscription->status);
+        $this->assertSame(now()->addMonths(3)->toDateString(), $subscription->current_period_ends_at->toDateString());
+        $this->assertDatabaseHas('platform_billing_payments', ['tenant_id' => $tenant->id, 'provider' => 'offline', 'status' => 'successful', 'amount' => 30000]);
+    }
+
+    public function test_only_super_admins_can_record_offline_payments(): void
+    {
+        $tenant = Tenant::create(['company_name' => 'Self Pay ISP', 'owner_email' => 'self-pay@example.com']);
+        $tenantAdmin = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $plan = BillingPlan::create(['name' => 'Growth', 'slug' => 'growth-self-pay', 'monthly_price' => 10000, 'currency' => 'NGN', 'is_active' => true]);
+
+        try {
+            app(TenantManagementService::class)->recordOfflinePayment($tenant, ['billing_plan_id' => $plan->id, 'months' => 1, 'method' => 'cash'], $tenantAdmin);
+            $this->fail('A tenant admin was allowed to record an offline payment.');
+        } catch (HttpException $e) {
+            $this->assertSame(403, $e->getStatusCode());
+        }
+
+        $this->assertDatabaseMissing('platform_billing_payments', ['tenant_id' => $tenant->id]);
+
+        // The same goes for the app's endpoint.
+        $this->withToken($tenantAdmin->createToken('Phone')->plainTextToken)
+            ->postJson("/api/tenants/{$tenant->id}/payments", ['billing_plan_id' => $plan->id, 'months' => 1, 'method' => 'cash'])
+            ->assertForbidden();
+    }
+
     public function test_tenant_admin_cannot_assign_a_platform_billing_plan(): void
     {
         $tenant = Tenant::create(['company_name' => 'Not Yours ISP', 'owner_email' => 'notyours@example.com']);

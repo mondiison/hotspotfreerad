@@ -102,6 +102,21 @@ class TenantsIndex extends Component
 
     public ?string $subscriptionEndError = null;
 
+    /** Offline renewal payment (2026-12-28), see TenantManagementService::recordOfflinePayment(). */
+    public string $payment_plan_id = '';
+
+    public string $payment_months = '1';
+
+    public string $payment_amount = '';
+
+    public string $payment_method = 'bank_transfer';
+
+    public string $payment_reference = '';
+
+    public string $payment_note = '';
+
+    public ?string $paymentError = null;
+
     // 2026-10-10: automated subaccount settlement pilot (Paystack only) --
     // deliberately separate from the main tenant form's properties/save()
     // above, since this is a super-admin-only "save vs. provision" pair
@@ -190,6 +205,7 @@ class TenantsIndex extends Component
         $currentSub = $tenant->currentBillingSubscription;
         $this->subscription_ends_at = ($currentSub?->status === 'trialing' ? $currentSub?->trial_ends_at : $currentSub?->current_period_ends_at)?->format('Y-m-d') ?? '';
         $this->subscriptionEndError = null;
+        $this->resetPaymentForm($this->billing_plan_id);
         $this->savedMessage = null;
         $this->showFormModal = true;
     }
@@ -241,6 +257,49 @@ class TenantsIndex extends Component
         } catch (ValidationException $exception) {
             $this->subscriptionEndError = $exception->errors()['subscription_ends_at'][0] ?? 'Unable to update the end date.';
         }
+    }
+
+    public function recordOfflinePayment(TenantManagementService $tenants): void
+    {
+        if (! $this->editingTenantId) {
+            return;
+        }
+
+        $this->paymentError = null;
+        $data = Validator::make([
+            'billing_plan_id' => $this->payment_plan_id,
+            'months' => $this->payment_months,
+            'amount' => $this->payment_amount === '' ? null : $this->payment_amount,
+            'method' => $this->payment_method,
+            'reference' => $this->payment_reference,
+            'note' => $this->payment_note,
+        ], [
+            'billing_plan_id' => ['required', 'integer', 'exists:billing_plans,id'],
+            'months' => ['required', 'integer', 'min:1', 'max:24'],
+            'amount' => ['nullable', 'numeric', 'min:0'],
+            'method' => ['required', 'in:cash,bank_transfer,other'],
+            'reference' => ['nullable', 'string', 'max:255'],
+            'note' => ['nullable', 'string', 'max:1000'],
+        ], [], ['billing_plan_id' => 'plan'])->validate();
+
+        $payment = $tenants->recordOfflinePayment(Tenant::findOrFail($this->editingTenantId), $data, auth()->user());
+        $ends = $payment->tenantBillingSubscription?->current_period_ends_at?->format('j M Y');
+
+        $this->savedMessage = 'Payment recorded.'.($ends ? " Subscription now runs to {$ends}." : '');
+        $this->subscription_ends_at = $payment->tenantBillingSubscription?->current_period_ends_at?->format('Y-m-d') ?? $this->subscription_ends_at;
+        $this->billing_plan_id = (string) $payment->billing_plan_id;
+        $this->resetPaymentForm($this->billing_plan_id);
+    }
+
+    private function resetPaymentForm(string $planId = ''): void
+    {
+        $this->payment_plan_id = $planId;
+        $this->payment_months = '1';
+        $this->payment_amount = '';
+        $this->payment_method = 'bank_transfer';
+        $this->payment_reference = '';
+        $this->payment_note = '';
+        $this->paymentError = null;
     }
 
     public function createCommissionSubaccount(TenantManagementService $tenants): void
@@ -498,6 +557,7 @@ class TenantsIndex extends Component
         $this->billingPlanError = null;
         $this->subscription_ends_at = '';
         $this->subscriptionEndError = null;
+        $this->resetPaymentForm();
         $this->resetValidation();
     }
 

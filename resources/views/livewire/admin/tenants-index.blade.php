@@ -292,6 +292,66 @@
                                         </div>
                                     </div>
                                 @endif
+
+                                {{-- Offline renewal payment (2026-12-28): cash or a direct bank transfer. --}}
+                                <div class="mt-4 border-t border-blue-200 pt-4 dark:border-blue-800">
+                                    <h3 class="text-sm font-semibold text-zinc-950 dark:text-zinc-100">Record offline payment</h3>
+                                    <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+                                        For a renewal paid by cash or bank transfer. It counts as paid straight away and shows in platform revenue. A tenant still in a trial or paid period is extended from its current end date; a lapsed tenant starts from today.
+                                    </p>
+                                    <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                                        <flux:field>
+                                            <flux:label>Plan</flux:label>
+                                            <flux:select wire:model="payment_plan_id">
+                                                <flux:select.option value="">Choose a plan</flux:select.option>
+                                                @foreach ($billingPlans as $plan)
+                                                    <flux:select.option value="{{ $plan->id }}">{{ $plan->name }} ({{ $plan->currency }} {{ number_format((float) $plan->monthly_price) }}/mo)</flux:select.option>
+                                                @endforeach
+                                            </flux:select>
+                                            <flux:error name="billing_plan_id" />
+                                        </flux:field>
+                                        <flux:field>
+                                            <flux:label>Months paid for</flux:label>
+                                            <flux:select wire:model="payment_months">
+                                                @foreach ([1, 2, 3, 6, 12] as $months)
+                                                    <flux:select.option value="{{ $months }}">{{ $months }} {{ $months === 1 ? 'month' : 'months' }}</flux:select.option>
+                                                @endforeach
+                                            </flux:select>
+                                            <flux:error name="months" />
+                                        </flux:field>
+                                        <flux:field>
+                                            <flux:label>Amount received</flux:label>
+                                            <flux:input type="number" step="0.01" min="0" wire:model="payment_amount" placeholder="Plan price × months" />
+                                            <flux:description>Leave blank to use the plan price × months.</flux:description>
+                                            <flux:error name="amount" />
+                                        </flux:field>
+                                        <flux:field>
+                                            <flux:label>Paid by</flux:label>
+                                            <flux:select wire:model="payment_method">
+                                                <flux:select.option value="bank_transfer">Bank transfer</flux:select.option>
+                                                <flux:select.option value="cash">Cash</flux:select.option>
+                                                <flux:select.option value="other">Other</flux:select.option>
+                                            </flux:select>
+                                            <flux:error name="method" />
+                                        </flux:field>
+                                        <flux:field>
+                                            <flux:label>Reference (optional)</flux:label>
+                                            <flux:input wire:model="payment_reference" placeholder="e.g. bank transfer reference" />
+                                            <flux:error name="reference" />
+                                        </flux:field>
+                                        <flux:field>
+                                            <flux:label>Note (optional)</flux:label>
+                                            <flux:input wire:model="payment_note" />
+                                            <flux:error name="note" />
+                                        </flux:field>
+                                    </div>
+                                    <div class="mt-3">
+                                        <flux:button type="button" variant="primary" icon="banknotes" wire:click="recordOfflinePayment" wire:loading.attr="disabled" wire:target="recordOfflinePayment">
+                                            <span wire:loading.remove wire:target="recordOfflinePayment">Record payment</span>
+                                            <span wire:loading wire:target="recordOfflinePayment">Saving...</span>
+                                        </flux:button>
+                                    </div>
+                                </div>
                             </section>
                         @endif
 
