@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\RouterConsoleController;
 use App\Http\Controllers\Api\RouterProvisioningController;
 use App\Http\Controllers\Api\ShopController;
 use App\Http\Controllers\Api\SubscriptionController;
+use App\Http\Controllers\Api\TenantController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\VoucherBatchController;
 use App\Http\Middleware\AuthorizeTenantStaff;
@@ -43,6 +44,14 @@ Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:lo
 Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function (): void {
     Route::post('/logout', [AuthController::class, 'logout'])->name('api.logout');
     Route::get('/me', [MeController::class, 'show'])->name('api.me');
+    // Super admins manage tenants from the app (2026-12-27); the controller checks the role.
+    Route::get('/tenants', [TenantController::class, 'index'])->name('api.tenants.index');
+    Route::get('/tenants/{tenant:id}', [TenantController::class, 'show'])->name('api.tenants.show');
+    Route::post('/tenants/{tenant:id}/plan', [TenantController::class, 'setPlan'])->name('api.tenants.plan');
+    Route::post('/tenants/{tenant:id}/end-date', [TenantController::class, 'setEndDate'])->name('api.tenants.end-date');
+    Route::post('/tenants/{tenant:id}/active', [TenantController::class, 'setActive'])->name('api.tenants.active');
+    Route::post('/tenants/{tenant:id}/reset-link', [TenantController::class, 'sendResetLink'])->name('api.tenants.reset-link');
+
     // Own profile from the app (2026-12-27): name, photo, password.
     Route::post('/profile', [ProfileController::class, 'update'])->name('api.profile.update');
 
