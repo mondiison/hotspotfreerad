@@ -3,6 +3,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'notifications/foreground_notifications.dart';
 import 'customer/auth/customer_auth_controller.dart';
 import 'customer/auth/customer_auth_state.dart';
 import 'customer/features/auth/login_screen.dart';
@@ -50,7 +51,10 @@ void main() async {
   try {
     await Firebase.initializeApp();
     FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
-    FirebaseMessaging.onMessage.listen((_) {
+    await ForegroundNotifications.init();
+    FirebaseMessaging.onMessage.listen((message) {
+      // Android shows nothing for a push while the app is open (2026-12-29).
+      ForegroundNotifications.show(message);
       // A push arrived while the app is already in the foreground -- FCM
       // shows no system notification for this case on its own, but the
       // in-app notification center is backed by the same persisted rows

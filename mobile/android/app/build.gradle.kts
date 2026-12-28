@@ -36,7 +36,8 @@ if (hasReleaseKeystore) {
 
 android {
     namespace = "com.hotspotfreerad.mobile"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications needs at least 37 to compile against (2026-12-29).
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     // Pinned to the NDK version already installed on this machine (Sdk/ndk/)
     // rather than flutter.ndkVersion's default (28.2.13676358) -- letting
     // Gradle auto-download that one via sdkmanager failed here, and nothing
@@ -44,6 +45,8 @@ android {
     ndkVersion = "30.0.16248370"
 
     compileOptions {
+        // Needed by flutter_local_notifications (2026-12-29).
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -128,4 +131,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

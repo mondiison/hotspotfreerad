@@ -149,7 +149,9 @@ class _AddRouterScreenState extends ConsumerState<AddRouterScreen> {
                       ),
                       DropdownMenuItem(
                         value: 'zerotier',
-                        child: Text('Backup link only (Starlink / mobile data)'),
+                        child: Text(
+                          'Backup link only (Starlink / mobile data)',
+                        ),
                       ),
                     ],
                     onChanged: (value) =>

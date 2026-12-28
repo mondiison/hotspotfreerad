@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/api_scope.dart';
 import '../../auth/auth_controller.dart';
+import '../../notifications/foreground_notifications.dart';
 import 'notification_repository.dart';
 
 final operatorPushServiceProvider = Provider<OperatorPushService>(
@@ -35,9 +36,12 @@ class OperatorPushService {
       if (token != null) await _register(token);
 
       messaging.onTokenRefresh.listen(_register);
-      FirebaseMessaging.onMessage.listen(
-        (_) => _ref.invalidate(unreadNotificationCountProvider),
-      );
+      await ForegroundNotifications.init();
+      FirebaseMessaging.onMessage.listen((message) {
+        _ref.invalidate(unreadNotificationCountProvider);
+        // Android shows nothing for a push while the app is open (2026-12-29).
+        ForegroundNotifications.show(message);
+      });
     } catch (_) {
       // Best-effort -- see the class docblock.
     }
