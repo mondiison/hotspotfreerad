@@ -142,4 +142,20 @@ class SubscriptionRemindersTest extends TestCase
         $this->assertSame(now()->addDays(10)->toDateString(), $sub->trial_ends_at->toDateString());
         $this->assertSame('trialing', $sub->status);
     }
+
+    public function test_tenant_form_trial_date_moves_the_real_trial(): void
+    {
+        [$tenant, $sub] = $this->tenantWithSubscription(['status' => 'trialing', 'trial_ends_at' => now()->addDays(30)]);
+        $super = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+        $shorter = now()->addDays(7)->format('Y-m-d\TH:i');
+
+        Livewire::actingAs($super)
+            ->test(TenantsIndex::class)
+            ->call('edit', $tenant->id)
+            ->set('trial_ends_at', $shorter)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame(now()->addDays(7)->toDateString(), $sub->refresh()->trial_ends_at->toDateString());
+    }
 }

@@ -314,6 +314,7 @@
 
                         <flux:field>
                             <flux:label>Trial ends at</flux:label>
+                            <flux:description>Changing this also moves the end of a current free trial.</flux:description>
                             <flux:input type="datetime-local" wire:model.blur="trial_ends_at" />
                             <flux:error name="trial_ends_at" />
                         </flux:field>

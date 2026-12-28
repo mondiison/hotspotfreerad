@@ -117,6 +117,8 @@ class TenantManagementService
         $normalized = $this->normalize($data);
         $previousRequireTwoFactor = (bool) $tenant->require_two_factor;
 
+        $previousTrialEnd = $tenant->trial_ends_at?->toIso8601String();
+
         DB::transaction(function () use ($tenant, $normalized): void {
             $ownerUser = $this->ownerUserFor($tenant);
 
@@ -129,6 +131,15 @@ class TenantManagementService
                 ]);
             }
         });
+
+        // 2026-12-27: "Trial ends at" on the tenant form used to be saved
+        // but never used (access follows the subscription's own trial date).
+        // A changed value now moves the trial subscription's end too.
+        $newTrialEnd = $tenant->trial_ends_at?->toIso8601String();
+        $subscription = $tenant->loadMissing('currentBillingSubscription')->currentBillingSubscription;
+        if ($newTrialEnd && $newTrialEnd !== $previousTrialEnd && $subscription?->status === 'trialing') {
+            $this->setSubscriptionEndDate($tenant, $tenant->trial_ends_at->toDateString(), $actor);
+        }
 
         if ($previousRequireTwoFactor !== (bool) $tenant->require_two_factor) {
             app(SecurityActivityService::class)->log(
@@ -216,6 +227,9 @@ class TenantManagementService
         $payload = (array) ($subscription->payload ?? []);
         $payload['edits'][] = ['by' => $actor->email, 'at' => now()->toIso8601String(), 'from' => $before, 'note' => 'End date changed from the Tenants page.'];
         $subscription->forceFill($changes + ['payload' => $payload])->save();
+        if ($isTrial) {
+            $tenant->forceFill(['trial_ends_at' => $endsAt])->saveQuietly();
+        }
 
         app(SecurityActivityService::class)->log(
             $actor,
