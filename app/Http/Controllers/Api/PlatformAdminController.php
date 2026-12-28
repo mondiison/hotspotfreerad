@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Coupon;
 use App\Models\PlatformBillingPayment;
 use App\Models\SecurityActivity;
 use App\Models\Tenant;
 use App\Models\WalletWithdrawal;
 use App\Services\PlatformEmailSettingsService;
+use App\Services\RenewalCouponService;
 use App\Services\SecurityActivityReportService;
 use App\Services\WalletWithdrawalService;
 use App\Support\SubscriptionTimeline;
@@ -222,6 +224,33 @@ class PlatformAdminController extends Controller
             ->map(fn (array $meta, string $key): array => ['key' => $key, 'enabled' => $values[$key]] + $meta)
             ->values()
             ->all();
+    }
+
+    /** The renewal coupon for all tenants (2026-12-28), see RenewalCouponService. */
+    public function renewalCoupon(Request $request, RenewalCouponService $renewal): JsonResponse
+    {
+        $this->superAdminOnly($request);
+
+        return response()->json($this->renewalCouponPayload($renewal));
+    }
+
+    public function updateRenewalCoupon(Request $request, RenewalCouponService $renewal): JsonResponse
+    {
+        $this->superAdminOnly($request);
+        $data = $request->validate(['coupon_id' => ['nullable', 'integer', 'exists:coupons,id']]);
+        $renewal->setGlobal($data['coupon_id'] ?? null, $request->user());
+
+        return response()->json(['message' => filled($data['coupon_id'] ?? null) ? 'Renewal coupon saved' : 'Renewal coupon removed'] + $this->renewalCouponPayload($renewal));
+    }
+
+    /** @return array<string, mixed> */
+    private function renewalCouponPayload(RenewalCouponService $renewal): array
+    {
+        return [
+            'coupon_id' => $renewal->globalCouponId(),
+            'coupons' => Coupon::query()->where('is_active', true)->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))->orderBy('code')->get()
+                ->map(fn (Coupon $c): array => ['id' => $c->id, 'code' => $c->code, 'summary' => $renewal->describe($c)])->values(),
+        ];
     }
 
     private function superAdminOnly(Request $request): void

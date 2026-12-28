@@ -62,6 +62,8 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     Route::get('/platform/security-activity', [PlatformAdminController::class, 'securityActivity'])->name('api.platform.security-activity');
     Route::get('/platform/email-settings', [PlatformAdminController::class, 'emailSettings'])->name('api.platform.email-settings');
     Route::put('/platform/email-settings', [PlatformAdminController::class, 'updateEmailSettings'])->name('api.platform.email-settings.update');
+    Route::get('/platform/renewal-coupon', [PlatformAdminController::class, 'renewalCoupon'])->name('api.platform.renewal-coupon');
+    Route::put('/platform/renewal-coupon', [PlatformAdminController::class, 'updateRenewalCoupon'])->name('api.platform.renewal-coupon.update');
 
     // Own profile from the app (2026-12-27): name, photo, password.
     Route::post('/profile', [ProfileController::class, 'update'])->name('api.profile.update');

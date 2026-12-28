@@ -139,4 +139,22 @@ class RenewalCouponTest extends TestCase
             ->assertHasNoErrors();
         $this->assertSame($coupon->id, app(RenewalCouponService::class)->globalCouponId());
     }
+
+    public function test_super_admin_sets_the_all_tenants_coupon_from_the_app(): void
+    {
+        [, , , $owner, $super] = $this->fixture();
+        $coupon = $this->coupon('APPALL', 'percentage', 25);
+        $token = $super->createToken('Phone')->plainTextToken;
+
+        $this->withToken($token)->putJson('/api/platform/renewal-coupon', ['coupon_id' => $coupon->id])
+            ->assertOk()
+            ->assertJsonPath('coupon_id', $coupon->id)
+            ->assertJsonPath('coupons.0.summary', '25% off');
+        $this->assertSame($coupon->id, app(RenewalCouponService::class)->globalCouponId());
+
+        $this->withToken($token)->putJson('/api/platform/renewal-coupon', ['coupon_id' => null])->assertOk()->assertJsonPath('coupon_id', null);
+        $this->app['auth']->forgetGuards();
+
+        $this->withToken($owner->createToken('Phone')->plainTextToken)->getJson('/api/platform/renewal-coupon')->assertForbidden();
+    }
 }
