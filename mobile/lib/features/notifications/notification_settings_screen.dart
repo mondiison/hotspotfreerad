@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../api/api_client.dart';
 import 'notification_repository.dart';
 import 'operator_push_service.dart';
+import 'platform_email_settings_section.dart';
 
 /// Phase 4 (2026-12-18): which events to be told about, and quiet hours
 /// (phone alerts held back; the in-app list still records everything).
@@ -318,6 +319,8 @@ class _NotificationSettingsScreenState
                     label: const Text('Send test notification'),
                   ),
                 ),
+                const PlatformEmailSettingsSection(),
+                const SizedBox(height: 16),
               ],
             ),
     );
