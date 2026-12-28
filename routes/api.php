@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\PlatformBillingController;
 use App\Http\Controllers\Api\PosDeviceController;
 use App\Http\Controllers\Api\PppoeSubscriberController;
+use App\Http\Controllers\Api\ProfileController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\RouterConsoleController;
 use App\Http\Controllers\Api\RouterProvisioningController;
@@ -42,6 +43,8 @@ Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:lo
 Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function (): void {
     Route::post('/logout', [AuthController::class, 'logout'])->name('api.logout');
     Route::get('/me', [MeController::class, 'show'])->name('api.me');
+    // Own profile from the app (2026-12-27): name, photo, password.
+    Route::post('/profile', [ProfileController::class, 'update'])->name('api.profile.update');
 
     // Security audit (2026-12-12): "active devices, revoke this one" --
     // see DeviceController's own docblock. Shared-account routes like

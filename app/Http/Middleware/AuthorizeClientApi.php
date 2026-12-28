@@ -31,6 +31,7 @@ class AuthorizeClientApi
 {
     private const ALWAYS_REACHABLE_ROUTES = [
         'api.client.me',
+        'api.client.profile.update',
         'api.client.logout',
         'api.client.devices.index',
         'api.client.devices.destroy',

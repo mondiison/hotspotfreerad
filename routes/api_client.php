@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\Client\VoucherBatchController;
 use App\Http\Controllers\Api\DeviceController;
 use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\ProfileController;
 use App\Http\Middleware\AuthorizeClientApi;
 use Illuminate\Support\Facades\Route;
 
@@ -32,6 +33,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth:sanctum', AuthorizeClientApi::class])->group(function (): void {
     Route::post('/logout', [AuthController::class, 'logout'])->name('api.client.logout');
     Route::get('/me', [MeController::class, 'show'])->name('api.client.me');
+    Route::post('/profile', [ProfileController::class, 'update'])->name('api.client.profile.update');
 
     // Security audit (2026-12-12) -- the Client-role mirror of
     // api.devices.*, reusing the exact same role-agnostic DeviceController

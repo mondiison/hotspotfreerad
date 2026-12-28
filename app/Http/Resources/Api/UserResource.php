@@ -23,6 +23,7 @@ class UserResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'email' => $this->email,
+            'avatar_url' => $this->avatarUrl(),
             'role' => $this->role,
             'permissions' => $this->isTenantStaff() ? ($this->permissions ?? []) : null,
             'tenant' => $tenant ? [
