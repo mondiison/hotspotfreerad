@@ -4,7 +4,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../auth/auth_controller.dart';
 import '../billing/platform_subscription_card.dart';
-import '../../theming/app_theme.dart';
+import '../profile/profile_screen.dart';
+import '../../widgets/user_avatar.dart';
 import '../notifications/notification_settings_screen.dart';
 import '../printing/printers_screen.dart';
 import '../billing/billing_status_screen.dart';
@@ -112,53 +113,42 @@ class _AccountScreenState extends ConsumerState<AccountScreen> {
       appBar: AppBar(title: const Text('More')),
       body: ListView(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  radius: 28,
-                  backgroundColor: Theme.of(context).colorScheme.primary
-                      .withValues(alpha: 0.12),
-                  foregroundColor: Theme.of(context).colorScheme.primary,
-                  child: Text(
-                    (user?.name.isNotEmpty ?? false)
-                        ? user!.name[0].toUpperCase()
-                        : '?',
-                    style: const TextStyle(
-                      fontFamily: AppTheme.displayFont,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
+          InkWell(
+            onTap: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const ProfileScreen())),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Row(
+                children: [
+                  UserAvatar(user: user, radius: 28),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          user?.name ?? '',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        Text(
+                          user?.email ?? '',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        if (user != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Chip(
+                              label: Text(_roleLabel(user.role)),
+                              visualDensity: VisualDensity.compact,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        user?.name ?? '',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      Text(
-                        user?.email ?? '',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      if (user != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Chip(
-                            label: Text(_roleLabel(user.role)),
-                            visualDensity: VisualDensity.compact,
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           if (user?.tenant?.companyName != null)

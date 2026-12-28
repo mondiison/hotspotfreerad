@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -19,6 +20,8 @@ import '../pos/pos_devices_screen.dart';
 import '../pppoe/pppoe_subscribers_screen.dart';
 import '../remote_access/remote_access_providers.dart';
 import '../billing/platform_subscription_card.dart';
+import '../profile/profile_screen.dart';
+import '../../widgets/user_avatar.dart';
 import '../../models/operator_sales_report.dart';
 import '../reports/operator_reports_screen.dart';
 import '../reports/reports_repository.dart';
@@ -147,6 +150,7 @@ class HomeScreen extends ConsumerWidget {
                   if (!isClient) const _AttentionCard(),
                   GridView(
                     shrinkWrap: true,
+                    padding: EdgeInsets.zero,
                     physics: const NeverScrollableScrollPhysics(),
                     // A fixed pixel height (mainAxisExtent), not an aspect ratio --
                     // an aspect-ratio cell grows/shrinks with the grid's own width,
@@ -243,63 +247,80 @@ class HomeScreen extends ConsumerWidget {
 /// Branded top of Home (2026-12-27): the tenant's brand colour fading into
 /// the MMS Radius night colour, with the greeting, business name and the
 /// notifications bell.
-class _HomeHeader extends StatelessWidget {
+class _HomeHeader extends ConsumerWidget {
   const _HomeHeader({this.firstName, this.businessName});
 
   final String? firstName;
   final String? businessName;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final primary = Theme.of(context).colorScheme.primary;
+    final user = ref.watch(authControllerProvider).user;
 
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [primary, BrandColors.night],
+    // Light status bar icons over the dark header (2026-12-27).
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: const BorderRadius.vertical(
+            bottom: Radius.circular(28),
+          ),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [primary, BrandColors.night],
+          ),
         ),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 8, 56),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const BrandWordmark(size: 14, product: 'Business'),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Welcome back${firstName != null ? ', $firstName' : ''}',
-                      style: const TextStyle(
-                        fontFamily: AppTheme.displayFont,
-                        fontSize: 24,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                    if (businessName != null) ...[
-                      const SizedBox(height: 4),
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 8, 56),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const BrandWordmark(size: 14, product: 'Business'),
+                      const SizedBox(height: 16),
                       Text(
-                        businessName!,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.75),
+                        'Welcome back${firstName != null ? ', $firstName' : ''}',
+                        style: const TextStyle(
+                          fontFamily: AppTheme.displayFont,
+                          fontSize: 24,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
                         ),
                       ),
+                      if (businessName != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          businessName!,
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.75),
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-              // Phase 4 (2026-12-18): in-app notifications with an unread
-              // badge.
-              const NotificationBell(color: Colors.white),
-            ],
+                // Phase 4 (2026-12-18): in-app notifications with an unread
+                // badge.
+                const NotificationBell(color: Colors.white),
+                Padding(
+                  padding: const EdgeInsets.only(right: 8, top: 4),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const ProfileScreen()),
+                    ),
+                    child: UserAvatar(user: user, radius: 18, onDark: true),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

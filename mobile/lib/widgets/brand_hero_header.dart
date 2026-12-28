@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../theming/app_theme.dart';
 
@@ -105,52 +106,58 @@ class BrandHeroHeader extends StatelessWidget {
       fontWeight: FontWeight.w700,
     );
 
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            BrandColors.teal.withValues(alpha: 0.95),
-            BrandColors.night,
-            BrandColors.night,
-          ],
-          stops: const [0, 0.55, 1],
-        ),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Image.asset(
-                      'assets/brand/mms-radius-symbol.png',
-                      height: 32,
-                      semanticLabel: 'MMS Radius logo',
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  BrandWordmark(product: product),
-                ],
-              ),
-              const SizedBox(height: 28),
-              Text(line1, style: taglineStyle.copyWith(color: Colors.white)),
-              Text(
-                line2,
-                style: taglineStyle.copyWith(color: BrandColors.mint),
-              ),
+    // Light status bar icons over the dark header (2026-12-27).
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: const BorderRadius.vertical(
+            bottom: Radius.circular(28),
+          ),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              BrandColors.teal.withValues(alpha: 0.95),
+              BrandColors.night,
+              BrandColors.night,
             ],
+            stops: const [0, 0.55, 1],
+          ),
+        ),
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Image.asset(
+                        'assets/brand/mms-radius-symbol.png',
+                        height: 32,
+                        semanticLabel: 'MMS Radius logo',
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    BrandWordmark(product: product),
+                  ],
+                ),
+                const SizedBox(height: 28),
+                Text(line1, style: taglineStyle.copyWith(color: Colors.white)),
+                Text(
+                  line2,
+                  style: taglineStyle.copyWith(color: BrandColors.mint),
+                ),
+              ],
+            ),
           ),
         ),
       ),

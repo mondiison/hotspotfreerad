@@ -6,6 +6,9 @@ class AppUser {
   final int id;
   final String name;
   final String email;
+
+  /// Profile photo (2026-12-27), or null to show initials.
+  final String? avatarUrl;
   final String role;
   final List<String>? permissions;
   final Tenant? tenant;
@@ -14,6 +17,7 @@ class AppUser {
     required this.id,
     required this.name,
     required this.email,
+    this.avatarUrl,
     required this.role,
     this.permissions,
     this.tenant,
@@ -173,6 +177,7 @@ class AppUser {
       id: json['id'] as int,
       name: json['name'] as String,
       email: json['email'] as String,
+      avatarUrl: json['avatar_url'] as String?,
       role: json['role'] as String,
       permissions: (json['permissions'] as List<dynamic>?)
           ?.map((e) => e as String)

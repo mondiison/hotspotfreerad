@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -83,69 +84,78 @@ class _Header extends ConsumerWidget {
           orElse: () => 0,
         );
 
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [BrandColors.teal.withValues(alpha: 0.95), BrandColors.night],
-        ),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 8, 64),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const BrandWordmark(size: 15, product: 'Wi-Fi'),
-                    const SizedBox(height: 18),
-                    Text(
-                      firstName.isEmpty ? 'Hi there' : 'Hi, $firstName',
-                      style: const TextStyle(
-                        fontFamily: AppTheme.displayFont,
-                        fontSize: 26,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Here\'s your Wi-Fi at a glance.',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.75),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: 'Alerts',
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => Scaffold(
-                      appBar: AppBar(title: const Text('Alerts')),
-                      body: const CustomerNotificationsScreen(),
-                    ),
-                  ),
-                ),
-                icon: Badge(
-                  isLabelVisible: unread > 0,
-                  label: Text('$unread'),
-                  backgroundColor: BrandColors.mint,
-                  textColor: BrandColors.night,
-                  child: const Icon(
-                    Icons.notifications_outlined,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
+    // Light status bar icons over the dark header (2026-12-27).
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: const BorderRadius.vertical(
+            bottom: Radius.circular(28),
+          ),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              BrandColors.teal.withValues(alpha: 0.95),
+              BrandColors.night,
             ],
+          ),
+        ),
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 8, 64),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const BrandWordmark(size: 15, product: 'Wi-Fi'),
+                      const SizedBox(height: 18),
+                      Text(
+                        firstName.isEmpty ? 'Hi there' : 'Hi, $firstName',
+                        style: const TextStyle(
+                          fontFamily: AppTheme.displayFont,
+                          fontSize: 26,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Here\'s your Wi-Fi at a glance.',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.75),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Alerts',
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => Scaffold(
+                        appBar: AppBar(title: const Text('Alerts')),
+                        body: const CustomerNotificationsScreen(),
+                      ),
+                    ),
+                  ),
+                  icon: Badge(
+                    isLabelVisible: unread > 0,
+                    label: Text('$unread'),
+                    backgroundColor: BrandColors.mint,
+                    textColor: BrandColors.night,
+                    child: const Icon(
+                      Icons.notifications_outlined,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -307,9 +317,11 @@ class _ActivePlanCard extends StatelessWidget {
               children: [
                 Icon(Icons.schedule, size: 16, color: muted),
                 const SizedBox(width: 6),
-                Text(
-                  'Ends ${_formatExpiry(expiry)}',
-                  style: theme.textTheme.bodySmall,
+                Flexible(
+                  child: Text(
+                    'Ends ${_formatExpiry(expiry)}',
+                    style: theme.textTheme.bodySmall,
+                  ),
                 ),
               ],
             ),

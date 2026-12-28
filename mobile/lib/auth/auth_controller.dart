@@ -92,6 +92,11 @@ class AuthController extends Notifier<AuthState> {
     state = AuthState.authenticated(user);
   }
 
+  /// Replace the signed-in user after a profile change (2026-12-27).
+  void updateUser(AppUser user) {
+    state = AuthState.authenticated(user);
+  }
+
   Future<void> logout() async {
     final client = ref.read(apiClientProvider);
     // Unlike _bootstrap()'s /me call, the current role is already known
