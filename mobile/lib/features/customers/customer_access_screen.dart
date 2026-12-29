@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../widgets/empty_state.dart';
 
 import '../../api/api_client.dart';
+import '../../widgets/paged_loader.dart';
 import '../../models/customer_subscription_access.dart';
 import 'customer_repository.dart';
 
@@ -29,12 +30,12 @@ class CustomerAccessScreen extends ConsumerStatefulWidget {
       _CustomerAccessScreenState();
 }
 
-class _CustomerAccessScreenState extends ConsumerState<CustomerAccessScreen> {
+class _CustomerAccessScreenState extends ConsumerState<CustomerAccessScreen>
+    with PagedLoader<CustomerAccessScreen, CustomerSubscriptionAccess> {
   String _status = '';
   String _search = '';
   bool _searching = false;
   final _searchController = TextEditingController();
-  late Future<List<CustomerSubscriptionAccess>> _future;
 
   @override
   void initState() {
@@ -48,11 +49,12 @@ class _CustomerAccessScreenState extends ConsumerState<CustomerAccessScreen> {
     super.dispose();
   }
 
-  void _load() {
-    _future = ref
-        .read(customerRepositoryProvider)
-        .fetchSubscriptions(status: _status, search: _search);
-  }
+  void _load() => reload();
+
+  @override
+  Future<PageResult<CustomerSubscriptionAccess>> fetchPage(int page) => ref
+      .read(customerRepositoryProvider)
+      .fetchSubscriptions(page: page, status: _status, search: _search);
 
   Future<void> _openFilterSheet() async {
     final chosen = await showModalBottomSheet<String>(
@@ -197,6 +199,8 @@ class _CustomerAccessScreenState extends ConsumerState<CustomerAccessScreen> {
       body: RefreshIndicator(
         onRefresh: () async => setState(_load),
         child: ListView(
+          controller: scrollController,
+          physics: const AlwaysScrollableScrollPhysics(),
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -211,17 +215,16 @@ class _CustomerAccessScreenState extends ConsumerState<CustomerAccessScreen> {
                       }),
               ),
             ),
-            FutureBuilder<List<CustomerSubscriptionAccess>>(
-              future: _future,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
+            Builder(
+              builder: (context) {
+                if (loadingFirst) {
                   return const Padding(
                     padding: EdgeInsets.all(48),
                     child: Center(child: CircularProgressIndicator()),
                   );
                 }
-                if (snapshot.hasError) {
-                  final error = snapshot.error;
+                if (loadError != null && items.isEmpty) {
+                  final error = loadError;
                   return Padding(
                     padding: const EdgeInsets.all(24),
                     child: Text(
@@ -233,7 +236,7 @@ class _CustomerAccessScreenState extends ConsumerState<CustomerAccessScreen> {
                   );
                 }
 
-                final subscriptions = snapshot.data!;
+                final subscriptions = items;
                 if (subscriptions.isEmpty) {
                   return const EmptyState(
                     icon: Icons.wifi_outlined,
@@ -254,6 +257,7 @@ class _CustomerAccessScreenState extends ConsumerState<CustomerAccessScreen> {
                 );
               },
             ),
+            loadMoreFooter(),
           ],
         ),
       ),

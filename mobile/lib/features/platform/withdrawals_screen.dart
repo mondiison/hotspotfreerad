@@ -6,7 +6,7 @@ import 'package:intl/intl.dart';
 import '../../api/api_client.dart';
 import '../../auth/auth_controller.dart';
 import '../../widgets/empty_state.dart';
-import '../../widgets/filtered_loader.dart';
+import '../../widgets/paged_loader.dart';
 import '../../widgets/phone_actions_row.dart';
 
 /// Super admin: the wallet withdrawal queue (2026-12-28). Approve, reject
@@ -20,7 +20,7 @@ class WithdrawalsScreen extends ConsumerStatefulWidget {
 }
 
 class _WithdrawalsScreenState extends ConsumerState<WithdrawalsScreen>
-    with FilteredLoader {
+    with PagedLoader<WithdrawalsScreen, Map<String, dynamic>> {
   static const _filters = [
     ('pending', 'Pending'),
     ('approved', 'Approved'),
@@ -30,6 +30,7 @@ class _WithdrawalsScreenState extends ConsumerState<WithdrawalsScreen>
   ];
 
   String _status = 'pending';
+  Map<String, dynamic> _counts = const {};
 
   @override
   void initState() {
@@ -38,9 +39,13 @@ class _WithdrawalsScreenState extends ConsumerState<WithdrawalsScreen>
   }
 
   @override
-  Future<Map<String, dynamic>> fetch() => ref
-      .read(apiClientProvider)
-      .get('/platform/withdrawals', query: {'status': _status});
+  Future<PageResult<Map<String, dynamic>>> fetchPage(int page) async {
+    final response = await ref
+        .read(apiClientProvider)
+        .get('/platform/withdrawals', query: {'status': _status, 'page': page});
+    _counts = (response['meta']?['counts'] as Map<String, dynamic>?) ?? _counts;
+    return PageResult.fromResponse(response, (e) => e);
+  }
 
   void _pick(String status) {
     if (status == _status) return;
@@ -50,8 +55,7 @@ class _WithdrawalsScreenState extends ConsumerState<WithdrawalsScreen>
 
   @override
   Widget build(BuildContext context) {
-    final counts =
-        (data?['meta']?['counts'] as Map<String, dynamic>?) ?? const {};
+    final counts = _counts;
     return Scaffold(
       appBar: AppBar(title: const Text('Withdrawals')),
       body: Column(
@@ -80,9 +84,7 @@ class _WithdrawalsScreenState extends ConsumerState<WithdrawalsScreen>
           ),
           SizedBox(
             height: 3,
-            child: loading && data != null
-                ? const LinearProgressIndicator()
-                : null,
+            child: reloading ? const LinearProgressIndicator() : null,
           ),
           Expanded(
             child: RefreshIndicator(onRefresh: reload, child: _body()),
@@ -93,10 +95,10 @@ class _WithdrawalsScreenState extends ConsumerState<WithdrawalsScreen>
   }
 
   Widget _body() {
-    if (data == null && loadError == null) {
+    if (loadingFirst) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (loadError != null) {
+    if (loadError != null && items.isEmpty) {
       final error = loadError;
       return ListView(
         children: [
@@ -110,7 +112,6 @@ class _WithdrawalsScreenState extends ConsumerState<WithdrawalsScreen>
         ],
       );
     }
-    final items = (data!['data'] as List<dynamic>).cast<Map<String, dynamic>>();
     if (items.isEmpty) {
       return ListView(
         children: [
@@ -127,14 +128,18 @@ class _WithdrawalsScreenState extends ConsumerState<WithdrawalsScreen>
       );
     }
     return ListView.separated(
+      controller: scrollController,
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      itemCount: items.length,
+      itemCount: items.length + 1,
       separatorBuilder: (_, _) => const SizedBox(height: 10),
-      itemBuilder: (context, i) => _WithdrawalCard(
-        key: ValueKey(items[i]['id']),
-        withdrawal: items[i],
-        onChanged: reload,
-      ),
+      itemBuilder: (context, i) => i == items.length
+          ? loadMoreFooter()
+          : _WithdrawalCard(
+              key: ValueKey(items[i]['id']),
+              withdrawal: items[i],
+              onChanged: reload,
+            ),
     );
   }
 }

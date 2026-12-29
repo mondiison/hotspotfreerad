@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../widgets/paged_loader.dart';
+
 import '../../api/api_scope.dart';
 import '../../auth/auth_controller.dart';
 import '../../models/client_package.dart';
@@ -20,16 +22,21 @@ class PackageRepository {
 
   String get _base => '${apiPathPrefix(_ref)}/packages';
 
+  /// Every plan, across all pages (2026-12-29). Plans are a short list, and
+  /// Home counts them too, so this reads every page rather than scrolling.
   Future<List<ClientPackage>> fetchPackages({String? serviceType}) async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.get(
-      _base,
-      query: serviceType == null ? null : {'service_type': serviceType},
-    );
-    final data = response['data'] as List<dynamic>;
-    return data
-        .map((e) => ClientPackage.fromJson(e as Map<String, dynamic>))
-        .toList();
+    final all = <ClientPackage>[];
+    for (var page = 1; page <= 20; page++) {
+      final response = await client.get(
+        _base,
+        query: {'service_type': ?serviceType, 'page': page},
+      );
+      final result = PageResult.fromResponse(response, ClientPackage.fromJson);
+      all.addAll(result.items);
+      if (!result.hasMore) break;
+    }
+    return all;
   }
 
   Map<String, dynamic> _body({

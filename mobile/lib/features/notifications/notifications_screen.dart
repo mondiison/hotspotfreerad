@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../widgets/paged_loader.dart';
+
 import '../../widgets/empty_state.dart';
 
 import 'notification_repository.dart';
@@ -17,8 +19,8 @@ class NotificationsScreen extends ConsumerStatefulWidget {
       _NotificationsScreenState();
 }
 
-class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
-  late Future<List<AppNotification>> _future;
+class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
+    with PagedLoader<NotificationsScreen, AppNotification> {
   final _dateFormat = DateFormat('MMM d, HH:mm');
 
   @override
@@ -27,12 +29,14 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     _load();
   }
 
-  void _load() {
-    _future = ref.read(notificationRepositoryProvider).fetch();
-  }
+  void _load() => reload();
+
+  @override
+  Future<PageResult<AppNotification>> fetchPage(int page) =>
+      ref.read(notificationRepositoryProvider).fetch(page: page);
 
   Future<void> _refresh() async {
-    setState(_load);
+    await reload();
     ref.invalidate(unreadNotificationCountProvider);
   }
 
@@ -44,7 +48,21 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   Future<void> _open(AppNotification notification) async {
     if (!notification.isUnread) return;
     await ref.read(notificationRepositoryProvider).markRead(notification.id);
-    await _refresh();
+    // Update just this row so the list keeps its scroll position.
+    final index = items.indexWhere((n) => n.id == notification.id);
+    if (index != -1 && mounted) {
+      setState(
+        () => items[index] = AppNotification(
+          id: notification.id,
+          title: notification.title,
+          body: notification.body,
+          event: notification.event,
+          readAt: DateTime.now(),
+          createdAt: notification.createdAt,
+        ),
+      );
+    }
+    ref.invalidate(unreadNotificationCountProvider);
   }
 
   IconData _iconFor(String? event) => switch (event) {
@@ -83,13 +101,12 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
       ),
       body: RefreshIndicator(
         onRefresh: _refresh,
-        child: FutureBuilder<List<AppNotification>>(
-          future: _future,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
+        child: Builder(
+          builder: (context) {
+            if (loadingFirst) {
               return const Center(child: CircularProgressIndicator());
             }
-            if (snapshot.hasError) {
+            if (loadError != null && items.isEmpty) {
               return ListView(
                 children: const [
                   Padding(
@@ -99,7 +116,6 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                 ],
               );
             }
-            final items = snapshot.data!;
             if (items.isEmpty) {
               return ListView(
                 children: const [
@@ -113,9 +129,12 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
             }
 
             return ListView.separated(
-              itemCount: items.length,
+              controller: scrollController,
+              physics: const AlwaysScrollableScrollPhysics(),
+              itemCount: items.length + 1,
               separatorBuilder: (_, _) => const Divider(height: 1),
               itemBuilder: (context, index) {
+                if (index == items.length) return loadMoreFooter();
                 final item = items[index];
                 return ListTile(
                   onTap: () => _open(item),

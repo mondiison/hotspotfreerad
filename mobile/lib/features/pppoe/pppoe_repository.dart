@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../widgets/paged_loader.dart';
+
 import '../../auth/auth_controller.dart';
 import '../../models/package_plan.dart';
 import '../../models/pppoe_subscriber.dart';
@@ -19,7 +21,9 @@ class PppoeRepository {
 
   PppoeRepository(this._ref);
 
-  Future<List<PppoeSubscriber>> fetchSubscribers({
+  /// One page at a time (2026-12-29), for lazy loading on scroll.
+  Future<PageResult<PppoeSubscriber>> fetchSubscribers({
+    int page = 1,
     int? shopId,
     String? status,
     String? search,
@@ -28,15 +32,13 @@ class PppoeRepository {
     final response = await client.get(
       '/pppoe-subscribers',
       query: {
+        'page': page,
         if (shopId != null) 'shop_id': shopId,
         if (status != null && status.isNotEmpty) 'status': status,
         if (search != null && search.isNotEmpty) 'search': search,
       },
     );
-    final data = response['data'] as List<dynamic>;
-    return data
-        .map((e) => PppoeSubscriber.fromJson(e as Map<String, dynamic>))
-        .toList();
+    return PageResult.fromResponse(response, PppoeSubscriber.fromJson);
   }
 
   Future<List<PackagePlan>> fetchPackages(int shopId) async {

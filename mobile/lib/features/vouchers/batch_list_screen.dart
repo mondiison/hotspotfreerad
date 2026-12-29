@@ -93,26 +93,78 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
   final _searchController = TextEditingController();
   late Future<VoucherBatchListResult> _future;
 
+  // Lazy loading (2026-12-29): first page with the summary, the rest as
+  // you scroll.
+  final List<VoucherBatch> _batches = [];
+  final _scroll = ScrollController();
+  int _page = 1;
+  bool _hasMore = false;
+  bool _loadingMore = false;
+  int _seq = 0;
+
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(() {
+      if (_scroll.position.pixels >= _scroll.position.maxScrollExtent - 400) {
+        _loadMore();
+      }
+    });
     _load();
   }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
+  Future<void> _loadMore() async {
+    if (!_hasMore || _loadingMore) return;
+    final seq = _seq;
+    setState(() => _loadingMore = true);
+    try {
+      final next = await ref
+          .read(voucherRepositoryProvider)
+          .fetchBatchesWithSummary(
+            page: _page + 1,
+            status: _status,
+            search: _search,
+            shopId: _shopId,
+          );
+      if (!mounted || seq != _seq) return;
+      setState(() {
+        _batches.addAll(next.batches);
+        _page += 1;
+        _hasMore = next.hasMore;
+        _loadingMore = false;
+      });
+    } catch (_) {
+      if (mounted && seq == _seq) setState(() => _loadingMore = false);
+    }
+  }
+
   void _load() {
+    final seq = ++_seq;
+    _loadingMore = false;
     _future = ref
         .read(voucherRepositoryProvider)
         .fetchBatchesWithSummary(
           status: _status,
           search: _search,
           shopId: _shopId,
-        );
+        )
+        .then((result) {
+          if (seq == _seq) {
+            _batches
+              ..clear()
+              ..addAll(result.batches);
+            _page = 1;
+            _hasMore = result.hasMore;
+          }
+          return result;
+        });
   }
 
   Future<void> _openFilterSheet() async {
@@ -264,6 +316,8 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
           ref.invalidate(voucherAwaitingRedemptionProvider);
         },
         child: ListView(
+          controller: _scroll,
+          physics: const AlwaysScrollableScrollPhysics(),
           children: [
             awaitingAsync.maybeWhen(
               data: (vouchers) => vouchers.isEmpty
@@ -367,7 +421,7 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
                 }
 
                 final result = snapshot.data!;
-                final batches = result.batches;
+                final batches = _batches;
 
                 return Column(
                   children: [
@@ -395,6 +449,17 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
                               const Divider(height: 1, indent: 64),
                           itemBuilder: (context, index) =>
                               _BatchTile(batch: batches[index]),
+                        ),
+                      ),
+                    if (_loadingMore)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 96),
+                        child: Center(
+                          child: SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
                         ),
                       ),
                   ],

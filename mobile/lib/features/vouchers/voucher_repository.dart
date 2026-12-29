@@ -23,10 +23,14 @@ class VoucherBatchListResult {
   final VoucherSummary summary;
   final List<Shop> shops;
 
+  /// Another page exists (2026-12-29).
+  final bool hasMore;
+
   const VoucherBatchListResult({
     required this.batches,
     required this.summary,
     required this.shops,
+    this.hasMore = false,
   });
 }
 
@@ -74,6 +78,7 @@ class VoucherRepository {
   /// meta_shops), so this reads all three off the same response rather
   /// than firing a second request.
   Future<VoucherBatchListResult> fetchBatchesWithSummary({
+    int page = 1,
     int? shopId,
     String? status,
     String? search,
@@ -85,9 +90,14 @@ class VoucherRepository {
         if (shopId != null) 'shop_id': shopId,
         if (status != null && status.isNotEmpty) 'status': status,
         if (search != null && search.isNotEmpty) 'search': search,
+        'page': page,
       },
     );
     final data = response['data'] as List<dynamic>;
+    final meta = response['meta'] as Map<String, dynamic>?;
+    final hasMore =
+        ((meta?['current_page'] as num?)?.toInt() ?? 1) <
+        ((meta?['last_page'] as num?)?.toInt() ?? 1);
     final shopsJson = response['meta_shops'] as List<dynamic>? ?? [];
     final summaryJson = response['meta_summary'] as Map<String, dynamic>?;
 
@@ -101,6 +111,7 @@ class VoucherRepository {
       shops: shopsJson
           .map((e) => Shop.fromJson(e as Map<String, dynamic>))
           .toList(),
+      hasMore: hasMore,
     );
   }
 

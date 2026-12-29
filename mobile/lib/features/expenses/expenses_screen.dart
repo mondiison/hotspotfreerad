@@ -6,6 +6,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import '../../widgets/empty_state.dart';
+import '../../widgets/paged_loader.dart';
 
 import '../../api/api_client.dart';
 import '../../auth/auth_controller.dart';
@@ -40,13 +41,68 @@ class ExpensesScreen extends ConsumerStatefulWidget {
 class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   String _preset = 'this_month';
   late Future<(ExpenseSummary, List<Expense>)> _future;
+
+  // Lazy loading (2026-12-29): the first page comes with the summary, the
+  // rest load as you scroll.
+  final List<Expense> _expenses = [];
+  final _scroll = ScrollController();
+  int _page = 1;
+  bool _hasMore = false;
+  bool _loadingMore = false;
+  int _seq = 0;
   final _numberFormat = NumberFormat('#,##0');
   final _dateFormat = DateFormat.yMMMd();
 
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(() {
+      if (_scroll.position.pixels >= _scroll.position.maxScrollExtent - 400) {
+        _loadMore();
+      }
+    });
     _load();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadMore() async {
+    if (!_hasMore || _loadingMore) return;
+    final seq = _seq;
+    setState(() => _loadingMore = true);
+    try {
+      final next = await ref
+          .read(expenseRepositoryProvider)
+          .fetchExpenses(page: _page + 1, preset: _preset, tenantId: _tenantId);
+      if (!mounted || seq != _seq) return;
+      setState(() {
+        _expenses.addAll(next.items);
+        _page += 1;
+        _hasMore = next.hasMore;
+        _loadingMore = false;
+      });
+    } catch (_) {
+      if (mounted && seq == _seq) setState(() => _loadingMore = false);
+    }
+  }
+
+  /// Every expense in the period, for the PDF (not just what's loaded).
+  Future<List<Expense>> _allExpenses() async {
+    final all = <Expense>[];
+    var page = 1;
+    while (true) {
+      final result = await ref
+          .read(expenseRepositoryProvider)
+          .fetchExpenses(page: page, preset: _preset, tenantId: _tenantId);
+      all.addAll(result.items);
+      if (!result.hasMore || page >= 50) break;
+      page++;
+    }
+    return all;
   }
 
   bool get _isSuperAdmin =>
@@ -56,6 +112,8 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
   int? get _tenantId => _isSuperAdmin ? ref.read(actingTenantProvider) : null;
 
   void _load() {
+    final seq = ++_seq;
+    _loadingMore = false;
     final repository = ref.read(expenseRepositoryProvider);
     if (_isSuperAdmin && _tenantId == null) {
       _future = Future.error(_PickTenantFirst());
@@ -66,7 +124,15 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
           repository.fetchSummary(preset: _preset, tenantId: _tenantId),
           repository.fetchExpenses(preset: _preset, tenantId: _tenantId),
         ]).then((results) {
-          return (results[0] as ExpenseSummary, results[1] as List<Expense>);
+          final first = results[1] as PageResult<Expense>;
+          if (seq == _seq) {
+            _expenses
+              ..clear()
+              ..addAll(first.items);
+            _page = 1;
+            _hasMore = first.hasMore;
+          }
+          return (results[0] as ExpenseSummary, _expenses);
         });
   }
 
@@ -170,7 +236,8 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
               return IconButton(
                 icon: const Icon(Icons.ios_share),
                 tooltip: 'Export report',
-                onPressed: () => _exportPdf(summary, expenses),
+                onPressed: () async =>
+                    _exportPdf(summary, await _allExpenses()),
               );
             },
           ),
@@ -217,6 +284,8 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                   final (summary, expenses) = snapshot.data!;
 
                   return ListView(
+                    controller: _scroll,
+                    physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.all(16),
                     children: [
                       Wrap(
@@ -334,6 +403,17 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                                   ),
                                 ),
                             ],
+                          ),
+                        ),
+                      if (_loadingMore)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 20),
+                          child: Center(
+                            child: SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
                           ),
                         ),
                     ],

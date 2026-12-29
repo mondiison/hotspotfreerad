@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../api/api_client.dart';
+import '../../widgets/paged_loader.dart';
 import '../../models/client_payment.dart';
 import 'payment_repository.dart';
 
@@ -18,8 +19,8 @@ class PaymentsListScreen extends ConsumerStatefulWidget {
   ConsumerState<PaymentsListScreen> createState() => _PaymentsListScreenState();
 }
 
-class _PaymentsListScreenState extends ConsumerState<PaymentsListScreen> {
-  late Future<List<ClientPayment>> _future;
+class _PaymentsListScreenState extends ConsumerState<PaymentsListScreen>
+    with PagedLoader<PaymentsListScreen, ClientPayment> {
   final _numberFormat = NumberFormat('#,##0.00');
 
   @override
@@ -28,9 +29,11 @@ class _PaymentsListScreenState extends ConsumerState<PaymentsListScreen> {
     _load();
   }
 
-  void _load() {
-    _future = ref.read(paymentRepositoryProvider).fetchPayments();
-  }
+  void _load() => reload();
+
+  @override
+  Future<PageResult<ClientPayment>> fetchPage(int page) =>
+      ref.read(paymentRepositoryProvider).fetchPayments(page: page);
 
   Color _statusColor(BuildContext context, String status) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -48,15 +51,14 @@ class _PaymentsListScreenState extends ConsumerState<PaymentsListScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Transactions')),
       body: RefreshIndicator(
-        onRefresh: () async => setState(_load),
-        child: FutureBuilder<List<ClientPayment>>(
-          future: _future,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
+        onRefresh: reload,
+        child: Builder(
+          builder: (context) {
+            if (loadingFirst) {
               return const Center(child: CircularProgressIndicator());
             }
-            if (snapshot.hasError) {
-              final error = snapshot.error;
+            if (loadError != null && items.isEmpty) {
+              final error = loadError;
               return Center(
                 child: Padding(
                   padding: const EdgeInsets.all(24),
@@ -70,7 +72,7 @@ class _PaymentsListScreenState extends ConsumerState<PaymentsListScreen> {
               );
             }
 
-            final payments = snapshot.data!;
+            final payments = items;
             if (payments.isEmpty) {
               return const Center(
                 child: Padding(
@@ -84,9 +86,12 @@ class _PaymentsListScreenState extends ConsumerState<PaymentsListScreen> {
             }
 
             return ListView.separated(
-              itemCount: payments.length,
+              controller: scrollController,
+              physics: const AlwaysScrollableScrollPhysics(),
+              itemCount: payments.length + 1,
               separatorBuilder: (_, _) => const Divider(height: 1),
               itemBuilder: (context, index) {
+                if (index == payments.length) return loadMoreFooter();
                 final payment = payments[index];
                 final when = payment.paidAt ?? payment.createdAt;
 

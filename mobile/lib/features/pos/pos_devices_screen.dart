@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../widgets/empty_state.dart';
 
 import '../../api/api_client.dart';
+import '../../widgets/paged_loader.dart';
 import '../../auth/auth_controller.dart';
 import '../../models/pos_device.dart';
 import 'create_pos_device_screen.dart';
@@ -30,12 +31,12 @@ class PosDevicesScreen extends ConsumerStatefulWidget {
   ConsumerState<PosDevicesScreen> createState() => _PosDevicesScreenState();
 }
 
-class _PosDevicesScreenState extends ConsumerState<PosDevicesScreen> {
+class _PosDevicesScreenState extends ConsumerState<PosDevicesScreen>
+    with PagedLoader<PosDevicesScreen, PosDevice> {
   String _status = '';
   String _search = '';
   bool _searching = false;
   final _searchController = TextEditingController();
-  late Future<List<PosDevice>> _future;
 
   @override
   void initState() {
@@ -49,11 +50,12 @@ class _PosDevicesScreenState extends ConsumerState<PosDevicesScreen> {
     super.dispose();
   }
 
-  void _load() {
-    _future = ref
-        .read(posRepositoryProvider)
-        .fetchDevices(status: _status, search: _search);
-  }
+  void _load() => reload();
+
+  @override
+  Future<PageResult<PosDevice>> fetchPage(int page) => ref
+      .read(posRepositoryProvider)
+      .fetchDevices(page: page, status: _status, search: _search);
 
   Future<void> _openFilterSheet() async {
     final chosen = await showModalBottomSheet<String>(
@@ -190,6 +192,8 @@ class _PosDevicesScreenState extends ConsumerState<PosDevicesScreen> {
       body: RefreshIndicator(
         onRefresh: () async => setState(_load),
         child: ListView(
+          controller: scrollController,
+          physics: const AlwaysScrollableScrollPhysics(),
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -204,17 +208,16 @@ class _PosDevicesScreenState extends ConsumerState<PosDevicesScreen> {
                       }),
               ),
             ),
-            FutureBuilder<List<PosDevice>>(
-              future: _future,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
+            Builder(
+              builder: (context) {
+                if (loadingFirst) {
                   return const Padding(
                     padding: EdgeInsets.all(48),
                     child: Center(child: CircularProgressIndicator()),
                   );
                 }
-                if (snapshot.hasError) {
-                  final error = snapshot.error;
+                if (loadError != null && items.isEmpty) {
+                  final error = loadError;
                   return Padding(
                     padding: const EdgeInsets.all(24),
                     child: Text(
@@ -226,7 +229,7 @@ class _PosDevicesScreenState extends ConsumerState<PosDevicesScreen> {
                   );
                 }
 
-                final devices = snapshot.data!;
+                final devices = items;
                 if (devices.isEmpty) {
                   return EmptyState(
                     icon: Icons.point_of_sale_outlined,
@@ -250,6 +253,7 @@ class _PosDevicesScreenState extends ConsumerState<PosDevicesScreen> {
                 );
               },
             ),
+            loadMoreFooter(),
           ],
         ),
       ),

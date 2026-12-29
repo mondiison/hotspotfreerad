@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../widgets/paged_loader.dart';
+
 import '../../auth/auth_controller.dart';
 import '../../models/client_payment.dart';
 
@@ -18,13 +20,14 @@ class PaymentRepository {
 
   PaymentRepository(this._ref);
 
-  Future<List<ClientPayment>> fetchPayments() async {
+  /// One page (20 rows) at a time (2026-12-29).
+  Future<PageResult<ClientPayment>> fetchPayments({int page = 1}) async {
     final client = _ref.read(apiClientProvider);
-    final response = await client.get('/client/payments');
-    final data = response['data'] as List<dynamic>;
-    return data
-        .map((e) => ClientPayment.fromJson(e as Map<String, dynamic>))
-        .toList();
+    final response = await client.get(
+      '/client/payments',
+      query: {'page': page},
+    );
+    return PageResult.fromResponse(response, ClientPayment.fromJson);
   }
 
   /// "Transactions is missing in the features, with advance filters and
@@ -38,7 +41,8 @@ class PaymentRepository {
   /// shop_id filter; the backend already validated this key before this
   /// client-side addition, via Api\PaymentController::index()'s existing
   /// `$reports->filters($request->all())` call.
-  Future<List<ClientPayment>> fetchOperatorPayments({
+  Future<PageResult<ClientPayment>> fetchOperatorPayments({
+    int page = 1,
     String? preset,
     String? from,
     String? to,
@@ -58,12 +62,10 @@ class PaymentRepository {
         if (status != null && status.isNotEmpty) 'status': status,
         if (channel != null && channel.isNotEmpty) 'channel': channel,
         if (shopId != null && shopId.isNotEmpty) 'shop_id': shopId,
+        'page': page,
       },
     );
-    final data = response['data'] as List<dynamic>;
-    return data
-        .map((e) => ClientPayment.fromJson(e as Map<String, dynamic>))
-        .toList();
+    return PageResult.fromResponse(response, ClientPayment.fromJson);
   }
 
   /// Mirrors PaymentsIndex::reprovisionPayment() -- only valid for a

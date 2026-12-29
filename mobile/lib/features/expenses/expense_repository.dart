@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../widgets/paged_loader.dart';
+
 import '../../auth/auth_controller.dart';
 import '../../models/expense.dart';
 import '../../models/expense_category.dart';
@@ -20,7 +22,9 @@ class ExpenseRepository {
   ExpenseRepository(this._ref);
 
   // tenantId: a super admin acting for one tenant (2026-12-28).
-  Future<List<Expense>> fetchExpenses({
+  /// One page (30) at a time (2026-12-29).
+  Future<PageResult<Expense>> fetchExpenses({
+    int page = 1,
     String? preset,
     int? categoryId,
     int? tenantId,
@@ -32,12 +36,10 @@ class ExpenseRepository {
         if (preset != null) 'preset': preset,
         if (categoryId != null) 'category': categoryId,
         'tenant_id': ?tenantId,
+        'page': page,
       },
     );
-    final data = response['data'] as List<dynamic>;
-    return data
-        .map((e) => Expense.fromJson(e as Map<String, dynamic>))
-        .toList();
+    return PageResult.fromResponse(response, Expense.fromJson);
   }
 
   Future<ExpenseSummary> fetchSummary({String? preset, int? tenantId}) async {

@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../widgets/empty_state.dart';
 
 import '../../api/api_client.dart';
+import '../../widgets/paged_loader.dart';
 import '../../auth/auth_controller.dart';
 import '../../models/pppoe_subscriber.dart';
 import 'create_pppoe_subscriber_screen.dart';
@@ -32,13 +33,12 @@ class PppoeSubscribersScreen extends ConsumerStatefulWidget {
       _PppoeSubscribersScreenState();
 }
 
-class _PppoeSubscribersScreenState
-    extends ConsumerState<PppoeSubscribersScreen> {
+class _PppoeSubscribersScreenState extends ConsumerState<PppoeSubscribersScreen>
+    with PagedLoader<PppoeSubscribersScreen, PppoeSubscriber> {
   String _status = '';
   String _search = '';
   bool _searching = false;
   final _searchController = TextEditingController();
-  late Future<List<PppoeSubscriber>> _future;
 
   @override
   void initState() {
@@ -52,11 +52,12 @@ class _PppoeSubscribersScreenState
     super.dispose();
   }
 
-  void _load() {
-    _future = ref
-        .read(pppoeRepositoryProvider)
-        .fetchSubscribers(status: _status, search: _search);
-  }
+  void _load() => reload();
+
+  @override
+  Future<PageResult<PppoeSubscriber>> fetchPage(int page) => ref
+      .read(pppoeRepositoryProvider)
+      .fetchSubscribers(page: page, status: _status, search: _search);
 
   Future<void> _openFilterSheet() async {
     final chosen = await showModalBottomSheet<String>(
@@ -194,6 +195,8 @@ class _PppoeSubscribersScreenState
       body: RefreshIndicator(
         onRefresh: () async => setState(_load),
         child: ListView(
+          controller: scrollController,
+          physics: const AlwaysScrollableScrollPhysics(),
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -208,17 +211,16 @@ class _PppoeSubscribersScreenState
                       }),
               ),
             ),
-            FutureBuilder<List<PppoeSubscriber>>(
-              future: _future,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState != ConnectionState.done) {
+            Builder(
+              builder: (context) {
+                if (loadingFirst) {
                   return const Padding(
                     padding: EdgeInsets.all(48),
                     child: Center(child: CircularProgressIndicator()),
                   );
                 }
-                if (snapshot.hasError) {
-                  final error = snapshot.error;
+                if (loadError != null && items.isEmpty) {
+                  final error = loadError;
                   return Padding(
                     padding: const EdgeInsets.all(24),
                     child: Text(
@@ -230,7 +232,7 @@ class _PppoeSubscribersScreenState
                   );
                 }
 
-                final subscribers = snapshot.data!;
+                final subscribers = items;
                 if (subscribers.isEmpty) {
                   return EmptyState(
                     icon: Icons.settings_ethernet,
@@ -254,6 +256,7 @@ class _PppoeSubscribersScreenState
                 );
               },
             ),
+            loadMoreFooter(),
           ],
         ),
       ),

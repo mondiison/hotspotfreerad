@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../widgets/empty_state.dart';
 
 import '../../api/api_client.dart';
+import '../../widgets/paged_loader.dart';
 import '../../models/client_payment.dart';
 import '../../widgets/phone_actions_row.dart';
 import '../vouchers/voucher_providers.dart';
@@ -52,8 +53,8 @@ class OperatorPaymentsScreen extends ConsumerStatefulWidget {
       _OperatorPaymentsScreenState();
 }
 
-class _OperatorPaymentsScreenState
-    extends ConsumerState<OperatorPaymentsScreen> {
+class _OperatorPaymentsScreenState extends ConsumerState<OperatorPaymentsScreen>
+    with PagedLoader<OperatorPaymentsScreen, ClientPayment> {
   String _preset = 'this_month';
   String _status = '';
   String _channel = '';
@@ -62,7 +63,6 @@ class _OperatorPaymentsScreenState
   bool _searching = false;
   bool _busy = false;
   final _searchController = TextEditingController();
-  late Future<List<ClientPayment>> _future;
 
   bool get _filtersActive =>
       _preset != 'this_month' ||
@@ -82,17 +82,20 @@ class _OperatorPaymentsScreenState
     super.dispose();
   }
 
-  void _load() {
-    _future = ref
-        .read(paymentRepositoryProvider)
-        .fetchOperatorPayments(
-          preset: _preset,
-          search: _search,
-          status: _status,
-          channel: _channel,
-          shopId: _shopId,
-        );
-  }
+  /// Reloads from the first page; callers still use setState(_load).
+  void _load() => reload();
+
+  @override
+  Future<PageResult<ClientPayment>> fetchPage(int page) => ref
+      .read(paymentRepositoryProvider)
+      .fetchOperatorPayments(
+        page: page,
+        preset: _preset,
+        search: _search,
+        status: _status,
+        channel: _channel,
+        shopId: _shopId,
+      );
 
   void _notify(String message) {
     if (!mounted) return;
@@ -412,51 +415,69 @@ class _OperatorPaymentsScreenState
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: () async => setState(_load),
-        child: FutureBuilder<List<ClientPayment>>(
-          future: _future,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
+        onRefresh: reload,
+        child: Builder(
+          builder: (context) {
+            if (loadingFirst) {
               return const Center(child: CircularProgressIndicator());
             }
-            if (snapshot.hasError) {
-              final error = snapshot.error;
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    error is ApiException
-                        ? error.displayMessage
-                        : 'Could not load transactions: $error',
-                    textAlign: TextAlign.center,
+            if (loadError != null && items.isEmpty) {
+              final error = loadError;
+              return ListView(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      error is ApiException
+                          ? error.displayMessage
+                          : 'Could not load transactions: $error',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
+              );
+            }
+
+            final payments = items;
+            if (payments.isEmpty) {
+              return ListView(
+                children: const [
+                  EmptyState(
+                    icon: Icons.receipt_long_outlined,
+                    title: 'No transactions here',
+                    message: 'Payments will show here as customers buy. Try a different date range or filter.',
+                  ),
+                ],
+              );
+            }
+
+            return Column(
+              children: [
+                SizedBox(
+                  height: 3,
+                  child: reloading ? const LinearProgressIndicator() : null,
+                ),
+                Expanded(
+                  child: ListView.separated(
+                    controller: scrollController,
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    itemCount: payments.length + 1,
+                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder: (context, index) {
+                      if (index == payments.length) return loadMoreFooter();
+                      return _PaymentTile(
+                        payment: payments[index],
+                        numberFormat: numberFormat,
+                        dateFormat: dateFormat,
+                        busy: _busy,
+                        onReprovision: () => _reprovision(payments[index]),
+                        onRecoverAccess: () => _recoverAccess(payments[index]),
+                        onVerify: () => _verify(payments[index]),
+                      );
+                    },
                   ),
                 ),
-              );
-            }
-
-            final payments = snapshot.data!;
-            if (payments.isEmpty) {
-              return const Center(
-                child: EmptyState(
-                  icon: Icons.receipt_long_outlined,
-                  title: 'No transactions here',
-                  message: 'Payments will show here as customers buy. Try a different date range or filter.',
-                ),
-              );
-            }
-
-            return ListView.separated(
-              itemCount: payments.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (context, index) => _PaymentTile(
-                payment: payments[index],
-                numberFormat: numberFormat,
-                dateFormat: dateFormat,
-                busy: _busy,
-                onReprovision: () => _reprovision(payments[index]),
-                onRecoverAccess: () => _recoverAccess(payments[index]),
-                onVerify: () => _verify(payments[index]),
-              ),
+              ],
             );
           },
         ),

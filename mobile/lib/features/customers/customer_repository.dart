@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../widgets/paged_loader.dart';
+
 import '../../auth/auth_controller.dart';
 import '../../models/customer_contact.dart';
 import '../../models/customer_subscription_access.dart';
@@ -19,7 +21,9 @@ class CustomerRepository {
 
   CustomerRepository(this._ref);
 
-  Future<List<CustomerSubscriptionAccess>> fetchSubscriptions({
+  /// One page at a time (2026-12-29), for lazy loading on scroll.
+  Future<PageResult<CustomerSubscriptionAccess>> fetchSubscriptions({
+    int page = 1,
     String? status,
     String? search,
   }) async {
@@ -27,16 +31,15 @@ class CustomerRepository {
     final response = await client.get(
       '/subscriptions',
       query: {
+        'page': page,
         if (status != null && status.isNotEmpty) 'status': status,
         if (search != null && search.isNotEmpty) 'search': search,
       },
     );
-    final data = response['data'] as List<dynamic>;
-    return data
-        .map(
-          (e) => CustomerSubscriptionAccess.fromJson(e as Map<String, dynamic>),
-        )
-        .toList();
+    return PageResult.fromResponse(
+      response,
+      CustomerSubscriptionAccess.fromJson,
+    );
   }
 
   Future<CustomerSubscriptionAccess> changeMacAddress(

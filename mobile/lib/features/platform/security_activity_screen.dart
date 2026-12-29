@@ -6,6 +6,7 @@ import '../../api/api_client.dart';
 import '../../auth/auth_controller.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/filtered_loader.dart';
+import '../../widgets/paged_loader.dart';
 
 /// Super admin: the security activity log across every tenant (2026-12-28)
 /// -- sign-ins, failed 2FA, password and passkey changes. "Needs attention"
@@ -20,7 +21,7 @@ class SecurityActivityScreen extends ConsumerStatefulWidget {
 }
 
 class _SecurityActivityScreenState extends ConsumerState<SecurityActivityScreen>
-    with FilteredLoader {
+    with PagedLoader<SecurityActivityScreen, Map<String, dynamic>> {
   static const _presets = [
     ('7', '7 days'),
     ('30', '30 days'),
@@ -34,6 +35,7 @@ class _SecurityActivityScreenState extends ConsumerState<SecurityActivityScreen>
   String _search = '';
   // Kept once loaded so the row never disappears while a filter reloads.
   List<Map<String, dynamic>> _groups = const [];
+  int _total = 0;
 
   @override
   void initState() {
@@ -42,13 +44,14 @@ class _SecurityActivityScreenState extends ConsumerState<SecurityActivityScreen>
   }
 
   @override
-  Future<Map<String, dynamic>> fetch() async {
+  Future<PageResult<Map<String, dynamic>>> fetchPage(int page) async {
     final result = await ref
         .read(apiClientProvider)
         .get(
           '/platform/security-activity',
           query: {
             'date_preset': _preset,
+            'page': page,
             if (_attentionOnly) 'attention': '1',
             if (_group.isNotEmpty) 'action_group': _group,
             if (_search.isNotEmpty) 'search': _search,
@@ -57,7 +60,8 @@ class _SecurityActivityScreenState extends ConsumerState<SecurityActivityScreen>
     final groups = (result['meta']?['groups'] as List<dynamic>?)
         ?.cast<Map<String, dynamic>>();
     if (groups != null && groups.isNotEmpty) _groups = groups;
-    return result;
+    _total = (result['meta']?['total'] as num?)?.toInt() ?? _total;
+    return PageResult.fromResponse(result, (e) => e);
   }
 
   void _set(VoidCallback change) {
@@ -133,9 +137,7 @@ class _SecurityActivityScreenState extends ConsumerState<SecurityActivityScreen>
             ),
           SizedBox(
             height: 3,
-            child: loading && data != null
-                ? const LinearProgressIndicator()
-                : null,
+            child: reloading ? const LinearProgressIndicator() : null,
           ),
           Expanded(
             child: RefreshIndicator(onRefresh: reload, child: _body()),
@@ -146,10 +148,10 @@ class _SecurityActivityScreenState extends ConsumerState<SecurityActivityScreen>
   }
 
   Widget _body() {
-    if (data == null && loadError == null) {
+    if (loadingFirst) {
       return const Center(child: CircularProgressIndicator());
     }
-    if (loadError != null) {
+    if (loadError != null && items.isEmpty) {
       final error = loadError;
       return ListView(
         children: [
@@ -163,8 +165,7 @@ class _SecurityActivityScreenState extends ConsumerState<SecurityActivityScreen>
         ],
       );
     }
-    final items = (data!['data'] as List<dynamic>).cast<Map<String, dynamic>>();
-    final total = data!['meta']?['total'] as int? ?? items.length;
+    final total = _total;
     if (items.isEmpty) {
       return ListView(
         children: const [
@@ -177,16 +178,17 @@ class _SecurityActivityScreenState extends ConsumerState<SecurityActivityScreen>
       );
     }
     return ListView.builder(
+      controller: scrollController,
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       itemCount: items.length + 1,
       itemBuilder: (context, i) {
         if (i == items.length) {
+          if (hasMore || loadingMore) return loadMoreFooter();
           return Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Text(
-              total > items.length
-                  ? 'Showing the latest ${items.length} of $total. Narrow the filters to see more.'
-                  : '$total event${total == 1 ? '' : 's'}',
+              '$total event${total == 1 ? '' : 's'}',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall,
             ),

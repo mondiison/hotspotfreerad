@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../widgets/paged_loader.dart';
+
 import '../../auth/auth_controller.dart';
 import '../../models/pos_device.dart';
 
@@ -21,7 +23,9 @@ class PosRepository {
 
   PosRepository(this._ref);
 
-  Future<List<PosDevice>> fetchDevices({
+  /// One page at a time (2026-12-29), for lazy loading on scroll.
+  Future<PageResult<PosDevice>> fetchDevices({
+    int page = 1,
     int? shopId,
     String? status,
     String? search,
@@ -30,15 +34,13 @@ class PosRepository {
     final response = await client.get(
       '/pos-devices',
       query: {
+        'page': page,
         if (shopId != null) 'shop_id': shopId,
         if (status != null && status.isNotEmpty) 'status': status,
         if (search != null && search.isNotEmpty) 'search': search,
       },
     );
-    final data = response['data'] as List<dynamic>;
-    return data
-        .map((e) => PosDevice.fromJson(e as Map<String, dynamic>))
-        .toList();
+    return PageResult.fromResponse(response, PosDevice.fromJson);
   }
 
   Future<PosDevice> createDevice({

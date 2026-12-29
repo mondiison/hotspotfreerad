@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../widgets/paged_loader.dart';
+
 import '../../api/api_scope.dart';
 import '../../auth/auth_controller.dart';
 
@@ -150,13 +152,12 @@ class NotificationRepository {
 
   String get _prefix => apiPathPrefix(_ref);
 
-  Future<List<AppNotification>> fetch() async {
+  /// One page at a time (2026-12-29), for lazy loading on scroll.
+  Future<PageResult<AppNotification>> fetch({int page = 1}) async {
     final response = await _ref
         .read(apiClientProvider)
-        .get('$_prefix/notifications');
-    return (response['data'] as List<dynamic>? ?? [])
-        .map((e) => AppNotification.fromJson(e as Map<String, dynamic>))
-        .toList();
+        .get('$_prefix/notifications', query: {'page': page});
+    return PageResult.fromResponse(response, AppNotification.fromJson);
   }
 
   Future<int> unreadCount() async {
