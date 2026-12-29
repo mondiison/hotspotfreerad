@@ -2071,4 +2071,4 @@ UI changes:
 - The Routers list badge shows the real status (Online/Offline/Recently seen), and its filter labels became Online/Offline (were "Active/recent"/"No recent accounting").
 - Mobile: the Overview heartbeat dot and router icon go red and stop pulsing; the router list avatar is red.
 
-The three pre-existing `AdminIndexFilterTest` router-online failures are unchanged (confirmed identical with this change stashed).
+The three `AdminIndexFilterTest` router-online tests used to fail because they set `is_online` directly, which this logic ignores. Fixed 2026-12-29: they now seed a fresh `router_metric_samples` heartbeat (a latency for online, null for offline), the same signal production uses. When writing a router test that needs "online", seed a heartbeat rather than setting `is_online`.

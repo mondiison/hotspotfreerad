@@ -8,6 +8,7 @@ use App\Livewire\Admin\ShopsIndex;
 use App\Models\ExpenseCategory;
 use App\Models\Package;
 use App\Models\Router;
+use App\Models\RouterMetricSample;
 use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\User;
@@ -257,6 +258,9 @@ class AdminIndexFilterTest extends TestCase
             'shared_secret' => 'radius-secret',
             'is_online' => false,
         ]);
+        // Online is worked out from live signals, not the stored flag.
+        $this->heartbeat($onlineRouter, 5);
+        $this->heartbeat($offlineRouter, null);
 
         $this->actingAs($this->superAdmin())
             ->get(route('admin.routers.index', ['search' => 'main-router', 'status' => 'online']))
@@ -397,6 +401,7 @@ class AdminIndexFilterTest extends TestCase
             'shared_secret' => 'radius-secret',
             'is_online' => true,
         ]);
+        $this->heartbeat($router, 5);
 
         Livewire::actingAs($this->superAdmin())
             ->test(RoutersIndex::class)
@@ -415,7 +420,7 @@ class AdminIndexFilterTest extends TestCase
     public function test_livewire_router_index_sets_ip_preset_and_filters_without_reload(): void
     {
         $shop = $this->shop();
-        Router::create([
+        $online = Router::create([
             'shop_id' => $shop->id,
             'name' => 'Online Router',
             'nas_identifier' => 'online-router',
@@ -423,7 +428,7 @@ class AdminIndexFilterTest extends TestCase
             'shared_secret' => 'radius-secret',
             'is_online' => true,
         ]);
-        Router::create([
+        $offline = Router::create([
             'shop_id' => $shop->id,
             'name' => 'Offline Router',
             'nas_identifier' => 'offline-router',
@@ -431,6 +436,8 @@ class AdminIndexFilterTest extends TestCase
             'shared_secret' => 'radius-secret',
             'is_online' => false,
         ]);
+        $this->heartbeat($online, 5);
+        $this->heartbeat($offline, null);
 
         Livewire::actingAs($this->superAdmin())
             ->test(RoutersIndex::class)
@@ -789,5 +796,11 @@ class AdminIndexFilterTest extends TestCase
             'role' => 'super_admin',
             'is_active' => true,
         ]);
+    }
+
+    /** A fresh heartbeat sample: a latency means it answered, null means it didn't. */
+    private function heartbeat(Router $router, ?int $latencyMs): void
+    {
+        RouterMetricSample::create(['router_id' => $router->id, 'latency_ms' => $latencyMs, 'sampled_at' => now()]);
     }
 }
