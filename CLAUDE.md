@@ -2072,3 +2072,7 @@ UI changes:
 - Mobile: the Overview heartbeat dot and router icon go red and stop pulsing; the router list avatar is red.
 
 The three `AdminIndexFilterTest` router-online tests used to fail because they set `is_online` directly, which this logic ignores. Fixed 2026-12-29: they now seed a fresh `router_metric_samples` heartbeat (a latency for online, null for offline), the same signal production uses. When writing a router test that needs "online", seed a heartbeat rather than setting `is_online`.
+
+### Zero-touch setup failed with "Session closed" (2026-12-30)
+
+Live report on an RB951Ui upgraded to RouterOS 7: step 4 of the phone setup always failed with "The router rejected this request: Session closed". Not the password (a wrong one gives a 401 "rejected this password" message, and steps 2-3 already used it). Cause: the 2026-12-14 factory-admin disable lives in `apiUserProvisioningLines()`, which `generateBootstrapScript()` also uses, and the phone pushes that script over REST logged in **as admin**. Disabling admin mid-run killed the phone's session, stopped the rest of the script (the tunnel firewall accept rules) and left admin disabled for any retry. `apiUserProvisioningLines()` now takes `disableFactoryAdmin` (default true); bootstrap passes false, so admin is only disabled by Fresh Infrastructure Script, which runs as mmsradius-api. A router that hit this needs a factory reset before trying again.

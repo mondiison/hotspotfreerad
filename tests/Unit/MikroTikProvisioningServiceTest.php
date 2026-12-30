@@ -2336,4 +2336,32 @@ class MikroTikProvisioningServiceTest extends TestCase
 
         $this->assertStringNotContainsString('/user disable [find name=admin]', $script);
     }
+
+    /**
+     * The phone pushes the bootstrap script over REST logged in as admin;
+     * disabling admin inside it killed that session ("Session closed",
+     * confirmed live 2026-12-30). Bootstrap must leave admin alone, while
+     * Fresh Infrastructure Script (run as mmsradius-api) still disables it.
+     */
+    public function test_bootstrap_script_never_disables_the_factory_admin_account(): void
+    {
+        $router = new Router([
+            'nas_identifier' => 'bootstrap-admin-router',
+            'wireguard_internal_ip' => '10.8.0.54',
+            'shared_secret' => 'radius-secret',
+            'api_username' => 'mmsradius-api',
+            'api_password' => 'api-password',
+        ]);
+
+        $service = app(MikroTikProvisioningService::class);
+
+        $bootstrap = $service->generateBootstrapScript($router);
+        $this->assertStringContainsString('/user add name="mmsradius-api"', $bootstrap);
+        $this->assertStringNotContainsString('/user disable [find name=admin]', $bootstrap);
+
+        $this->assertStringContainsString(
+            '/user disable [find name=admin]',
+            $service->generateFreshInfrastructureScript($router)
+        );
+    }
 }

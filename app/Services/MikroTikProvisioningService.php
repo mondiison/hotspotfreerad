@@ -68,7 +68,12 @@ class MikroTikProvisioningService
         $nasIdentifier = $router->nas_identifier;
         $wan1 = $settings['wan1'];
         $tunnelLines = implode("\n", array_merge($this->wireguardProvisioningLines($router), $this->zeroTierLines($router)));
-        $apiUserLines = implode("\n", $this->apiUserProvisioningLines($router));
+        // Never disable the factory admin account here: the phone pushes this
+        // script over REST logged in AS admin, so disabling it mid-run kills
+        // that session ("Session closed", confirmed live 2026-12-30 on an
+        // RB951Ui). Fresh Infrastructure Script disables it later, running
+        // as mmsradius-api.
+        $apiUserLines = implode("\n", $this->apiUserProvisioningLines($router, disableFactoryAdmin: false));
         $firewallLines = implode("\n", $this->bootstrapFirewallLines($router));
 
         return <<<SCRIPT
@@ -2576,7 +2581,7 @@ HTML;
      *
      * @return list<string>
      */
-    private function apiUserProvisioningLines(Router $router): array
+    private function apiUserProvisioningLines(Router $router, bool $disableFactoryAdmin = true): array
     {
         if (blank($router->api_password)) {
             return [
@@ -2615,7 +2620,7 @@ HTML;
             ':do { :if ([:len [/user find name="'.$username.'"]] = 0) do={ /user add name="'.$username.'" password="'.$password.'" group=mmsradius-api-group comment="MMS Radius API provisioning" } else={ /user set [find name="'.$username.'"] password="'.$password.'" group=mmsradius-api-group comment="MMS Radius API provisioning" } } on-error={}',
             '/ip service set api disabled=no port=8728 address='.$this->apiServiceAddressRestriction($router),
             ...$this->viewerUserProvisioningLines($router),
-            ...$this->disableFactoryAdminAccountLines($router),
+            ...($disableFactoryAdmin ? $this->disableFactoryAdminAccountLines($router) : []),
         ];
     }
 
@@ -2654,8 +2659,10 @@ HTML;
      * (pushFreshInfrastructureScript()) always connects as mmsradius-api
      * itself, never the factory admin -- the only place "admin" is ever
      * used as a live connecting credential is the mobile zero-touch flow's
-     * own bootstrap push, an entirely separate script
-     * (generateBootstrapScript()) that always runs well before this one.
+     * own bootstrap push (generateBootstrapScript()), which therefore calls
+     * apiUserProvisioningLines() with disableFactoryAdmin: false. It used
+     * not to (2026-12-14 to 2026-12-30): disabling admin mid-run killed the
+     * phone's own REST session and setup failed with "Session closed".
      * Idempotent either way: disabling an already-disabled (or already
      * renamed-away) account is a safe no-op.
      *
