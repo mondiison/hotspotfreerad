@@ -178,7 +178,10 @@ SCRIPT;
         foreach ($tunnelInterfaces as [$interface, $shortName]) {
             $comment = 'mms-zero-touch-'.$shortName.'-accept';
             $addRule = '/ip firewall filter add chain=input in-interface='.$interface.' action=accept comment="'.$comment.'"';
-            $lines[] = ':if ([:len $mmsZeroTouchLanDrop] > 0) do={ '.$addRule.' place-before=$mmsZeroTouchLanDrop } else={ '.$addRule.' }';
+            // Skipped when the rule is already there (a repeat setup on a
+            // router that wasn't reset added it twice, 2026-12-30).
+            $lines[] = ':if ([:len [/ip firewall filter find comment="'.$comment.'"]] = 0) do={ '
+                .':if ([:len $mmsZeroTouchLanDrop] > 0) do={ '.$addRule.' place-before=$mmsZeroTouchLanDrop } else={ '.$addRule.' } }';
         }
 
         return $lines;
@@ -2240,7 +2243,19 @@ HTML;
         // pushed via API afterward) always already has wg-saas by the time
         // this line runs, and an unguarded /add collided outright with
         // "failure: already have interface with such name."
-        return $this->guardedAdd('/interface wireguard find name=wg-saas', $addCommand);
+        //
+        // 2026-12-30: when wg-saas already exists, set this router's key on
+        // it instead of skipping. A second setup attempt on a router that
+        // wasn't factory-reset creates a new router record with a new key;
+        // skipping kept the first attempt's key, so the tunnel came up as
+        // the old record and the server could never log in. Setting the
+        // same key on an already-working router changes nothing.
+        if (blank($privateKey)) {
+            return $this->guardedAdd('/interface wireguard find name=wg-saas', $addCommand);
+        }
+
+        return ':if ([:len [/interface wireguard find name=wg-saas]] = 0) do={ '.$addCommand.' } '
+            .'else={ :do { /interface wireguard set [find name=wg-saas] private-key="'.$this->quote($privateKey).'" } on-error={} }';
     }
 
     /**
@@ -2313,9 +2328,15 @@ HTML;
      */
     private function wireguardAddressLine(Router $router, string $extra = ''): string
     {
-        $addCommand = '/ip address add address='.$router->wireguard_internal_ip.'/24 interface=wg-saas'.($extra !== '' ? ' '.$extra : '');
+        $address = $router->wireguard_internal_ip.'/24';
+        $addCommand = '/ip address add address='.$address.' interface=wg-saas'.($extra !== '' ? ' '.$extra : '');
 
-        return $this->guardedAdd('/ip address find interface=wg-saas', $addCommand);
+        // 2026-12-30: only acts when THIS router's address is missing, and
+        // then replaces whatever stale address wg-saas had (a previous setup
+        // attempt's record) instead of keeping it. A no-op on a router that
+        // already has the right address.
+        return ':if ([:len [/ip address find interface=wg-saas address="'.$address.'"]] = 0) do={ '
+            .'/ip address remove [find interface=wg-saas]; '.$addCommand.' }';
     }
 
     /**

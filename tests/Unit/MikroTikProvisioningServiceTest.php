@@ -2343,6 +2343,39 @@ class MikroTikProvisioningServiceTest extends TestCase
      * confirmed live 2026-12-30). Bootstrap must leave admin alone, while
      * Fresh Infrastructure Script (run as mmsradius-api) still disables it.
      */
+    /**
+     * A repeat setup on a router that wasn't reset must replace the old
+     * attempt's tunnel key and address, and not add the firewall rule twice
+     * (confirmed live 2026-12-30: the router kept the first record's tunnel
+     * identity, so the server could never log in).
+     */
+    public function test_bootstrap_script_replaces_a_previous_attempts_tunnel_identity(): void
+    {
+        $router = new Router([
+            'nas_identifier' => 'retry-router',
+            'wireguard_internal_ip' => '10.8.0.55',
+            'wireguard_private_key' => 'new-private-key',
+            'shared_secret' => 'radius-secret',
+            'api_username' => 'mmsradius-api',
+            'api_password' => 'api-password',
+        ]);
+
+        $bootstrap = app(MikroTikProvisioningService::class)->generateBootstrapScript($router);
+
+        $this->assertStringContainsString(
+            'else={ :do { /interface wireguard set [find name=wg-saas] private-key="new-private-key" } on-error={} }',
+            $bootstrap
+        );
+        $this->assertStringContainsString(
+            ':if ([:len [/ip address find interface=wg-saas address="10.8.0.55/24"]] = 0) do={ /ip address remove [find interface=wg-saas]; /ip address add address=10.8.0.55/24 interface=wg-saas }',
+            $bootstrap
+        );
+        $this->assertStringContainsString(
+            ':if ([:len [/ip firewall filter find comment="mms-zero-touch-wg-accept"]] = 0) do={',
+            $bootstrap
+        );
+    }
+
     public function test_bootstrap_script_never_disables_the_factory_admin_account(): void
     {
         $router = new Router([
