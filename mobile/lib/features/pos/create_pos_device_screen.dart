@@ -15,7 +15,18 @@ import 'pos_repository.dart';
 /// one), with the extra device_name/mac_address/owner_name/phone/email
 /// fields PosDeviceManagementService::rules() actually requires.
 class CreatePosDeviceScreen extends ConsumerStatefulWidget {
-  const CreatePosDeviceScreen({super.key});
+  const CreatePosDeviceScreen({
+    super.key,
+    this.initialShopId,
+    this.initialMacAddress,
+    this.initialDeviceName,
+  });
+
+  /// Pre-fill from a connected-devices list (2026-12-30), so a device that
+  /// just plugged into the POS network registers without retyping its MAC.
+  final int? initialShopId;
+  final String? initialMacAddress;
+  final String? initialDeviceName;
 
   @override
   ConsumerState<CreatePosDeviceScreen> createState() =>
@@ -34,6 +45,14 @@ class _CreatePosDeviceScreenState extends ConsumerState<CreatePosDeviceScreen> {
   PackagePlan? _selectedPackage;
   bool _submitting = false;
   String? _error;
+  bool _appliedInitialShop = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _macAddressController.text = widget.initialMacAddress ?? '';
+    _deviceNameController.text = widget.initialDeviceName ?? '';
+  }
 
   @override
   void dispose() {
@@ -74,6 +93,8 @@ class _CreatePosDeviceScreenState extends ConsumerState<CreatePosDeviceScreen> {
       Navigator.of(context).pop(true);
     } on ApiException catch (e) {
       setState(() => _error = e.displayMessage);
+    } catch (_) {
+      setState(() => _error = 'Something went wrong. Please try again.');
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -100,6 +121,16 @@ class _CreatePosDeviceScreenState extends ConsumerState<CreatePosDeviceScreen> {
                 ),
               ),
             );
+          }
+
+          if (!_appliedInitialShop) {
+            _appliedInitialShop = true;
+            final match = shops.where((s) => s.id == widget.initialShopId);
+            if (match.isNotEmpty) {
+              _selectedShop = match.first;
+              final packages = _selectedShop!.packages;
+              if (packages.length == 1) _selectedPackage = packages.first;
+            }
           }
 
           return SingleChildScrollView(

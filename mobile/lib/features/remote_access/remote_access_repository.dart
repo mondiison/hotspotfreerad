@@ -112,6 +112,19 @@ class RemoteAccessRepository {
         .toList();
   }
 
+  /// Devices plugged into [network] (pos/staff/mgmt) that aren't registered
+  /// yet, read live from the router's DHCP leases -- operator-only.
+  Future<UnregisteredDevicesResult> fetchUnregisteredDevices(
+    int routerId,
+    String network,
+  ) async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.get(
+      '/routers/$routerId/unregistered-devices/$network',
+    );
+    return UnregisteredDevicesResult.fromJson(response);
+  }
+
   Future<RouterCredentials> fetchCredentials(int routerId) async {
     final client = _ref.read(apiClientProvider);
     final response = await client.get(

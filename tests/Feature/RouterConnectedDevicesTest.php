@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\Admin\RouterConnectedDevices;
+use App\Models\Package;
 use App\Models\Router;
 use App\Models\Shop;
 use App\Models\Tenant;
@@ -101,5 +102,34 @@ class RouterConnectedDevicesTest extends TestCase
             ->assertSet('statusMessage', null);
 
         $this->assertDatabaseCount('trusted_wifi_devices', 0);
+    }
+
+    public function test_register_as_pos_creates_a_pos_device_on_the_chosen_plan(): void
+    {
+        $router = $this->makeRouter();
+        $package = Package::create([
+            'shop_id' => $router->shop_id, 'name' => 'POS Monthly', 'service_type' => 'hotspot',
+            'price' => 1000, 'currency' => 'NGN', 'limit_uptime_seconds' => 2592000, 'speed_limit_profile' => '5M/5M', 'is_active' => true,
+        ]);
+        $user = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+
+        Livewire::actingAs($user)
+            ->test(RouterConnectedDevices::class, ['router' => $router])
+            ->set('network', 'pos')
+            ->set('unregisteredMacs', ['AA:BB:CC:DD:EE:FF'])
+            ->call('openPosRegister', 'AA:BB:CC:DD:EE:FF', 'till-2')
+            ->assertSet('showPosModal', true)
+            ->assertSet('posPackageId', $package->id)
+            ->call('registerAsPos')
+            ->assertHasNoErrors()
+            ->assertSet('showPosModal', false)
+            ->assertSet('unregisteredMacs', []);
+
+        $this->assertDatabaseHas('pos_devices', [
+            'shop_id' => $router->shop_id,
+            'package_id' => $package->id,
+            'device_name' => 'till-2',
+            'mac_address' => 'AA:BB:CC:DD:EE:FF',
+        ]);
     }
 }

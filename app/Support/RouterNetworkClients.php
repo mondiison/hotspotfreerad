@@ -171,6 +171,44 @@ class RouterNetworkClients
         })->values();
     }
 
+    /** Networks whose devices are registered by MAC (POS devices, trusted Wi-Fi devices). */
+    public const REGISTRABLE_NETWORKS = ['pos', 'staff', 'mgmt'];
+
+    /**
+     * "can we register it from connected devices list" (2026-12-30): of a
+     * router's live DHCP leases on one network, the ones whose MAC isn't
+     * registered for that network yet -- the devices that plugged in and
+     * are waiting to be let through. POS MACs are unique platform-wide
+     * (PosDeviceManagementService's unique rule), so any existing POS row
+     * counts; trusted Wi-Fi devices are per shop and network.
+     *
+     * @param  list<array<string, mixed>>  $leases  RouterOsConnectionService::mapLeaseRows() output
+     * @return list<array<string, mixed>>
+     */
+    public function unregisteredLeases(Router $router, string $network, array $leases): array
+    {
+        if (! in_array($network, self::REGISTRABLE_NETWORKS, true)) {
+            return [];
+        }
+
+        $normalize = fn (string $mac): string => collect(str_split(
+            preg_replace('/[^A-F0-9]/', '', strtoupper($mac)), 2
+        ))->take(6)->implode(':');
+
+        $registered = ($network === 'pos'
+            ? PosDevice::query()->pluck('mac_address')
+            : TrustedWifiDevice::where('shop_id', $router->shop_id)->where('network', $network)->pluck('mac_address'))
+            ->map(fn ($mac) => $normalize((string) $mac))
+            ->flip();
+
+        return collect($leases)
+            ->map(fn (array $lease) => [...$lease, 'mac_address' => $normalize((string) $lease['mac_address'])])
+            ->reject(fn (array $lease) => $registered->has($lease['mac_address']))
+            ->unique('mac_address')
+            ->values()
+            ->all();
+    }
+
     /**
      * @return Collection<string, object> every currently-open radacct
      *                                    session for this router, keyed by

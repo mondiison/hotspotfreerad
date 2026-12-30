@@ -13,6 +13,7 @@ use App\Models\Tenant;
 use App\Models\TenantBillingSubscription;
 use App\Models\TrustedWifiDevice;
 use App\Models\User;
+use App\Services\RouterOsConnectionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -234,5 +235,59 @@ class RouterNetworkClientsTest extends TestCase
         $this->withHeader('Authorization', "Bearer {$token}")
             ->getJson("/api/routers/{$router->id}/network-clients")
             ->assertForbidden();
+    }
+
+    public function test_unregistered_devices_lists_pos_leases_not_yet_registered(): void
+    {
+        [, $shop, $router, $user] = $this->fixture();
+        $package = Package::create([
+            'shop_id' => $shop->id, 'name' => 'POS', 'service_type' => 'hotspot',
+            'price' => 1000, 'currency' => 'NGN', 'limit_uptime_seconds' => 2592000, 'speed_limit_profile' => '5M/5M', 'is_active' => true,
+        ]);
+        PosDevice::create([
+            'shop_id' => $shop->id, 'package_id' => $package->id, 'device_name' => 'Till 1', 'mac_address' => 'AA:AA:AA:AA:AA:04',
+        ]);
+
+        $this->mock(RouterOsConnectionService::class, function ($mock): void {
+            $mock->shouldReceive('dhcpLeases')->with(\Mockery::any(), 'dhcp-pos')->andReturn([
+                'success' => true,
+                'leases' => [
+                    ['mac_address' => 'aa:aa:aa:aa:aa:04', 'ip_address' => '192.168.40.10', 'hostname' => 'till-1', 'status' => 'bound', 'last_seen' => null, 'server' => 'dhcp-pos'],
+                    ['mac_address' => 'BB:BB:BB:BB:BB:05', 'ip_address' => '192.168.40.11', 'hostname' => 'new-pos', 'status' => 'bound', 'last_seen' => null, 'server' => 'dhcp-pos'],
+                ],
+            ]);
+        });
+
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/routers/{$router->id}/unregistered-devices/pos")
+            ->assertOk()
+            ->assertJsonPath('shop_id', $shop->id)
+            ->assertJsonCount(1, 'devices')
+            ->assertJsonPath('devices.0.mac_address', 'BB:BB:BB:BB:BB:05')
+            ->assertJsonPath('devices.0.hostname', 'new-pos')
+            ->assertJsonPath('error', null);
+    }
+
+    public function test_unregistered_devices_reports_an_unreachable_router_plainly(): void
+    {
+        [, , $router, $user] = $this->fixture();
+
+        $this->mock(RouterOsConnectionService::class, function ($mock): void {
+            $mock->shouldReceive('dhcpLeases')->andReturn(['success' => false, 'error' => 'timeout']);
+        });
+
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/routers/{$router->id}/unregistered-devices/pos")
+            ->assertOk()
+            ->assertJsonCount(0, 'devices')
+            ->assertJsonPath('error', fn ($error) => str_contains($error, 'Could not read'));
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson("/api/routers/{$router->id}/unregistered-devices/hotspot")
+            ->assertUnprocessable();
     }
 }

@@ -64,6 +64,14 @@ final routerNetworkClientsProvider = FutureProvider.autoDispose
 /// Drill-down sibling of [routerNetworkClientsProvider] -- keyed on both
 /// routerId and the tapped network, so switching networks on the same
 /// router re-fetches independently rather than sharing one cached list.
+final routerUnregisteredDevicesProvider = FutureProvider.autoDispose
+    .family<UnregisteredDevicesResult, (int, String)>((ref, args) {
+      final (routerId, network) = args;
+      return ref
+          .read(remoteAccessRepositoryProvider)
+          .fetchUnregisteredDevices(routerId, network);
+    });
+
 final routerNetworkClientDevicesProvider = FutureProvider.autoDispose
     .family<List<RouterNetworkDevice>, (int, String)>((ref, args) {
       final (routerId, network) = args;

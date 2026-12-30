@@ -72,3 +72,50 @@ class RouterNetworkDevice {
     );
   }
 }
+
+/// A device holding a DHCP lease on a POS/Staff/Management network whose
+/// MAC isn't registered there yet (2026-12-30) -- shown with a Register
+/// button so nobody has to type the MAC by hand.
+class UnregisteredNetworkDevice {
+  final String macAddress;
+  final String? ipAddress;
+  final String? hostname;
+
+  const UnregisteredNetworkDevice({
+    required this.macAddress,
+    this.ipAddress,
+    this.hostname,
+  });
+
+  factory UnregisteredNetworkDevice.fromJson(Map<String, dynamic> json) =>
+      UnregisteredNetworkDevice(
+        macAddress: json['mac_address'] as String,
+        ipAddress: json['ip_address'] as String?,
+        hostname: json['hostname'] as String?,
+      );
+}
+
+class UnregisteredDevicesResult {
+  final int? shopId;
+  final List<UnregisteredNetworkDevice> devices;
+  final String? error;
+
+  const UnregisteredDevicesResult({
+    this.shopId,
+    this.devices = const [],
+    this.error,
+  });
+
+  factory UnregisteredDevicesResult.fromJson(Map<String, dynamic> json) =>
+      UnregisteredDevicesResult(
+        shopId: json['shop_id'] as int?,
+        devices: ((json['devices'] as List<dynamic>?) ?? const [])
+            .map(
+              (row) => UnregisteredNetworkDevice.fromJson(
+                row as Map<String, dynamic>,
+              ),
+            )
+            .toList(),
+        error: json['error'] as String?,
+      );
+}

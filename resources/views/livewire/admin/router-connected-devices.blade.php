@@ -41,7 +41,7 @@
                         <th class="px-4 py-2 font-medium">Hostname</th>
                         <th class="px-4 py-2 font-medium">Status</th>
                         <th class="px-4 py-2 font-medium">Last seen</th>
-                        @if (in_array($network, ['mgmt', 'staff'], true))
+                        @if (in_array($network, ['mgmt', 'staff', 'pos'], true))
                             <th class="px-4 py-2 font-medium"></th>
                         @endif
                     </tr>
@@ -54,16 +54,29 @@
                             <td class="px-4 py-2">{{ $lease['hostname'] ?? '—' }}</td>
                             <td class="px-4 py-2">{{ $lease['status'] ?? '—' }}</td>
                             <td class="px-4 py-2 font-mono text-xs">{{ $lease['last_seen'] ?? '—' }}</td>
-                            @if (in_array($network, ['mgmt', 'staff'], true))
+                            @if (in_array($network, ['mgmt', 'staff', 'pos'], true))
                                 <td class="px-4 py-2 text-right">
-                                    <flux:button
-                                        type="button"
-                                        wire:click="registerAsTrusted(@js($lease['mac_address']), @js($lease['hostname'] ?? ''))"
-                                        variant="outline"
-                                        size="sm"
-                                    >
-                                        Register as trusted
-                                    </flux:button>
+                                    @if (! in_array(strtoupper($lease['mac_address']), $unregisteredMacs, true))
+                                        <flux:badge size="sm" color="green">Registered</flux:badge>
+                                    @elseif ($network === 'pos')
+                                        <flux:button
+                                            type="button"
+                                            wire:click="openPosRegister(@js($lease['mac_address']), @js($lease['hostname'] ?? ''))"
+                                            variant="outline"
+                                            size="sm"
+                                        >
+                                            Register as POS device
+                                        </flux:button>
+                                    @else
+                                        <flux:button
+                                            type="button"
+                                            wire:click="registerAsTrusted(@js($lease['mac_address']), @js($lease['hostname'] ?? ''))"
+                                            variant="outline"
+                                            size="sm"
+                                        >
+                                            Register as trusted
+                                        </flux:button>
+                                    @endif
                                 </td>
                             @endif
                         </tr>
@@ -72,4 +85,28 @@
             </table>
         </div>
     @endif
+    <flux:modal wire:model="showPosModal" class="md:w-[28rem]">
+        <form wire:submit="registerAsPos" class="space-y-5">
+            <div>
+                <flux:heading size="lg">Register POS device</flux:heading>
+                <flux:text class="mt-1">MAC <span class="font-mono">{{ $posMac }}</span></flux:text>
+            </div>
+            <flux:input wire:model="posName" label="Device name" placeholder="Till 1" />
+            @if ($posPackages->isEmpty())
+                <flux:text class="text-red-600">This shop has no active hotspot plan to put the POS device on. Create one under Plans first.</flux:text>
+            @else
+                <flux:select wire:model="posPackageId" label="Plan">
+                    @foreach ($posPackages as $package)
+                        <flux:select.option value="{{ $package->id }}">{{ $package->name }} ({{ $package->currency }} {{ number_format((float) $package->price) }})</flux:select.option>
+                    @endforeach
+                </flux:select>
+            @endif
+            <flux:error name="mac_address" />
+            <flux:error name="package_id" />
+            <div class="flex justify-end gap-2">
+                <flux:modal.close><flux:button variant="ghost">Cancel</flux:button></flux:modal.close>
+                <flux:button type="submit" variant="primary" :disabled="$posPackages->isEmpty()">Register</flux:button>
+            </div>
+        </form>
+    </flux:modal>
 </div>

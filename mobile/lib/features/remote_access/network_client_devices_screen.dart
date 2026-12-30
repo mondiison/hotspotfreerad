@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/api_client.dart';
+import '../../auth/auth_controller.dart';
 import '../../models/router_network_clients.dart';
+import '../pos/create_pos_device_screen.dart';
 import 'remote_access_providers.dart';
 
 const _networkIcons = <String, IconData>{
@@ -33,13 +35,31 @@ class NetworkClientDevicesScreen extends ConsumerWidget {
     final devicesAsync = ref.watch(
       routerNetworkClientDevicesProvider((routerId, network)),
     );
+    // Only POS has a mobile register form today; trusted Wi-Fi devices
+    // (Staff/Management) are still registered on the web.
+    final showPending =
+        network == 'pos' &&
+        (ref.watch(authControllerProvider).user?.canManagePos ?? false);
+    final pending = showPending
+        ? ref.watch(routerUnregisteredDevicesProvider((routerId, network)))
+        : null;
+
+    Future<void> refresh() async {
+      ref.invalidate(routerNetworkClientDevicesProvider((routerId, network)));
+      if (showPending) {
+        ref.invalidate(routerUnregisteredDevicesProvider((routerId, network)));
+      }
+    }
+
+    final pendingSection = pending == null
+        ? const <Widget>[]
+        : _pendingSection(context, ref, pending);
 
     return Scaffold(
       appBar: AppBar(title: Text('$label clients')),
       body: RefreshIndicator(
-        onRefresh: () async => ref.invalidate(
-          routerNetworkClientDevicesProvider((routerId, network)),
-        ),
+        onRefresh: refresh,
+
         child: devicesAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, _) => ListView(
@@ -56,30 +76,122 @@ class NetworkClientDevicesScreen extends ConsumerWidget {
             ],
           ),
           data: (devices) {
-            if (devices.isEmpty) {
-              return ListView(
-                children: const [
-                  Padding(
+            return ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                ...pendingSection,
+                if (pendingSection.isNotEmpty)
+                  const _SectionHeader('Connected now'),
+                if (devices.isEmpty)
+                  const Padding(
                     padding: EdgeInsets.all(24),
                     child: Center(
                       child: Text('No devices currently connected here.'),
                     ),
-                  ),
-                ],
-              );
-            }
-
-            return ListView.separated(
-              itemCount: devices.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (context, index) =>
-                  _DeviceTile(device: devices[index], network: network),
+                  )
+                else
+                  for (final device in devices) ...[
+                    _DeviceTile(device: device, network: network),
+                    const Divider(height: 1),
+                  ],
+              ],
             );
           },
         ),
       ),
     );
   }
+}
+
+List<Widget> _pendingSection(
+  BuildContext context,
+  WidgetRef ref,
+  AsyncValue<UnregisteredDevicesResult> pending,
+) {
+  final theme = Theme.of(context);
+  return pending.when(
+    loading: () => const [
+      _SectionHeader('Waiting to be registered'),
+      Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator()),
+    ],
+    error: (_, _) => const [],
+    data: (result) {
+      if (result.error != null) {
+        return [
+          const _SectionHeader('Waiting to be registered'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Text(result.error!, style: theme.textTheme.bodySmall),
+          ),
+        ];
+      }
+      if (result.devices.isEmpty) return const [];
+      return [
+        const _SectionHeader('Waiting to be registered'),
+        for (final device in result.devices) ...[
+          ListTile(
+            leading: const CircleAvatar(child: Icon(Icons.add_link)),
+            title: Text(
+              (device.hostname?.isNotEmpty ?? false)
+                  ? device.hostname!
+                  : device.macAddress,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Text(
+              [device.macAddress, ?device.ipAddress].join(' • '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: FilledButton.tonal(
+              onPressed: () async {
+                final created = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute(
+                    builder: (_) => CreatePosDeviceScreen(
+                      initialShopId: result.shopId,
+                      initialMacAddress: device.macAddress,
+                      initialDeviceName: device.hostname,
+                    ),
+                  ),
+                );
+                if (created == true) {
+                  ref.invalidate(routerUnregisteredDevicesProvider);
+                  ref.invalidate(routerNetworkClientDevicesProvider);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'POS device registered. It gets internet the next time it reconnects.',
+                        ),
+                      ),
+                    );
+                  }
+                }
+              },
+              child: const Text('Register'),
+            ),
+          ),
+          const Divider(height: 1),
+        ],
+      ];
+    },
+  );
+}
+
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+    child: Text(
+      title,
+      style: Theme.of(context).textTheme.titleSmall
+          ?.copyWith(color: Theme.of(context).colorScheme.primary),
+    ),
+  );
 }
 
 class _DeviceTile extends StatelessWidget {

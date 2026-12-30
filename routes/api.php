@@ -189,6 +189,7 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     Route::get('/routers/{router}/metrics', [RouterConsoleController::class, 'metrics'])->name('api.router-list.metrics');
     Route::get('/routers/{router}/network-clients', [RouterConsoleController::class, 'networkClients'])->name('api.router-list.network-clients');
     Route::get('/routers/{router}/network-clients/{network}', [RouterConsoleController::class, 'networkClientDevices'])->name('api.router-list.network-client-devices');
+    Route::get('/routers/{router}/unregistered-devices/{network}', [RouterConsoleController::class, 'unregisteredDevices'])->name('api.router-list.unregistered-devices');
     Route::get('/routers/{router}/credentials', [RouterConsoleController::class, 'credentials'])->name('api.routers.credentials');
     Route::post('/routers/{router}/ssid', [RouterConsoleController::class, 'updateSsid'])->name('api.routers.ssid');
     Route::post('/routers/{router}/anti-tethering', [RouterConsoleController::class, 'updateAntiTethering'])->name('api.routers.anti-tethering');

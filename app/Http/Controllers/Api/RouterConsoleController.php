@@ -405,6 +405,43 @@ class RouterConsoleController extends Controller
         ]);
     }
 
+    /**
+     * Devices plugged into a POS/Staff/Management network that aren't
+     * registered yet, read live from the router's DHCP leases, so the
+     * operator can register one straight from the list instead of typing
+     * its MAC. An unreachable router returns 200 with `error` set -- an
+     * expected, routine outcome, like overview()'s resource_error.
+     */
+    public function unregisteredDevices(Request $request, Router $router, string $network, RouterOsConnectionService $routerOs, RouterNetworkClients $networkClients): JsonResponse
+    {
+        TenantAccess::assertRouter($router, $request->user());
+
+        $validated = validator(['network' => $network], [
+            'network' => ['required', 'string', 'in:'.implode(',', RouterNetworkClients::REGISTRABLE_NETWORKS)],
+        ])->validate();
+
+        $result = $routerOs->dhcpLeases($router, 'dhcp-'.$validated['network']);
+
+        if (! $result['success']) {
+            return response()->json([
+                'devices' => [],
+                'error' => 'Could not read this router\'s connected devices right now. Check that it is online and try again.',
+            ]);
+        }
+
+        return response()->json([
+            'shop_id' => $router->shop_id,
+            'devices' => collect($networkClients->unregisteredLeases($router, $validated['network'], $result['leases']))
+                ->map(fn (array $lease) => [
+                    'mac_address' => $lease['mac_address'],
+                    'ip_address' => $lease['ip_address'],
+                    'hostname' => $lease['hostname'],
+                    'status' => $lease['status'],
+                ])->values(),
+            'error' => null,
+        ]);
+    }
+
     public function updateSsid(Request $request, Router $router, RouterOsConnectionService $routerOs): JsonResponse
     {
         $user = $request->user();
