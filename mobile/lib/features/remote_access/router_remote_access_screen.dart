@@ -42,6 +42,10 @@ class _RouterRemoteAccessScreenState
   bool _savingSsid = false;
   bool _savingMgmtSsid = false;
   bool _savingMgmtPassword = false;
+  final _posSsidController = TextEditingController();
+  final _posPasswordController = TextEditingController();
+  bool _savingPosSsid = false;
+  bool _savingPosPassword = false;
   late bool _preventTethering = widget.router.preventTethering;
   bool _savingTethering = false;
 
@@ -78,6 +82,7 @@ class _RouterRemoteAccessScreenState
     // response this screen was built from, just never read here before.
     _ssidController.text = widget.router.hotspotSsid ?? '';
     _mgmtSsidController.text = widget.router.mgmtWifiSsid ?? '';
+    _posSsidController.text = widget.router.posSsid ?? '';
   }
 
   @override
@@ -85,6 +90,8 @@ class _RouterRemoteAccessScreenState
     _ssidController.dispose();
     _mgmtSsidController.dispose();
     _mgmtPasswordController.dispose();
+    _posSsidController.dispose();
+    _posPasswordController.dispose();
     super.dispose();
   }
 
@@ -182,6 +189,49 @@ class _RouterRemoteAccessScreenState
       _notify(_wifiChangeErrorMessage(e));
     } finally {
       if (mounted) setState(() => _savingMgmtPassword = false);
+    }
+  }
+
+  /// POS Wi-Fi name/password (2026-12-31) -- same flow as management.
+  Future<void> _savePos({required bool password}) async {
+    final value = (password ? _posPasswordController : _posSsidController).text
+        .trim();
+    if (password ? value.length < 8 : value.isEmpty) {
+      _notify(
+        password
+            ? 'Password must be at least 8 characters.'
+            : 'Enter a Wi-Fi name first.',
+      );
+      return;
+    }
+
+    setState(
+      () => password ? _savingPosPassword = true : _savingPosSsid = true,
+    );
+    try {
+      final repository = ref.read(remoteAccessRepositoryProvider);
+      final result = password
+          ? await repository.updatePosWifiPassword(widget.router.id, value)
+          : await repository.updatePosSsid(widget.router.id, value);
+      final success = result['success'] as bool? ?? false;
+      _notify(
+        success
+            ? (password
+                  ? 'POS Wi-Fi password updated.'
+                  : 'POS Wi-Fi name updated.')
+            : (result['error'] as String? ??
+                  'The router rejected this change.'),
+      );
+    } on ApiException catch (e) {
+      _notify(_wifiChangeErrorMessage(e));
+    } catch (_) {
+      _notify('Something went wrong. Please try again.');
+    } finally {
+      if (mounted) {
+        setState(
+          () => password ? _savingPosPassword = false : _savingPosSsid = false,
+        );
+      }
     }
   }
 
@@ -291,6 +341,46 @@ class _RouterRemoteAccessScreenState
                     maxLength: null,
                     saving: _savingMgmtPassword,
                     onSave: _saveMgmtPassword,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        if (widget.router.hasPosWifi) ...[
+          const SizedBox(height: 16),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Change POS Wi-Fi',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'The network your POS terminals join. Only registered POS devices get '
+                    'internet on it, even with the password.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 12),
+                  _SsidField(
+                    controller: _posSsidController,
+                    label: 'POS Wi-Fi name',
+                    saving: _savingPosSsid,
+                    onSave: () => _savePos(password: false),
+                  ),
+                  const Divider(height: 24),
+                  _SsidField(
+                    controller: _posPasswordController,
+                    label: 'New POS Wi-Fi password',
+                    helperText: 'At least 8 characters.',
+                    obscureText: true,
+                    maxLength: null,
+                    saving: _savingPosPassword,
+                    onSave: () => _savePos(password: true),
                   ),
                 ],
               ),

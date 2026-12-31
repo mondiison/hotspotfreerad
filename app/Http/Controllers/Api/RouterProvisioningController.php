@@ -404,6 +404,12 @@ class RouterProvisioningController extends Controller
             'extra_pos_ports.*' => ['string', 'max:40'],
             'extra_pppoe_ports' => ['nullable', 'array'],
             'extra_pppoe_ports.*' => ['string', 'max:40'],
+            // 2026-12-31: more than one AP/switch trunk, and the POS Wi-Fi
+            // name/password, during phone setup.
+            'extra_trunk_ports' => ['nullable', 'array'],
+            'extra_trunk_ports.*' => ['string', 'max:40'],
+            'pos_ssid' => ['nullable', 'string', 'max:32'],
+            'pos_wifi_password' => ['nullable', 'string', 'min:8', 'max:63'],
             // 2026-12-13, direct request: free up ports on a compact
             // router by letting the phone opt into Wi-Fi-only management
             // (skip_wired_mgmt_port, hard server-side safety net below:
@@ -461,6 +467,8 @@ class RouterProvisioningController extends Controller
         $extraStaffPorts = $extraPortsFor('extra_staff_ports', (bool) ($validated['enable_staff'] ?? false));
         $extraPosPorts = $extraPortsFor('extra_pos_ports', (bool) ($validated['enable_pos'] ?? false));
         $extraPppoePorts = $extraPortsFor('extra_pppoe_ports', (bool) ($validated['enable_pppoe'] ?? false));
+        $extraTrunkPorts = $extraPortsFor('extra_trunk_ports', ! (bool) ($validated['skip_vlan_trunk'] ?? false));
+        $posEnabled = (bool) ($validated['enable_pos'] ?? false);
 
         return array_filter([
             'ros_version' => $validated['ros_version'] ?? null,
@@ -516,6 +524,15 @@ class RouterProvisioningController extends Controller
                 ->filter()
                 ->implode(','),
             'extra_pppoe_ports' => $extraPppoePorts->implode(','),
+            'extra_trunk_port_numbers' => $extraTrunkPorts
+                ->map(fn (string $name) => RouterPortLayout::portNumberFromInterfaceName($name))
+                ->filter()
+                ->implode(','),
+            'extra_trunk_ports' => $extraTrunkPorts->implode(','),
+            // Only while POS is on; a new router gets its own random POS
+            // password rather than the shared built-in default.
+            'pos_ssid' => $posEnabled ? ($validated['pos_ssid'] ?? null) : null,
+            'pos_wifi_password' => $posEnabled ? ($validated['pos_wifi_password'] ?? Str::random(12)) : null,
             // enable_mgmt_wifi defaults to true (fresh generated password)
             // for the same reason and via the same "new-router-only, never
             // the shared update-merge defaults" scoping as the port default

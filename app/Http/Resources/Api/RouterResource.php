@@ -52,6 +52,12 @@ class RouterResource extends JsonResource
             // already read), not a live RouterOS call, so this is free.
             'hotspot_ssid' => $this->provisioning_settings['hotspot_ssid'] ?? null,
             'mgmt_wifi_ssid' => $this->provisioning_settings['mgmt_wifi_ssid'] ?? null,
+            // POS Wi-Fi name/password editing in the app (2026-12-31).
+            'has_pos_wifi' => (bool) ($this->provisioning_settings['enable_builtin_wifi'] ?? false)
+                && (bool) ($this->provisioning_settings['enable_pos'] ?? false),
+            'pos_ssid' => ($this->provisioning_settings['enable_pos'] ?? false)
+                ? ($this->provisioning_settings['pos_ssid'] ?? 'MMS POS')
+                : null,
             // The router's own detected model (see RouterInsight/
             // RoutersIndex::detectHardware() on web, which already persist
             // this opportunistically) -- shown on the new Overview tab.

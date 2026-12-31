@@ -165,6 +165,27 @@ class RemoteAccessRepository {
     );
   }
 
+  Future<Map<String, dynamic>> updatePosSsid(int routerId, String ssid) {
+    return _ref
+        .read(apiClientProvider)
+        .post(
+          '${apiPathPrefix(_ref)}/routers/$routerId/pos-ssid',
+          data: {'ssid': ssid},
+        );
+  }
+
+  Future<Map<String, dynamic>> updatePosWifiPassword(
+    int routerId,
+    String password,
+  ) {
+    return _ref
+        .read(apiClientProvider)
+        .post(
+          '${apiPathPrefix(_ref)}/routers/$routerId/pos-wifi-password',
+          data: {'password': password},
+        );
+  }
+
   Future<Map<String, dynamic>> updateMgmtWifiPassword(
     int routerId,
     String password,

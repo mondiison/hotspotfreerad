@@ -512,6 +512,48 @@ class RouterConsoleController extends Controller
         return response()->json($this->plainForNonAdmins($request, $routerOs->applyMgmtWifiPassword($router, $validated['password'])));
     }
 
+    public function updatePosSsid(Request $request, Router $router, RouterOsConnectionService $routerOs): JsonResponse
+    {
+        TenantAccess::assertRouter($router, $request->user());
+
+        $validated = $request->validate([
+            'ssid' => ['required', 'string', 'max:32'],
+        ]);
+
+        if (! $this->posWifiEnabled($router)) {
+            return response()->json([
+                'success' => false,
+                'error' => 'This router has no POS Wi-Fi enabled, so there is no SSID to change.',
+            ]);
+        }
+
+        return response()->json($this->plainForNonAdmins($request, $routerOs->applyPosSsid($router, $validated['ssid'])));
+    }
+
+    public function updatePosWifiPassword(Request $request, Router $router, RouterOsConnectionService $routerOs): JsonResponse
+    {
+        TenantAccess::assertRouter($router, $request->user());
+
+        $validated = $request->validate([
+            'password' => ['required', 'string', 'min:8', 'max:63'],
+        ]);
+
+        if (! $this->posWifiEnabled($router)) {
+            return response()->json([
+                'success' => false,
+                'error' => 'This router has no POS Wi-Fi enabled, so there is no password to change.',
+            ]);
+        }
+
+        return response()->json($this->plainForNonAdmins($request, $routerOs->applyPosWifiPassword($router, $validated['password'])));
+    }
+
+    private function posWifiEnabled(Router $router): bool
+    {
+        return ($router->provisioning_settings['enable_builtin_wifi'] ?? false)
+            && ($router->provisioning_settings['enable_pos'] ?? false);
+    }
+
     private function mgmtWifiEnabled(Router $router): bool
     {
         return ($router->provisioning_settings['enable_builtin_wifi'] ?? false)

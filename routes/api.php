@@ -195,6 +195,8 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     Route::post('/routers/{router}/anti-tethering', [RouterConsoleController::class, 'updateAntiTethering'])->name('api.routers.anti-tethering');
     Route::post('/routers/{router}/mgmt-ssid', [RouterConsoleController::class, 'updateMgmtSsid'])->name('api.routers.mgmt-ssid');
     Route::post('/routers/{router}/mgmt-wifi-password', [RouterConsoleController::class, 'updateMgmtWifiPassword'])->name('api.routers.mgmt-wifi-password');
+    Route::post('/routers/{router}/pos-ssid', [RouterConsoleController::class, 'updatePosSsid'])->name('api.routers.pos-ssid');
+    Route::post('/routers/{router}/pos-wifi-password', [RouterConsoleController::class, 'updatePosWifiPassword'])->name('api.routers.pos-wifi-password');
 
     // "Tenant should be able to track expenses and see/export report"
     // (2026-12-11) -- mapped to StaffPermissions::EXPENSES above, same

@@ -116,6 +116,10 @@ class RouterProvisioningRepository {
     List<String>? extraStaffPorts,
     List<String>? extraPosPorts,
     List<String>? extraPppoePorts,
+    // 2026-12-31: more AP/switch trunk ports, and the POS Wi-Fi.
+    List<String>? extraTrunkPorts,
+    String? posSsid,
+    String? posWifiPassword,
     // 2026-12-13, direct request: free up ports on a compact router by
     // letting the phone opt into Wi-Fi-only management
     // (skipWiredMgmtPort -- the backend hard-rejects this without
@@ -167,6 +171,10 @@ class RouterProvisioningRepository {
         if (extraStaffPorts != null) 'extra_staff_ports': extraStaffPorts,
         if (extraPosPorts != null) 'extra_pos_ports': extraPosPorts,
         if (extraPppoePorts != null) 'extra_pppoe_ports': extraPppoePorts,
+        if (extraTrunkPorts != null) 'extra_trunk_ports': extraTrunkPorts,
+        if (posSsid != null && posSsid.isNotEmpty) 'pos_ssid': posSsid,
+        if (posWifiPassword != null && posWifiPassword.isNotEmpty)
+          'pos_wifi_password': posWifiPassword,
         'skip_wired_mgmt_port': skipWiredMgmtPort,
         'skip_vlan_trunk': skipVlanTrunk,
       },

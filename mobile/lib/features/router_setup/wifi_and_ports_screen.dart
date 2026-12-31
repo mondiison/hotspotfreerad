@@ -101,6 +101,10 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
   final Set<String> _extraStaffPorts = {};
   final Set<String> _extraPosPorts = {};
   final Set<String> _extraPppoePorts = {};
+  // 2026-12-31: a second (third...) AP/switch on its own trunk port.
+  final Set<String> _extraTrunkPorts = {};
+  final _posSsidController = TextEditingController(text: 'MMS POS');
+  final _posPasswordController = TextEditingController();
 
   bool _submitting = false;
   String? _error;
@@ -118,6 +122,7 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
 
     _enableBuiltinWifi = widget.hardware.hasBuiltinWireless;
     _mgmtPasswordController.text = _generatePassword();
+    _posPasswordController.text = _generatePassword(offset: 5);
   }
 
   @override
@@ -126,15 +131,17 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
     _secondBandSsidController.dispose();
     _mgmtSsidController.dispose();
     _mgmtPasswordController.dispose();
+    _posSsidController.dispose();
+    _posPasswordController.dispose();
     super.dispose();
   }
 
   String? _pick(List<String> names, int index) =>
       index < names.length ? names[index] : null;
 
-  String _generatePassword() {
+  String _generatePassword({int offset = 0}) {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
-    final random = DateTime.now().microsecondsSinceEpoch;
+    final random = DateTime.now().microsecondsSinceEpoch + offset * 7919;
     return List.generate(
       12,
       (i) => chars[(random + i * 37) % chars.length],
@@ -148,6 +155,7 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
   Set<String> _allAssignedPorts() => {
     if (_wan1Port != null) _wan1Port!,
     if (!_skipVlanTrunk && _trunkPort != null) _trunkPort!,
+    if (!_skipVlanTrunk) ..._extraTrunkPorts,
     if (!_skipWiredMgmtPort && _piPort != null) _piPort!,
     ..._extraHotspotPorts,
     ..._extraLanPorts,
@@ -261,6 +269,17 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
       return;
     }
 
+    if (_enablePos &&
+        _enableBuiltinWifi &&
+        (_posSsidController.text.trim().isEmpty ||
+            _posPasswordController.text.trim().length < 8)) {
+      setState(
+        () => _error =
+            'Enter a POS Wi-Fi name and a password of at least 8 characters.',
+      );
+      return;
+    }
+
     final trunkSkipError = _trunkSkipAlternativePathsError();
     if (trunkSkipError != null) {
       setState(() => _error = trunkSkipError);
@@ -315,6 +334,13 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
             extraStaffPorts: _extraStaffPorts.toList(),
             extraPosPorts: _extraPosPorts.toList(),
             extraPppoePorts: _extraPppoePorts.toList(),
+            extraTrunkPorts: _skipVlanTrunk ? [] : _extraTrunkPorts.toList(),
+            posSsid: (_enablePos && _enableBuiltinWifi)
+                ? _posSsidController.text.trim()
+                : null,
+            posWifiPassword: (_enablePos && _enableBuiltinWifi)
+                ? _posPasswordController.text.trim()
+                : null,
             skipWiredMgmtPort: _skipWiredMgmtPort,
             skipVlanTrunk: _skipVlanTrunk,
           );
@@ -441,7 +467,10 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                 value: _skipVlanTrunk,
                 onChanged: (value) => setState(() {
                   _skipVlanTrunk = value;
-                  if (value) _trunkPort = null;
+                  if (value) {
+                    _trunkPort = null;
+                    _extraTrunkPorts.clear();
+                  }
                 }),
               ),
               if (!_skipVlanTrunk) ...[
@@ -451,6 +480,17 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                   value: _trunkPort,
                   options: _availableFor(_trunkPort),
                   onChanged: (v) => setState(() => _trunkPort = v),
+                ),
+                const SizedBox(height: 8),
+                _ExtraPortsPicker(
+                  keyPrefix: 'trunk',
+                  ports: hardware.ports
+                      .map((p) => p.name)
+                      .where((name) => name != _trunkPort)
+                      .toList(),
+                  assigned: _extraTrunkPorts,
+                  onToggle: _toggleExtraPort,
+                  optionalLabel: 'More trunk ports (optional) -- for a second access point or switch',
                 ),
               ],
               const SizedBox(height: 12),
@@ -476,6 +516,7 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                 children: hardware.ports
                     .map(
                       (port) => FilterChip(
+                        key: Key('extra_port_chip_hotspot_${port.name}'),
                         label: Text(port.name),
                         selected: _extraHotspotPorts.contains(port.name),
                         onSelected: (selected) => _toggleExtraPort(
@@ -642,6 +683,33 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                 extraPppoePorts: _extraPppoePorts,
                 onToggleExtraPort: _toggleExtraPort,
               ),
+              if (_enablePos && _enableBuiltinWifi) ...[
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _posSsidController,
+                  decoration: const InputDecoration(
+                    labelText: 'POS Wi-Fi name',
+                  ),
+                  maxLength: 32,
+                ),
+                const SizedBox(height: 8),
+                TextFormField(
+                  controller: _posPasswordController,
+                  decoration: InputDecoration(
+                    labelText: 'POS Wi-Fi password',
+                    helperText: 'Only registered POS devices get internet, even with the password.',
+                    suffixIcon: IconButton(
+                      icon: const Icon(Icons.refresh),
+                      tooltip: 'Generate a new password',
+                      onPressed: () => setState(
+                        () => _posPasswordController.text = _generatePassword(
+                          offset: 5,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               if (_error != null) ...[
                 const SizedBox(height: 16),
                 Text(
@@ -885,7 +953,12 @@ class _ExtraPortsPicker extends StatelessWidget {
     required this.ports,
     required this.assigned,
     required this.onToggle,
+    this.optionalLabel,
   });
+
+  /// Set for an optional picker (extra trunk ports): shown instead of the
+  /// red "pick at least one port" prompt.
+  final String? optionalLabel;
 
   /// Disambiguates this picker's chips from every other port-picker on
   /// the same screen (the hotspot-extra-ports chips, and the other three
@@ -905,11 +978,12 @@ class _ExtraPortsPicker extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            assigned.isEmpty
-                ? 'Pick at least one port for this network'
-                : 'Port(s) assigned',
+            optionalLabel ??
+                (assigned.isEmpty
+                    ? 'Pick at least one port for this network'
+                    : 'Port(s) assigned'),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: assigned.isEmpty
+              color: assigned.isEmpty && optionalLabel == null
                   ? Theme.of(context).colorScheme.error
                   : null,
             ),

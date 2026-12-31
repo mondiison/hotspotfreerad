@@ -2045,26 +2045,79 @@ class RouterOsConnectionService
         );
     }
 
+    /**
+     * The virtual Wi-Fi networks a router can have, with the RouterOS
+     * object names the setup scripts give each one. Same names on the
+     * legacy driver (security profile + virtual interface).
+     */
+    private const VIRTUAL_WIFI = [
+        'mgmt' => [
+            'label' => 'management',
+            'configuration' => 'mms-mgmt-cfg',
+            'security' => 'mms-mgmt-sec',
+            'interface' => 'wifi-mgmt',
+            'ssid_key' => 'mgmt_wifi_ssid',
+            'password_key' => 'mgmt_wifi_password',
+        ],
+        'pos' => [
+            'label' => 'POS',
+            'configuration' => 'mms-pos-cfg',
+            'security' => 'mms-pos-sec',
+            'interface' => 'wifi-pos',
+            'ssid_key' => 'pos_ssid',
+            'password_key' => 'pos_wifi_password',
+        ],
+    ];
+
     /** @return array{success: bool, error: ?string} */
     public function applyMgmtSsid(Router $router, string $ssid): array
     {
-        return $this->applyWifiChange(
-            $router,
-            'Set management Wi-Fi SSID',
-            'This router has no management Wi-Fi configured yet -- run "Push Fresh Infrastructure Script" once first, then try again.',
-            fn (array $row): bool => ($row['configuration'] ?? null) === 'mms-mgmt-cfg',
-            fn (array $row): bool => ($row['name'] ?? null) === 'wifi-mgmt',
-            ['ssid' => $ssid],
-            ['configuration.ssid' => $ssid],
-            ['ssid' => $ssid],
-            configurationName: 'mms-mgmt-cfg',
-            savedSettings: ['mgmt_wifi_ssid' => $ssid],
-        );
+        return $this->applyVirtualWifiSsid($router, 'mgmt', $ssid);
     }
 
     /** @return array{success: bool, error: ?string} */
     public function applyMgmtWifiPassword(Router $router, string $password): array
     {
+        return $this->applyVirtualWifiPassword($router, 'mgmt', $password);
+    }
+
+    /** @return array{success: bool, error: ?string} */
+    public function applyPosSsid(Router $router, string $ssid): array
+    {
+        return $this->applyVirtualWifiSsid($router, 'pos', $ssid);
+    }
+
+    /** @return array{success: bool, error: ?string} */
+    public function applyPosWifiPassword(Router $router, string $password): array
+    {
+        return $this->applyVirtualWifiPassword($router, 'pos', $password);
+    }
+
+    /** @return array{success: bool, error: ?string} */
+    private function applyVirtualWifiSsid(Router $router, string $network, string $ssid): array
+    {
+        $wifi = self::VIRTUAL_WIFI[$network];
+
+        return $this->applyWifiChange(
+            $router,
+            'Set '.$wifi['label'].' Wi-Fi SSID',
+            $this->missingVirtualWifiMessage($wifi['label']),
+            fn (array $row): bool => ($row['configuration'] ?? null) === $wifi['configuration'],
+            fn (array $row): bool => ($row['name'] ?? null) === $wifi['interface'],
+            ['ssid' => $ssid],
+            ['configuration.ssid' => $ssid],
+            ['ssid' => $ssid],
+            configurationName: $wifi['configuration'],
+            savedSettings: [$wifi['ssid_key'] => $ssid],
+        );
+    }
+
+    /** @return array{success: bool, error: ?string} */
+    private function applyVirtualWifiPassword(Router $router, string $network, string $password): array
+    {
+        $wifi = self::VIRTUAL_WIFI[$network];
+        $label = 'Set '.$wifi['label'].' Wi-Fi password';
+
         if (! $this->isConfigured($router)) {
             return ['success' => false, 'error' => 'RouterOS API credentials not generated yet.'];
         }
@@ -2079,28 +2132,33 @@ class RouterOsConnectionService
         $steps = [];
         if ($driver === 'legacy') {
             $profile = $this->rowsAt($client, '/interface/wireless/security-profiles/print')
-                ->first(fn (array $row): bool => ($row['name'] ?? null) === 'mms-mgmt-sec');
+                ->first(fn (array $row): bool => ($row['name'] ?? null) === $wifi['security']);
             if ($profile) {
-                $steps['Set management Wi-Fi password'] = (new Query('/interface/wireless/security-profiles/set'))
+                $steps[$label] = (new Query('/interface/wireless/security-profiles/set'))
                     ->equal('numbers', $profile['.id'])
                     ->equal('wpa2-pre-shared-key', $password);
             }
         } elseif ($driver === 'wifi') {
             $security = $this->rowsAt($client, '/interface/wifi/security/print')
-                ->first(fn (array $row): bool => ($row['name'] ?? null) === 'mms-mgmt-sec');
+                ->first(fn (array $row): bool => ($row['name'] ?? null) === $wifi['security']);
             if ($security) {
-                $steps['Set management Wi-Fi password'] = (new Query('/interface/wifi/security/set'))
+                $steps[$label] = (new Query('/interface/wifi/security/set'))
                     ->equal('numbers', $security['.id'])
                     ->equal('passphrase', $password);
             }
-            foreach ($this->rowsAt($client, '/interface/wifi/print')->filter(fn (array $row): bool => ($row['configuration'] ?? null) === 'mms-mgmt-cfg') as $row) {
+            foreach ($this->rowsAt($client, '/interface/wifi/print')->filter(fn (array $row): bool => ($row['configuration'] ?? null) === $wifi['configuration']) as $row) {
                 $steps['Set password on '.($row['name'] ?? 'interface')] = (new Query('/interface/wifi/set'))
                     ->equal('numbers', $row['.id'])
                     ->equal('security.passphrase', $password);
             }
         }
 
-        return $this->finishWifiChange($router, $steps, 'This router has no management Wi-Fi configured yet -- run "Push Fresh Infrastructure Script" once first, then try again.', ['mgmt_wifi_password' => $password]);
+        return $this->finishWifiChange($router, $steps, $this->missingVirtualWifiMessage($wifi['label']), [$wifi['password_key'] => $password]);
+    }
+
+    private function missingVirtualWifiMessage(string $label): string
+    {
+        return 'This router has no '.$label.' Wi-Fi configured yet -- run "Push Fresh Infrastructure Script" once first, then try again.';
     }
 
     /**

@@ -69,6 +69,9 @@ class _FakeRouterProvisioningRepository extends RouterProvisioningRepository {
     List<String>? extraStaffPorts,
     List<String>? extraPosPorts,
     List<String>? extraPppoePorts,
+    List<String>? extraTrunkPorts,
+    String? posSsid,
+    String? posWifiPassword,
     bool skipWiredMgmtPort = false,
     bool skipVlanTrunk = false,
   }) async {
@@ -563,8 +566,8 @@ void main() {
           RouterProvisioningFeatures.allAllowed(),
         );
 
-        await tester.ensureVisible(find.widgetWithText(FilterChip, 'ether4'));
-        await tester.tap(find.widgetWithText(FilterChip, 'ether4'));
+        await tester.ensureVisible(find.byKey(const Key('extra_port_chip_hotspot_ether4')));
+        await tester.tap(find.byKey(const Key('extra_port_chip_hotspot_ether4')));
         await tester.pump();
 
         await tester.ensureVisible(

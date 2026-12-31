@@ -556,4 +556,49 @@ class RouterConsoleTest extends TestCase
 
         $response->assertForbidden();
     }
+
+    public function test_pos_ssid_update_is_attempted_only_when_pos_wifi_is_enabled(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Test Router',
+            'nas_identifier' => 'test-router-pos',
+            'wireguard_internal_ip' => '10.8.0.58',
+            'shared_secret' => 'radius-secret',
+            'provisioning_settings' => ['enable_builtin_wifi' => true, 'enable_pos' => true, 'pos_ssid' => 'Shop POS'],
+        ]);
+        $off = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'No POS Router',
+            'nas_identifier' => 'test-router-nopos',
+            'wireguard_internal_ip' => '10.8.0.59',
+            'shared_secret' => 'radius-secret',
+            'provisioning_settings' => ['enable_builtin_wifi' => true, 'enable_pos' => false],
+        ]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->mock(RouterOsConnectionService::class, function ($mock) use ($router): void {
+            $mock->shouldReceive('applyPosSsid')->once()
+                ->with(\Mockery::on(fn ($r) => $r->is($router)), 'New POS')
+                ->andReturn(['success' => true, 'error' => null]);
+            $mock->shouldReceive('applyPosWifiPassword')->once()
+                ->with(\Mockery::on(fn ($r) => $r->is($router)), 'PosPass123')
+                ->andReturn(['success' => true, 'error' => null]);
+        });
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/routers/{$router->id}/pos-ssid", ['ssid' => 'New POS'])
+            ->assertOk()->assertJsonPath('success', true);
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/routers/{$router->id}/pos-wifi-password", ['password' => 'PosPass123'])
+            ->assertOk()->assertJsonPath('success', true);
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/routers/{$off->id}/pos-ssid", ['ssid' => 'New POS'])
+            ->assertOk()->assertJsonPath('success', false);
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson("/api/routers/{$router->id}/pos-wifi-password", ['password' => 'short'])
+            ->assertUnprocessable();
+    }
 }

@@ -76,6 +76,8 @@ Route::middleware(['auth:sanctum', AuthorizeClientApi::class])->group(function (
     Route::post('/routers/{router}/ssid', [RouterController::class, 'updateSsid'])->name('api.client.routers.ssid');
     Route::post('/routers/{router}/mgmt-ssid', [RouterController::class, 'updateMgmtSsid'])->name('api.client.routers.mgmt-ssid');
     Route::post('/routers/{router}/mgmt-wifi-password', [RouterController::class, 'updateMgmtWifiPassword'])->name('api.client.routers.mgmt-wifi-password');
+    Route::post('/routers/{router}/pos-ssid', [RouterController::class, 'updatePosSsid'])->name('api.client.routers.pos-ssid');
+    Route::post('/routers/{router}/pos-wifi-password', [RouterController::class, 'updatePosWifiPassword'])->name('api.client.routers.pos-wifi-password');
 
     Route::post('/router-provisioning', [RouterProvisioningController::class, 'store'])->name('api.client.router-provisioning.store');
     Route::get('/router-provisioning/plan-features', [RouterProvisioningController::class, 'planFeatures'])->name('api.client.router-provisioning.plan-features');

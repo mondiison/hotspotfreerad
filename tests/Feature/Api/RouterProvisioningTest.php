@@ -800,4 +800,32 @@ class RouterProvisioningTest extends TestCase
             'is_active' => true,
         ]);
     }
+
+    public function test_setup_saves_extra_trunk_ports_and_the_pos_wifi(): void
+    {
+        [$tenant, $shop] = $this->fixture();
+        $user = $this->tenantAdmin($tenant);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->postJson('/api/router-provisioning', [
+                'shop_id' => $shop->id,
+                'name' => 'Two AP Router',
+                'enable_builtin_wifi' => true,
+                'builtin_wifi_interface' => 'wifi1',
+                'trunk_port' => 'ether2',
+                'extra_trunk_ports' => ['ether5'],
+                'enable_pos' => true,
+                'extra_pos_ports' => ['ether6'],
+                'pos_ssid' => 'Shop Tills',
+                'pos_wifi_password' => 'TillPass2026',
+            ])
+            ->assertCreated();
+
+        $settings = Router::where('name', 'Two AP Router')->firstOrFail()->provisioning_settings;
+        $this->assertSame('ether5', $settings['extra_trunk_ports']);
+        $this->assertSame('5', $settings['extra_trunk_port_numbers']);
+        $this->assertSame('Shop Tills', $settings['pos_ssid']);
+        $this->assertSame('TillPass2026', $settings['pos_wifi_password']);
+    }
 }
