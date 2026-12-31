@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\RetryMacAuthOnShopRouters;
 use App\Livewire\Admin\PosDevicesIndex;
 use App\Models\Package;
 use App\Models\Payment;
@@ -13,6 +14,7 @@ use App\Services\PosDeviceManagementService;
 use App\Services\RadiusProvisioningService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -176,6 +178,26 @@ class AdminPosDeviceTest extends TestCase
         $this->assertSame('0.00', $payment->platform_fee_amount);
         $this->assertSame('1500.00', $payment->tenant_net_amount);
         $this->assertSame('0.00', $payment->commission_rate);
+    }
+
+    public function test_registering_a_pos_device_asks_the_shops_routers_to_recheck_its_mac(): void
+    {
+        config(['hotspot.retry_mac_auth' => true]);
+        Queue::fake();
+        [$user, $shop, $package] = $this->tenantSetup();
+
+        app(PosDeviceManagementService::class)->create([
+            'shop_id' => $shop->id,
+            'package_id' => $package->id,
+            'device_name' => 'Till',
+            'mac_address' => 'aa-bb-cc-dd-ee-01',
+            'is_active' => true,
+        ], $user);
+
+        Queue::assertPushed(
+            RetryMacAuthOnShopRouters::class,
+            fn ($job) => $job->shopId === $shop->id && $job->macAddress === 'AA:BB:CC:DD:EE:01',
+        );
     }
 
     public function test_tenant_admin_cannot_manage_another_tenants_pos_device(): void

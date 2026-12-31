@@ -340,6 +340,56 @@ class RouterOsConnectionService
     }
 
     /**
+     * Makes the router ask RADIUS about [macAddress] again. A MAC-auth
+     * hotspot (POS/Staff/Mgmt) only tries a device's MAC once, when the
+     * device first appears; a "no" is then kept on its /ip hotspot host
+     * entry and never re-checked. Confirmed live 2026-12-31: a phone that
+     * joined POS Wi-Fi before it was registered stayed blocked after
+     * registering until its host entry was removed by hand, then logged
+     * in on its very next request. Only an unauthorized host entry is
+     * removed, so a device that is already browsing is never interrupted.
+     */
+    public function forgetHotspotHost(Router $router, string $macAddress): array
+    {
+        if (! $this->isConfigured($router)) {
+            return ['success' => false, 'error' => 'No RouterOS API credentials generated for this router yet.'];
+        }
+
+        $needle = self::normalizeMacAddress($macAddress);
+
+        try {
+            $rows = $this->client($router, 8)
+                ->query(new Query('/ip/hotspot/host/print'))
+                ->read();
+        } catch (\Throwable $e) {
+            return ['success' => false, 'error' => $e->getMessage()];
+        }
+
+        $ids = collect($rows)
+            ->filter(fn ($row) => is_array($row)
+                && self::normalizeMacAddress((string) ($row['mac-address'] ?? '')) === $needle
+                && ! in_array(strtolower((string) ($row['authorized'] ?? 'false')), ['true', 'yes'], true))
+            ->map(fn ($row) => (string) ($row['.id'] ?? ''))
+            ->filter()
+            ->values();
+
+        if ($ids->isEmpty()) {
+            return ['success' => true, 'removed' => 0];
+        }
+
+        $steps = [];
+
+        foreach ($ids as $index => $id) {
+            $steps['Forget hotspot host '.($index + 1)] = (new Query('/ip/hotspot/host/remove'))
+                ->equal('numbers', $id);
+        }
+
+        $result = $this->runSteps($router, $steps);
+
+        return ['success' => (bool) ($result['success'] ?? false), 'removed' => $ids->count()];
+    }
+
+    /**
      * The PPPoE sibling of disconnectHotspotUser() above -- confirmed live
      * 2026-11-10, direct report: an expired PPPoE subscriber's already-
      * established PPP session kept passing traffic until the router was

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\RetryMacAuthOnShopRouters;
 use App\Jobs\VerifyHotspotPaymentWebhook;
 use App\Models\BillingPlan;
 use App\Models\Package;
@@ -634,6 +635,43 @@ class HotspotPortalTest extends TestCase
             ->assertOk()
             ->assertSee('POS package expired')
             ->assertSee('Front Till');
+    }
+
+    /**
+     * Confirmed live 2026-12-31: a POS phone that joined before it was
+     * registered stayed on this page until its hotspot host entry was
+     * removed by hand. Landing here now asks the router to re-check it,
+     * once a minute at most; an unregistered device never triggers it.
+     */
+    public function test_a_registered_pos_device_on_its_status_page_asks_the_router_to_recheck_it(): void
+    {
+        config(['hotspot.retry_mac_auth' => true]);
+        Queue::fake();
+        [$router, $package] = $this->routerWithPackage();
+
+        PosDevice::create([
+            'shop_id' => $router->shop_id,
+            'package_id' => $package->id,
+            'device_name' => 'Front Till',
+            'mac_address' => 'AA:BB:CC:DD:EE:FF',
+            'starts_at' => now()->subHour(),
+            'expires_at' => now()->addDay(),
+            'is_active' => true,
+        ]);
+
+        $this->get('/hotspot/portal?mac=AA:BB:CC:DD:EE:FF&nasid=demo-router&network=pos')
+            ->assertOk()
+            ->assertSee('connecting this device now');
+        $this->get('/hotspot/portal?mac=AA:BB:CC:DD:EE:FF&nasid=demo-router&network=pos')->assertOk();
+
+        Queue::assertPushed(
+            RetryMacAuthOnShopRouters::class,
+            fn ($job) => $job->shopId === $router->shop_id && $job->macAddress === 'AA:BB:CC:DD:EE:FF',
+        );
+        Queue::assertPushedTimes(RetryMacAuthOnShopRouters::class, 1);
+
+        $this->get('/hotspot/portal?mac=11:22:33:44:55:66&nasid=demo-router&network=pos')->assertOk();
+        Queue::assertPushedTimes(RetryMacAuthOnShopRouters::class, 1);
     }
 
     public function test_portal_shows_not_allowed_for_an_unregistered_device_on_the_staff_network(): void

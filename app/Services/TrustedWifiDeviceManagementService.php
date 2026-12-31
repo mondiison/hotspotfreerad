@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\RetryMacAuthOnShopRouters;
 use App\Models\Shop;
 use App\Models\TrustedWifiDevice;
 use App\Models\User;
@@ -60,6 +61,7 @@ class TrustedWifiDeviceManagementService
     {
         if ($device->isCurrentlyActive()) {
             $this->radius->provisionTrustedWifiDevice($device);
+            RetryMacAuthOnShopRouters::dispatchIfEnabled($device->shop_id, $device->mac_address);
         } else {
             $this->radius->revokeTrustedWifiDevice($device);
         }

@@ -19,6 +19,11 @@ return [
     // or flip this config on for the one assertion that needs it.
     'capture_device_hostname' => (bool) env('CAPTURE_DEVICE_HOSTNAME', true),
 
+    // After a POS/Staff/Mgmt device is registered or renewed, tell its shop's
+    // routers to re-check its MAC (RetryMacAuthOnShopRouters). Off in tests
+    // for the same reason as capture_device_hostname above.
+    'retry_mac_auth' => (bool) env('RETRY_MAC_AUTH', true),
+
     // Early-warning health checks (hotspot:health-check, every minute).
     // Super admins are alerted when a problem starts, reminded while it
     // lasts, and told when it clears. Service names are systemd units; set

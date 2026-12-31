@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Hotspot;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\RetryMacAuthOnShopRouters;
 use App\Jobs\VerifyHotspotPaymentWebhook;
 use App\Models\Customer;
 use App\Models\Package;
@@ -33,6 +34,7 @@ use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -211,6 +213,23 @@ class PortalController extends Controller
      * right now" signal separate from the cookie's own mac, so there's
      * nothing for it to reconcile.
      */
+    /**
+     * A registered, active POS/Staff/Mgmt device only reaches this page when
+     * the router is still holding an old "no" for its MAC (it joined before
+     * it was registered). Tell the router to re-check it, so its next
+     * request logs it in. At most once a minute per device.
+     */
+    private function retryMacAuthIfRegistered(Router $router, PosDevice|TrustedWifiDevice|null $device, string $mac): void
+    {
+        if (! $device || ! $device->isCurrentlyActive()) {
+            return;
+        }
+
+        if (Cache::add('mac-auth-retry:'.strtoupper($mac), true, 60)) {
+            RetryMacAuthOnShopRouters::dispatchIfEnabled($router->shop_id, $mac);
+        }
+    }
+
     private function renderForMac(Router $router, string $mac, ?string $network, ?string $loginUrl, ?string $originalUrl, ?string $previousMac = null, ?RadiusProvisioningService $radius = null): View
     {
         if ($radius && $previousMac && $previousMac !== $mac && $router->shop?->auto_recover_mac_changes) {
@@ -234,6 +253,8 @@ class PortalController extends Controller
                 ->where('mac_address', strtoupper($mac))
                 ->first();
 
+            $this->retryMacAuthIfRegistered($router, $posDevice, $mac);
+
             return view('hotspot.pos-status', [
                 'router' => $router,
                 'shop' => $router->shop,
@@ -247,6 +268,8 @@ class PortalController extends Controller
                 ->where('shop_id', $router->shop_id)
                 ->where('mac_address', strtoupper($mac))
                 ->first();
+
+            $this->retryMacAuthIfRegistered($router, $trustedDevice, $mac);
 
             return view('hotspot.staff-wifi-status', [
                 'router' => $router,

@@ -32,6 +32,7 @@ class _FakeRouterProvisioningRepository extends RouterProvisioningRepository {
   String? lastSecondBuiltinWifiInterface;
   String? lastHotspotSsid2;
   String? lastTrunkPort;
+  List<String>? lastExtraTrunkPorts;
   String? lastPiPort;
   bool? lastSkipWiredMgmtPort;
   bool? lastSkipVlanTrunk;
@@ -80,6 +81,7 @@ class _FakeRouterProvisioningRepository extends RouterProvisioningRepository {
     lastSecondBuiltinWifiInterface = secondBuiltinWifiInterface;
     lastHotspotSsid2 = hotspotSsid2;
     lastTrunkPort = trunkPort;
+    lastExtraTrunkPorts = extraTrunkPorts;
     lastPiPort = piPort;
     lastSkipWiredMgmtPort = skipWiredMgmtPort;
     lastSkipVlanTrunk = skipVlanTrunk;
@@ -524,10 +526,7 @@ void main() {
         await _pump(tester, RouterProvisioningFeatures.allAllowed());
 
         expect(
-          find.widgetWithText(
-            DropdownButtonFormField<String>,
-            'Trunk / external AP uplink port',
-          ),
+          find.text('Trunk / external AP uplink ports'),
           findsOneWidget,
         );
 
@@ -540,10 +539,7 @@ void main() {
         await tester.pump();
 
         expect(
-          find.widgetWithText(
-            DropdownButtonFormField<String>,
-            'Trunk / external AP uplink port',
-          ),
+          find.text('Trunk / external AP uplink ports'),
           findsNothing,
         );
       },
@@ -638,6 +634,34 @@ void main() {
         expect(fake.createRouterCallCount, 1);
         expect(fake.lastSkipVlanTrunk, isTrue);
         expect(fake.lastTrunkPort, isNull);
+      },
+    );
+
+    testWidgets(
+      'several trunk ports can be picked; the first is the main trunk',
+      (tester) async {
+        final fake = await _pump(
+          tester,
+          RouterProvisioningFeatures.allAllowed(),
+        );
+
+        await tester.ensureVisible(
+          find.byKey(const Key('extra_port_chip_trunk_ether5')),
+        );
+        await tester.tap(find.byKey(const Key('extra_port_chip_trunk_ether5')));
+        await tester.pump();
+
+        await tester.scrollUntilVisible(
+          find.text('Create router & continue'),
+          200,
+          scrollable: find.byType(Scrollable),
+        );
+        await tester.tap(find.text('Create router & continue'));
+        await tester.pump();
+
+        expect(fake.createRouterCallCount, 1);
+        expect(fake.lastTrunkPort, 'ether2');
+        expect(fake.lastExtraTrunkPorts, ['ether5']);
       },
     );
 

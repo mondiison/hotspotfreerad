@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\RetryMacAuthOnShopRouters;
 use App\Models\Package;
 use App\Models\Payment;
 use App\Models\PosDevice;
@@ -149,6 +150,7 @@ class PosDeviceManagementService
     {
         if ($device->isCurrentlyActive()) {
             $this->radius->provisionPosDevice($device);
+            RetryMacAuthOnShopRouters::dispatchIfEnabled($device->shop_id, $device->mac_address);
         } else {
             $this->radius->revokePosDevice($device);
         }

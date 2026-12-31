@@ -51,7 +51,6 @@ class WifiAndPortsScreen extends ConsumerStatefulWidget {
 
 class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
   late String? _wan1Port;
-  late String? _trunkPort;
   late String? _piPort;
   late Set<String> _extraHotspotPorts;
 
@@ -101,8 +100,10 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
   final Set<String> _extraStaffPorts = {};
   final Set<String> _extraPosPorts = {};
   final Set<String> _extraPppoePorts = {};
-  // 2026-12-31: a second (third...) AP/switch on its own trunk port.
-  final Set<String> _extraTrunkPorts = {};
+  // Trunk ports are a multi-select like LAN/POS/PPPoE (2026-12-31): the
+  // first picked is the main trunk, the rest go up as extra trunk ports
+  // for a second access point or switch.
+  late Set<String> _trunkPorts;
   final _posSsidController = TextEditingController(text: 'MMS POS');
   final _posPasswordController = TextEditingController();
 
@@ -115,7 +116,8 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
 
     final names = widget.hardware.ports.map((p) => p.name).toList();
     _wan1Port = _pick(names, 0);
-    _trunkPort = _pick(names, 1);
+    final second = _pick(names, 1);
+    _trunkPorts = second != null ? {second} : {};
     _piPort = _pick(names, 2);
     final fourth = _pick(names, 3);
     _extraHotspotPorts = fourth != null ? {fourth} : {};
@@ -154,8 +156,7 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
   /// across WAN/trunk/management/hotspot/LAN/Staff/POS/PPPoE.
   Set<String> _allAssignedPorts() => {
     if (_wan1Port != null) _wan1Port!,
-    if (!_skipVlanTrunk && _trunkPort != null) _trunkPort!,
-    if (!_skipVlanTrunk) ..._extraTrunkPorts,
+    if (!_skipVlanTrunk) ..._trunkPorts,
     if (!_skipWiredMgmtPort && _piPort != null) _piPort!,
     ..._extraHotspotPorts,
     ..._extraLanPorts,
@@ -195,6 +196,7 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
   /// its traffic.
   String? _missingPortsError() {
     final missing = <String>[
+      if (!_skipVlanTrunk && _trunkPorts.isEmpty) 'Trunk uplink',
       if (_enableLan && _extraLanPorts.isEmpty) 'LAN',
       if (_enableStaff && _extraStaffPorts.isEmpty) 'Staff & Management',
       if (_enablePos && _extraPosPorts.isEmpty) 'POS',
@@ -316,7 +318,9 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                 ? _secondBandSsidController.text.trim()
                 : null,
             wan1Port: _wan1Port,
-            trunkPort: _skipVlanTrunk ? null : _trunkPort,
+            trunkPort: _skipVlanTrunk || _trunkPorts.isEmpty
+                ? null
+                : _trunkPorts.first,
             piPort: _skipWiredMgmtPort ? null : _piPort,
             extraHotspotPorts: _extraHotspotPorts.toList(),
             enableMgmtWifi: _enableBuiltinWifi && _enableMgmtWifi,
@@ -334,7 +338,9 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
             extraStaffPorts: _extraStaffPorts.toList(),
             extraPosPorts: _extraPosPorts.toList(),
             extraPppoePorts: _extraPppoePorts.toList(),
-            extraTrunkPorts: _skipVlanTrunk ? [] : _extraTrunkPorts.toList(),
+            extraTrunkPorts: _skipVlanTrunk
+                ? []
+                : _trunkPorts.skip(1).toList(),
             posSsid: (_enablePos && _enableBuiltinWifi)
                 ? _posSsidController.text.trim()
                 : null,
@@ -468,29 +474,24 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                 onChanged: (value) => setState(() {
                   _skipVlanTrunk = value;
                   if (value) {
-                    _trunkPort = null;
-                    _extraTrunkPorts.clear();
+                    _trunkPorts.clear();
                   }
                 }),
               ),
               if (!_skipVlanTrunk) ...[
                 const SizedBox(height: 4),
-                _PortDropdown(
-                  label: 'Trunk / external AP uplink port',
-                  value: _trunkPort,
-                  options: _availableFor(_trunkPort),
-                  onChanged: (v) => setState(() => _trunkPort = v),
+                Text(
+                  'Trunk / external AP uplink ports',
+                  style: Theme.of(context).textTheme.titleSmall,
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 4),
                 _ExtraPortsPicker(
                   keyPrefix: 'trunk',
-                  ports: hardware.ports
-                      .map((p) => p.name)
-                      .where((name) => name != _trunkPort)
-                      .toList(),
-                  assigned: _extraTrunkPorts,
+                  ports: hardware.ports.map((p) => p.name).toList(),
+                  assigned: _trunkPorts,
                   onToggle: _toggleExtraPort,
-                  optionalLabel: 'More trunk ports (optional) -- for a second access point or switch',
+                  optionalLabel:
+                      'The first port you pick is the main uplink. Add more for another access point or switch.',
                 ),
               ],
               const SizedBox(height: 12),

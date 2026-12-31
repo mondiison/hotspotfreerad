@@ -48,7 +48,7 @@
             @else
                 <p class="mt-4 text-sm font-medium text-amber-600">Reconnecting</p>
                 <h1 class="mt-2 text-2xl font-semibold">This POS device is registered but not connected yet.</h1>
-                <p class="mt-2 text-sm text-zinc-600">Access should resume shortly. If this page keeps showing up, contact your administrator.</p>
+                <p class="mt-2 text-sm text-zinc-600">We're connecting this device now. Wait a few seconds, then close this page and open any website. If this page keeps coming back, contact your administrator.</p>
             @endif
 
             <dl class="mt-5 space-y-3 text-sm">
