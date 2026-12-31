@@ -424,22 +424,75 @@
                         <h2 class="font-display mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Works with your MikroTik router</h2>
                         <p class="mt-4 text-lg leading-7 text-zinc-600 dark:text-zinc-400">Models we've set up and tested. Other RouterOS devices work too.</p>
                     </div>
-                    <div class="mt-12 grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-5">
+                    {{-- Tapping a router opens its picture full size (full screen on phones), with a close button. --}}
+                    <div
+                        class="mt-12 grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-5"
+                        x-data="{ open: false, src: '', name: '', zoomed: false }"
+                        x-on:keydown.escape.window="open = false"
+                        x-effect="document.documentElement.style.overflow = open ? 'hidden' : ''"
+                    >
                         @foreach ($routerModels as $model)
-                            <div class="flex flex-col items-center rounded-2xl border border-zinc-200 bg-white p-5 text-center shadow-sm dark:border-white/10 dark:bg-zinc-900">
-                                <div class="flex h-32 w-full items-center justify-center">
-                                    @if ($model->imageUrl())
+                            @if ($model->imageUrl())
+                                <button type="button"
+                                    x-on:click="src = @js($model->imageUrl()); name = @js($model->name); zoomed = false; open = true"
+                                    class="group flex flex-col items-center rounded-2xl border border-zinc-200 bg-white p-5 text-center shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:border-white/10 dark:bg-zinc-900"
+                                    aria-label="View {{ $model->name }} details"
+                                >
+                                    <div class="relative flex h-32 w-full items-center justify-center">
                                         <img src="{{ $model->imageUrl() }}" alt="{{ $model->name }}" loading="lazy" class="max-h-32 object-contain">
-                                    @else
+                                        <span class="absolute right-0 top-0 grid size-8 place-items-center rounded-full bg-zinc-900/70 text-white opacity-80 transition group-hover:opacity-100">
+                                            <flux:icon name="magnifying-glass-plus" class="size-4" />
+                                        </span>
+                                    </div>
+                                    <p class="font-display mt-4 font-semibold">{{ $model->name }}</p>
+                                    <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ $model->caption() }}</p>
+                                </button>
+                            @else
+                                <div class="flex flex-col items-center rounded-2xl border border-zinc-200 bg-white p-5 text-center shadow-sm dark:border-white/10 dark:bg-zinc-900">
+                                    <div class="flex h-32 w-full items-center justify-center">
                                         <flux:icon name="signal" class="size-12 text-zinc-300 dark:text-zinc-600" />
-                                    @endif
+                                    </div>
+                                    <p class="font-display mt-4 font-semibold">{{ $model->name }}</p>
+                                    <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ $model->caption() }}</p>
                                 </div>
-                                <p class="font-display mt-4 font-semibold">{{ $model->name }}</p>
-                                <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                                    {{ collect([$model->tier, $model->ethernet_ports ? $model->ethernet_ports.' ports' : null, $model->wifi])->filter()->implode(' · ') }}
-                                </p>
-                            </div>
+                            @endif
                         @endforeach
+
+                        <template x-teleport="body">
+                            <div
+                                x-show="open"
+                                x-cloak
+                                x-transition.opacity
+                                class="fixed inset-0 z-[100] flex flex-col bg-black sm:bg-black/90 sm:p-8"
+                                role="dialog"
+                                aria-modal="true"
+                                x-bind:aria-label="name"
+                                x-on:click.self="open = false"
+                            >
+                                <div class="flex items-center justify-between gap-3 px-4 py-3 text-white sm:mx-auto sm:w-full sm:max-w-6xl sm:px-0">
+                                    <p class="font-display truncate font-semibold" x-text="name"></p>
+                                    <div class="flex shrink-0 items-center gap-2">
+                                        <button type="button" x-on:click="zoomed = ! zoomed" class="grid size-10 place-items-center rounded-full bg-white/10 hover:bg-white/20 sm:hidden" x-bind:aria-label="zoomed ? 'Fit to screen' : 'Zoom in'">
+                                            <flux:icon name="magnifying-glass-plus" class="size-5" x-show="! zoomed" />
+                                            <flux:icon name="magnifying-glass-minus" class="size-5" x-show="zoomed" x-cloak />
+                                        </button>
+                                        <button type="button" x-on:click="open = false" class="grid size-10 place-items-center rounded-full bg-white/10 hover:bg-white/20" aria-label="Close">
+                                            <flux:icon name="x-mark" class="size-6" />
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="flex min-h-0 flex-1 overflow-auto" x-on:click.self="open = false">
+                                    <img
+                                        x-bind:src="src"
+                                        x-bind:alt="name"
+                                        x-on:click="zoomed = ! zoomed"
+                                        class="m-auto block cursor-zoom-in rounded-lg bg-white object-contain sm:max-h-full sm:max-w-6xl sm:cursor-default"
+                                        x-bind:class="zoomed ? 'max-w-none w-[220%]' : 'max-h-full w-full'"
+                                    >
+                                </div>
+                                <p class="px-4 py-2 text-center text-xs text-white/60 sm:hidden">Tap the picture or the magnifier to zoom. Scroll to move around.</p>
+                            </div>
+                        </template>
                     </div>
                 </div>
             </section>

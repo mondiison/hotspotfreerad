@@ -31,6 +31,14 @@ class SupportedRouterModel extends Model
         return $this->image_path ? Storage::disk('public')->url($this->image_path) : null;
     }
 
+    /** One short line for a catalog card, e.g. "Home · 5 ports · Wi-Fi 6". */
+    public function caption(): string
+    {
+        return collect([$this->tier, $this->ethernet_ports ? $this->ethernet_ports.' ports' : null, $this->wifi])
+            ->filter()
+            ->implode(' · ');
+    }
+
     /**
      * Board names are compared case- and punctuation-insensitively, so
      * "hAP ax^2", "hap ax2" and "hAP-ax2" all match.
