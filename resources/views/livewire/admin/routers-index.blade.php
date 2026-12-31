@@ -6,6 +6,11 @@
                     {{ $savedMessage }}
                 </div>
             @endif
+            @error('restore')
+                <div class="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                    {{ $message }}
+                </div>
+            @enderror
         </div>
 
         <flux:button type="button" variant="primary" icon="plus" wire:click="create" wire:loading.attr="disabled" wire:target="create,save">
@@ -19,7 +24,7 @@
             $routersActiveFilters[] = ['label' => 'Search: "'.$search.'"', 'clear' => "\$set('search', '')"];
         }
         if (filled($status)) {
-            $routersActiveFilters[] = ['label' => 'Status: '.($status === 'online' ? 'Online' : 'Offline'), 'clear' => "\$set('status', '')"];
+            $routersActiveFilters[] = ['label' => 'Status: '.match ($status) { 'online' => 'Online', 'archived' => 'Archived', default => 'Offline' }, 'clear' => "\$set('status', '')"];
         }
     @endphp
 
@@ -31,6 +36,7 @@
             <flux:select.option value="">All statuses</flux:select.option>
             <flux:select.option value="online">Online</flux:select.option>
             <flux:select.option value="offline">Offline</flux:select.option>
+            <flux:select.option value="archived">Archived (deleted)</flux:select.option>
         </flux:select>
         <flux:button type="button" variant="outline" icon="x-mark" class="w-full sm:col-span-2" wire:click="clearFilters" x-on:click="$flux.modal('filters-routers').close()" wire:loading.attr="disabled" wire:target="clearFilters,search,status">
             Reset
@@ -64,10 +70,18 @@
                             <td class="px-4 py-3 font-mono text-xs text-zinc-600 dark:text-zinc-400">{{ $router->wireguard_internal_ip }}</td>
                         @endif
                         <td class="px-4 py-3">
+                            @if ($router->trashed())
+                                <flux:badge color="zinc">Archived</flux:badge>
+                                <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Deleted {{ $router->deleted_at->diffForHumans() }}. Removed for good {{ $router->deleted_at->copy()->addDays($archiveRetentionDays)->diffForHumans() }}.</p>
+                            @else
                             <flux:badge :color="match ($router->detected_status ?? ($router->is_online ? 'Online' : 'Offline')) { 'Online' => 'green', 'Offline' => 'red', 'Recently seen' => 'amber', default => 'zinc' }">{{ $router->detected_status ?? ($router->is_online ? 'Online' : 'Offline') }}</flux:badge>
+                            @endif
                         </td>
                         <td class="px-4 py-3">
                             <div class="flex justify-end gap-2">
+                                @if ($router->trashed())
+                                    <flux:button type="button" variant="outline" size="sm" icon="arrow-uturn-left" wire:click="restore({{ $router->id }})" wire:loading.attr="disabled" wire:target="restore({{ $router->id }})">Restore</flux:button>
+                                @else
                                 @if (auth()->user()->isSuperAdmin())
                                     <flux:button href="{{ route('admin.routers.show', $router) }}" wire:navigate variant="outline" size="sm" icon="command-line">Script</flux:button>
                                 @endif
@@ -79,6 +93,7 @@
                                         <flux:menu.item wire:click="confirmDelete({{ $router->id }})" icon="trash" variant="danger">Delete</flux:menu.item>
                                     </flux:menu>
                                 </flux:dropdown>
+                                @endif
                             </div>
                         </td>
                     </tr>
@@ -1003,7 +1018,7 @@
         <div class="space-y-5">
             <div>
                 <flux:heading size="lg">Delete Router</flux:heading>
-                <flux:text class="mt-2">This removes the router record from the admin. FreeRADIUS accounting history is left untouched.</flux:text>
+                <flux:text class="mt-2">The router stops being recognised straight away. You can restore it from the Archived filter for {{ $archiveRetentionDays }} days, then it is removed for good. FreeRADIUS accounting history is left untouched.</flux:text>
             </div>
 
             @if ($deletingRouter)

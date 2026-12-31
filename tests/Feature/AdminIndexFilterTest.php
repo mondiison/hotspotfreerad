@@ -12,6 +12,7 @@ use App\Models\RouterMetricSample;
 use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\RouterManagementService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -471,11 +472,45 @@ class AdminIndexFilterTest extends TestCase
             ->assertSee('Delete Router')
             ->call('delete')
             ->assertSet('showDeleteModal', false)
-            ->assertSee('Router deleted.');
+            ->assertSee('Router archived.');
 
-        $this->assertDatabaseMissing('routers', [
-            'id' => $router->id,
-        ]);
+        $this->assertSoftDeleted('routers', ['id' => $router->id]);
+        $this->assertDatabaseMissing('nas', ['shortname' => 'delete-router']);
+
+        // Archived filter lists it; Restore brings it back with its RADIUS client.
+        Livewire::actingAs($this->superAdmin())
+            ->test(RoutersIndex::class)
+            ->set('status', 'archived')
+            ->assertSee('Delete Router')
+            ->assertSee('Removed for good')
+            ->call('restore', $router->id)
+            ->assertSee('restored');
+
+        $this->assertNotSoftDeleted('routers', ['id' => $router->id]);
+        $this->assertDatabaseHas('nas', ['shortname' => 'delete-router']);
+    }
+
+    public function test_archived_routers_are_permanently_removed_after_the_retention_window(): void
+    {
+        $shop = $this->shop();
+        $old = Router::create(['shop_id' => $shop->id, 'name' => 'Old', 'nas_identifier' => 'old-archived', 'wireguard_internal_ip' => '10.8.0.81', 'shared_secret' => 's']);
+        $recent = Router::create(['shop_id' => $shop->id, 'name' => 'Recent', 'nas_identifier' => 'recent-archived', 'wireguard_internal_ip' => '10.8.0.82', 'shared_secret' => 's']);
+        $old->delete();
+        $recent->delete();
+        $old->forceFill(['deleted_at' => now()->subDays(31)])->saveQuietly();
+
+        $this->artisan('hotspot:prune-archived-routers', ['--days' => 30])->assertSuccessful();
+
+        $this->assertDatabaseMissing('routers', ['id' => $old->id]);
+        $this->assertSoftDeleted('routers', ['id' => $recent->id]);
+    }
+
+    public function test_an_archived_router_keeps_its_tunnel_ip_out_of_new_suggestions(): void
+    {
+        $shop = $this->shop();
+        Router::create(['shop_id' => $shop->id, 'name' => 'Gone', 'nas_identifier' => 'gone', 'wireguard_internal_ip' => '10.8.0.90', 'shared_secret' => 's'])->delete();
+
+        $this->assertSame('10.8.0.91', app(RouterManagementService::class)->suggestedWireguardInternalIp());
     }
 
     public function test_package_index_can_search_and_filter_by_active_status(): void

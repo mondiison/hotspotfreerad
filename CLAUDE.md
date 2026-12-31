@@ -2114,3 +2114,12 @@ API: `PosDeviceResource` gained `is_online`/`connected_since`/`last_renewed_at`/
 App: one-tap status chips including "Connected now", a green online dot, a coloured status line, and tapping a row opens its renewal history.
 
 The first version of `PosConnectionStatus::scopeOnline()` used a `whereIn('mac_address', radacct subquery)`. It passed on SQLite but gave a 500 on production MySQL, most likely "Illegal mix of collations", since FreeRADIUS's `radacct` and the app's tables can use different collations. It now plucks the online usernames first and passes them as plain values. Any future query joining or subquerying `radacct` against app tables needs the same treatment.
+
+### Deleting a router archives it, restorable for 30 days (2026-12-31)
+
+A super admin deleted a live router by mistake, and the only way back was to re-add it, paste a new bootstrap script and fix its RADIUS secret by hand. `Router` now uses `SoftDeletes` (`routers.deleted_at`).
+- **Delete** (`RouterManagementService::delete()`, unchanged) has the same immediate effect as before: the `nas` row is removed (so FreeRADIUS stops recognising the router), the ZeroTier node is de-authorized, and routes are resynced. Only the row itself stays.
+- **Restore** (`restore()`, from the Routers list → Status: Archived → Restore) brings it back with its original keys, secret and API password, so the physical router reconnects with nothing to paste. It re-syncs `nas`, WireGuard peers/routes, re-authorizes ZeroTier directly (`authorizeRouter()`, works even with the scheduled sync off) and restarts FreeRADIUS if auto-restart is on. It counts against the plan's router limit like a new router.
+- **Purge**: `hotspot:prune-archived-routers` (daily 02:30) force-deletes routers archived longer than `hotspot.router_archive_retention_days` (`ROUTER_ARCHIVE_RETENTION_DAYS`, default 30). Metric history cascades only then.
+
+While archived, a router still holds its unique values (NAS ID, tunnel IPs, ZeroTier node, SSH port), since the `unique:routers` rules and DB indexes count trashed rows. The suggestion helpers and `nextRemoteSshPort()` therefore use `withTrashed()`, and the plan router count excludes `deleted_at`. Raw `join('routers', …)` queries don't get the soft-delete scope automatically; add `whereNull('routers.deleted_at')`.

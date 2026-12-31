@@ -3,6 +3,8 @@
 return [
     'security_activity_retention_days' => (int) env('SECURITY_ACTIVITY_RETENTION_DAYS', 180),
     'router_metrics_retention_days' => (int) env('ROUTER_METRICS_RETENTION_DAYS', 90),
+    // How long a deleted router stays restorable before it is removed for good.
+    'router_archive_retention_days' => (int) env('ROUTER_ARCHIVE_RETENTION_DAYS', 30),
 
     // 2026-10-17: on by default (unlike WIREGUARD_MANAGE_PEERS/AUTO_PROVISION_ROUTERS/
     // ZEROTIER_MANAGE_MEMBERS, which gate live-infrastructure-mutating scheduled

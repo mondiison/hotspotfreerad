@@ -423,6 +423,67 @@ class RouterManagementService
         $this->radius->restartServiceAfterRouterChange();
     }
 
+    /**
+     * Undoes delete(): the router keeps its keys, secret and API password,
+     * so the physical router (which still has them) reconnects with no
+     * re-paste. Counts against the plan's router limit like a new router.
+     */
+    public function restore(Router $router, User $user): Router
+    {
+        TenantAccess::assertRouter($router, $user);
+
+        if (! $router->trashed()) {
+            return $router;
+        }
+
+        BillingPlanLimits::assertCanCreateRouter($user);
+
+        $router->restore();
+
+        $this->radius->syncRouter($router);
+        $this->syncWireGuardPeers();
+        $this->syncWireGuardRoutes();
+
+        if (filled($router->zerotier_node_id)) {
+            // delete() de-authorized the node; authorize it again directly,
+            // since the scheduled ZeroTier sync may be switched off.
+            $result = $this->zeroTier->authorizeRouter($router);
+
+            if (! $result['success']) {
+                Log::warning('ZeroTier re-authorize after router restore failed', [
+                    'router_id' => $router->id,
+                    'error' => $result['error'],
+                ]);
+            }
+        }
+
+        $this->radius->restartServiceAfterRouterChange();
+
+        return $router;
+    }
+
+    /**
+     * Permanently removes routers archived longer than the retention
+     * window. Their RADIUS/ZeroTier cleanup already happened in delete().
+     */
+    public function purgeArchived(int $days, bool $dryRun = false): int
+    {
+        $query = Router::onlyTrashed()->where('deleted_at', '<', now()->subDays($days));
+
+        if ($dryRun) {
+            return $query->count();
+        }
+
+        $count = 0;
+
+        foreach ($query->get() as $router) {
+            $router->forceDelete();
+            $count++;
+        }
+
+        return $count;
+    }
+
     public function regenerateWireguardKey(Router $router, User $user): Router
     {
         TenantAccess::assertRouter($router, $user);
@@ -487,7 +548,7 @@ class RouterManagementService
 
     public function suggestedWireguardInternalIp(): string
     {
-        $lastOctet = Router::query()
+        $lastOctet = Router::withTrashed()
             ->where('wireguard_internal_ip', 'like', '10.8.0.%')
             ->pluck('wireguard_internal_ip')
             ->map(fn (string $ip): int => (int) str($ip)->afterLast('.')->toString())
@@ -500,7 +561,7 @@ class RouterManagementService
     {
         $prefix = (string) config('services.zerotier.ip_prefix', '10.9.0');
 
-        $lastOctet = Router::query()
+        $lastOctet = Router::withTrashed()
             ->where('zerotier_ip', 'like', $prefix.'.%')
             ->pluck('zerotier_ip')
             ->map(fn (string $ip): int => (int) str($ip)->afterLast('.')->toString())
@@ -517,7 +578,7 @@ class RouterManagementService
         do {
             $candidate = "{$base}-{$suffix}";
             $suffix++;
-        } while (Router::query()->where('nas_identifier', $candidate)->exists());
+        } while (Router::withTrashed()->where('nas_identifier', $candidate)->exists());
 
         return $candidate;
     }

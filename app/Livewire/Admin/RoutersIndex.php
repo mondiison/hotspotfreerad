@@ -16,6 +16,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -585,7 +586,24 @@ class RoutersIndex extends Component
 
         $this->showDeleteModal = false;
         $this->deletingRouterId = null;
-        $this->savedMessage = 'Router deleted.';
+        $this->savedMessage = 'Router archived. You can restore it from the Archived filter.';
+        $this->resetPage();
+    }
+
+    public function restore(int $routerId, RouterManagementService $routers): void
+    {
+        $router = Router::onlyTrashed()->findOrFail($routerId);
+
+        try {
+            $routers->restore($router, auth()->user());
+        } catch (ValidationException $exception) {
+            $this->addError('restore', collect($exception->errors())->flatten()->first() ?? 'Could not restore this router.');
+
+            return;
+        }
+
+        $this->savedMessage = "Router \"{$router->name}\" restored.";
+        $this->status = '';
         $this->resetPage();
     }
 
@@ -619,6 +637,7 @@ class RoutersIndex extends Component
             })
             ->when($this->status === 'online', fn ($query) => $query->where('is_online', true))
             ->when($this->status === 'offline', fn ($query) => $query->where('is_online', false))
+            ->when($this->status === 'archived', fn ($query) => $query->onlyTrashed())
             ->orderBy($this->sortBy, $this->sortDirection)
             ->paginate(15);
 
@@ -635,6 +654,7 @@ class RoutersIndex extends Component
                 'anti_tethering' => BillingPlanLimits::planSupportsFeature($user, 'anti_tethering'),
             ],
             'deletingRouter' => $this->deletingRouterId ? Router::find($this->deletingRouterId) : null,
+            'archiveRetentionDays' => (int) config('hotspot.router_archive_retention_days', 30),
             'localWireguardEndpointHost' => config('services.wireguard.local_endpoint_host'),
             'defaultWireguardEndpointHost' => config('services.wireguard.endpoint_host'),
             'defaultWireguardEndpointPort' => config('services.wireguard.endpoint_port'),
@@ -868,7 +888,7 @@ class RoutersIndex extends Component
         validator([
             'status' => $this->status ?: null,
         ], [
-            'status' => ['nullable', Rule::in(['online', 'offline'])],
+            'status' => ['nullable', Rule::in(['online', 'offline', 'archived'])],
         ])->validate();
     }
 }

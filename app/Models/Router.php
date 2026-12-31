@@ -5,10 +5,13 @@ namespace App\Models;
 use App\Support\WireGuardKeyPair;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
 class Router extends Model
 {
+    use SoftDeletes;
+
     /**
      * Fixed local RouterOS username the generated scripts provision for
      * read-only API access (monitoring, Wi-Fi scan, topology). Only the
@@ -171,7 +174,8 @@ class Router extends Model
      */
     private static function nextRemoteSshPort(): int
     {
-        $highest = self::query()->max('remote_ssh_port');
+        // withTrashed(): an archived router still holds its port (unique index).
+        $highest = self::withTrashed()->max('remote_ssh_port');
 
         return $highest ? $highest + 1 : self::REMOTE_SSH_PORT_BASE;
     }

@@ -31,6 +31,7 @@ use App\Services\PppoeSubscriberManagementService;
 use App\Services\RadiusProvisioningService;
 use App\Services\RemoteSshForwardService;
 use App\Services\RouterAutoProvisioningService;
+use App\Services\RouterManagementService;
 use App\Services\RouterMetricSamplingService;
 use App\Services\RouterOsConnectionService;
 use App\Services\ServiceHealthMonitor;
@@ -203,6 +204,27 @@ Artisan::command('hotspot:prune-archived-voucher-batches {--days=} {--dry-run}',
 
     return Command::SUCCESS;
 })->purpose('Permanently delete voucher batches past their archive retention window');
+
+Artisan::command('hotspot:prune-archived-routers {--days=} {--dry-run}', function (RouterManagementService $routers): int {
+    $optionDays = $this->option('days');
+    $days = (int) ($optionDays !== null && $optionDays !== ''
+        ? $optionDays
+        : config('hotspot.router_archive_retention_days', 30));
+
+    if ($days < 1) {
+        $this->error('Retention days must be at least 1.');
+
+        return Command::FAILURE;
+    }
+
+    $count = $routers->purgeArchived($days, (bool) $this->option('dry-run'));
+
+    $this->info($this->option('dry-run')
+        ? "{$count} router(s) archived more than {$days} day(s) ago would be permanently deleted."
+        : "Permanently deleted {$count} router(s) archived more than {$days} day(s) ago.");
+
+    return Command::SUCCESS;
+})->purpose('Permanently delete routers past their archive retention window');
 
 Artisan::command('hotspot:prune-router-metrics {--days=} {--dry-run}', function (): int {
     $optionDays = $this->option('days');
@@ -767,6 +789,10 @@ Schedule::command('hotspot:prune-router-metrics')
 
 Schedule::command('hotspot:prune-archived-voucher-batches')
     ->dailyAt('02:25')
+    ->withoutOverlapping();
+
+Schedule::command('hotspot:prune-archived-routers')
+    ->dailyAt('02:30')
     ->withoutOverlapping();
 
 Schedule::command('hotspot:scheduler-heartbeat')

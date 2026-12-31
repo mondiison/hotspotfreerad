@@ -386,7 +386,7 @@ class BillingPlanLimits
             ->with('currentBillingSubscription.billingPlan')
             ->withCount([
                 'shops',
-                'shops as routers_count' => fn ($query) => $query->join('routers', 'routers.shop_id', '=', 'shops.id'),
+                'shops as routers_count' => fn ($query) => $query->join('routers', 'routers.shop_id', '=', 'shops.id')->whereNull('routers.deleted_at'),
                 'shops as packages_count' => fn ($query) => $query->join('packages', 'packages.shop_id', '=', 'shops.id'),
             ])
             ->findOrFail($user->tenant_id);
