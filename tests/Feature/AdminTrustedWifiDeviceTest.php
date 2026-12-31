@@ -3,11 +3,13 @@
 namespace Tests\Feature;
 
 use App\Livewire\Admin\TrustedWifiDevicesIndex;
+use App\Models\Router;
 use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\TrustedWifiDevice;
 use App\Models\User;
 use App\Services\RadiusProvisioningService;
+use App\Services\RouterOsConnectionService;
 use App\Services\TrustedWifiDeviceManagementService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -83,6 +85,55 @@ class AdminTrustedWifiDeviceTest extends TestCase
         $this->assertDatabaseMissing('radcheck', [
             'username' => 'AA:BB:CC:DD:EE:22',
         ]);
+    }
+
+    public function test_expired_staff_device_is_revoked_and_disconnected_from_the_router_once(): void
+    {
+        [, $shop] = $this->tenantSetup();
+
+        Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Staff Router',
+            'nas_identifier' => 'staff-router',
+            'wireguard_internal_ip' => '192.0.2.22',
+            'shared_secret' => 'radius-secret',
+        ]);
+
+        $expired = TrustedWifiDevice::create([
+            'shop_id' => $shop->id,
+            'network' => TrustedWifiDevice::NETWORK_STAFF,
+            'device_name' => 'Old Laptop',
+            'mac_address' => 'AA:BB:CC:DD:EE:91',
+            'expires_at' => now()->addHour(),
+            'is_active' => true,
+        ]);
+        TrustedWifiDevice::create([
+            'shop_id' => $shop->id,
+            'network' => TrustedWifiDevice::NETWORK_MGMT,
+            'device_name' => 'Admin Phone',
+            'mac_address' => 'AA:BB:CC:DD:EE:92',
+            'is_active' => true,
+        ]);
+        app(TrustedWifiDeviceManagementService::class)->syncSystem($expired);
+        $expired->update(['expires_at' => now()->subMinute()]);
+
+        $this->mock(RouterOsConnectionService::class, function ($mock): void {
+            $mock->shouldReceive('disconnectHotspotUser')
+                ->once()
+                ->withArgs(fn ($router, $mac) => $mac === 'AA:BB:CC:DD:EE:91')
+                ->andReturn(['success' => true, 'steps' => []]);
+        });
+
+        $this->artisan('hotspot:sync-expired-trusted-wifi')
+            ->expectsOutput('Revoked 1 inactive or expired Staff/Management device(s) from RADIUS.')
+            ->expectsOutput('Disconnected 1 router session/lease check(s).')
+            ->assertSuccessful();
+
+        $this->assertDatabaseMissing('radcheck', ['username' => 'AA:BB:CC:DD:EE:91']);
+
+        $this->artisan('hotspot:sync-expired-trusted-wifi')
+            ->expectsOutput('Disconnected 0 router session/lease check(s).')
+            ->assertSuccessful();
     }
 
     public function test_tenant_admin_cannot_edit_another_tenants_device(): void

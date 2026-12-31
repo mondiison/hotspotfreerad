@@ -13,6 +13,7 @@ use App\Models\RouterMetricSample;
 use App\Models\SecurityActivity;
 use App\Models\Subscription;
 use App\Models\Tenant;
+use App\Models\TrustedWifiDevice;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Models\VoucherBatch;
@@ -20,6 +21,7 @@ use App\Services\AbandonedPaymentCleanupService;
 use App\Services\ActivityNotifier;
 use App\Services\BillingReminderService;
 use App\Services\CustomerNotificationService;
+use App\Services\ExpiredMacDeviceDisconnector;
 use App\Services\FreeRadiusClientSyncService;
 use App\Services\HotspotPaymentConfirmationService;
 use App\Services\MikroTikProvisioningService;
@@ -32,6 +34,7 @@ use App\Services\RouterAutoProvisioningService;
 use App\Services\RouterMetricSamplingService;
 use App\Services\RouterOsConnectionService;
 use App\Services\ServiceHealthMonitor;
+use App\Services\TrustedWifiDeviceManagementService;
 use App\Services\VoucherArchiveSettingsService;
 use App\Services\VoucherManagementService;
 use App\Services\WireGuardPeerSyncService;
@@ -41,7 +44,6 @@ use App\Support\PaymentGatewayCatalog;
 use App\Support\SchedulerHealth;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schedule;
@@ -467,7 +469,7 @@ Artisan::command('hotspot:sync-expired-hotspot {--dry-run}', function (RadiusPro
     return Command::SUCCESS;
 })->purpose('Revoke expired hotspot MAC access from FreeRADIUS and disconnect any already-active hotspot session');
 
-Artisan::command('hotspot:sync-expired-pos {--dry-run}', function (PosDeviceManagementService $devices, RadiusProvisioningService $radius, RouterOsConnectionService $routerOs): int {
+Artisan::command('hotspot:sync-expired-pos {--dry-run}', function (PosDeviceManagementService $devices, ExpiredMacDeviceDisconnector $disconnector): int {
     $query = PosDevice::query()
         ->with('package')
         ->where(function ($query): void {
@@ -484,39 +486,15 @@ Artisan::command('hotspot:sync-expired-pos {--dry-run}', function (PosDeviceMana
     }
 
     $revoked = 0;
-
     $disconnected = 0;
 
-    $query->chunkById(100, function ($chunk) use ($devices, $radius, $routerOs, &$revoked, &$disconnected): void {
+    // Revoking RADIUS alone leaves a connected device browsing until it
+    // reconnects -- see ExpiredMacDeviceDisconnector.
+    $query->chunkById(100, function ($chunk) use ($devices, $disconnector, &$revoked, &$disconnected): void {
         foreach ($chunk as $device) {
             $devices->syncSystem($device);
             $revoked++;
-
-            // Confirmed live 2026-12-31: like hotspot expiry above, removing
-            // the RADIUS rows alone leaves an already-connected POS device
-            // browsing until it reconnects, since RouterOS only asks RADIUS
-            // at login. Kick it off the router once per expiry (marked in
-            // the cache only after a router actually answered, so an
-            // unreachable router is retried next run). A MAC still claimed
-            // by something else active is left alone.
-            $marker = 'pos-expiry-disconnected:'.$device->id.':'.($device->expires_at?->timestamp ?? 'off').':'.(int) $device->is_active;
-
-            if (Cache::has($marker) || $radius->macStillClaimedElsewhere($device->mac_address, $device->id)) {
-                continue;
-            }
-
-            $reached = false;
-
-            Router::query()->where('shop_id', $device->shop_id)->get()->each(function (Router $router) use ($routerOs, $device, &$reached, &$disconnected): void {
-                if ($routerOs->disconnectHotspotUser($router, $device->mac_address)['success']) {
-                    $reached = true;
-                    $disconnected++;
-                }
-            });
-
-            if ($reached) {
-                Cache::put($marker, true, now()->addDays(30));
-            }
+            $disconnected += $disconnector->disconnectOnce($device);
         }
     });
 
@@ -525,6 +503,38 @@ Artisan::command('hotspot:sync-expired-pos {--dry-run}', function (PosDeviceMana
 
     return Command::SUCCESS;
 })->purpose('Revoke expired or disabled POS devices from FreeRADIUS and disconnect their active router session');
+
+Artisan::command('hotspot:sync-expired-trusted-wifi {--dry-run}', function (TrustedWifiDeviceManagementService $devices, ExpiredMacDeviceDisconnector $disconnector): int {
+    $query = TrustedWifiDevice::query()
+        ->where(function ($query): void {
+            $query
+                ->where('is_active', false)
+                ->orWhere(fn ($query) => $query->whereNotNull('expires_at')->where('expires_at', '<=', now()));
+        });
+    $count = (clone $query)->count();
+
+    if ($this->option('dry-run')) {
+        $this->info("{$count} inactive or expired Staff/Management device(s) would be revoked from RADIUS.");
+
+        return Command::SUCCESS;
+    }
+
+    $revoked = 0;
+    $disconnected = 0;
+
+    $query->chunkById(100, function ($chunk) use ($devices, $disconnector, &$revoked, &$disconnected): void {
+        foreach ($chunk as $device) {
+            $devices->syncSystem($device);
+            $revoked++;
+            $disconnected += $disconnector->disconnectOnce($device);
+        }
+    });
+
+    $this->info("Revoked {$revoked} inactive or expired Staff/Management device(s) from RADIUS.");
+    $this->info("Disconnected {$disconnected} router session/lease check(s).");
+
+    return Command::SUCCESS;
+})->purpose('Revoke expired or disabled Staff/Management Wi-Fi devices from FreeRADIUS and disconnect their active router session');
 
 /**
  * 2026-10-16, direct report: "I notice someone make payment and it's
@@ -776,6 +786,10 @@ Schedule::command('hotspot:sync-expired-hotspot')
     ->withoutOverlapping();
 
 Schedule::command('hotspot:sync-expired-pos')
+    ->everyMinute()
+    ->withoutOverlapping();
+
+Schedule::command('hotspot:sync-expired-trusted-wifi')
     ->everyMinute()
     ->withoutOverlapping();
 
