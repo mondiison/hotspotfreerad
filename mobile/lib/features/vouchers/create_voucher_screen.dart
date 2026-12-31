@@ -10,6 +10,14 @@ import 'batch_detail_screen.dart';
 import 'voucher_providers.dart';
 import 'voucher_repository.dart';
 
+/// A sample code for each character choice, shown on its chip.
+const _characterSetExamples = <String, String>{
+  'alnum': 'A7K9Q0',
+  'alnum_safe': 'A7K9QX',
+  'numeric': '470915',
+  'alpha': 'AKQXBM',
+};
+
 class CreateVoucherScreen extends ConsumerStatefulWidget {
   const CreateVoucherScreen({super.key});
 
@@ -248,29 +256,38 @@ class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
                   ExpansionTile(
                     title: const Text('Advanced'),
                     tilePadding: EdgeInsets.zero,
-                    childrenPadding: const EdgeInsets.only(bottom: 8),
+                    childrenPadding: const EdgeInsets.only(bottom: 12),
+                    expandedCrossAxisAlignment: CrossAxisAlignment.start,
                     initiallyExpanded: _characterSet != 'alnum',
                     children: [
-                      DropdownButtonFormField<String>(
-                        initialValue: _characterSet,
-                        decoration: const InputDecoration(
-                          labelText: 'Characters',
-                          helperText:
-                              'Remembered for the next batch you generate.',
-                        ),
-                        items: voucherCharacterSets.entries
+                      Text(
+                        'Code characters',
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                      const SizedBox(height: 8),
+                      // Chips instead of a dropdown: a dropdown's floating
+                      // label was clipped by the expansion tile, and the
+                      // long option names crowded the field.
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: voucherCharacterSets.entries
                             .map(
-                              (e) => DropdownMenuItem(
-                                value: e.key,
-                                child: Text(e.value),
+                              (e) => ChoiceChip(
+                                label: Text(
+                                  '${e.value}  ·  ${_characterSetExamples[e.key]}',
+                                ),
+                                selected: _characterSet == e.key,
+                                onSelected: (_) =>
+                                    setState(() => _characterSet = e.key),
                               ),
                             )
                             .toList(),
-                        onChanged: (value) {
-                          if (value != null) {
-                            setState(() => _characterSet = value);
-                          }
-                        },
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Your choice is remembered for the next batch.',
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
                   ),

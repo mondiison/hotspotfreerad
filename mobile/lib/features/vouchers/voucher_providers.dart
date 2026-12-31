@@ -29,7 +29,7 @@ final voucherAwaitingRedemptionProvider =
 /// VoucherManagementService::CHARACTER_SETS on the server (2026-12-31).
 const voucherCharacterSets = <String, String>{
   'alnum': 'Letters and numbers',
-  'alnum_safe': 'Letters and numbers, easy to read',
+  'alnum_safe': 'Easy to read',
   'numeric': 'Numbers only',
   'alpha': 'Letters only',
 };
