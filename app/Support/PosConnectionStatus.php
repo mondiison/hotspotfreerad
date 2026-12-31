@@ -45,7 +45,17 @@ class PosConnectionStatus
             return $query->whereRaw('1 = 0');
         }
 
-        return $query->whereIn('mac_address', self::freshOpenSessions()->select('username'));
+        // Read the usernames first rather than a radacct subquery: radacct
+        // (FreeRADIUS's own schema) and pos_devices can use different MySQL
+        // collations, and comparing them across tables fails with "Illegal
+        // mix of collations" (a 500 in production, 2026-12-31).
+        $online = self::freshOpenSessions()
+            ->distinct()
+            ->pluck('username')
+            ->map(fn ($mac) => strtoupper((string) $mac))
+            ->all();
+
+        return $query->whereIn('mac_address', $online === [] ? ['__none__'] : $online);
     }
 
     private static function freshOpenSessions(): \Illuminate\Database\Query\Builder
