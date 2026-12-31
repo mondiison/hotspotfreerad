@@ -2098,3 +2098,7 @@ Confirmed live on POS: a phone that joined MMS POS before it was registered got 
 ### Phone setup: trunk ports are one multi-select (2026-12-31)
 
 `WifiAndPortsScreen` replaced the trunk dropdown plus "More trunk ports" picker with a single chip picker (`_trunkPorts`), the same shape as LAN/POS/PPPoE. The first port picked is sent as `trunk_port`, the rest as `extra_trunk_ports`, and setup refuses to continue with no trunk port unless "No VLAN trunk uplink" is on. No backend change.
+
+### An expired POS device kept browsing until it reconnected (2026-12-31)
+
+Confirmed live: `hotspot:sync-expired-pos` only removed RADIUS rows, so a connected POS device kept its session until it reconnected (the same gap fixed for hotspot expiry on 2026-09-28). The command now also runs `disconnectHotspotUser()` on every router of the device's shop. That call removes the `/ip hotspot active` entry and the DHCP lease, so the device's next request shows the expired page. It runs once per expiry: a cache marker keyed on device id, `expires_at` and `is_active` is set only after a router actually answered, so an unreachable router is retried next run and a renewal followed by a second expiry disconnects again. A MAC still claimed by something else active (`macStillClaimedElsewhere()`) is left alone. The schedule moved from every five minutes to every minute. Staff/Mgmt trusted devices still have no expiry sync command at all.

@@ -7,11 +7,13 @@ use App\Livewire\Admin\PosDevicesIndex;
 use App\Models\Package;
 use App\Models\Payment;
 use App\Models\PosDevice;
+use App\Models\Router;
 use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\PosDeviceManagementService;
 use App\Services\RadiusProvisioningService;
+use App\Services\RouterOsConnectionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -178,6 +180,54 @@ class AdminPosDeviceTest extends TestCase
         $this->assertSame('0.00', $payment->platform_fee_amount);
         $this->assertSame('1500.00', $payment->tenant_net_amount);
         $this->assertSame('0.00', $payment->commission_rate);
+    }
+
+    public function test_expired_pos_device_is_disconnected_from_the_router_once(): void
+    {
+        [, $shop, $package] = $this->tenantSetup();
+
+        Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'POS Router',
+            'nas_identifier' => 'pos-router',
+            'wireguard_internal_ip' => '192.0.2.21',
+            'shared_secret' => 'radius-secret',
+        ]);
+
+        PosDevice::create([
+            'shop_id' => $shop->id,
+            'package_id' => $package->id,
+            'device_name' => 'Expired POS',
+            'mac_address' => 'AA:BB:CC:DD:EE:77',
+            'starts_at' => now()->subDay(),
+            'expires_at' => now()->subMinute(),
+            'is_active' => true,
+        ]);
+        PosDevice::create([
+            'shop_id' => $shop->id,
+            'package_id' => $package->id,
+            'device_name' => 'Active POS',
+            'mac_address' => 'AA:BB:CC:DD:EE:78',
+            'starts_at' => now(),
+            'expires_at' => now()->addDay(),
+            'is_active' => true,
+        ]);
+
+        $this->mock(RouterOsConnectionService::class, function ($mock): void {
+            $mock->shouldReceive('disconnectHotspotUser')
+                ->once()
+                ->withArgs(fn ($router, $mac) => $mac === 'AA:BB:CC:DD:EE:77')
+                ->andReturn(['success' => true, 'steps' => []]);
+        });
+
+        $this->artisan('hotspot:sync-expired-pos')
+            ->expectsOutput('Disconnected 1 router session/lease check(s).')
+            ->assertSuccessful();
+
+        // A second run doesn't kick it again.
+        $this->artisan('hotspot:sync-expired-pos')
+            ->expectsOutput('Disconnected 0 router session/lease check(s).')
+            ->assertSuccessful();
     }
 
     public function test_registering_a_pos_device_asks_the_shops_routers_to_recheck_its_mac(): void
