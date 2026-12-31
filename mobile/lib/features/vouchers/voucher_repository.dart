@@ -131,6 +131,7 @@ class VoucherRepository {
     required int codeLength,
     String? prefix,
     String? notes,
+    String? characterSet,
   }) async {
     final client = _ref.read(apiClientProvider);
     final response = await client.post(
@@ -143,6 +144,7 @@ class VoucherRepository {
         'code_length': codeLength,
         if (prefix != null && prefix.isNotEmpty) 'prefix': prefix,
         if (notes != null && notes.isNotEmpty) 'notes': notes,
+        if (characterSet != null) 'character_set': characterSet,
       },
     );
     return VoucherBatch.fromJson(response['data'] as Map<String, dynamic>);

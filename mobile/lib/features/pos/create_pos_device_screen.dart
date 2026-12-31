@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../api/api_client.dart';
 import '../../models/package_plan.dart';
 import '../../models/shop.dart';
+import '../../widgets/mac_address_formatter.dart';
 import '../vouchers/voucher_providers.dart' show shopsProvider;
 import 'pos_repository.dart';
 
@@ -50,7 +51,9 @@ class _CreatePosDeviceScreenState extends ConsumerState<CreatePosDeviceScreen> {
   @override
   void initState() {
     super.initState();
-    _macAddressController.text = widget.initialMacAddress ?? '';
+    _macAddressController.text = MacAddressInputFormatter.format(
+      widget.initialMacAddress ?? '',
+    );
     _deviceNameController.text = widget.initialDeviceName ?? '';
   }
 
@@ -193,13 +196,16 @@ class _CreatePosDeviceScreenState extends ConsumerState<CreatePosDeviceScreen> {
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _macAddressController,
+                    inputFormatters: [MacAddressInputFormatter()],
+                    textCapitalization: TextCapitalization.characters,
+                    autocorrect: false,
                     decoration: const InputDecoration(
                       labelText: 'MAC address',
-                      helperText: 'E.g. AA:BB:CC:DD:EE:FF',
+                      helperText: 'Type the 12 letters/numbers -- the colons are added for you.',
                     ),
                     validator: (value) =>
-                        (value == null || value.trim().isEmpty)
-                        ? 'Required'
+                        (value ?? '').replaceAll(':', '').length != 12
+                        ? 'Enter all 12 characters of the MAC address'
                         : null,
                   ),
                   const SizedBox(height: 16),

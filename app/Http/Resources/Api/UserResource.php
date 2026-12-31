@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Api;
 
+use App\Services\VoucherManagementService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Facades\Storage;
@@ -35,6 +36,7 @@ class UserResource extends JsonResource
                 'id' => $tenant->id,
                 'company_name' => $tenant->company_name,
                 'brand_color' => $tenant->brand_color,
+                'voucher_character_set' => VoucherManagementService::rememberedCharacterSet($tenant),
                 'logo_url' => $tenant->logo_image_path
                     ? Storage::disk('public')->url($tenant->logo_image_path)
                     : null,

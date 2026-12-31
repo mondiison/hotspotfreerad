@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../widgets/empty_state.dart';
+import '../../widgets/mac_address_formatter.dart';
 
 import '../../api/api_client.dart';
 import '../../widgets/paged_loader.dart';
@@ -126,6 +127,8 @@ class _CustomerAccessScreenState extends ConsumerState<CustomerAccessScreen>
         content: TextField(
           controller: controller,
           autofocus: true,
+          inputFormatters: [MacAddressInputFormatter()],
+          autocorrect: false,
           decoration: const InputDecoration(
             labelText: 'New MAC address',
             helperText: 'E.g. AA:BB:CC:DD:EE:FF',

@@ -187,7 +187,7 @@
 
                 <flux:field>
                     <flux:label>MAC address</flux:label>
-                    <flux:input wire:model.blur="mac_address" icon="finger-print" placeholder="AA:BB:CC:DD:EE:FF" required />
+                    <flux:input wire:model.blur="mac_address" icon="finger-print" placeholder="AA:BB:CC:DD:EE:FF" required autocomplete="off" x-on:input="if (! $event.inputType?.startsWith('delete')) { const hex = $event.target.value.toUpperCase().replace(/[^0-9A-F]/g, '').slice(0, 12); $event.target.value = (hex.match(/.{1,2}/g) || []).join(':'); }" />
                     <flux:description>Find this in the POS network settings or MikroTik DHCP lease list.</flux:description>
                     <flux:error name="mac_address" />
                 </flux:field>

@@ -8,6 +8,7 @@ use App\Models\Payment;
 use App\Models\Router;
 use App\Models\Shop;
 use App\Models\Subscription;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Models\VoucherBatch;
@@ -26,6 +27,35 @@ class VoucherManagementService
 {
     private const ACCESS_PASSWORD = 'authenticated_device_pass';
 
+    /**
+     * Characters a voucher code can be made of (2026-12-31), picked under
+     * "Advanced" when generating a batch. Uppercase only: redeem()
+     * uppercases whatever the customer types. The "easy to read" sets leave
+     * out 0/O and 1/I, which get mixed up on printed vouchers.
+     */
+    public const CHARACTER_SETS = [
+        'alnum' => ['label' => 'Letters and numbers', 'chars' => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'],
+        'alnum_safe' => ['label' => 'Letters and numbers, easy to read', 'chars' => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'],
+        'numeric' => ['label' => 'Numbers only', 'chars' => '0123456789'],
+        'alpha' => ['label' => 'Letters only', 'chars' => 'ABCDEFGHJKLMNPQRSTUVWXYZ'],
+    ];
+
+    public const DEFAULT_CHARACTER_SET = 'alnum';
+
+    /** @return array<string, string> key => label */
+    public static function characterSetOptions(): array
+    {
+        return array_map(fn (array $set) => $set['label'], self::CHARACTER_SETS);
+    }
+
+    /** The tenant's remembered choice, or the default. */
+    public static function rememberedCharacterSet(?Tenant $tenant): string
+    {
+        $saved = $tenant?->voucher_character_set;
+
+        return isset(self::CHARACTER_SETS[$saved]) ? $saved : self::DEFAULT_CHARACTER_SET;
+    }
+
     public function __construct(private readonly RadiusProvisioningService $radius) {}
 
     public function rules(User $user): array
@@ -42,6 +72,7 @@ class VoucherManagementService
             'quantity' => ['required', 'integer', 'min:1', 'max:500'],
             'code_length' => ['required', 'integer', 'min:6', 'max:16'],
             'prefix' => ['nullable', 'string', 'max:16', 'regex:/^[A-Za-z0-9_-]+$/'],
+            'character_set' => ['nullable', Rule::in(array_keys(self::CHARACTER_SETS))],
             'notes' => ['nullable', 'string', 'max:2000'],
         ];
     }
@@ -63,13 +94,20 @@ class VoucherManagementService
         // subscription is checked too, not just the tenant's.
         BillingPlanLimits::assertCanManageVouchers($user, $shop, 'creating new voucher batches');
 
-        return DB::transaction(function () use ($data, $shop, $package): VoucherBatch {
+        $characterSet = $data['character_set'] ?? self::rememberedCharacterSet($shop->tenant);
+        if (filled($data['character_set'] ?? null) && $shop->tenant && $shop->tenant->voucher_character_set !== $characterSet) {
+            // Remembered per tenant for the next batch.
+            $shop->tenant->forceFill(['voucher_character_set' => $characterSet])->save();
+        }
+
+        return DB::transaction(function () use ($data, $shop, $package, $characterSet): VoucherBatch {
             $batch = VoucherBatch::create([
                 'shop_id' => $shop->id,
                 'package_id' => $package->id,
                 'name' => $data['name'],
                 'quantity' => (int) $data['quantity'],
                 'code_length' => (int) $data['code_length'],
+                'character_set' => $characterSet,
                 'prefix' => filled($data['prefix'] ?? null) ? Str::upper((string) $data['prefix']) : null,
                 'status' => 'active',
                 'notes' => $data['notes'] ?? null,
@@ -590,13 +628,25 @@ class VoucherManagementService
         return Str::upper(preg_replace('/\s+/', '', trim($code)) ?: '');
     }
 
+    private static function randomCode(int $length, ?string $characterSet): string
+    {
+        $chars = self::CHARACTER_SETS[$characterSet]['chars'] ?? null;
+        if ($chars === null) {
+            return Str::upper(Str::random($length));
+        }
+
+        $max = strlen($chars) - 1;
+
+        return implode('', array_map(fn () => $chars[random_int(0, $max)], range(1, $length)));
+    }
+
     private function generateCodes(VoucherBatch $batch): Collection
     {
         $codes = collect();
         $prefix = $batch->prefix ? $batch->prefix.'-' : '';
 
         while ($codes->count() < $batch->quantity) {
-            $code = $prefix.Str::upper(Str::random($batch->code_length));
+            $code = $prefix.self::randomCode((int) $batch->code_length, $batch->character_set);
 
             if ($codes->contains($code) || Voucher::where('code', $code)->exists()) {
                 continue;

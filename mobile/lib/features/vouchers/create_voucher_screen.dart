@@ -30,6 +30,16 @@ class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
   PackagePlan? _selectedPackage;
   bool _submitting = false;
   String? _error;
+  late String _characterSet;
+
+  @override
+  void initState() {
+    super.initState();
+    final saved =
+        ref.read(rememberedVoucherCharsetProvider) ??
+        ref.read(authControllerProvider).user?.tenant?.voucherCharacterSet;
+    _characterSet = voucherCharacterSets.containsKey(saved) ? saved! : 'alnum';
+  }
 
   @override
   void dispose() {
@@ -64,8 +74,12 @@ class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
             codeLength: int.parse(_codeLengthController.text),
             prefix: _prefixController.text.trim(),
             notes: _notesController.text.trim(),
+            characterSet: _characterSet,
           );
 
+      ref
+          .read(rememberedVoucherCharsetProvider.notifier)
+          .remember(_characterSet);
       ref.invalidate(voucherBatchesProvider);
 
       if (!mounted) return;
@@ -230,7 +244,37 @@ class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
                       helperText: 'Letters, numbers, - and _ only',
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 8),
+                  ExpansionTile(
+                    title: const Text('Advanced'),
+                    tilePadding: EdgeInsets.zero,
+                    childrenPadding: const EdgeInsets.only(bottom: 8),
+                    initiallyExpanded: _characterSet != 'alnum',
+                    children: [
+                      DropdownButtonFormField<String>(
+                        initialValue: _characterSet,
+                        decoration: const InputDecoration(
+                          labelText: 'Characters',
+                          helperText:
+                              'Remembered for the next batch you generate.',
+                        ),
+                        items: voucherCharacterSets.entries
+                            .map(
+                              (e) => DropdownMenuItem(
+                                value: e.key,
+                                child: Text(e.value),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (value) {
+                          if (value != null) {
+                            setState(() => _characterSet = value);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
                   TextFormField(
                     controller: _notesController,
                     maxLines: 2,

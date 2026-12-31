@@ -24,3 +24,27 @@ final voucherAwaitingRedemptionProvider =
     FutureProvider.autoDispose<List<VoucherAwaitingRedemption>>((ref) {
       return ref.read(voucherRepositoryProvider).fetchAwaitingRedemption();
     });
+
+/// Characters a voucher code can be made of -- mirrors
+/// VoucherManagementService::CHARACTER_SETS on the server (2026-12-31).
+const voucherCharacterSets = <String, String>{
+  'alnum': 'Letters and numbers',
+  'alnum_safe': 'Letters and numbers, easy to read',
+  'numeric': 'Numbers only',
+  'alpha': 'Letters only',
+};
+
+/// The last characters picked this session. The server remembers the
+/// choice per tenant too (sent back on /me), but that copy only refreshes
+/// at sign-in.
+class RememberedVoucherCharset extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void remember(String value) => state = value;
+}
+
+final rememberedVoucherCharsetProvider =
+    NotifierProvider<RememberedVoucherCharset, String?>(
+      RememberedVoucherCharset.new,
+    );

@@ -332,6 +332,22 @@
                     <flux:error name="prefix" />
                 </flux:field>
 
+                <details class="rounded-lg border border-zinc-200 px-3 py-2 dark:border-zinc-700 md:col-span-2" {{ $character_set !== \App\Services\VoucherManagementService::DEFAULT_CHARACTER_SET ? 'open' : '' }}>
+                    <summary class="cursor-pointer text-sm font-medium">Advanced</summary>
+                    <div class="mt-3">
+                        <flux:field>
+                            <flux:label>Characters</flux:label>
+                            <flux:select wire:model="character_set">
+                                @foreach (\App\Services\VoucherManagementService::characterSetOptions() as $key => $label)
+                                    <flux:select.option value="{{ $key }}">{{ $label }}</flux:select.option>
+                                @endforeach
+                            </flux:select>
+                            <flux:description>Your choice is remembered for the next batch.</flux:description>
+                            <flux:error name="character_set" />
+                        </flux:field>
+                    </div>
+                </details>
+
                 <flux:field>
                     <flux:label>Notes</flux:label>
                     <flux:textarea wire:model.blur="notes" rows="3" placeholder="Sold at front desk, printed 10 per page..." />

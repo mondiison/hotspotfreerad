@@ -566,8 +566,12 @@ void main() {
           RouterProvisioningFeatures.allAllowed(),
         );
 
-        await tester.ensureVisible(find.byKey(const Key('extra_port_chip_hotspot_ether4')));
-        await tester.tap(find.byKey(const Key('extra_port_chip_hotspot_ether4')));
+        await tester.ensureVisible(
+          find.byKey(const Key('extra_port_chip_hotspot_ether4')),
+        );
+        await tester.tap(
+          find.byKey(const Key('extra_port_chip_hotspot_ether4')),
+        );
         await tester.pump();
 
         await tester.ensureVisible(

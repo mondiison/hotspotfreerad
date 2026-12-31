@@ -67,6 +67,9 @@ class VouchersIndex extends Component
 
     public string $prefix = '';
 
+    /** Remembered per tenant (2026-12-31); see VoucherManagementService::CHARACTER_SETS. */
+    public string $character_set = VoucherManagementService::DEFAULT_CHARACTER_SET;
+
     public string $notes = '';
 
     public ?string $savedMessage = null;
@@ -345,6 +348,7 @@ class VouchersIndex extends Component
         $this->reset(['shop_id', 'package_id', 'name', 'quantity', 'code_length', 'prefix', 'notes']);
         $this->quantity = '20';
         $this->code_length = '8';
+        $this->character_set = VoucherManagementService::rememberedCharacterSet(auth()->user()?->tenant()->first());
         $this->resetValidation();
     }
 }

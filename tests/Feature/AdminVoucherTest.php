@@ -71,6 +71,47 @@ class AdminVoucherTest extends TestCase
         $this->assertTrue($batch->vouchers->every(fn (Voucher $voucher) => str($voucher->code)->startsWith('MMS-')));
     }
 
+    public function test_voucher_character_choice_is_used_and_remembered_per_tenant(): void
+    {
+        [$tenant, $shop, $package] = $this->fixture();
+        $user = User::factory()->create([
+            'tenant_id' => $tenant->id,
+            'role' => 'tenant_admin',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($user);
+
+        Livewire::test(VouchersIndex::class)
+            ->call('create')
+            ->assertSet('character_set', 'alnum')
+            ->set('shop_id', (string) $shop->id)
+            ->set('package_id', (string) $package->id)
+            ->set('name', 'Numeric batch')
+            ->set('quantity', '5')
+            ->set('code_length', '8')
+            ->set('character_set', 'numeric')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $batch = VoucherBatch::where('name', 'Numeric batch')->firstOrFail();
+        $this->assertSame('numeric', $batch->character_set);
+        $this->assertTrue($batch->vouchers->every(fn (Voucher $voucher) => preg_match('/^[0-9]{8}$/', $voucher->code) === 1));
+        $this->assertSame('numeric', $tenant->fresh()->voucher_character_set);
+
+        // Next time the form opens with the remembered choice.
+        Livewire::test(VouchersIndex::class)
+            ->call('create')
+            ->assertSet('character_set', 'numeric')
+            ->set('character_set', 'bogus')
+            ->set('shop_id', (string) $shop->id)
+            ->set('package_id', (string) $package->id)
+            ->set('name', 'Bad batch')
+            ->set('quantity', '1')
+            ->call('save')
+            ->assertHasErrors(['character_set']);
+    }
+
     /**
      * 2026-12-11, direct follow-up: "Creating new voucher batches and
      * markSold() should also be gated" -- widens the redemption-only
