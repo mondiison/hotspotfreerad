@@ -61,6 +61,16 @@ class MarketingContentTest extends TestCase
             ->assertDontSee('Secret Board');
     }
 
+    public function test_landing_page_is_country_neutral_with_a_configurable_sample_currency(): void
+    {
+        $page = $this->get(route('home'))->assertOk();
+        $page->assertSee('$485.00')->assertSee('mobile money');
+        $page->assertDontSee('naira')->assertDontSee('NGN 48,500')->assertDontSee('OPay');
+
+        config(['marketing.sample_currency' => '₦']);
+        $this->get(route('home'))->assertSee('₦485.00');
+    }
+
     public function test_non_super_admins_cannot_reach_the_catalog_or_testimonials(): void
     {
         $tenant = Tenant::create(['company_name' => 'T', 'owner_email' => 't@example.com']);

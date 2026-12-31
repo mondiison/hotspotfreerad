@@ -9,6 +9,11 @@
  * used as the caption), so they can be swapped without a code change.
  */
 return [
+    // Currency symbol for the made-up sample amounts in the landing page's
+    // phone mock-ups (2027-01-01: the page is country-neutral, so "$" by
+    // default; set e.g. "₦" or "KSh " for a local campaign).
+    'sample_currency' => env('MARKETING_SAMPLE_CURRENCY', '$'),
+
     // A YouTube watch/short link or any direct video URL.
     'video_url' => env('MARKETING_VIDEO_URL'),
 

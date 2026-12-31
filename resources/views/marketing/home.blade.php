@@ -117,7 +117,7 @@
                     </h1>
 
                     <p class="mt-6 max-w-lg text-lg leading-8 text-zinc-400">
-                        Set up your MikroTik router in minutes, sell vouchers and online plans, and watch every shop, router and naira from one app.
+                        Set up your MikroTik router in minutes, sell vouchers and online plans, and follow every shop, router and sale from one app.
                     </p>
 
                     <div class="mt-9 flex items-center gap-2 sm:gap-3">
@@ -138,7 +138,7 @@
                     </div>
 
                     <ul class="mt-10 grid max-w-lg gap-3 text-sm text-zinc-400 sm:grid-cols-2">
-                        @foreach (['Router setup from your phone', 'Card, transfer and OPay checkout', 'Printed and QR vouchers', 'Alerts when a router goes down'] as $point)
+                        @foreach (['Router setup from your phone', 'Card, bank and mobile money checkout', 'Printed and QR vouchers', 'Alerts when a router goes down'] as $point)
                             <li class="flex items-center gap-2"><flux:icon name="check-circle" class="size-4 shrink-0 text-mint" /> {{ $point }}</li>
                         @endforeach
                     </ul>
@@ -162,7 +162,7 @@
                                     <div class="-mt-4 flex-1 space-y-2.5 px-3">
                                         <div class="rounded-2xl bg-white p-3 shadow-sm">
                                             <p class="text-[10px] font-medium text-zinc-500">Sales today</p>
-                                            <p class="font-display text-xl font-bold">NGN 48,500</p>
+                                            <p class="font-display text-xl font-bold">{{ config('marketing.sample_currency') }}485.00</p>
                                             <div class="mt-2 flex h-8 items-end gap-1">
                                                 @foreach ([35, 55, 40, 70, 50, 85, 100] as $h)
                                                     <span class="flex-1 rounded-sm" style="height: {{ $h }}%; background-color: {{ $loop->last ? 'var(--teal)' : '#cfe6e3' }}"></span>
@@ -181,7 +181,7 @@
                                         </div>
                                         <div class="rounded-2xl bg-white p-3 shadow-sm">
                                             <p class="text-[10px] font-medium text-zinc-500">Recent</p>
-                                            @foreach ([['Voucher sold', 'Daily 1GB', 'NGN 300'], ['Online payment', 'Weekly 5GB', 'NGN 1,500'], ['Voucher sold', '3 Hours', 'NGN 150']] as [$what, $plan, $amount])
+                                            @foreach ([['Voucher sold', 'Daily 1GB', config('marketing.sample_currency').'3.00'], ['Online payment', 'Weekly 5GB', config('marketing.sample_currency').'15.00'], ['Voucher sold', '3 Hours', config('marketing.sample_currency').'1.50']] as [$what, $plan, $amount])
                                                 <div class="mt-2 flex items-center justify-between text-[11px]">
                                                     <span><span class="font-semibold">{{ $what }}</span> <span class="text-zinc-500">· {{ $plan }}</span></span>
                                                     <span class="font-semibold">{{ $amount }}</span>
@@ -207,7 +207,7 @@
                             </span>
                             <div>
                                 <p class="text-xs font-semibold">Payment received</p>
-                                <p class="text-[11px] text-zinc-400">NGN 1,500 · Weekly 5GB</p>
+                                <p class="text-[11px] text-zinc-400">{{ config('marketing.sample_currency') }}15.00 · Weekly 5GB</p>
                             </div>
                         </div>
                     </div>
@@ -220,7 +220,7 @@
             <div class="mx-auto max-w-7xl px-5 sm:px-8">
                 <p class="text-center text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Works with the tools you already use</p>
                 <div class="mt-5 flex flex-wrap items-center justify-center gap-x-9 gap-y-3 text-sm font-semibold text-zinc-400 dark:text-zinc-500">
-                    @foreach (['MikroTik RouterOS', 'Flutterwave', 'Paystack', 'Monnify', 'Squad', 'Stripe', 'OPay', 'Bluetooth receipt printers'] as $name)
+                    @foreach (['MikroTik RouterOS', 'FreeRADIUS', 'WireGuard', 'Stripe', 'Flutterwave', 'Paystack', 'Monnify', 'Squad', 'Bluetooth receipt printers'] as $name)
                         <span>{{ $name }}</span>
                     @endforeach
                 </div>
@@ -239,7 +239,7 @@
                 @foreach ([
                     ['icon' => 'device-phone-mobile', 'title' => 'Set up from your phone', 'body' => 'Connect to a new router\'s Wi-Fi and the app detects its ports and radios, then configures the hotspot, security and remote access for you.'],
                     ['icon' => 'ticket', 'title' => 'Vouchers & printing', 'body' => 'Generate batches, print compact A4 sheets or receipts on a Bluetooth printer, and add QR codes customers can scan to sign in.'],
-                    ['icon' => 'credit-card', 'title' => 'Online payments', 'body' => 'Customers pay by card, transfer or OPay right on the sign-in page and get online instantly. Use your own gateway or our wallet.'],
+                    ['icon' => 'credit-card', 'title' => 'Online payments', 'body' => 'Customers pay by card, bank transfer or mobile money right on the sign-in page and get online instantly. Use your own gateway or our wallet.'],
                     ['icon' => 'wifi', 'title' => 'Hotspot, PPPoE & POS', 'body' => 'Sell time or data plans on the hotspot, bill PPPoE subscribers monthly, and keep POS terminals and staff devices on their own networks.'],
                     ['icon' => 'heart', 'title' => 'Router health & alerts', 'body' => 'See every router\'s heartbeat, CPU, memory and uptime history, and get a phone alert the moment a site goes offline.'],
                     ['icon' => 'no-symbol', 'title' => 'Content filter', 'body' => 'Block adult and scam sites, betting or social media, or your own list of websites, with a few taps per shop.'],
@@ -308,7 +308,7 @@
                                 <span class="btn-primary rounded-lg px-3 py-2 text-xs font-semibold">Connect</span>
                             </div>
                             <div class="mt-4 space-y-2">
-                                @foreach ([['3 Hours', '1GB', 'NGN 150'], ['Daily', '2GB', 'NGN 300'], ['Weekly', '10GB', 'NGN 1,500']] as [$name, $data, $price])
+                                @foreach ([['3 Hours', '1GB', config('marketing.sample_currency').'1.50'], ['Daily', '2GB', config('marketing.sample_currency').'3.00'], ['Weekly', '10GB', config('marketing.sample_currency').'15.00']] as [$name, $data, $price])
                                     <div class="flex items-center justify-between rounded-xl border border-zinc-200 px-3 py-2.5 text-xs">
                                         <span><span class="font-semibold">{{ $name }}</span> <span class="text-zinc-500">· {{ $data }}</span></span>
                                         <span class="font-semibold text-teal">{{ $price }}</span>
@@ -316,7 +316,7 @@
                                 @endforeach
                             </div>
                         </div>
-                        <p class="mt-4 text-center text-[11px] text-zinc-500">Card · Transfer · OPay</p>
+                        <p class="mt-4 text-center text-[11px] text-zinc-500">Card · Transfer · Mobile money</p>
                     </div>
                 </div>
 
@@ -684,10 +684,10 @@
                         No. On RouterOS 7 you set the router up from the app: connect your phone to the router's Wi-Fi, follow the steps, and the app configures the hotspot, security and remote access. RouterOS 6 routers use a generated script you paste once.
                     </flux:accordion.item>
                     <flux:accordion.item heading="Do I need my own payment gateway account?">
-                        No. You can connect your own Flutterwave, Paystack, Monnify, Squad or Stripe account, or use the platform wallet and withdraw your earnings without managing a gateway account yourself.
+                        No. You can connect your own payment gateway account (Stripe, Flutterwave, Paystack, Monnify or Squad), or use the platform wallet and withdraw your earnings without managing a gateway account yourself.
                     </flux:accordion.item>
                     <flux:accordion.item heading="How can customers pay?">
-                        Depending on the gateway you use, customers pay by card, bank transfer or OPay right on the Wi-Fi sign-in page. Printed vouchers, QR vouchers and an optional free trial are available too.
+                        Depending on the gateway you use, customers pay by card, bank transfer or mobile money right on the Wi-Fi sign-in page. Printed vouchers, QR vouchers and an optional free trial are available too.
                     </flux:accordion.item>
                     <flux:accordion.item heading="What MikroTik hardware does this support?">
                         Any MikroTik router running RouterOS. The app detects your router's ports and Wi-Fi automatically. See the supported routers list for models we've tested.

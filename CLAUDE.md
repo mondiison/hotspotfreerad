@@ -2135,3 +2135,19 @@ Instead of only a super admin typing testimonials in, `admin/testimonials` has "
 ### Landing page sliders (2027-01-01)
 
 The router catalog and testimonials on `marketing/home.blade.php` are horizontal sliders, not grids. Both use one shared Alpine component, `slider(intervalMs)`, registered in `resources/js/app.js` on `alpine:init` (so it works with both the page's own Alpine and Livewire's). Markup: `x-data="slider(...)"` on a relative wrapper, `x-ref="track"` on the scroll-snap row, `data-slide` on each card. Arrows move one card (they're hidden on phones, where swiping plus the half-visible next card are the cue), and the slider auto-advances: routers every 4.5s, testimonials every 6.5s. It pauses on hover, touch or focus, while the full-screen viewer is open (detected via `documentElement.style.overflow === 'hidden'`), in a background tab, and under prefers-reduced-motion. Routers show 4 per view on desktop, then 3, 2, and ~1 (82%, max 320px). Testimonials show 3, then 2, then ~1. On phones the track bleeds to the screen edge (`-mx-5 px-5 scroll-px-5`). Router pictures are `loading="lazy"`, with a pulse placeholder and a fade-in. Tapping a router opens the full-screen viewer, whose lightbox state lives on an outer x-data. Headless-Chrome screenshots of this page need the scroll-reveal sections isolated, and render at no narrower than ~500px.
+
+### International, step 1: a country-neutral landing page (2027-01-01)
+
+The user is considering taking the product international. Step 1 removed the Nigeria-specific wording from `marketing/home.blade.php`:
+- "naira" became "sale".
+- "OPay" became "mobile money".
+- The trust strip leads with the stack (RouterOS, FreeRADIUS, WireGuard) and Stripe, with OPay dropped (a payment method, not a gateway).
+- The FAQ no longer reads as a Nigerian gateway list.
+
+The phone mock-ups' made-up amounts use `config('marketing.sample_currency')` (`MARKETING_SAMPLE_CURRENCY`, default `$`), so a local campaign can switch them to `₦` without code. The pricing section still shows each real `BillingPlan`'s own currency. The rest of the app still assumes Nigeria:
+- `NigerianPhoneNumber` (8 files), and WhatsApp links that prefix 234.
+- NGN defaults (about 18 places).
+- The `Africa/Lagos` app timezone.
+- Mostly African gateways.
+
+Planned next steps: (2) a per-tenant country/currency/timezone/phone format, chosen during setup (the user suggested currency settings in setup), (3) gateways for the target countries, (4) translations.
