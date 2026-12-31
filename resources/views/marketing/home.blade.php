@@ -717,8 +717,8 @@
                 <p class="mt-4 text-lg leading-7 text-zinc-400">Tell us about your network and we'll help you get your first router live.</p>
                 <div class="mt-9 flex flex-wrap items-center justify-center gap-3">
                     @if ($whatsappNumber)
-                        <a href="{{ $whatsappUrl }}" target="_blank" rel="noopener" class="btn-mint inline-flex items-center gap-2 rounded-xl px-6 py-3.5 text-sm font-semibold shadow-lg shadow-black/30 transition">
-                            <flux:icon name="chat-bubble-oval-left-ellipsis" class="size-4" />
+                        <a href="{{ $whatsappUrl }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2.5 rounded-xl bg-[#25D366] px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-black/30 transition hover:bg-[#1EBE5A]">
+                            <x-icons.whatsapp class="size-5" />
                             Chat on WhatsApp
                         </a>
                     @endif
@@ -744,11 +744,18 @@
     <x-site-footer />
 
     @if ($whatsappNumber)
+        {{-- Floating WhatsApp button: the real green circle and glyph, a soft "ping" ring (skipped for reduced motion), and a label that slides out on hover. --}}
         <a href="{{ $whatsappUrl }}" target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp"
-           class="fixed bottom-5 right-5 z-50 inline-flex items-center gap-2 rounded-full bg-[#25D366] px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-black/20 transition hover:brightness-95">
-            <flux:icon name="chat-bubble-oval-left-ellipsis" class="size-5" />
-            <span class="hidden sm:inline">Chat with us</span>
+           class="group fixed bottom-5 right-5 z-50 flex items-center sm:bottom-6 sm:right-6">
+            <span class="pointer-events-none mr-3 hidden translate-x-2 whitespace-nowrap rounded-full bg-white px-4 py-2 text-sm font-semibold text-zinc-800 opacity-0 shadow-lg ring-1 ring-black/5 transition duration-200 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100 sm:block dark:bg-zinc-800 dark:text-zinc-100">
+                Chat with us
+            </span>
+            <span class="relative grid size-14 place-items-center rounded-full bg-[#25D366] text-white shadow-[0_8px_24px_rgba(37,211,102,0.45)] transition duration-200 group-hover:scale-105 group-hover:bg-[#1EBE5A] group-focus-visible:ring-4 group-focus-visible:ring-[#25D366]/40">
+                <span class="absolute inset-0 rounded-full bg-[#25D366] opacity-60 motion-safe:animate-[wa-ping_2.4s_cubic-bezier(0,0,0.2,1)_infinite]" aria-hidden="true"></span>
+                <x-icons.whatsapp class="relative size-8" />
+            </span>
         </a>
+        <style>@keyframes wa-ping { 75%, 100% { transform: scale(1.6); opacity: 0; } }</style>
     @endif
 
     @fluxScripts
