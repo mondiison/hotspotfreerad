@@ -2102,3 +2102,13 @@ Confirmed live on POS: a phone that joined MMS POS before it was registered got 
 ### An expired POS device kept browsing until it reconnected (2026-12-31)
 
 Confirmed live: `hotspot:sync-expired-pos` only removed RADIUS rows, so a connected POS device kept its session until it reconnected (the same gap fixed for hotspot expiry on 2026-09-28). The command now also runs `disconnectHotspotUser()` on every router of the device's shop. That call removes the `/ip hotspot active` entry and the DHCP lease, so the device's next request shows the expired page. It runs once per expiry: a cache marker keyed on device id, `expires_at` and `is_active` is set only after a router actually answered, so an unreachable router is retried next run and a renewal followed by a second expiry disconnects again. A MAC still claimed by something else active (`macStillClaimedElsewhere()`) is left alone. The schedule moved from every five minutes to every minute. The same day, `hotspot:sync-expired-trusted-wifi` (every minute) was added for Staff/Mgmt trusted devices, which already had an optional `expires_at` but nothing acting on it. Both commands share `App\Services\ExpiredMacDeviceDisconnector::disconnectOnce()`.
+
+### POS Devices: connected now, expiry and renewal history (2026-12-31)
+
+Direct request for one place to see active POS connections, expiry dates, expired devices and renewal dates. This extends the existing POS Devices page (web `admin/pos-devices`, app More → POS Devices) rather than adding a new one. `App\Support\PosConnectionStatus` reads FreeRADIUS `radacct`. A POS device's username there is its MAC, and it counts as online only while its session is open *and* RADIUS heard from it within 10 minutes, the same stale-session rule as router health. `onlineSince()` gives MAC → connected-since for a page of devices, and `scopeOnline()` filters a query.
+
+Web: a "Connected now" tile and filter, an "Online" badge with connected-since, "Expired <date> (<ago>)" in amber, a "Last renewed" line (`PosDevice::latestPayment()`, `latestOfMany('paid_at')`), and a "Renewal history" menu item opening a plain overlay with every payment (oldest = first registration).
+
+API: `PosDeviceResource` gained `is_online`/`connected_since`/`last_renewed_at`/`payments_count`, which only `index()` fills in. `status=online` is supported, `meta_summary.online` carries the count, and there is a new `GET /api/pos-devices/{posDevice}/history`.
+
+App: one-tap status chips including "Connected now", a green online dot, a coloured status line, and tapping a row opens its renewal history.

@@ -182,6 +182,39 @@ class AdminPosDeviceTest extends TestCase
         $this->assertSame('0.00', $payment->commission_rate);
     }
 
+    public function test_pos_page_shows_connected_devices_expiry_and_renewal_history(): void
+    {
+        [$user, $shop, $package] = $this->tenantSetup();
+        $devices = app(PosDeviceManagementService::class);
+
+        $online = $devices->create([
+            'shop_id' => $shop->id, 'package_id' => $package->id, 'device_name' => 'Online Till',
+            'mac_address' => 'AA:BB:CC:DD:EE:61', 'is_active' => true,
+        ], $user);
+        PosDevice::create([
+            'shop_id' => $shop->id, 'package_id' => $package->id, 'device_name' => 'Lapsed Till',
+            'mac_address' => 'AA:BB:CC:DD:EE:62', 'starts_at' => now()->subMonth(), 'expires_at' => now()->subDay(), 'is_active' => true,
+        ]);
+        DB::table('radacct')->insert([
+            'acctsessionid' => 's-61', 'acctuniqueid' => 'u-61', 'username' => 'AA:BB:CC:DD:EE:61',
+            'nasipaddress' => '10.8.0.5', 'acctstarttime' => now()->subMinutes(30), 'acctupdatetime' => now()->subMinute(),
+            'acctstoptime' => null, 'acctinputoctets' => 0, 'acctoutputoctets' => 0,
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(PosDevicesIndex::class)
+            ->assertSee('Connected now')
+            ->assertSee('Connected since')
+            ->assertSee('Last renewed')
+            ->assertSee('Expired')
+            ->set('status', 'online')
+            ->assertSee('Online Till')
+            ->assertDontSee('Lapsed Till')
+            ->call('openHistory', $online->id)
+            ->assertSee('Renewal history')
+            ->assertSee('first registration');
+    }
+
     public function test_expired_pos_device_is_disconnected_from_the_router_once(): void
     {
         [, $shop, $package] = $this->tenantSetup();

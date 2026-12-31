@@ -7,6 +7,7 @@ use App\Models\Package;
 use App\Models\PosDevice;
 use App\Models\Shop;
 use App\Services\PosDeviceManagementService;
+use App\Support\PosConnectionStatus;
 use App\Support\TenantAccess;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -55,6 +56,9 @@ class PosDevicesIndex extends Component
     public bool $is_active = true;
 
     public ?string $savedMessage = null;
+
+    /** The device whose renewal history modal is open. */
+    public ?int $historyDeviceId = null;
 
     protected $queryString = [
         'search' => ['except' => ''],
@@ -181,6 +185,19 @@ class PosDevicesIndex extends Component
         $this->savedMessage = 'POS device synced to RADIUS.';
     }
 
+    public function openHistory(int $deviceId): void
+    {
+        $device = PosDevice::findOrFail($deviceId);
+        TenantAccess::assertPosDevice($device, auth()->user());
+
+        $this->historyDeviceId = $device->id;
+    }
+
+    public function closeHistory(): void
+    {
+        $this->historyDeviceId = null;
+    }
+
     public function confirmDelete(int $deviceId): void
     {
         $device = PosDevice::findOrFail($deviceId);
@@ -218,7 +235,7 @@ class PosDevicesIndex extends Component
     {
         $this->validateOnlyFilters();
 
-        $query = TenantAccess::scopePosDevices(PosDevice::with(['shop.tenant', 'package']), auth()->user())
+        $query = TenantAccess::scopePosDevices(PosDevice::with(['shop.tenant', 'package', 'latestPayment'])->withCount('payments'), auth()->user())
             ->when($this->search, function ($query): void {
                 $query->where(function ($query): void {
                     $query
@@ -237,10 +254,18 @@ class PosDevicesIndex extends Component
             ->when($this->status === 'expiring_soon', fn ($query) => $query->where('is_active', true)->whereBetween('expires_at', [now(), now()->addDays(7)]))
             ->when($this->status === 'expired', fn ($query) => $query->whereNotNull('expires_at')->where('expires_at', '<=', now()))
             ->when($this->status === 'disabled', fn ($query) => $query->where('is_active', false))
-            ->when($this->status === 'unsynced', fn ($query) => $query->whereNull('last_provisioned_at'));
+            ->when($this->status === 'unsynced', fn ($query) => $query->whereNull('last_provisioned_at'))
+            ->when($this->status === 'online', fn ($query) => PosConnectionStatus::scopeOnline($query));
+
+        $devices = $query->orderBy($this->sortBy, $this->sortDirection)->paginate(15);
+        $historyDevice = $this->historyDeviceId
+            ? TenantAccess::scopePosDevices(PosDevice::with(['package', 'payments' => fn ($payments) => $payments->with('package')->latest('paid_at')]), auth()->user())->find($this->historyDeviceId)
+            : null;
 
         return view('livewire.admin.pos-devices-index', [
-            'devices' => $query->orderBy($this->sortBy, $this->sortDirection)->paginate(15),
+            'devices' => $devices,
+            'onlineSince' => PosConnectionStatus::onlineSince($devices->pluck('mac_address')),
+            'historyDevice' => $historyDevice,
             'summary' => $summary,
             'shops' => $this->shops(),
             'packages' => $this->packages(),
@@ -252,6 +277,7 @@ class PosDevicesIndex extends Component
     {
         return [
             'total' => (clone $query)->count(),
+            'online' => PosConnectionStatus::scopeOnline(clone $query)->count(),
             'active' => (clone $query)->where('is_active', true)->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))->count(),
             'expiring_soon' => (clone $query)->where('is_active', true)->whereBetween('expires_at', [now(), now()->addDays(7)])->count(),
             'expired' => (clone $query)->whereNotNull('expires_at')->where('expires_at', '<=', now())->count(),
@@ -303,7 +329,7 @@ class PosDevicesIndex extends Component
         validator([
             'status' => $this->status ?: null,
         ], [
-            'status' => ['nullable', Rule::in(['active', 'expiring_soon', 'expired', 'disabled', 'unsynced'])],
+            'status' => ['nullable', Rule::in(['online', 'active', 'expiring_soon', 'expired', 'disabled', 'unsynced'])],
         ])->validate();
     }
 }

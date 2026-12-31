@@ -13,6 +13,7 @@ import 'pos_repository.dart';
 
 const _statusOptions = <String, String>{
   '': 'All',
+  'online': 'Connected now',
   'active': 'Active',
   'expiring_soon': 'Expiring soon',
   'expired': 'Expired',
@@ -155,6 +156,15 @@ class _PosDevicesScreenState extends ConsumerState<PosDevicesScreen>
     }
   }
 
+  Future<void> _showHistory(PosDevice device) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => _HistorySheet(device: device),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authControllerProvider);
@@ -195,17 +205,27 @@ class _PosDevicesScreenState extends ConsumerState<PosDevicesScreen>
           controller: scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: InputChip(
-                label: Text('Status: ${_statusOptions[_status] ?? _status}'),
-                onPressed: _openFilterSheet,
-                onDeleted: _status.isEmpty
-                    ? null
-                    : () => setState(() {
-                        _status = '';
-                        _load();
-                      }),
+            // One tap to "Connected now" / "Expired" etc. (2026-12-31).
+            SizedBox(
+              height: 48,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                children: _statusOptions.entries
+                    .map(
+                      (entry) => Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(entry.value),
+                          selected: _status == entry.key,
+                          onSelected: (_) => setState(() {
+                            _status = entry.key;
+                            _load();
+                          }),
+                        ),
+                      ),
+                    )
+                    .toList(),
               ),
             ),
             Builder(
@@ -249,6 +269,7 @@ class _PosDevicesScreenState extends ConsumerState<PosDevicesScreen>
                     device: devices[index],
                     canRenew: canManagePos,
                     onRenew: () => _renew(devices[index]),
+                    onTap: () => _showHistory(devices[index]),
                   ),
                 );
               },
@@ -280,46 +301,103 @@ class _DeviceTile extends StatelessWidget {
     required this.device,
     required this.canRenew,
     required this.onRenew,
+    required this.onTap,
   });
 
   final PosDevice device;
   final bool canRenew;
   final VoidCallback onRenew;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final expiresAt = device.expiresAt;
-    final dateFormat = DateFormat.yMMMd();
+    final dateFormat = DateFormat('MMM d, y');
+    final timeFormat = DateFormat('MMM d, h:mm a');
     final isActive = device.isCurrentlyActive;
+    final expired = expiresAt != null && expiresAt.isBefore(DateTime.now());
+
+    final String statusLine;
+    final Color statusColor;
+    if (!device.isActive) {
+      statusLine = 'Disabled';
+      statusColor = scheme.onSurfaceVariant;
+    } else if (expired) {
+      statusLine = 'Expired ${dateFormat.format(expiresAt)}';
+      statusColor = scheme.error;
+    } else if (device.isOnline && device.connectedSince != null) {
+      statusLine =
+          'Online since ${timeFormat.format(device.connectedSince!)}'
+          '${expiresAt != null ? ' • expires ${dateFormat.format(expiresAt)}' : ''}';
+      statusColor = Colors.green.shade700;
+    } else {
+      statusLine = expiresAt != null
+          ? 'Offline • expires ${dateFormat.format(expiresAt)}'
+          : 'Offline • no expiry';
+      statusColor = scheme.onSurfaceVariant;
+    }
+
+    final renewedLine = device.lastRenewedAt != null
+        ? 'Last renewed ${dateFormat.format(device.lastRenewedAt!)}'
+        : 'Never renewed';
 
     return ListTile(
-      dense: true,
-      visualDensity: VisualDensity.compact,
+      onTap: onTap,
+      isThreeLine: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-      leading: CircleAvatar(
-        radius: 18,
-        backgroundColor: isActive
-            ? Theme.of(context).colorScheme.primaryContainer
-            : Theme.of(context).colorScheme.surfaceContainerHighest,
-        child: Icon(
-          Icons.point_of_sale,
-          size: 16,
-          color: isActive
-              ? Theme.of(context).colorScheme.onPrimaryContainer
-              : Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
+      leading: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          CircleAvatar(
+            radius: 18,
+            backgroundColor: isActive
+                ? scheme.primaryContainer
+                : scheme.surfaceContainerHighest,
+            child: Icon(
+              Icons.point_of_sale,
+              size: 16,
+              color: isActive
+                  ? scheme.onPrimaryContainer
+                  : scheme.onSurfaceVariant,
+            ),
+          ),
+          if (device.isOnline)
+            Positioned(
+              right: -1,
+              bottom: -1,
+              child: Container(
+                width: 12,
+                height: 12,
+                decoration: BoxDecoration(
+                  color: Colors.green,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: scheme.surface, width: 2),
+                ),
+              ),
+            ),
+        ],
       ),
       title: Text(
         device.deviceName,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      subtitle: Text(
-        '${device.shopName} • ${device.package.name}'
-        '${expiresAt != null ? ' • expires ${dateFormat.format(expiresAt)}' : ''}'
-        '${!device.isActive ? ' • Disabled' : ''}',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            statusLine,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: statusColor, fontWeight: FontWeight.w600),
+          ),
+          Text(
+            '${device.shopName} • ${device.package.name} • $renewedLine',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
       ),
       trailing: canRenew
           ? IconButton(
@@ -328,6 +406,111 @@ class _DeviceTile extends StatelessWidget {
               onPressed: onRenew,
             )
           : null,
+    );
+  }
+}
+
+/// Renewal history for one device -- tap a row to open it.
+class _HistorySheet extends ConsumerWidget {
+  const _HistorySheet({required this.device});
+
+  final PosDevice device;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final dateFormat = DateFormat('MMM d, y • h:mm a');
+    final money = NumberFormat('#,##0.00');
+    final expiresAt = device.expiresAt;
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              device.deviceName,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            Text(
+              device.macAddress,
+              style: const TextStyle(fontFamily: 'monospace'),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              expiresAt == null
+                  ? 'No expiry set'
+                  : '${expiresAt.isBefore(DateTime.now()) ? 'Expired' : 'Expires'} ${dateFormat.format(expiresAt)}',
+            ),
+            if (device.isOnline && device.connectedSince != null)
+              Text(
+                'Online since ${dateFormat.format(device.connectedSince!)}',
+                style: TextStyle(color: Colors.green.shade700),
+              ),
+            const SizedBox(height: 12),
+            Text(
+              'Renewal history',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: 4),
+            FutureBuilder<List<PosDevicePayment>>(
+              future: ref.read(posRepositoryProvider).fetchHistory(device.id),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                if (snapshot.hasError) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Text('Could not load the history right now.'),
+                  );
+                }
+                final payments = snapshot.data ?? [];
+                if (payments.isEmpty) {
+                  return const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Text('No payments recorded for this device yet.'),
+                  );
+                }
+                return ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(context).size.height * 0.45,
+                  ),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: payments.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder: (context, index) {
+                      final payment = payments[index];
+                      return ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          payment.paidAt != null
+                              ? dateFormat.format(payment.paidAt!)
+                              : 'Not paid',
+                        ),
+                        subtitle: Text(
+                          '${payment.packageName ?? 'Deleted plan'} • '
+                          '${payment.isRegistration ? 'First registration' : 'Renewal'}',
+                        ),
+                        trailing: Text(
+                          '${payment.currency} ${money.format(payment.amount)}',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      );
+                    },
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

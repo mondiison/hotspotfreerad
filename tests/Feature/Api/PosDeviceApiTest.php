@@ -7,7 +7,9 @@ use App\Models\PosDevice;
 use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\PosDeviceManagementService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
@@ -79,6 +81,69 @@ class PosDeviceApiTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.device_name', 'Expired Till');
+    }
+
+    public function test_connected_devices_are_flagged_and_filterable_with_renewal_history(): void
+    {
+        [$tenant, $shop, $package] = $this->fixture();
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+        $token = $user->createToken('Test Device')->plainTextToken;
+
+        $online = app(PosDeviceManagementService::class)->create([
+            'shop_id' => $shop->id, 'package_id' => $package->id, 'device_name' => 'Online Till',
+            'mac_address' => 'AA:BB:CC:DD:EE:10', 'is_active' => true,
+        ], $user);
+        app(PosDeviceManagementService::class)->renew($online, $user);
+        PosDevice::create([
+            'shop_id' => $shop->id, 'package_id' => $package->id, 'device_name' => 'Offline Till', 'mac_address' => 'AA:BB:CC:DD:EE:11',
+            'starts_at' => now(), 'expires_at' => now()->addMonth(), 'is_active' => true,
+        ]);
+        PosDevice::create([
+            'shop_id' => $shop->id, 'package_id' => $package->id, 'device_name' => 'Stale Till', 'mac_address' => 'AA:BB:CC:DD:EE:12',
+            'starts_at' => now(), 'expires_at' => now()->addMonth(), 'is_active' => true,
+        ]);
+
+        foreach (['AA:BB:CC:DD:EE:10' => now()->subMinute(), 'AA:BB:CC:DD:EE:12' => now()->subHour()] as $mac => $updated) {
+            DB::table('radacct')->insert([
+                'acctsessionid' => 'session-'.$mac, 'acctuniqueid' => md5($mac), 'username' => $mac,
+                'nasipaddress' => '10.8.0.5', 'acctstarttime' => now()->subHours(2), 'acctupdatetime' => $updated,
+                'acctstoptime' => null, 'acctinputoctets' => 0, 'acctoutputoctets' => 0,
+            ]);
+        }
+
+        // Only the device RADIUS heard from in the last few minutes counts.
+        $this->withHeader('Authorization', "Bearer {$token}")
+            ->getJson('/api/pos-devices?status=online')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.device_name', 'Online Till')
+            ->assertJsonPath('data.0.is_online', true)
+            ->assertJsonPath('data.0.payments_count', 2)
+            ->assertJsonPath('meta_summary.online', 1);
+
+        $this->assertNotNull($this->getJson('/api/pos-devices?status=online')->json('data.0.last_renewed_at'));
+
+        $this->getJson("/api/pos-devices/{$online->id}/history")
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.1.kind', 'registration')
+            ->assertJsonPath('data.0.kind', 'renewal')
+            ->assertJsonPath('data.0.amount', 1500);
+    }
+
+    public function test_renewal_history_of_another_tenants_device_is_forbidden(): void
+    {
+        [$tenantOne] = $this->fixture('Tenant One', 'Shop One');
+        [, $shopTwo, $packageTwo] = $this->fixture('Tenant Two', 'Shop Two');
+        $device = PosDevice::create([
+            'shop_id' => $shopTwo->id, 'package_id' => $packageTwo->id, 'device_name' => 'Other Till', 'mac_address' => 'AA:BB:CC:DD:EE:13',
+            'starts_at' => now(), 'expires_at' => now()->addMonth(), 'is_active' => true,
+        ]);
+        $user = User::factory()->create(['tenant_id' => $tenantOne->id, 'role' => 'tenant_admin', 'is_active' => true]);
+
+        $this->withHeader('Authorization', 'Bearer '.$user->createToken('Test Device')->plainTextToken)
+            ->getJson("/api/pos-devices/{$device->id}/history")
+            ->assertForbidden();
     }
 
     public function test_tenant_admin_can_renew_a_pos_device(): void

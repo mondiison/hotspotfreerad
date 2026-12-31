@@ -139,6 +139,7 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     Route::post('/pos-devices', [PosDeviceController::class, 'store'])->name('api.pos-devices.store');
     Route::post('/pos-devices/{posDevice}/renew', [PosDeviceController::class, 'renew'])->name('api.pos-devices.renew');
     Route::post('/pos-devices/{posDevice}/sync', [PosDeviceController::class, 'sync'])->name('api.pos-devices.sync');
+    Route::get('/pos-devices/{posDevice}/history', [PosDeviceController::class, 'history'])->name('api.pos-devices.history');
 
     Route::get('/subscriptions', [SubscriptionController::class, 'index'])->name('api.subscriptions.index');
     Route::post('/subscriptions/{subscription}/change-mac', [SubscriptionController::class, 'changeMac'])->name('api.subscriptions.change-mac');

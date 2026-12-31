@@ -76,6 +76,14 @@ class PosRepository {
     return PosDevice.fromJson(response['data'] as Map<String, dynamic>);
   }
 
+  Future<List<PosDevicePayment>> fetchHistory(int deviceId) async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.get('/pos-devices/$deviceId/history');
+    return (response['data'] as List<dynamic>? ?? [])
+        .map((row) => PosDevicePayment.fromJson(row as Map<String, dynamic>))
+        .toList();
+  }
+
   Future<PosDevice> sync(int deviceId) async {
     final client = _ref.read(apiClientProvider);
     final response = await client.post('/pos-devices/$deviceId/sync');

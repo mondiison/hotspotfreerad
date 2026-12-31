@@ -13,6 +13,11 @@ class PosDevice {
   final bool isCurrentlyActive;
   final DateTime? startsAt;
   final DateTime? expiresAt;
+  // Live from RADIUS accounting (2026-12-31).
+  final bool isOnline;
+  final DateTime? connectedSince;
+  final DateTime? lastRenewedAt;
+  final int paymentsCount;
   final int shopId;
   final String shopName;
   final PackagePlan package;
@@ -28,6 +33,10 @@ class PosDevice {
     required this.isCurrentlyActive,
     this.startsAt,
     this.expiresAt,
+    this.isOnline = false,
+    this.connectedSince,
+    this.lastRenewedAt,
+    this.paymentsCount = 0,
     required this.shopId,
     required this.shopName,
     required this.package,
@@ -50,9 +59,46 @@ class PosDevice {
       expiresAt: json['expires_at'] != null
           ? DateTime.tryParse(json['expires_at'] as String)?.toLocal()
           : null,
+      isOnline: json['is_online'] as bool? ?? false,
+      connectedSince: json['connected_since'] != null
+          ? DateTime.tryParse(json['connected_since'] as String)?.toLocal()
+          : null,
+      lastRenewedAt: json['last_renewed_at'] != null
+          ? DateTime.tryParse(json['last_renewed_at'] as String)?.toLocal()
+          : null,
+      paymentsCount: (json['payments_count'] as num?)?.toInt() ?? 0,
       shopId: shop['id'] as int,
       shopName: shop['name'] as String,
       package: PackagePlan.fromJson(json['package'] as Map<String, dynamic>),
+    );
+  }
+}
+
+/// One registration or renewal payment -- GET /pos-devices/{id}/history.
+class PosDevicePayment {
+  final DateTime? paidAt;
+  final double amount;
+  final String currency;
+  final String? packageName;
+  final bool isRegistration;
+
+  PosDevicePayment({
+    this.paidAt,
+    required this.amount,
+    required this.currency,
+    this.packageName,
+    required this.isRegistration,
+  });
+
+  factory PosDevicePayment.fromJson(Map<String, dynamic> json) {
+    return PosDevicePayment(
+      paidAt: json['paid_at'] != null
+          ? DateTime.tryParse(json['paid_at'] as String)?.toLocal()
+          : null,
+      amount: (json['amount'] as num?)?.toDouble() ?? 0,
+      currency: json['currency'] as String? ?? 'NGN',
+      packageName: json['package_name'] as String?,
+      isRegistration: json['kind'] == 'registration',
     );
   }
 }

@@ -22,6 +22,7 @@
     <section class="mb-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
         @foreach ([
             ['key' => '', 'label' => 'Devices', 'value' => $summary['total'], 'hint' => 'All matching POS terminals'],
+            ['key' => 'online', 'label' => 'Connected now', 'value' => $summary['online'], 'hint' => 'Online on the POS network'],
             ['key' => 'active', 'label' => 'Active', 'value' => $summary['active'], 'hint' => 'Can authenticate now'],
             ['key' => 'expiring_soon', 'label' => 'Due soon', 'value' => $summary['expiring_soon'], 'hint' => 'Expires within 7 days'],
             ['key' => 'expired', 'label' => 'Expired', 'value' => $summary['expired'], 'hint' => 'Needs renewal'],
@@ -44,6 +45,7 @@
 
     @php
         $posStatusLabels = [
+            'online' => 'Connected now',
             'active' => 'Active',
             'expiring_soon' => 'Expiring within 7 days',
             'expired' => 'Expired',
@@ -65,6 +67,7 @@
         </div>
         <flux:select wire:model.live="status">
             <flux:select.option value="">All statuses</flux:select.option>
+            <flux:select.option value="online">Connected now</flux:select.option>
             <flux:select.option value="active">Active</flux:select.option>
             <flux:select.option value="expiring_soon">Expiring within 7 days</flux:select.option>
             <flux:select.option value="expired">Expired</flux:select.option>
@@ -119,7 +122,16 @@
                             @if (! $device->last_provisioned_at)
                                 <flux:badge color="zinc" class="ml-1">Unsynced</flux:badge>
                             @endif
-                            <p class="mt-2 text-xs text-zinc-500 dark:text-zinc-400">{{ $device->expires_at ? 'Expires '.$device->expires_at->format('M j, Y g:i A') : 'No expiry set' }}</p>
+                            @if ($connectedSince = $onlineSince->get(strtoupper($device->mac_address)))
+                                <flux:badge color="sky" icon="signal" class="ml-1">Online</flux:badge>
+                                <p class="mt-2 text-xs text-sky-700 dark:text-sky-300">Connected since {{ \Illuminate\Support\Carbon::parse($connectedSince)->format('M j, g:i A') }}</p>
+                            @endif
+                            @if ($device->expires_at && $device->expires_at->isPast())
+                                <p class="mt-2 text-xs font-medium text-amber-700 dark:text-amber-300">Expired {{ $device->expires_at->format('M j, Y g:i A') }} ({{ $device->expires_at->diffForHumans() }})</p>
+                            @else
+                                <p class="mt-2 text-xs text-zinc-500 dark:text-zinc-400">{{ $device->expires_at ? 'Expires '.$device->expires_at->format('M j, Y g:i A') : 'No expiry set' }}</p>
+                            @endif
+                            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ $device->latestPayment?->paid_at ? 'Last renewed '.$device->latestPayment->paid_at->format('M j, Y') : 'Never renewed' }}{{ $device->payments_count > 1 ? ' - '.$device->payments_count.' payments' : '' }}</p>
                             <p class="mt-1 text-xs text-zinc-400 dark:text-zinc-500">{{ $device->last_provisioned_at ? 'Synced '.$device->last_provisioned_at->diffForHumans() : 'Not synced yet' }}</p>
                         </td>
                         <td class="px-4 py-3">
@@ -129,6 +141,7 @@
                                     <flux:button type="button" variant="outline" size="sm" icon="ellipsis-vertical" aria-label="More actions" />
                                     <flux:menu>
                                         <flux:menu.item wire:click="renew({{ $device->id }})" icon="arrow-path">Renew</flux:menu.item>
+                                        <flux:menu.item wire:click="openHistory({{ $device->id }})" icon="clock">Renewal history</flux:menu.item>
                                         <flux:menu.item wire:click="sync({{ $device->id }})" icon="cloud-arrow-up">Sync</flux:menu.item>
                                         <flux:menu.separator />
                                         <flux:menu.item wire:click="confirmDelete({{ $device->id }})" icon="trash" variant="danger">Delete</flux:menu.item>
@@ -239,6 +252,34 @@
             </div>
         </form>
     </flux:modal>
+
+    @if ($historyDevice)
+        <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center" wire:click.self="closeHistory">
+            <div class="w-full max-w-lg rounded-lg bg-white p-5 shadow-xl dark:bg-zinc-900">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <h2 class="text-lg font-semibold">Renewal history</h2>
+                        <p class="mt-1 truncate text-sm text-zinc-500 dark:text-zinc-400">{{ $historyDevice->device_name }} - <span class="font-mono">{{ $historyDevice->mac_address }}</span></p>
+                    </div>
+                    <flux:button type="button" variant="ghost" size="sm" icon="x-mark" wire:click="closeHistory" aria-label="Close" />
+                </div>
+                <p class="mt-3 text-sm">{{ $historyDevice->expires_at ? ($historyDevice->expires_at->isPast() ? 'Expired ' : 'Expires ').$historyDevice->expires_at->format('M j, Y g:i A') : 'No expiry set' }}</p>
+                <div class="mt-4 max-h-80 overflow-y-auto divide-y divide-zinc-100 dark:divide-zinc-800">
+                    @forelse ($historyDevice->payments as $payment)
+                        <div class="flex items-center justify-between gap-3 py-2 text-sm">
+                            <div class="min-w-0">
+                                <p class="font-medium">{{ $payment->paid_at?->format('M j, Y g:i A') ?? 'Not paid' }}</p>
+                                <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">{{ $payment->package?->name ?? 'Deleted plan' }}{{ $loop->last ? ' - first registration' : ' - renewal' }}</p>
+                            </div>
+                            <p class="shrink-0 font-medium">{{ $payment->currency ?? 'NGN' }} {{ number_format((float) $payment->amount, 2) }}</p>
+                        </div>
+                    @empty
+                        <p class="py-4 text-sm text-zinc-500 dark:text-zinc-400">No payments recorded for this device yet.</p>
+                    @endforelse
+                </div>
+            </div>
+        </div>
+    @endif
 
     <flux:modal wire:model.self="showDeleteModal" class="md:w-lg" :dismissible="false">
         <div class="space-y-5">
