@@ -2112,3 +2112,5 @@ Web: a "Connected now" tile and filter, an "Online" badge with connected-since, 
 API: `PosDeviceResource` gained `is_online`/`connected_since`/`last_renewed_at`/`payments_count`, which only `index()` fills in. `status=online` is supported, `meta_summary.online` carries the count, and there is a new `GET /api/pos-devices/{posDevice}/history`.
 
 App: one-tap status chips including "Connected now", a green online dot, a coloured status line, and tapping a row opens its renewal history.
+
+The first version of `PosConnectionStatus::scopeOnline()` used a `whereIn('mac_address', radacct subquery)`. It passed on SQLite but gave a 500 on production MySQL, most likely "Illegal mix of collations", since FreeRADIUS's `radacct` and the app's tables can use different collations. It now plucks the online usernames first and passes them as plain values. Any future query joining or subquerying `radacct` against app tables needs the same treatment.
