@@ -16,6 +16,7 @@ class Testimonial extends Model
             'has_consent' => 'boolean',
             'is_published' => 'boolean',
             'sort_order' => 'integer',
+            'rating' => 'integer',
         ];
     }
 

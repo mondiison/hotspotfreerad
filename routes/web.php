@@ -56,6 +56,7 @@ use App\Http\Controllers\LookController;
 use App\Http\Controllers\MarketingController;
 use App\Http\Controllers\PppoeRenewalController;
 use App\Http\Controllers\TenantPublicSiteController;
+use App\Http\Controllers\TestimonialSubmissionController;
 use App\Http\Middleware\AuthorizeClient;
 use App\Http\Middleware\AuthorizeTenantStaff;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
@@ -65,6 +66,8 @@ Route::get('/', MarketingController::class)->name('home');
 
 // Public legal pages (2026-12-27); defined before the /{tenant:slug} catch-all.
 Route::view('/privacy', 'legal.privacy')->name('privacy');
+Route::get('/testimonial/{token}', [TestimonialSubmissionController::class, 'show'])->name('testimonial-request.show');
+Route::post('/testimonial/{token}', [TestimonialSubmissionController::class, 'store'])->middleware('throttle:10,1')->name('testimonial-request.store');
 Route::view('/terms', 'legal.terms')->name('terms');
 
 Route::middleware('guest')->group(function () {

@@ -2,7 +2,10 @@
 
 namespace App\Livewire\Admin;
 
+use App\Models\Tenant;
 use App\Models\Testimonial;
+use App\Models\TestimonialRequest;
+use App\Services\TestimonialRequestService;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -39,6 +42,17 @@ class TestimonialsManager extends Component
     public bool $remove_photo = false;
 
     public ?string $savedMessage = null;
+
+    public bool $showRequestModal = false;
+
+    public string $request_tenant_id = '';
+
+    public string $request_name = '';
+
+    public string $request_email = '';
+
+    /** The link just created, shown so it can be copied or sent on WhatsApp. */
+    public ?string $lastRequestUrl = null;
 
     public function mount(): void
     {
@@ -124,6 +138,45 @@ class TestimonialsManager extends Component
         $this->savedMessage = 'Testimonial removed.';
     }
 
+    public function openRequest(): void
+    {
+        $this->reset(['request_tenant_id', 'request_name', 'request_email', 'lastRequestUrl']);
+        $this->resetValidation();
+        $this->showRequestModal = true;
+    }
+
+    public function updatedRequestTenantId(): void
+    {
+        $tenant = filled($this->request_tenant_id) ? Tenant::find($this->request_tenant_id) : null;
+        $this->request_name = (string) ($tenant?->company_name ?? '');
+        $this->request_email = (string) ($tenant?->owner_email ?? '');
+    }
+
+    public function sendRequest(TestimonialRequestService $service): void
+    {
+        abort_unless(auth()->user()?->isSuperAdmin(), 403);
+
+        $data = $this->validate([
+            'request_tenant_id' => ['nullable', 'exists:tenants,id'],
+            'request_name' => ['nullable', 'string', 'max:120'],
+            'request_email' => ['nullable', 'email', 'max:190'],
+        ]);
+
+        $tenant = filled($data['request_tenant_id']) ? Tenant::find($data['request_tenant_id']) : null;
+        $request = $service->create(auth()->user(), $tenant, $data['request_name'], $data['request_email']);
+
+        $this->lastRequestUrl = $request->url();
+        $this->savedMessage = $request->recipient_email
+            ? 'Request sent to '.$request->recipient_email.'. You can also share the link below.'
+            : 'Link created. Copy it and send it on WhatsApp or SMS.';
+    }
+
+    public function revokeRequest(int $id, TestimonialRequestService $service): void
+    {
+        $service->revoke(auth()->user(), TestimonialRequest::findOrFail($id));
+        $this->savedMessage = 'Link cancelled.';
+    }
+
     private function resetForm(): void
     {
         $this->reset(['editingId', 'quote', 'author_name', 'business_name', 'city', 'has_consent', 'is_published', 'photo', 'remove_photo']);
@@ -134,7 +187,9 @@ class TestimonialsManager extends Component
     public function render()
     {
         return view('livewire.admin.testimonials-manager', [
-            'testimonials' => Testimonial::query()->orderBy('sort_order')->latest()->get(),
+            'testimonials' => Testimonial::query()->orderBy('is_published')->orderBy('sort_order')->latest()->get(),
+            'requests' => TestimonialRequest::query()->with('tenant')->latest()->limit(30)->get(),
+            'tenants' => Tenant::query()->orderBy('company_name')->get(['id', 'company_name']),
         ]);
     }
 }
