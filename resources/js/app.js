@@ -199,6 +199,57 @@ window.passkeyManager = function passkeyManager() {
     };
 };
 
+/**
+ * Horizontal slider (landing page routers and testimonials): native
+ * scroll-snap for swiping, arrow buttons that move one card, and a gentle
+ * auto-advance that pauses on hover/touch/focus, while a full-screen viewer
+ * is open, in a background tab, or for people who prefer reduced motion.
+ * Markup: x-data="slider(4500)" on the wrapper, x-ref="track" on the
+ * scrolling row, data-slide on each card.
+ */
+const sliderComponent = (interval = 4500) => ({
+    atStart: true,
+    atEnd: false,
+    paused: false,
+    timer: null,
+    init() {
+        this.$nextTick(() => this.update());
+        this.timer = setInterval(() => this.tick(), interval);
+    },
+    destroy() {
+        clearInterval(this.timer);
+    },
+    step(direction) {
+        const track = this.$refs.track;
+        const slide = track.querySelector('[data-slide]');
+        const gap = parseFloat(getComputedStyle(track).columnGap) || 16;
+        track.scrollBy({ left: direction * (slide ? slide.offsetWidth + gap : track.clientWidth), behavior: 'smooth' });
+    },
+    update() {
+        const track = this.$refs.track;
+        this.atStart = track.scrollLeft <= 4;
+        this.atEnd = track.scrollLeft + track.clientWidth >= track.scrollWidth - 4;
+    },
+    tick() {
+        const viewerOpen = document.documentElement.style.overflow === 'hidden';
+        if (this.paused || viewerOpen || document.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            return;
+        }
+        if (this.atStart && this.atEnd) {
+            return; // everything already fits
+        }
+        if (this.atEnd) {
+            this.$refs.track.scrollTo({ left: 0, behavior: 'smooth' });
+        } else {
+            this.step(1);
+        }
+    },
+});
+
+document.addEventListener('alpine:init', () => {
+    window.Alpine.data('slider', sliderComponent);
+});
+
 if (! window.Alpine) {
     window.Alpine = Alpine;
     Alpine.start();

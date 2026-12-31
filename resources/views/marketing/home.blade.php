@@ -424,39 +424,78 @@
                         <h2 class="font-display mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Works with your MikroTik router</h2>
                         <p class="mt-4 text-lg leading-7 text-zinc-600 dark:text-zinc-400">Models we've set up and tested. Other RouterOS devices work too.</p>
                     </div>
-                    {{-- Tapping a router opens its picture full size (full screen on phones), with a close button. --}}
+                    {{--
+                        Router slider: 4 per view on desktop (3, 2, then ~1 on smaller screens), arrows,
+                        swipe, and a gentle auto-advance that pauses on hover, touch, focus or when the
+                        viewer is open (and for people who prefer reduced motion). Pictures load lazily
+                        and fade in. Tapping a router opens its picture full size.
+                    --}}
                     <div
-                        class="mt-12 grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-5"
+                        class="mt-12"
                         x-data="{ open: false, src: '', name: '', zoomed: false }"
                         x-on:keydown.escape.window="open = false"
                         x-effect="document.documentElement.style.overflow = open ? 'hidden' : ''"
                     >
-                        @foreach ($routerModels as $model)
-                            @if ($model->imageUrl())
-                                <button type="button"
-                                    x-on:click="src = @js($model->imageUrl()); name = @js($model->name); zoomed = false; open = true"
-                                    class="group flex flex-col items-center rounded-2xl border border-zinc-200 bg-white p-5 text-center shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:border-white/10 dark:bg-zinc-900"
-                                    aria-label="View {{ $model->name }} details"
-                                >
-                                    <div class="relative flex h-32 w-full items-center justify-center">
-                                        <img src="{{ $model->imageUrl() }}" alt="{{ $model->name }}" loading="lazy" class="max-h-32 object-contain">
-                                        <span class="absolute right-0 top-0 grid size-8 place-items-center rounded-full bg-zinc-900/70 text-white opacity-80 transition group-hover:opacity-100">
-                                            <flux:icon name="magnifying-glass-plus" class="size-4" />
-                                        </span>
-                                    </div>
-                                    <p class="font-display mt-4 font-semibold">{{ $model->name }}</p>
-                                    <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ $model->caption() }}</p>
-                                </button>
-                            @else
-                                <div class="flex flex-col items-center rounded-2xl border border-zinc-200 bg-white p-5 text-center shadow-sm dark:border-white/10 dark:bg-zinc-900">
-                                    <div class="flex h-32 w-full items-center justify-center">
-                                        <flux:icon name="signal" class="size-12 text-zinc-300 dark:text-zinc-600" />
-                                    </div>
-                                    <p class="font-display mt-4 font-semibold">{{ $model->name }}</p>
-                                    <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ $model->caption() }}</p>
+                    <div
+                        class="relative"
+                        x-data="slider(4500)"
+                        x-on:resize.window.debounce.150ms="update()"
+                        x-on:mouseenter="paused = true"
+                        x-on:mouseleave="paused = false"
+                        x-on:focusin="paused = true"
+                        x-on:focusout="paused = false"
+                    >
+                        <div
+                            x-ref="track"
+                            x-on:scroll.debounce.60ms="update()"
+                            x-on:touchstart.passive="paused = true"
+                            class="-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto scroll-smooth px-5 pb-3 pt-1 [scrollbar-width:none] sm:mx-0 sm:scroll-px-1 sm:gap-5 sm:px-1 [&::-webkit-scrollbar]:hidden"
+                            aria-label="Supported routers"
+                        >
+                            @foreach ($routerModels as $model)
+                                <div data-slide class="w-[82%] max-w-80 shrink-0 snap-start sm:max-w-none sm:w-[calc((100%-1.25rem)/2)] md:w-[calc((100%-2.5rem)/3)] lg:w-[calc((100%-3.75rem)/4)]">
+                                    @if ($model->imageUrl())
+                                        <button type="button"
+                                            x-on:click="src = @js($model->imageUrl()); name = @js($model->name); zoomed = false; open = true"
+                                            class="group flex h-full w-full flex-col items-center rounded-2xl border border-zinc-200 bg-white p-5 text-center shadow-sm transition duration-300 hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:border-white/10 dark:bg-zinc-900"
+                                            aria-label="View {{ $model->name }} details"
+                                        >
+                                            <div class="relative flex h-36 w-full items-center justify-center overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-800" x-data="{ loaded: false }">
+                                                <div class="absolute inset-0 animate-pulse bg-zinc-200/70 dark:bg-zinc-700/50" x-show="! loaded" aria-hidden="true"></div>
+                                                <img src="{{ $model->imageUrl() }}" alt="{{ $model->name }}" loading="lazy" decoding="async"
+                                                    x-init="if ($el.complete) loaded = true"
+                                                    x-on:load="loaded = true"
+                                                    class="relative max-h-36 w-full object-contain opacity-0 transition-opacity duration-500"
+                                                    x-bind:class="loaded && 'opacity-100'">
+                                                <span class="absolute bottom-2 right-2 grid size-8 place-items-center rounded-full bg-zinc-900/70 text-white opacity-80 transition group-hover:opacity-100">
+                                                    <flux:icon name="magnifying-glass-plus" class="size-4" />
+                                                </span>
+                                            </div>
+                                            <p class="font-display mt-4 font-semibold">{{ $model->name }}</p>
+                                            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ $model->caption() }}</p>
+                                        </button>
+                                    @else
+                                        <div class="flex h-full flex-col items-center rounded-2xl border border-zinc-200 bg-white p-5 text-center shadow-sm dark:border-white/10 dark:bg-zinc-900">
+                                            <div class="flex h-36 w-full items-center justify-center">
+                                                <flux:icon name="signal" class="size-12 text-zinc-300 dark:text-zinc-600" />
+                                            </div>
+                                            <p class="font-display mt-4 font-semibold">{{ $model->name }}</p>
+                                            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ $model->caption() }}</p>
+                                        </div>
+                                    @endif
                                 </div>
-                            @endif
-                        @endforeach
+                            @endforeach
+                        </div>
+
+                        <button type="button" x-on:click="step(-1)" x-show="! atStart" x-transition.opacity x-cloak aria-label="Previous routers"
+                            class="absolute left-0 top-1/2 hidden size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-zinc-200 bg-white text-zinc-700 shadow-lg transition hover:scale-105 sm:grid dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200">
+                            <flux:icon name="chevron-left" class="size-5" />
+                        </button>
+                        <button type="button" x-on:click="step(1)" x-show="! atEnd" x-transition.opacity x-cloak aria-label="Next routers"
+                            class="absolute right-0 top-1/2 hidden size-11 -translate-y-1/2 translate-x-1/2 place-items-center rounded-full border border-zinc-200 bg-white text-zinc-700 shadow-lg transition hover:scale-105 sm:grid dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200">
+                            <flux:icon name="chevron-right" class="size-5" />
+                        </button>
+                    </div>
 
                         <template x-teleport="body">
                             <div
@@ -500,15 +539,31 @@
 
         {{-- Testimonials: real, consented quotes only; hidden when there are none --}}
         @if ($testimonials->isNotEmpty())
-            <section class="border-t border-zinc-200 bg-zinc-50 py-20 dark:border-white/10 dark:bg-zinc-900/40 sm:py-28">
+            <section id="testimonials" class="border-t border-zinc-200 bg-zinc-50 py-20 dark:border-white/10 dark:bg-zinc-900/40 sm:py-28">
                 <div class="mx-auto max-w-7xl px-5 sm:px-8">
                     <div class="mx-auto max-w-2xl text-center">
                         <p class="text-teal text-sm font-semibold uppercase tracking-wider">Customers</p>
                         <h2 class="font-display mt-3 text-3xl font-bold tracking-tight sm:text-4xl">What operators say</h2>
                     </div>
-                    <div class="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                    {{-- Same slider as the routers: 3 per view on desktop, 2 on tablets, one at a time on phones. --}}
+                    <div
+                        class="relative mt-12"
+                        x-data="slider(6500)"
+                        x-on:resize.window.debounce.150ms="update()"
+                        x-on:mouseenter="paused = true"
+                        x-on:mouseleave="paused = false"
+                        x-on:focusin="paused = true"
+                        x-on:focusout="paused = false"
+                    >
+                        <div
+                            x-ref="track"
+                            x-on:scroll.debounce.60ms="update()"
+                            x-on:touchstart.passive="paused = true"
+                            class="-mx-5 flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto scroll-smooth px-5 pb-3 pt-1 [scrollbar-width:none] sm:mx-0 sm:scroll-px-1 sm:gap-6 sm:px-1 [&::-webkit-scrollbar]:hidden"
+                            aria-label="Customer testimonials"
+                        >
                         @foreach ($testimonials as $testimonial)
-                            <figure class="flex flex-col rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-zinc-900">
+                            <figure data-slide class="flex w-[86%] max-w-96 shrink-0 snap-start flex-col rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm sm:max-w-none md:w-[calc((100%-1.5rem)/2)] lg:w-[calc((100%-3rem)/3)] dark:border-white/10 dark:bg-zinc-900">
                                 @if ($testimonial->rating)
                                     <p class="mb-3 text-lg leading-none text-amber-400" role="img" aria-label="Rated {{ $testimonial->rating }} out of 5">{{ str_repeat('★', $testimonial->rating) }}<span class="text-zinc-300 dark:text-zinc-600">{{ str_repeat('★', 5 - $testimonial->rating) }}</span></p>
                                 @endif
@@ -526,6 +581,16 @@
                                 </figcaption>
                             </figure>
                         @endforeach
+                        </div>
+
+                        <button type="button" x-on:click="step(-1)" x-show="! atStart" x-transition.opacity x-cloak aria-label="Previous testimonials"
+                            class="absolute left-0 top-1/2 hidden size-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-zinc-200 bg-white text-zinc-700 shadow-lg transition hover:scale-105 sm:grid dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200">
+                            <flux:icon name="chevron-left" class="size-5" />
+                        </button>
+                        <button type="button" x-on:click="step(1)" x-show="! atEnd" x-transition.opacity x-cloak aria-label="Next testimonials"
+                            class="absolute right-0 top-1/2 hidden size-11 -translate-y-1/2 translate-x-1/2 place-items-center rounded-full border border-zinc-200 bg-white text-zinc-700 shadow-lg transition hover:scale-105 sm:grid dark:border-white/10 dark:bg-zinc-900 dark:text-zinc-200">
+                            <flux:icon name="chevron-right" class="size-5" />
+                        </button>
                     </div>
                 </div>
             </section>
