@@ -37,6 +37,8 @@ class TestimonialsManager extends Component
 
     public string $sort_order = '0';
 
+    public string $rating = '';
+
     public $photo = null;
 
     public bool $remove_photo = false;
@@ -77,6 +79,7 @@ class TestimonialsManager extends Component
         $this->has_consent = $testimonial->has_consent;
         $this->is_published = $testimonial->is_published;
         $this->sort_order = (string) $testimonial->sort_order;
+        $this->rating = (string) ($testimonial->rating ?? '');
         $this->showFormModal = true;
     }
 
@@ -92,6 +95,7 @@ class TestimonialsManager extends Component
             'has_consent' => ['boolean'],
             'is_published' => ['boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'rating' => ['nullable', 'integer', 'between:1,5'],
             'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
 
@@ -107,6 +111,7 @@ class TestimonialsManager extends Component
             ->map(fn ($value) => $value === '' ? null : $value)
             ->all();
         $attributes['sort_order'] = (int) ($attributes['sort_order'] ?? 0);
+        $attributes['rating'] = filled($attributes['rating'] ?? null) ? (int) $attributes['rating'] : null;
 
         if ($this->remove_photo && $testimonial->photo_path) {
             Storage::disk('public')->delete($testimonial->photo_path);
@@ -179,7 +184,7 @@ class TestimonialsManager extends Component
 
     private function resetForm(): void
     {
-        $this->reset(['editingId', 'quote', 'author_name', 'business_name', 'city', 'has_consent', 'is_published', 'photo', 'remove_photo']);
+        $this->reset(['editingId', 'quote', 'author_name', 'business_name', 'city', 'has_consent', 'is_published', 'photo', 'remove_photo', 'rating']);
         $this->sort_order = '0';
         $this->resetValidation();
     }

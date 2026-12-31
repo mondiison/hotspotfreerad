@@ -124,6 +124,12 @@
                 <flux:input wire:model="business_name" label="Business" />
                 <flux:input wire:model="city" label="City" />
                 <flux:input wire:model="sort_order" type="number" label="Sort order" />
+                <flux:select wire:model="rating" label="Rating">
+                    <flux:select.option value="">No rating</flux:select.option>
+                    @foreach ([5, 4, 3, 2, 1] as $stars)
+                        <flux:select.option value="{{ $stars }}">{{ $stars }} {{ $stars === 1 ? 'star' : 'stars' }}</flux:select.option>
+                    @endforeach
+                </flux:select>
             </div>
             <flux:checkbox wire:model="has_consent" label="This person agreed to be quoted publicly" />
             <flux:error name="has_consent" />

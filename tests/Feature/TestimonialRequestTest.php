@@ -92,6 +92,24 @@ class TestimonialRequestTest extends TestCase
         $this->get('/testimonial/not-a-real-token')->assertNotFound();
     }
 
+    public function test_rating_saves_from_the_admin_form_and_shows_on_the_landing_page(): void
+    {
+        Livewire::actingAs($this->superAdmin())
+            ->test(TestimonialsManager::class)
+            ->call('create')
+            ->set('quote', 'Setting up our hotspot took one afternoon.')
+            ->set('author_name', 'Tunde')
+            ->set('rating', '4')
+            ->set('has_consent', true)
+            ->set('is_published', true)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame(4, Testimonial::sole()->rating);
+        auth()->logout();
+        $this->get(route('home'))->assertOk()->assertSee('Rated 4 out of 5');
+    }
+
     public function test_super_admin_can_cancel_a_pending_link(): void
     {
         $request = TestimonialRequest::create(['recipient_name' => 'Ada']);

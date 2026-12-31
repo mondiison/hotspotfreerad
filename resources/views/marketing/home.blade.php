@@ -456,6 +456,9 @@
                     <div class="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                         @foreach ($testimonials as $testimonial)
                             <figure class="flex flex-col rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-zinc-900">
+                                @if ($testimonial->rating)
+                                    <p class="mb-3 text-lg leading-none text-amber-400" role="img" aria-label="Rated {{ $testimonial->rating }} out of 5">{{ str_repeat('★', $testimonial->rating) }}<span class="text-zinc-300 dark:text-zinc-600">{{ str_repeat('★', 5 - $testimonial->rating) }}</span></p>
+                                @endif
                                 <blockquote class="flex-1 leading-7 text-zinc-700 dark:text-zinc-300">&ldquo;{{ $testimonial->quote }}&rdquo;</blockquote>
                                 <figcaption class="mt-5 flex items-center gap-3">
                                     @if ($testimonial->photoUrl())
