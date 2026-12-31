@@ -7,6 +7,7 @@ import '../../auth/auth_controller.dart';
 import '../../models/mikrotik_router.dart';
 import 'remote_access_providers.dart';
 import 'router_availability_tab.dart';
+import 'router_network_docs_tab.dart';
 import 'router_overview_tab.dart';
 import 'router_remote_access_screen.dart';
 
@@ -39,17 +40,21 @@ class RouterDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isClient = ref.watch(authControllerProvider).user?.isClient ?? false;
+    final user = ref.watch(authControllerProvider).user;
+    final isClient = user?.isClient ?? false;
+    final isSuperAdmin = user?.isSuperAdmin ?? false;
 
     final tabs = <Tab>[
       if (!isClient) const Tab(text: 'Overview'),
       if (!isClient) const Tab(text: 'Availability'),
+      if (isSuperAdmin) const Tab(text: 'Network docs'),
       const Tab(text: 'Remote access'),
       const Tab(text: 'Connected now'),
     ];
     final panels = <Widget>[
       if (!isClient) RouterOverviewTab(router: router),
       if (!isClient) RouterAvailabilityTab(router: router),
+      if (isSuperAdmin) RouterNetworkDocsTab(router: router),
       RouterRemoteAccessScreen(router: router),
       _ConnectedNowTab(router: router),
     ];

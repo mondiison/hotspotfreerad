@@ -192,6 +192,9 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     Route::get('/routers/{router}/network-clients/{network}', [RouterConsoleController::class, 'networkClientDevices'])->name('api.router-list.network-client-devices');
     Route::get('/routers/{router}/unregistered-devices/{network}', [RouterConsoleController::class, 'unregisteredDevices'])->name('api.router-list.unregistered-devices');
     Route::get('/routers/{router}/credentials', [RouterConsoleController::class, 'credentials'])->name('api.routers.credentials');
+    Route::get('/routers/{router}/network-doc', [RouterConsoleController::class, 'networkDoc'])->name('api.routers.network-doc');
+    Route::post('/routers/{router}/network-doc/live-check', [RouterConsoleController::class, 'networkDocLiveCheck'])->name('api.routers.network-doc-live-check');
+    Route::get('/routers/{router}/network-doc/pdf', [RouterConsoleController::class, 'networkDocPdf'])->name('api.routers.network-doc-pdf');
     Route::post('/routers/{router}/ssid', [RouterConsoleController::class, 'updateSsid'])->name('api.routers.ssid');
     Route::post('/routers/{router}/anti-tethering', [RouterConsoleController::class, 'updateAntiTethering'])->name('api.routers.anti-tethering');
     Route::post('/routers/{router}/mgmt-ssid', [RouterConsoleController::class, 'updateMgmtSsid'])->name('api.routers.mgmt-ssid');

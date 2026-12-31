@@ -9,11 +9,15 @@ use App\Services\RouterManagementService;
 use App\Services\RouterOsConnectionService;
 use App\Support\QrCodeSvg;
 use App\Support\RadiusAccountingStats;
+use App\Support\RouterNetworkDocumentation;
 use App\Support\RouterUsageHistory;
 use App\Support\TenantAccess;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class RouterController extends Controller
@@ -151,6 +155,23 @@ class RouterController extends Controller
 
         return redirect()->route('admin.routers.show', $router)
             ->with('status', 'New RouterOS API credentials generated. Re-run the script on this router to apply them.');
+    }
+
+    /**
+     * Network documentation as a printable PDF. ?live=1 also reads the
+     * router and includes the live check results.
+     */
+    public function networkDocPdf(Request $request, Router $router): Response
+    {
+        abort_unless($request->user()->isSuperAdmin(), 403);
+        TenantAccess::assertRouter($router, $request->user());
+
+        $doc = RouterNetworkDocumentation::build($router);
+        $liveCheck = $request->boolean('live') ? RouterNetworkDocumentation::liveCheck($router, $doc) : null;
+
+        return Pdf::loadView('admin.routers.network-doc-pdf', ['doc' => $doc, 'liveCheck' => $liveCheck])
+            ->setPaper('a4', 'portrait')
+            ->download('network-doc-'.Str::slug($router->name).'.pdf');
     }
 
     public function testApiConnection(Request $request, Router $router, RouterOsConnectionService $routerOs): RedirectResponse

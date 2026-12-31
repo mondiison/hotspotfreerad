@@ -66,7 +66,7 @@
             <flux:tab.group>
                 <flux:tabs variant="segmented" scrollable>
                     <flux:tab name="overview" icon="chart-bar">Overview</flux:tab>
-                    <flux:tab name="port-map" icon="squares-2x2">Port Map</flux:tab>
+                    <flux:tab name="port-map" icon="squares-2x2">Network Docs</flux:tab>
                     <flux:tab name="fresh-infra" icon="sparkles">Fresh Infrastructure Script</flux:tab>
                     <flux:tab name="hotspot" icon="wifi">Hotspot Script</flux:tab>
                     <flux:tab name="pppoe" icon="signal">PPPoE Script</flux:tab>
@@ -322,6 +322,7 @@ sudo freeradius -X</code></pre>
                         <a href="{{ route('admin.routers.index', ['open_edit' => $router->id, 'step' => 2]) }}" wire:navigate class="rounded-md border border-zinc-200 dark:border-zinc-700 px-3 py-1.5 text-xs font-medium text-blue-600 hover:bg-zinc-50 dark:hover:bg-zinc-800">Edit ports</a>
                     </div>
                     <livewire:admin.router-port-map :router="$router" :key="'port-map-'.$router->id" />
+                    <livewire:admin.router-network-docs :router="$router" :key="'network-docs-'.$router->id" />
                 </flux:tab.panel>
 
                 <flux:tab.panel name="fresh-infra" class="space-y-6">

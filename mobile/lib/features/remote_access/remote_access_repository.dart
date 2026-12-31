@@ -7,6 +7,7 @@ import '../../models/mikrotik_router.dart';
 import '../../models/router_availability.dart';
 import '../../models/router_credentials.dart';
 import '../../models/router_network_clients.dart';
+import '../../models/router_network_doc.dart';
 import '../../models/router_overview.dart';
 import '../../models/router_metrics.dart';
 
@@ -123,6 +124,33 @@ class RemoteAccessRepository {
       '/routers/$routerId/unregistered-devices/$network',
     );
     return UnregisteredDevicesResult.fromJson(response);
+  }
+
+  /// Super admin only (operator routes, never Client).
+  Future<RouterNetworkDoc> fetchNetworkDoc(int routerId) async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.get('/routers/$routerId/network-doc');
+    return RouterNetworkDoc.fromJson(
+      (response['data'] as Map).cast<String, dynamic>(),
+    );
+  }
+
+  Future<NetworkLiveCheck> runNetworkLiveCheck(int routerId) async {
+    final client = _ref.read(apiClientProvider);
+    final response = await client.post(
+      '/routers/$routerId/network-doc/live-check',
+    );
+    return NetworkLiveCheck.fromJson(
+      (response['data'] as Map).cast<String, dynamic>(),
+    );
+  }
+
+  Future<List<int>> downloadNetworkDocPdf(int routerId, {bool live = false}) {
+    final client = _ref.read(apiClientProvider);
+    return client.getBytes(
+      '/routers/$routerId/network-doc/pdf',
+      query: live ? {'live': 1} : null,
+    );
   }
 
   Future<RouterCredentials> fetchCredentials(int routerId) async {

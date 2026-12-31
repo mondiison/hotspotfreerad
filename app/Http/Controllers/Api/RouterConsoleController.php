@@ -14,12 +14,16 @@ use App\Support\RadiusAccountingStats;
 use App\Support\RouterAvailabilityHistory;
 use App\Support\RouterMetricHistory;
 use App\Support\RouterNetworkClients;
+use App\Support\RouterNetworkDocumentation;
 use App\Support\TenantAccess;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
 
 /**
  * The phone-facing "remote access" feature (2026-11-18) -- NOT a console
@@ -266,6 +270,45 @@ class RouterConsoleController extends Controller
      * entirely instead (see that class's own docblock for why a plain
      * gate wasn't the right fix there).
      */
+    /**
+     * Network documentation (ports, VLANs, Wi-Fi). Super admin only, like
+     * the web router page.
+     */
+    public function networkDoc(Request $request, Router $router): JsonResponse
+    {
+        abort_unless($request->user()->isSuperAdmin(), 403);
+        TenantAccess::assertRouter($router, $request->user());
+
+        return response()->json(['data' => RouterNetworkDocumentation::build($router)]);
+    }
+
+    /**
+     * Compare the documentation with the router's live config. An
+     * unreachable router is a normal 200 with success=false.
+     */
+    public function networkDocLiveCheck(Request $request, Router $router): JsonResponse
+    {
+        abort_unless($request->user()->isSuperAdmin(), 403);
+        TenantAccess::assertRouter($router, $request->user());
+
+        return response()->json([
+            'data' => RouterNetworkDocumentation::liveCheck($router, RouterNetworkDocumentation::build($router)),
+        ]);
+    }
+
+    public function networkDocPdf(Request $request, Router $router): Response
+    {
+        abort_unless($request->user()->isSuperAdmin(), 403);
+        TenantAccess::assertRouter($router, $request->user());
+
+        $doc = RouterNetworkDocumentation::build($router);
+        $liveCheck = $request->boolean('live') ? RouterNetworkDocumentation::liveCheck($router, $doc) : null;
+
+        return Pdf::loadView('admin.routers.network-doc-pdf', ['doc' => $doc, 'liveCheck' => $liveCheck])
+            ->setPaper('a4', 'portrait')
+            ->download('network-doc-'.Str::slug($router->name).'.pdf');
+    }
+
     public function credentials(Request $request, Router $router, RemoteSshForwardService $sshForwards): JsonResponse
     {
         $user = $request->user();

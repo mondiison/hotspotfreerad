@@ -3084,6 +3084,45 @@ class RouterOsConnectionService
     }
 
     /**
+     * Read-only snapshot for the network documentation's live check
+     * (App\Support\RouterNetworkDocumentation::compare()): ethernet ports,
+     * bridge ports, the bridge VLAN table, VLAN interfaces, IP addresses
+     * and DHCP servers. Never writes anything.
+     *
+     * @return array{success: bool, error: ?string, ethernet: list<array>, bridge_ports: list<array>, bridge_vlans: list<array>, vlans: list<array>, addresses: list<array>, dhcp_servers: list<array>}
+     */
+    public function networkSnapshot(Router $router): array
+    {
+        $empty = ['ethernet' => [], 'bridge_ports' => [], 'bridge_vlans' => [], 'vlans' => [], 'addresses' => [], 'dhcp_servers' => []];
+
+        if (! $this->isConfigured($router)) {
+            return ['success' => false, 'error' => 'No RouterOS API credentials generated for this router yet.', ...$empty];
+        }
+
+        try {
+            $client = $this->client($router, 8);
+
+            $read = fn (string $path): array => array_values(array_filter(
+                (array) $client->query(new Query($path))->read(),
+                fn ($row): bool => is_array($row)
+            ));
+
+            return [
+                'success' => true,
+                'error' => null,
+                'ethernet' => $read('/interface/ethernet/print'),
+                'bridge_ports' => $read('/interface/bridge/port/print'),
+                'bridge_vlans' => $read('/interface/bridge/vlan/print'),
+                'vlans' => $read('/interface/vlan/print'),
+                'addresses' => $read('/ip/address/print'),
+                'dhcp_servers' => $read('/ip/dhcp-server/print'),
+            ];
+        } catch (\Throwable $e) {
+            return ['success' => false, 'error' => $e->getMessage(), ...$empty];
+        }
+    }
+
+    /**
      * Phase 3 of the router-wizard request (2026-10-15), scoped deliberately
      * narrow after a real live incident: manually removing/re-adding a
      * bridge port on a board with hardware switch-chip offload silently

@@ -151,6 +151,23 @@ class ApiClient {
     return _request(() => _dio.delete(path));
   }
 
+  /// Raw file download (e.g. a server-built PDF).
+  Future<List<int>> getBytes(String path, {Map<String, dynamic>? query}) async {
+    try {
+      final response = await _dio.get<List<int>>(
+        path,
+        queryParameters: query,
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return response.data ?? const [];
+    } on DioException catch (e) {
+      throw ApiException(
+        e.response?.statusCode == 403 ? 'You do not have access to this.' : 'Could not download the file. Please check your connection and try again.',
+        statusCode: e.response?.statusCode,
+      );
+    }
+  }
+
   /// Direct report (2026-12-13): "mark sold never marks after first
   /// click" -- confirmed the first tap showed no feedback at all (no
   /// error, no status change). Root cause found by inspection: every
