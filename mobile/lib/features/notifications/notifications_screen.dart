@@ -9,6 +9,8 @@ import '../../widgets/empty_state.dart';
 import 'notification_repository.dart';
 import 'notification_settings_screen.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Phase 4 (2026-12-18): the in-app notification list -- sales, voucher
 /// activations, payment problems, router alerts, billing and withdrawals.
 class NotificationsScreen extends ConsumerStatefulWidget {
@@ -81,15 +83,15 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Notifications'),
+        title: Text(tr('Notifications')),
         actions: [
           IconButton(
-            tooltip: 'Mark all as read',
+            tooltip: tr('Mark all as read'),
             icon: const Icon(Icons.done_all),
             onPressed: _markAllRead,
           ),
           IconButton(
-            tooltip: 'Notification settings',
+            tooltip: tr('Notification settings'),
             icon: const Icon(Icons.tune),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(
@@ -108,21 +110,25 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
             }
             if (loadError != null && items.isEmpty) {
               return ListView(
-                children: const [
+                children: [
                   Padding(
                     padding: EdgeInsets.all(32),
-                    child: Center(child: Text('Could not load notifications.')),
+                    child: Center(
+                      child: Text(tr('Could not load notifications.')),
+                    ),
                   ),
                 ],
               );
             }
             if (items.isEmpty) {
               return ListView(
-                children: const [
+                children: [
                   EmptyState(
                     icon: Icons.notifications_none,
-                    title: 'No notifications yet',
-                    message: 'Sales, router alerts and billing reminders will show up here.',
+                    title: tr('No notifications yet'),
+                    message: tr(
+                      'Sales, router alerts and billing reminders will show up here.',
+                    ),
                   ),
                 ],
               );
@@ -192,7 +198,7 @@ class NotificationBell extends ConsumerWidget {
     final unread = ref.watch(unreadNotificationCountProvider).value ?? 0;
 
     return IconButton(
-      tooltip: 'Notifications',
+      tooltip: tr('Notifications'),
       icon: Badge(
         isLabelVisible: unread > 0,
         label: Text(unread > 99 ? '99+' : '$unread'),

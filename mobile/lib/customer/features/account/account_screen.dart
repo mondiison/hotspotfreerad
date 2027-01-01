@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../i18n/language_tile.dart';
+
 import '../../auth/customer_auth_controller.dart';
 import '../../../lock/app_lock_service.dart';
 import '../../../theming/app_theme.dart';
+
+import 'package:mobile/i18n/i18n.dart';
 
 class CustomerAccountScreen extends ConsumerStatefulWidget {
   const CustomerAccountScreen({super.key});
@@ -104,18 +108,22 @@ class _CustomerAccountScreenState extends ConsumerState<CustomerAccountScreen> {
         Padding(
           padding: const EdgeInsets.only(left: 4, bottom: 8),
           child: Text(
-            'Security',
+            tr('Security'),
             style: Theme.of(context).textTheme.titleSmall,
           ),
         ),
         Card(
           child: SwitchListTile(
             secondary: const Icon(Icons.fingerprint),
-            title: const Text('App lock'),
+            title: Text(tr('App lock')),
             subtitle: Text(
               _lockSupported
-                  ? 'Require your fingerprint, face, or device PIN to reopen the app.'
-                  : 'Set up a fingerprint, face unlock, or screen lock on this device first.',
+                  ? tr(
+                      'Require your fingerprint, face, or device PIN to reopen the app.',
+                    )
+                  : tr(
+                      'Set up a fingerprint, face unlock, or screen lock on this device first.',
+                    ),
             ),
             value: _lockEnabled ?? false,
             onChanged: (_lockEnabled == null || !_lockSupported)
@@ -123,11 +131,12 @@ class _CustomerAccountScreenState extends ConsumerState<CustomerAccountScreen> {
                 : _toggleLock,
           ),
         ),
+        const Card(child: LanguageTile()),
         const SizedBox(height: 24),
         OutlinedButton.icon(
           onPressed: () => _confirmLogout(context, ref),
           icon: const Icon(Icons.logout),
-          label: const Text('Sign out'),
+          label: Text(tr('Sign out')),
         ),
       ],
     );
@@ -137,15 +146,15 @@ class _CustomerAccountScreenState extends ConsumerState<CustomerAccountScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Sign out?'),
+        title: Text(tr('Sign out?')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Sign out'),
+            child: Text(tr('Sign out')),
           ),
         ],
       ),

@@ -11,12 +11,14 @@ import '../../models/pppoe_subscriber.dart';
 import 'create_pppoe_subscriber_screen.dart';
 import 'pppoe_repository.dart';
 
-const _statusOptions = <String, String>{
-  '': 'All',
-  'active': 'Active',
-  'expiring_soon': 'Expiring soon',
-  'expired': 'Expired',
-  'disabled': 'Disabled',
+import 'package:mobile/i18n/i18n.dart';
+
+Map<String, String> get _statusOptions => <String, String>{
+  '': tr('All'),
+  'active': tr('Active'),
+  'expiring_soon': tr('Expiring soon'),
+  'expired': tr('Expired'),
+  'disabled': tr('Disabled'),
 };
 
 /// "For tenant that have pppoe client how do they handle it, is it covered
@@ -71,7 +73,7 @@ class _PppoeSubscribersScreenState extends ConsumerState<PppoeSubscribersScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Filter by status',
+                tr('Filter by status'),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 12),
@@ -124,20 +126,21 @@ class _PppoeSubscribersScreenState extends ConsumerState<PppoeSubscribersScreen>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Renew this subscriber?'),
+        title: Text(tr('Renew this subscriber?')),
         content: Text(
-          'Extends ${subscriber.username}\'s access by the full duration of '
-          'their "${subscriber.package.name}" package and records the '
-          'payment.',
+          tr(
+            'Extends :username\'s access by the full duration of their ":name" package and records the payment.',
+            {'username': subscriber.username, 'name': subscriber.package.name},
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Renew'),
+            child: Text(tr('Renew')),
           ),
         ],
       ),
@@ -149,7 +152,11 @@ class _PppoeSubscribersScreenState extends ConsumerState<PppoeSubscribersScreen>
       if (!mounted) return;
       setState(_load);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${subscriber.username} renewed.')),
+        SnackBar(
+          content: Text(
+            tr(':username renewed.', {'username': subscriber.username}),
+          ),
+        ),
       );
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -169,8 +176,8 @@ class _PppoeSubscribersScreenState extends ConsumerState<PppoeSubscribersScreen>
             ? TextField(
                 controller: _searchController,
                 autofocus: true,
-                decoration: const InputDecoration(
-                  hintText: 'Search subscribers...',
+                decoration: InputDecoration(
+                  hintText: tr('Search subscribers...'),
                   border: InputBorder.none,
                 ),
                 onChanged: _onSearchChanged,
@@ -179,7 +186,7 @@ class _PppoeSubscribersScreenState extends ConsumerState<PppoeSubscribersScreen>
         actions: [
           IconButton(
             icon: Icon(_searching ? Icons.close : Icons.search),
-            tooltip: _searching ? 'Close search' : 'Search',
+            tooltip: _searching ? tr('Close search') : tr('Search'),
             onPressed: _toggleSearch,
           ),
           IconButton(
@@ -187,7 +194,7 @@ class _PppoeSubscribersScreenState extends ConsumerState<PppoeSubscribersScreen>
               isLabelVisible: _status.isNotEmpty,
               child: const Icon(Icons.filter_list),
             ),
-            tooltip: 'Filter',
+            tooltip: tr('Filter'),
             onPressed: _openFilterSheet,
           ),
         ],
@@ -201,7 +208,11 @@ class _PppoeSubscribersScreenState extends ConsumerState<PppoeSubscribersScreen>
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
               child: InputChip(
-                label: Text('Status: ${_statusOptions[_status] ?? _status}'),
+                label: Text(
+                  tr('Status: :value', {
+                    'value': _statusOptions[_status] ?? _status,
+                  }),
+                ),
                 onPressed: _openFilterSheet,
                 onDeleted: _status.isEmpty
                     ? null
@@ -225,8 +236,12 @@ class _PppoeSubscribersScreenState extends ConsumerState<PppoeSubscribersScreen>
                     padding: const EdgeInsets.all(24),
                     child: Text(
                       error is ApiException && error.statusCode == 403
-                          ? 'Your account does not have permission to manage PPPoE subscribers. Ask an admin to grant it.'
-                          : 'Could not load subscribers: $error',
+                          ? tr(
+                              'Your account does not have permission to manage PPPoE subscribers. Ask an admin to grant it.',
+                            )
+                          : tr('Could not load subscribers: :error', {
+                              'error': error,
+                            }),
                       textAlign: TextAlign.center,
                     ),
                   );
@@ -236,10 +251,10 @@ class _PppoeSubscribersScreenState extends ConsumerState<PppoeSubscribersScreen>
                 if (subscribers.isEmpty) {
                   return EmptyState(
                     icon: Icons.settings_ethernet,
-                    title: 'No PPPoE subscribers here',
+                    title: tr('No PPPoE subscribers here'),
                     message: canManagePppoe
-                        ? 'Tap + to add one, or try a different filter.'
-                        : 'Try a different filter.',
+                        ? tr('Tap + to add one, or try a different filter.')
+                        : tr('Try a different filter.'),
                   );
                 }
 
@@ -327,7 +342,7 @@ class _SubscriberTile extends StatelessWidget {
       trailing: canRenew
           ? IconButton(
               icon: const Icon(Icons.autorenew),
-              tooltip: 'Renew',
+              tooltip: tr('Renew'),
               onPressed: onRenew,
             )
           : null,

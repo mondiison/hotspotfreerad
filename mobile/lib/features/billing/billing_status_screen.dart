@@ -8,6 +8,8 @@ import '../../models/client_billing.dart';
 import 'billing_providers.dart';
 import 'billing_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Client-only (Part C, 2026-12-08) -- mirrors resources/views/client/billing.blade.php's
 /// own shape (status card, then a monthly/annual picker with "Save X%"
 /// messaging when a subscription needs payment) rather than inventing a
@@ -27,12 +29,12 @@ class BillingStatusScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(locked ? 'Subscription expired' : 'Billing'),
+        title: Text(locked ? tr('Subscription expired') : tr('Billing')),
         automaticallyImplyLeading: !locked,
         actions: [
           if (locked)
             IconButton(
-              tooltip: 'Sign out',
+              tooltip: tr('Sign out'),
               icon: const Icon(Icons.logout),
               onPressed: () =>
                   ref.read(authControllerProvider.notifier).logout(),
@@ -50,7 +52,7 @@ class BillingStatusScreen extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Text(
-                'Could not load billing status: $error',
+                tr('Could not load billing status: :error', {'error': error}),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -115,10 +117,12 @@ class _LockedBanner extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                'Your subscription has expired. Vouchers, routers, packages '
-                'and reports are paused until you renew -- including '
-                'customer voucher redemption. Pay below to restore access '
-                'immediately.',
+                tr(
+                  'Your subscription has expired. Vouchers, routers, packages '
+                  'and reports are paused until you renew -- including '
+                  'customer voucher redemption. Pay below to restore access '
+                  'immediately.',
+                ),
                 style: TextStyle(color: colors.onErrorContainer),
               ),
             ),
@@ -145,9 +149,9 @@ class _StatusCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Plan', style: Theme.of(context).textTheme.labelMedium),
+            Text(tr('Plan'), style: Theme.of(context).textTheme.labelMedium),
             Text(
-              status.plan ?? 'No plan',
+              status.plan ?? tr('No plan'),
               style: Theme.of(context).textTheme.titleLarge,
             ),
             if (status.amount != null && status.currency != null)
@@ -156,7 +160,7 @@ class _StatusCard extends StatelessWidget {
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
             const SizedBox(height: 16),
-            Text('Status', style: Theme.of(context).textTheme.labelMedium),
+            Text(tr('Status'), style: Theme.of(context).textTheme.labelMedium),
             Row(
               children: [
                 Chip(
@@ -169,14 +173,18 @@ class _StatusCard extends StatelessWidget {
                 if (status.isTrialing && status.trialEndsAt != null)
                   Expanded(
                     child: Text(
-                      'Trial ends ${dateFormat.format(status.trialEndsAt!)}',
+                      tr('Trial ends :value', {
+                        'value': dateFormat.format(status.trialEndsAt!),
+                      }),
                     ),
                   ),
                 if (status.status == 'active' &&
                     status.currentPeriodEndsAt != null)
                   Expanded(
                     child: Text(
-                      'Renews ${dateFormat.format(status.currentPeriodEndsAt!)}',
+                      tr('Renews :value', {
+                        'value': dateFormat.format(status.currentPeriodEndsAt!),
+                      }),
                     ),
                   ),
               ],
@@ -184,7 +192,9 @@ class _StatusCard extends StatelessWidget {
             if (status.isPastDue) ...[
               const SizedBox(height: 12),
               Text(
-                'Payment is overdue -- new vouchers can\'t be created or sold until this is paid.',
+                tr(
+                  'Payment is overdue -- new vouchers can\'t be created or sold until this is paid.',
+                ),
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ],
@@ -255,7 +265,7 @@ class _PaymentPickerState extends ConsumerState<_PaymentPicker> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Choose a billing cycle',
+              tr('Choose a billing cycle'),
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 12),
@@ -264,9 +274,11 @@ class _PaymentPickerState extends ConsumerState<_PaymentPicker> {
                 children: [
                   Expanded(
                     child: _CycleOption(
-                      label: 'Monthly',
-                      priceLabel:
-                          '${plan.currency} ${plan.price.toStringAsFixed(0)}/mo',
+                      label: tr('Monthly'),
+                      priceLabel: tr(':currency :value/mo', {
+                        'currency': plan.currency,
+                        'value': plan.price.toStringAsFixed(0),
+                      }),
                       selected: _cycle == 'monthly',
                       onTap: () => setState(() => _cycle = 'monthly'),
                     ),
@@ -275,11 +287,16 @@ class _PaymentPickerState extends ConsumerState<_PaymentPicker> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: _CycleOption(
-                        label: 'Annual',
-                        priceLabel:
-                            '${plan.currency} ${plan.annualPrice!.toStringAsFixed(0)}/yr',
+                        label: tr('Annual'),
+                        priceLabel: tr(':currency :value/yr', {
+                          'currency': plan.currency,
+                          'value': plan.annualPrice!.toStringAsFixed(0),
+                        }),
                         badge: plan.annualSavingsPercent != null
-                            ? 'Save ${plan.annualSavingsPercent}%'
+                            ? tr('Save :annualSavingsPercent%', {
+                                'annualSavingsPercent':
+                                    plan.annualSavingsPercent,
+                              })
                             : null,
                         selected: _cycle == 'annual',
                         onTap: () => setState(() => _cycle = 'annual'),
@@ -311,7 +328,7 @@ class _PaymentPickerState extends ConsumerState<_PaymentPicker> {
                         color: Colors.white,
                       ),
                     )
-                  : const Text('Pay now'),
+                  : Text(tr('Pay now')),
             ),
           ],
         ),
@@ -418,11 +435,14 @@ class _BillingCheckoutWebViewState extends State<_BillingCheckoutWebView> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Complete payment'),
+        title: Text(tr('Complete payment')),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Done', style: TextStyle(color: Colors.white)),
+            child: Text(
+              tr('Done'),
+              style: TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),

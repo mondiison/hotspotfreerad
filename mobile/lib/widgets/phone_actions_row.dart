@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:mobile/i18n/i18n.dart';
 
 /// Extracted from OperatorPaymentsScreen's own private _PhoneActionsRow
 /// (2026-12-12) once a third call site (Customer Contacts) needed the
@@ -39,7 +40,7 @@ class PhoneActionsRow extends StatelessWidget {
     await Clipboard.setData(ClipboardData(text: message ?? phone ?? ''));
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Copied to clipboard')));
+        .showSnackBar(SnackBar(content: Text(tr('Copied to clipboard'))));
   }
 
   @override
@@ -66,13 +67,13 @@ class PhoneActionsRow extends StatelessWidget {
       ),
       IconButton(
         icon: const Icon(Icons.sms_outlined),
-        tooltip: 'Text message',
+        tooltip: tr('Text message'),
         visualDensity: VisualDensity.compact,
         onPressed: () => _launch(smsUri),
       ),
       IconButton(
         icon: const Icon(Icons.copy_outlined),
-        tooltip: message != null ? 'Copy message' : 'Copy phone number',
+        tooltip: message != null ? tr('Copy message') : tr('Copy phone number'),
         visualDensity: VisualDensity.compact,
         onPressed: () => _copy(context),
       ),

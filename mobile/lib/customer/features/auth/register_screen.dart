@@ -5,6 +5,8 @@ import '../../../api/api_client.dart' show ApiException;
 import '../../auth/customer_auth_controller.dart';
 import 'verify_otp_screen.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 class CustomerRegisterScreen extends ConsumerStatefulWidget {
   const CustomerRegisterScreen({super.key});
 
@@ -66,7 +68,7 @@ class _CustomerRegisterScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Create an account')),
+      appBar: AppBar(title: Text(tr('Create an account'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -76,32 +78,36 @@ class _CustomerRegisterScreenState
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  "We'll send a one-time code to your email to verify it's really you -- your phone number stays your login.",
+                  tr(
+                    "We'll send a one-time code to your email to verify it's really you -- your phone number stays your login.",
+                  ),
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 24),
                 TextFormField(
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(labelText: 'Phone number'),
+                  decoration: InputDecoration(
+                    labelText: tr('Phone number'),
+                  ),
                   validator: (value) => (value == null || value.isEmpty)
-                      ? 'Enter your phone number'
+                      ? tr('Enter your phone number')
                       : null,
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _nameController,
-                  decoration: const InputDecoration(
-                    labelText: 'Name (optional)',
+                  decoration: InputDecoration(
+                    labelText: tr('Name (optional)'),
                   ),
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(labelText: 'Email'),
+                  decoration: InputDecoration(labelText: tr('Email')),
                   validator: (value) => (value == null || value.isEmpty)
-                      ? 'Enter your email'
+                      ? tr('Enter your email')
                       : null,
                 ),
                 if (_error != null) ...[
@@ -125,7 +131,7 @@ class _CustomerRegisterScreenState
                             color: Colors.white,
                           ),
                         )
-                      : const Text('Send code'),
+                      : Text(tr('Send code')),
                 ),
               ],
             ),

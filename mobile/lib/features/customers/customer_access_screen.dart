@@ -10,11 +10,13 @@ import '../../widgets/paged_loader.dart';
 import '../../models/customer_subscription_access.dart';
 import 'customer_repository.dart';
 
-const _statusOptions = <String, String>{
-  '': 'All',
-  'active': 'Active',
-  'expiring_soon': 'Expiring soon',
-  'expired': 'Expired',
+import 'package:mobile/i18n/i18n.dart';
+
+Map<String, String> get _statusOptions => <String, String>{
+  '': tr('All'),
+  'active': tr('Active'),
+  'expiring_soon': tr('Expiring soon'),
+  'expired': tr('Expired'),
 };
 
 /// "Customer/subscription management" mobile gap (2026-12-12) -- mirrors
@@ -69,7 +71,7 @@ class _CustomerAccessScreenState extends ConsumerState<CustomerAccessScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Filter by status',
+                tr('Filter by status'),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 12),
@@ -123,25 +125,25 @@ class _CustomerAccessScreenState extends ConsumerState<CustomerAccessScreen>
     final newMac = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Change device'),
+        title: Text(tr('Change device')),
         content: TextField(
           controller: controller,
           autofocus: true,
           inputFormatters: [MacAddressInputFormatter()],
           autocorrect: false,
-          decoration: const InputDecoration(
-            labelText: 'New MAC address',
-            helperText: 'E.g. AA:BB:CC:DD:EE:FF',
+          decoration: InputDecoration(
+            labelText: tr('New MAC address'),
+            helperText: tr('E.g. AA:BB:CC:DD:EE:FF'),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(controller.text.trim()),
-            child: const Text('Save'),
+            child: Text(tr('Save')),
           ),
         ],
       ),
@@ -155,9 +157,11 @@ class _CustomerAccessScreenState extends ConsumerState<CustomerAccessScreen>
       if (!mounted) return;
       setState(_load);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Device MAC address updated -- access has moved to the new device.',
+            tr(
+              'Device MAC address updated -- access has moved to the new device.',
+            ),
           ),
         ),
       );
@@ -176,17 +180,17 @@ class _CustomerAccessScreenState extends ConsumerState<CustomerAccessScreen>
             ? TextField(
                 controller: _searchController,
                 autofocus: true,
-                decoration: const InputDecoration(
-                  hintText: 'Search MAC, shop, package...',
+                decoration: InputDecoration(
+                  hintText: tr('Search MAC, shop, package...'),
                   border: InputBorder.none,
                 ),
                 onChanged: _onSearchChanged,
               )
-            : const Text('Access'),
+            : Text(tr('Access')),
         actions: [
           IconButton(
             icon: Icon(_searching ? Icons.close : Icons.search),
-            tooltip: _searching ? 'Close search' : 'Search',
+            tooltip: _searching ? tr('Close search') : tr('Search'),
             onPressed: _toggleSearch,
           ),
           IconButton(
@@ -194,7 +198,7 @@ class _CustomerAccessScreenState extends ConsumerState<CustomerAccessScreen>
               isLabelVisible: _status.isNotEmpty,
               child: const Icon(Icons.filter_list),
             ),
-            tooltip: 'Filter',
+            tooltip: tr('Filter'),
             onPressed: _openFilterSheet,
           ),
         ],
@@ -208,7 +212,11 @@ class _CustomerAccessScreenState extends ConsumerState<CustomerAccessScreen>
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
               child: InputChip(
-                label: Text('Status: ${_statusOptions[_status] ?? _status}'),
+                label: Text(
+                  tr('Status: :value', {
+                    'value': _statusOptions[_status] ?? _status,
+                  }),
+                ),
                 onPressed: _openFilterSheet,
                 onDeleted: _status.isEmpty
                     ? null
@@ -232,8 +240,12 @@ class _CustomerAccessScreenState extends ConsumerState<CustomerAccessScreen>
                     padding: const EdgeInsets.all(24),
                     child: Text(
                       error is ApiException && error.statusCode == 403
-                          ? 'Your account does not have permission to manage customer access. Ask an admin to grant it.'
-                          : 'Could not load access records: $error',
+                          ? tr(
+                              'Your account does not have permission to manage customer access. Ask an admin to grant it.',
+                            )
+                          : tr('Could not load access records: :error', {
+                              'error': error,
+                            }),
                       textAlign: TextAlign.center,
                     ),
                   );
@@ -241,10 +253,12 @@ class _CustomerAccessScreenState extends ConsumerState<CustomerAccessScreen>
 
                 final subscriptions = items;
                 if (subscriptions.isEmpty) {
-                  return const EmptyState(
+                  return EmptyState(
                     icon: Icons.wifi_outlined,
-                    title: 'No access records here',
-                    message: 'Customers appear here once they buy a plan or redeem a voucher.',
+                    title: tr('No access records here'),
+                    message: tr(
+                      'Customers appear here once they buy a plan or redeem a voucher.',
+                    ),
                   );
                 }
 
@@ -314,7 +328,7 @@ class _AccessTile extends StatelessWidget {
       ),
       trailing: IconButton(
         icon: const Icon(Icons.swap_horiz),
-        tooltip: 'Change device',
+        tooltip: tr('Change device'),
         onPressed: onChangeDevice,
       ),
     );

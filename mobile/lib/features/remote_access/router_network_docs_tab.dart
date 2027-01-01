@@ -9,6 +9,8 @@ import '../../models/mikrotik_router.dart';
 import '../../models/router_network_doc.dart';
 import 'remote_access_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Super-admin-only router documentation: a port faceplate, networks
 /// (VLANs) with access/trunk ports, a port table, Wi-Fi networks, a live
 /// check against the router and a PDF to share.
@@ -52,7 +54,11 @@ class _RouterNetworkDocsTabState extends ConsumerState<RouterNetworkDocsTab> {
           .runNetworkLiveCheck(widget.router.id);
       if (mounted) setState(() => _liveCheck = result);
     } catch (e) {
-      _snack(e is ApiException ? e.displayMessage : 'Live check failed: $e');
+      _snack(
+        e is ApiException
+            ? e.displayMessage
+            : tr('Live check failed: :e', {'e': e}),
+      );
     } finally {
       if (mounted) setState(() => _checking = false);
     }
@@ -70,7 +76,9 @@ class _RouterNetworkDocsTabState extends ConsumerState<RouterNetworkDocsTab> {
       );
     } catch (e) {
       _snack(
-        e is ApiException ? e.displayMessage : 'Could not get the PDF: $e',
+        e is ApiException
+            ? e.displayMessage
+            : tr('Could not get the PDF: :e', {'e': e}),
       );
     } finally {
       if (mounted) setState(() => _sharing = false);
@@ -98,7 +106,9 @@ class _RouterNetworkDocsTabState extends ConsumerState<RouterNetworkDocsTab> {
             Text(
               error is ApiException
                   ? error.displayMessage
-                  : 'Could not load the documentation: $error',
+                  : tr('Could not load the documentation: :error', {
+                      'error': error,
+                    }),
               textAlign: TextAlign.center,
             ),
           ],
@@ -117,7 +127,7 @@ class _RouterNetworkDocsTabState extends ConsumerState<RouterNetworkDocsTab> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.fact_check_outlined),
-                    label: const Text('Live check'),
+                    label: Text(tr('Live check')),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -130,7 +140,7 @@ class _RouterNetworkDocsTabState extends ConsumerState<RouterNetworkDocsTab> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.picture_as_pdf_outlined),
-                    label: const Text('Share PDF'),
+                    label: Text(tr('Share PDF')),
                   ),
                 ),
               ],
@@ -144,10 +154,10 @@ class _RouterNetworkDocsTabState extends ConsumerState<RouterNetworkDocsTab> {
             const SizedBox(height: 16),
             _Faceplate(ports: doc.ports),
             const SizedBox(height: 16),
-            _SectionTitle('Networks (VLANs)'),
+            _SectionTitle(tr('Networks (VLANs)')),
             for (final network in doc.networks) _NetworkCard(network: network),
             const SizedBox(height: 8),
-            _SectionTitle('Ports'),
+            _SectionTitle(tr('Ports')),
             Card(
               child: Column(
                 children: [
@@ -170,7 +180,9 @@ class _RouterNetworkDocsTabState extends ConsumerState<RouterNetworkDocsTab> {
                         port.mode == 'trunk'
                             ? 'Trunk, tagged ${port.taggedVlans.join(', ')}'
                             : port.mode == 'access'
-                            ? 'Access, untagged VLAN ${port.pvid}'
+                            ? tr('Access, untagged VLAN :pvid', {
+                                'pvid': port.pvid,
+                              })
                             : port.description,
                       ),
                       trailing: Text(port.modeLabel),
@@ -180,7 +192,7 @@ class _RouterNetworkDocsTabState extends ConsumerState<RouterNetworkDocsTab> {
             ),
             if (doc.wifi.isNotEmpty) ...[
               const SizedBox(height: 8),
-              _SectionTitle('Wi-Fi networks'),
+              _SectionTitle(tr('Wi-Fi networks')),
               Card(
                 child: Column(
                   children: [
@@ -203,7 +215,7 @@ class _RouterNetworkDocsTabState extends ConsumerState<RouterNetworkDocsTab> {
             ],
             const SizedBox(height: 12),
             Text(
-              'Passwords and secrets are never shown here or in the PDF.',
+              tr('Passwords and secrets are never shown here or in the PDF.'),
               style: Theme.of(context).textTheme.bodySmall,
               textAlign: TextAlign.center,
             ),
@@ -257,11 +269,14 @@ class _SummaryCard extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            row('Shop', doc.shop ?? '-'),
-            row('Model', doc.model ?? 'Not detected yet'),
-            row('NAS identifier', doc.nasIdentifier ?? '-'),
-            row('Tunnel', tunnel.isEmpty ? '-' : tunnel),
-            row('Bridge', '${doc.bridge} (VLAN filtering)'),
+            row(tr('Shop'), doc.shop ?? '-'),
+            row(tr('Model'), doc.model ?? tr('Not detected yet')),
+            row(tr('NAS identifier'), doc.nasIdentifier ?? '-'),
+            row(tr('Tunnel'), tunnel.isEmpty ? '-' : tunnel),
+            row(
+              tr('Bridge'),
+              tr(':bridge (VLAN filtering)', {'bridge': doc.bridge}),
+            ),
           ],
         ),
       ),
@@ -377,13 +392,13 @@ class _NetworkCard extends StatelessWidget {
                 Text('VLAN ${network.vlanId}'),
               ],
             ),
-            line('Gateway', network.gateway),
-            line('Addresses', '${network.pool} (${network.addressing})'),
-            line('Access ports', network.accessPorts.join(', ')),
-            line('Tagged on', network.taggedPorts.join(', ')),
+            line(tr('Gateway'), network.gateway),
+            line(tr('Addresses'), '${network.pool} (${network.addressing})'),
+            line(tr('Access ports'), network.accessPorts.join(', ')),
+            line(tr('Tagged on'), network.taggedPorts.join(', ')),
             if (network.wifiInterfaces.isNotEmpty)
               line('Wi-Fi', network.wifiInterfaces.join(', ')),
-            line('Who can join', network.access),
+            line(tr('Who can join'), network.access),
           ],
         ),
       ),
@@ -418,7 +433,10 @@ class _LiveCheckCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Live check', style: Theme.of(context).textTheme.titleSmall),
+            Text(
+              tr('Live check'),
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -430,7 +448,7 @@ class _LiveCheckCard extends StatelessWidget {
                     color: Colors.green,
                     size: 18,
                   ),
-                  label: Text('${result.ok} match'),
+                  label: Text(tr(':ok match', {'ok': result.ok})),
                 ),
                 Chip(
                   avatar: const Icon(
@@ -438,18 +456,22 @@ class _LiveCheckCard extends StatelessWidget {
                     color: Colors.orange,
                     size: 18,
                   ),
-                  label: Text('${result.warnings} warning'),
+                  label: Text(
+                    tr(':warnings warning', {'warnings': result.warnings}),
+                  ),
                 ),
                 Chip(
                   avatar: const Icon(Icons.error, color: Colors.red, size: 18),
-                  label: Text('${result.problems} different'),
+                  label: Text(
+                    tr(':problems different', {'problems': result.problems}),
+                  ),
                 ),
               ],
             ),
             if (issues.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: 8),
-                child: Text('The router matches its documentation.'),
+                child: Text(tr('The router matches its documentation.')),
               ),
             for (final issue in issues)
               ListTile(
@@ -461,7 +483,10 @@ class _LiveCheckCard extends StatelessWidget {
                 ),
                 title: Text('${issue.area}: ${issue.check}'),
                 subtitle: Text(
-                  'Expected ${issue.expected}, router has ${issue.actual}',
+                  tr('Expected :expected, router has :actual', {
+                    'expected': issue.expected,
+                    'actual': issue.actual,
+                  }),
                 ),
               ),
           ],

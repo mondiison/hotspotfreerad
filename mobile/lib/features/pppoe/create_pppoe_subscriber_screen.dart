@@ -8,6 +8,8 @@ import '../vouchers/voucher_providers.dart' show shopsProvider;
 import 'pppoe_providers.dart';
 import 'pppoe_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// "For tenant that have pppoe client how do they handle it, is it covered
 /// on the mobile app, lets fix the gap" (2026-12-12) -- mirrors
 /// CreateVoucherScreen's own shop/package-picker shape, with the extra
@@ -54,7 +56,7 @@ class _CreatePppoeSubscriberScreenState
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedShop == null || _selectedPackage == null) {
-      setState(() => _error = 'Pick a shop and a package first.');
+      setState(() => _error = tr('Pick a shop and a package first.'));
       return;
     }
 
@@ -90,18 +92,21 @@ class _CreatePppoeSubscriberScreenState
     final shopsAsync = ref.watch(shopsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('New PPPoE subscriber')),
+      appBar: AppBar(title: Text(tr('New PPPoE subscriber'))),
       body: shopsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) =>
-            Center(child: Text('Could not load shops: $error')),
+        error: (error, _) => Center(
+          child: Text(tr('Could not load shops: :error', {'error': error})),
+        ),
         data: (shops) {
           if (shops.isEmpty) {
-            return const Center(
+            return Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Text(
-                  'No shops found for your account yet. Ask an admin to set one up on the web dashboard first.',
+                  tr(
+                    'No shops found for your account yet. Ask an admin to set one up on the web dashboard first.',
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -121,7 +126,7 @@ class _CreatePppoeSubscriberScreenState
                 children: [
                   DropdownButtonFormField<Shop>(
                     initialValue: _selectedShop,
-                    decoration: const InputDecoration(labelText: 'Shop'),
+                    decoration: InputDecoration(labelText: tr('Shop')),
                     items: shops
                         .map(
                           (shop) => DropdownMenuItem(
@@ -134,30 +139,36 @@ class _CreatePppoeSubscriberScreenState
                       _selectedShop = shop;
                       _selectedPackage = null;
                     }),
-                    validator: (value) => value == null ? 'Pick a shop' : null,
+                    validator: (value) =>
+                        value == null ? tr('Pick a shop') : null,
                   ),
                   const SizedBox(height: 16),
                   if (_selectedShop == null)
-                    const InputDecorator(
-                      decoration: InputDecoration(labelText: 'PPPoE package'),
-                      child: Text('Pick a shop first'),
+                    InputDecorator(
+                      decoration: InputDecoration(
+                        labelText: tr('PPPoE package'),
+                      ),
+                      child: Text(tr('Pick a shop first')),
                     )
                   else
                     packagesAsync!.when(
                       loading: () => const LinearProgressIndicator(),
-                      error: (error, _) =>
-                          Text('Could not load packages: $error'),
+                      error: (error, _) => Text(
+                        tr('Could not load packages: :error', {'error': error}),
+                      ),
                       data: (packages) {
                         if (packages.isEmpty) {
-                          return const Text(
-                            'This shop has no active PPPoE package yet. '
-                            'Create one on the web dashboard first.',
+                          return Text(
+                            tr(
+                              'This shop has no active PPPoE package yet. '
+                              'Create one on the web dashboard first.',
+                            ),
                           );
                         }
                         return DropdownButtonFormField<PackagePlan>(
                           initialValue: _selectedPackage,
-                          decoration: const InputDecoration(
-                            labelText: 'PPPoE package',
+                          decoration: InputDecoration(
+                            labelText: tr('PPPoE package'),
                           ),
                           items: packages
                               .map(
@@ -172,54 +183,54 @@ class _CreatePppoeSubscriberScreenState
                           onChanged: (package) =>
                               setState(() => _selectedPackage = package),
                           validator: (value) =>
-                              value == null ? 'Pick a package' : null,
+                              value == null ? tr('Pick a package') : null,
                         );
                       },
                     ),
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _usernameController,
-                    decoration: const InputDecoration(
-                      labelText: 'PPPoE username',
+                    decoration: InputDecoration(
+                      labelText: tr('PPPoE username'),
                     ),
                     validator: (value) =>
                         (value == null || value.trim().isEmpty)
-                        ? 'Required'
+                        ? tr('Required')
                         : null,
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _passwordController,
                     obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'PPPoE password',
+                    decoration: InputDecoration(
+                      labelText: tr('PPPoE password'),
                     ),
                     validator: (value) => (value == null || value.length < 6)
-                        ? 'At least 6 characters'
+                        ? tr('At least 6 characters')
                         : null,
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _fullNameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Customer name (optional)',
+                    decoration: InputDecoration(
+                      labelText: tr('Customer name (optional)'),
                     ),
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _phoneController,
                     keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'Phone (optional)',
-                      helperText: 'Local number, or + and the country code',
+                    decoration: InputDecoration(
+                      labelText: tr('Phone (optional)'),
+                      helperText: tr('Local number, or + and the country code'),
                     ),
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                      labelText: 'Email (optional)',
+                    decoration: InputDecoration(
+                      labelText: tr('Email (optional)'),
                     ),
                   ),
                   if (_error != null) ...[
@@ -243,7 +254,7 @@ class _CreatePppoeSubscriberScreenState
                               color: Colors.white,
                             ),
                           )
-                        : const Text('Create subscriber'),
+                        : Text(tr('Create subscriber')),
                   ),
                 ],
               ),

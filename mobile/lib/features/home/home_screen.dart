@@ -35,6 +35,8 @@ import '../vouchers/voucher_providers.dart';
 import 'dashboard_repository.dart';
 import 'online_sessions_screen.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// "the kpi and stats on the mobile app have not change" (2026-12-12) --
 /// the web admin dashboard's own "Needs Your Attention" oversight figures
 /// were built web-only and never reached the mobile Home screen. Operator
@@ -190,7 +192,7 @@ class HomeScreen extends ConsumerWidget {
                       canManagePackages ||
                       canProvisionRouters) ...[
                     Text(
-                      'Quick actions',
+                      tr('Quick actions'),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 10),
@@ -200,7 +202,7 @@ class HomeScreen extends ConsumerWidget {
                           Expanded(
                             child: _ActionTile(
                               icon: Icons.confirmation_number_outlined,
-                              label: 'New vouchers',
+                              label: tr('New vouchers'),
                               onTap: () => Navigator.of(context).push(
                                 MaterialPageRoute(
                                   builder: (_) => const CreateVoucherScreen(),
@@ -212,7 +214,7 @@ class HomeScreen extends ConsumerWidget {
                           Expanded(
                             child: _ActionTile(
                               icon: Icons.sell_outlined,
-                              label: 'New plan',
+                              label: tr('New plan'),
                               onTap: () => Navigator.of(context).push(
                                 MaterialPageRoute(
                                   builder: (_) => const PackageFormScreen(),
@@ -224,7 +226,7 @@ class HomeScreen extends ConsumerWidget {
                           Expanded(
                             child: _ActionTile(
                               icon: Icons.router_outlined,
-                              label: 'Add router',
+                              label: tr('Add router'),
                               onTap: () => Navigator.of(context).push(
                                 MaterialPageRoute(
                                   builder: (_) => const AddRouterScreen(),
@@ -284,7 +286,7 @@ class _HomeHeader extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const BrandWordmark(size: 14, product: 'Business'),
+                      BrandWordmark(size: 14, product: tr('Business')),
                       const SizedBox(height: 16),
                       Text(
                         'Welcome back${firstName != null ? ', $firstName' : ''}',
@@ -315,7 +317,7 @@ class _HomeHeader extends ConsumerWidget {
                   // Profile menu (2026-12-28): profile and sign out, like
                   // the web's account menu.
                   child: PopupMenuButton<String>(
-                    tooltip: 'Account',
+                    tooltip: tr('Account'),
                     offset: const Offset(0, 44),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
@@ -331,17 +333,17 @@ class _HomeHeader extends ConsumerWidget {
                         final confirmed = await showDialog<bool>(
                           context: context,
                           builder: (dialogContext) => AlertDialog(
-                            title: const Text('Sign out?'),
+                            title: Text(tr('Sign out?')),
                             actions: [
                               TextButton(
                                 onPressed: () =>
                                     Navigator.pop(dialogContext, false),
-                                child: const Text('Cancel'),
+                                child: Text(tr('Cancel')),
                               ),
                               FilledButton(
                                 onPressed: () =>
                                     Navigator.pop(dialogContext, true),
-                                child: const Text('Sign out'),
+                                child: Text(tr('Sign out')),
                               ),
                             ],
                           ),
@@ -376,21 +378,21 @@ class _HomeHeader extends ConsumerWidget {
                         ),
                       ),
                       const PopupMenuDivider(),
-                      const PopupMenuItem<String>(
+                      PopupMenuItem<String>(
                         value: 'profile',
                         child: ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: Icon(Icons.person_outline),
-                          title: Text('Profile'),
+                          title: Text(tr('Profile')),
                         ),
                       ),
-                      const PopupMenuItem<String>(
+                      PopupMenuItem<String>(
                         value: 'logout',
                         child: ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: Icon(Icons.logout, color: Color(0xFFDC2626)),
                           title: Text(
-                            'Sign out',
+                            tr('Sign out'),
                             style: TextStyle(color: Color(0xFFDC2626)),
                           ),
                         ),
@@ -485,14 +487,16 @@ class _BillingBanner extends ConsumerWidget {
               ),
               title: Text(
                 status.isTrialing
-                    ? 'Your free trial is ending'
-                    : 'Your subscription payment is due',
+                    ? tr('Your free trial is ending')
+                    : tr('Your subscription payment is due'),
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.onErrorContainer,
                 ),
               ),
               subtitle: Text(
-                'Pay now to keep selling vouchers and packages without interruption.',
+                tr(
+                  'Pay now to keep selling vouchers and packages without interruption.',
+                ),
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.onErrorContainer,
                 ),
@@ -503,7 +507,7 @@ class _BillingBanner extends ConsumerWidget {
                     builder: (_) => const BillingStatusScreen(),
                   ),
                 ),
-                child: const Text('Pay now'),
+                child: Text(tr('Pay now')),
               ),
             ),
           ),
@@ -540,7 +544,7 @@ class _FinanceCard extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'This month',
+                          tr('This month'),
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                         const SizedBox(height: 4),
@@ -593,7 +597,7 @@ class _AttentionCard extends ConsumerWidget {
           if (attention.hotspotDueSoon > 0)
             _AttentionRow(
               icon: Icons.wifi,
-              label: 'Hotspot expiring (24h)',
+              label: tr('Hotspot expiring (24h)'),
               count: attention.hotspotDueSoon,
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const CustomerAccessScreen()),
@@ -602,7 +606,7 @@ class _AttentionCard extends ConsumerWidget {
           if (attention.pppoeDueSoon > 0 && (viewer?.canManagePppoe ?? false))
             _AttentionRow(
               icon: Icons.cable_outlined,
-              label: 'PPPoE due soon (7d)',
+              label: tr('PPPoE due soon (7d)'),
               count: attention.pppoeDueSoon,
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(
@@ -613,7 +617,7 @@ class _AttentionCard extends ConsumerWidget {
           if (attention.posDueSoon > 0 && (viewer?.canManagePos ?? false))
             _AttentionRow(
               icon: Icons.point_of_sale_outlined,
-              label: 'POS due soon (7d)',
+              label: tr('POS due soon (7d)'),
               count: attention.posDueSoon,
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const PosDevicesScreen()),
@@ -622,7 +626,7 @@ class _AttentionCard extends ConsumerWidget {
           if (attention.vouchersAwaitingRedemption > 0)
             _AttentionRow(
               icon: Icons.confirmation_number_outlined,
-              label: 'Vouchers unclaimed',
+              label: tr('Vouchers unclaimed'),
               count: attention.vouchersAwaitingRedemption,
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(
@@ -633,7 +637,7 @@ class _AttentionCard extends ConsumerWidget {
           if (attention.paymentAttentionCount > 0)
             _AttentionRow(
               icon: Icons.receipt_outlined,
-              label: 'Payment issues (24h)',
+              label: tr('Payment issues (24h)'),
               count: attention.paymentAttentionCount,
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute(
@@ -644,7 +648,7 @@ class _AttentionCard extends ConsumerWidget {
           if (attention.offlineRouterCount > 0)
             _AttentionRow(
               icon: Icons.router_outlined,
-              label: 'Routers offline',
+              label: tr('Routers offline'),
               count: attention.offlineRouterCount,
               onTap: null,
             ),
@@ -667,7 +671,7 @@ class _AttentionCard extends ConsumerWidget {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        'Needs your attention',
+                        tr('Needs your attention'),
                         style: Theme.of(context).textTheme.titleSmall,
                       ),
                     ],
@@ -742,7 +746,7 @@ class _UsersOnlineStatCard extends ConsumerWidget {
 
     return _StatCard(
       icon: Icons.people_outline,
-      label: 'Users online',
+      label: tr('Users online'),
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) =>
@@ -776,7 +780,7 @@ class _ShopsStatCard extends ConsumerWidget {
 
     return _StatCard(
       icon: Icons.store_outlined,
-      label: 'Shops',
+      label: tr('Shops'),
       onTap: onTap,
       value: shopsAsync.when(
         data: (shops) => '${shops.length}',
@@ -798,7 +802,7 @@ class _RoutersStatCard extends ConsumerWidget {
 
     return _StatCard(
       icon: Icons.router_outlined,
-      label: 'Routers online',
+      label: tr('Routers online'),
       onTap: onTap,
       value: routersAsync.when(
         data: (routers) =>
@@ -821,7 +825,7 @@ class _VoucherStatCard extends ConsumerWidget {
 
     return _StatCard(
       icon: Icons.confirmation_number_outlined,
-      label: 'Voucher batches',
+      label: tr('Voucher batches'),
       onTap: onTap,
       value: batchesAsync.when(
         data: (batches) => '${batches.where((b) => b.status != 'void').length}',
@@ -843,7 +847,7 @@ class _PackagesStatCard extends ConsumerWidget {
 
     return _StatCard(
       icon: Icons.inventory_2_outlined,
-      label: 'Active plans',
+      label: tr('Active plans'),
       onTap: onTap,
       value: packagesAsync.when(
         data: (packages) => '${packages.where((p) => p.isActive).length}',
@@ -979,10 +983,10 @@ class _OperatorFinanceCard extends ConsumerWidget {
               children: [
                 Row(
                   children: [
-                    Text('At a glance', style: theme.textTheme.titleSmall),
+                    Text(tr('At a glance'), style: theme.textTheme.titleSmall),
                     const Spacer(),
                     Text(
-                      'Reports',
+                      tr('Reports'),
                       style: TextStyle(
                         color: theme.colorScheme.primary,
                         fontWeight: FontWeight.w600,
@@ -1001,7 +1005,7 @@ class _OperatorFinanceCard extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: _FinanceFigure(
-                        label: 'Today',
+                        label: tr('Today'),
                         value: today != null
                             ? money(today.summary.revenue)
                             : '--',
@@ -1012,7 +1016,7 @@ class _OperatorFinanceCard extends ConsumerWidget {
                     ),
                     Expanded(
                       child: _FinanceFigure(
-                        label: 'This month',
+                        label: tr('This month'),
                         value: month != null
                             ? money(month.summary.revenue)
                             : '--',
@@ -1036,12 +1040,16 @@ class _OperatorFinanceCard extends ConsumerWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          'Expenses ${money(month.summary.expenses)}',
+                          tr('Expenses :value', {
+                            'value': money(month.summary.expenses),
+                          }),
                           style: theme.textTheme.bodySmall,
                         ),
                       ),
                       Text(
-                        'Est. profit ${money(month.summary.estimatedProfit)}',
+                        tr('Est. profit :value', {
+                          'value': money(month.summary.estimatedProfit),
+                        }),
                         style: theme.textTheme.bodySmall?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),

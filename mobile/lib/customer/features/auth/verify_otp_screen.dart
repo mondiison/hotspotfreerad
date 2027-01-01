@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../api/api_client.dart' show ApiException;
 import '../../auth/customer_auth_controller.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 class CustomerVerifyOtpScreen extends ConsumerStatefulWidget {
   const CustomerVerifyOtpScreen({super.key, required this.phone});
 
@@ -39,7 +41,7 @@ class _CustomerVerifyOtpScreenState
     if (!_formKey.currentState!.validate()) return;
 
     if (_pinController.text != _pinConfirmController.text) {
-      setState(() => _error = 'PINs do not match.');
+      setState(() => _error = tr('PINs do not match.'));
       return;
     }
 
@@ -56,7 +58,9 @@ class _CustomerVerifyOtpScreenState
             phone: widget.phone,
             otp: _otpController.text.trim(),
             pin: _pinController.text,
-            deviceName: Platform.isAndroid ? 'Android device' : 'Mobile device',
+            deviceName: Platform.isAndroid
+                ? tr('Android device')
+                : tr('Mobile device'),
           );
 
       // CustomerAuthController's state flips to authenticated here, which
@@ -87,7 +91,7 @@ class _CustomerVerifyOtpScreenState
           .read(customerAuthControllerProvider.notifier)
           .resendOtp(widget.phone);
       if (mounted)
-        setState(() => _info = 'A new code has been sent to your email.');
+        setState(() => _info = tr('A new code has been sent to your email.'));
     } on ApiException catch (e) {
       setState(() => _error = e.displayMessage);
     } finally {
@@ -98,7 +102,7 @@ class _CustomerVerifyOtpScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Verify your email')),
+      appBar: AppBar(title: Text(tr('Verify your email'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -108,18 +112,20 @@ class _CustomerVerifyOtpScreenState
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Enter the code we sent to your email, then choose a PIN you\'ll use to sign in from now on.',
+                  tr(
+                    'Enter the code we sent to your email, then choose a PIN you\'ll use to sign in from now on.',
+                  ),
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 24),
                 TextFormField(
                   controller: _otpController,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Verification code',
+                  decoration: InputDecoration(
+                    labelText: tr('Verification code'),
                   ),
                   validator: (value) => (value == null || value.isEmpty)
-                      ? 'Enter the code'
+                      ? tr('Enter the code')
                       : null,
                 ),
                 const SizedBox(height: 16),
@@ -127,9 +133,11 @@ class _CustomerVerifyOtpScreenState
                   controller: _pinController,
                   obscureText: true,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Choose a PIN'),
+                  decoration: InputDecoration(
+                    labelText: tr('Choose a PIN'),
+                  ),
                   validator: (value) => (value == null || value.length < 4)
-                      ? 'PIN must be at least 4 digits'
+                      ? tr('PIN must be at least 4 digits')
                       : null,
                 ),
                 const SizedBox(height: 16),
@@ -137,9 +145,11 @@ class _CustomerVerifyOtpScreenState
                   controller: _pinConfirmController,
                   obscureText: true,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Confirm PIN'),
+                  decoration: InputDecoration(
+                    labelText: tr('Confirm PIN'),
+                  ),
                   validator: (value) => (value == null || value.isEmpty)
-                      ? 'Confirm your PIN'
+                      ? tr('Confirm your PIN')
                       : null,
                   onFieldSubmitted: (_) => _submit(),
                 ),
@@ -173,12 +183,14 @@ class _CustomerVerifyOtpScreenState
                             color: Colors.white,
                           ),
                         )
-                      : const Text('Verify & continue'),
+                      : Text(tr('Verify & continue')),
                 ),
                 const SizedBox(height: 16),
                 TextButton(
                   onPressed: _resending ? null : _resend,
-                  child: Text(_resending ? 'Sending...' : 'Resend code'),
+                  child: Text(
+                    _resending ? tr('Sending...') : tr('Resend code'),
+                  ),
                 ),
               ],
             ),

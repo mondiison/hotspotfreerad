@@ -16,12 +16,14 @@ import '../../models/expense_summary.dart';
 import 'expense_form_screen.dart';
 import 'expense_repository.dart';
 
-const _presets = [
-  ('today', 'Today'),
-  ('last_7_days', '7 days'),
-  ('this_month', 'This month'),
-  ('last_month', 'Last month'),
-  ('this_year', 'This year'),
+import 'package:mobile/i18n/i18n.dart';
+
+List<(String, String)> get _presets => [
+  ('today', tr('Today')),
+  ('last_7_days', tr('7 days')),
+  ('this_month', tr('This month')),
+  ('last_month', tr('Last month')),
+  ('this_year', tr('This year')),
 ];
 
 /// "Tenant should be able to track expenses and see/export report"
@@ -153,28 +155,46 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         build: (context) => [
-          pw.Header(level: 0, text: 'Expense report'),
-          pw.Text('${summary.from} to ${summary.to}'),
+          pw.Header(level: 0, text: tr('Expense report')),
+          pw.Text(tr(':from to :to', {'from': summary.from, 'to': summary.to})),
           pw.SizedBox(height: 12),
-          pw.Text('Expenses: ${summary.count}'),
-          pw.Text('Total spent: ${_numberFormat.format(summary.total)}'),
-          pw.Text('Recurring: ${_numberFormat.format(summary.recurring)}'),
+          pw.Text(tr('Expenses: :count', {'count': summary.count})),
+          pw.Text(
+            tr('Total spent: :value', {
+              'value': _numberFormat.format(summary.total),
+            }),
+          ),
+          pw.Text(
+            tr('Recurring: :value', {
+              'value': _numberFormat.format(summary.recurring),
+            }),
+          ),
           if (summary.budget > 0) ...[
-            pw.Text('Budget: ${_numberFormat.format(summary.budget)}'),
+            pw.Text(
+              tr('Budget: :value', {
+                'value': _numberFormat.format(summary.budget),
+              }),
+            ),
             if (summary.budgetVariance != null)
               pw.Text(
-                'Remaining: ${_numberFormat.format(summary.budgetVariance!)}',
+                tr('Remaining: :value', {
+                  'value': _numberFormat.format(summary.budgetVariance!),
+                }),
               ),
             if (summary.budgetUsage != null)
-              pw.Text('Budget usage: ${summary.budgetUsage}%'),
+              pw.Text(
+                tr('Budget usage: :budgetUsage%', {
+                  'budgetUsage': summary.budgetUsage,
+                }),
+              ),
           ],
           pw.SizedBox(height: 16),
           pw.Text(
-            'By category',
+            tr('By category'),
             style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
           ),
           pw.TableHelper.fromTextArray(
-            headers: ['Category', 'Count', 'Amount'],
+            headers: [tr('Category'), tr('Count'), tr('Amount')],
             data: summary.categoryRows
                 .map(
                   (row) => [
@@ -187,11 +207,11 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
           ),
           pw.SizedBox(height: 16),
           pw.Text(
-            'Expenses',
+            tr('Expenses'),
             style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
           ),
           pw.TableHelper.fromTextArray(
-            headers: ['Date', 'Title', 'Category', 'Amount'],
+            headers: [tr('Date'), tr('Title'), tr('Category'), tr('Amount')],
             data: expenses
                 .map(
                   (expense) => [
@@ -199,7 +219,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                         ? _dateFormat.format(expense.incurredOn!)
                         : '',
                     expense.title,
-                    expense.categoryName ?? 'Uncategorized',
+                    expense.categoryName ?? tr('Uncategorized'),
                     _numberFormat.format(expense.amount),
                   ],
                 )
@@ -226,7 +246,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Expenses'),
+        title: Text(tr('Expenses')),
         actions: [
           FutureBuilder<(ExpenseSummary, List<Expense>)>(
             future: _future,
@@ -235,7 +255,7 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
               final (summary, expenses) = snapshot.data!;
               return IconButton(
                 icon: const Icon(Icons.ios_share),
-                tooltip: 'Export report',
+                tooltip: tr('Export report'),
                 onPressed: () async =>
                     _exportPdf(summary, await _allExpenses()),
               );
@@ -257,11 +277,13 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                   }
                   if (snapshot.error is _PickTenantFirst) {
                     return ListView(
-                      children: const [
+                      children: [
                         EmptyState(
                           icon: Icons.business_outlined,
-                          title: 'Choose a tenant',
-                          message: 'Pick the tenant whose expenses you want to see or record.',
+                          title: tr('Choose a tenant'),
+                          message: tr(
+                            'Pick the tenant whose expenses you want to see or record.',
+                          ),
                         ),
                       ],
                     );
@@ -274,7 +296,9 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                         child: Text(
                           error is ApiException
                               ? error.displayMessage
-                              : 'Could not load expenses: $error',
+                              : tr('Could not load expenses: :error', {
+                                  'error': error,
+                                }),
                           textAlign: TextAlign.center,
                         ),
                       ),
@@ -309,14 +333,14 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                         children: [
                           Expanded(
                             child: _StatCard(
-                              label: 'Expenses',
+                              label: tr('Expenses'),
                               value: '${summary.count}',
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: _StatCard(
-                              label: 'Total spent',
+                              label: tr('Total spent'),
                               value: _numberFormat.format(summary.total),
                             ),
                           ),
@@ -328,14 +352,14 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                           children: [
                             Expanded(
                               child: _StatCard(
-                                label: 'Budget',
+                                label: tr('Budget'),
                                 value: _numberFormat.format(summary.budget),
                               ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: _StatCard(
-                                label: 'Remaining',
+                                label: tr('Remaining'),
                                 value: summary.budgetVariance != null
                                     ? _numberFormat.format(
                                         summary.budgetVariance!,
@@ -361,7 +385,9 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                                   .onErrorContainer,
                             ),
                             title: Text(
-                              '${summary.overdueCount} recurring expense(s) overdue',
+                              tr(':overdueCount recurring expense(s) overdue', {
+                                'overdueCount': summary.overdueCount,
+                              }),
                               style: TextStyle(
                                 color: Theme.of(context)
                                     .colorScheme
@@ -373,10 +399,12 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                       ],
                       const SizedBox(height: 24),
                       if (expenses.isEmpty)
-                        const EmptyState(
+                        EmptyState(
                           icon: Icons.account_balance_wallet_outlined,
-                          title: 'No expenses in this period',
-                          message: 'Record costs like rent, data and power to see your real profit.',
+                          title: tr('No expenses in this period'),
+                          message: tr(
+                            'Record costs like rent, data and power to see your real profit.',
+                          ),
                         )
                       else
                         Card(
@@ -390,7 +418,8 @@ class _ExpensesScreenState extends ConsumerState<ExpensesScreen> {
                                     [
                                       if (expense.incurredOn != null)
                                         _dateFormat.format(expense.incurredOn!),
-                                      expense.categoryName ?? 'Uncategorized',
+                                      expense.categoryName ??
+                                          tr('Uncategorized'),
                                       if (expense.vendor != null)
                                         expense.vendor!,
                                     ].join(' · '),

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
+import 'package:mobile/i18n/i18n.dart';
 
 final appLockServiceProvider = Provider<AppLockService>((ref) {
   return AppLockService();
@@ -52,7 +53,7 @@ class AppLockService {
   Future<bool> authenticate() async {
     try {
       return await _auth.authenticate(
-        localizedReason: 'Unlock MMS Radius',
+        localizedReason: tr('Unlock MMS Radius'),
         biometricOnly: false,
         persistAcrossBackgrounding: true,
       );

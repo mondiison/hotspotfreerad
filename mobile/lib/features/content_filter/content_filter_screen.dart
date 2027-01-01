@@ -6,6 +6,8 @@ import '../../models/shop.dart';
 import '../vouchers/voucher_providers.dart';
 import 'content_filter_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Content filter (2026-12-26): the same three steps as the web page --
 /// two protection switches, tap-to-block categories, and the shop's own
 /// list of websites. Nothing reaches the routers until Save.
@@ -99,8 +101,10 @@ class _ContentFilterScreenState extends ConsumerState<ContentFilterScreen> {
       final domain = _normalize(entry);
       if (domain == null) {
         setState(
-          () => _inputError =
-              '"$entry" isn\'t a website address. Use a form like example.com.',
+          () => _inputError = tr(
+            '":entry" isn\'t a website address. Use a form like example.com.',
+            {'entry': entry},
+          ),
         );
         return;
       }
@@ -134,7 +138,9 @@ class _ContentFilterScreenState extends ConsumerState<ContentFilterScreen> {
       if (!mounted) return;
       setState(() => _apply(saved));
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Saved. Your routers are being updated.')),
+        SnackBar(
+          content: Text(tr('Saved. Your routers are being updated.')),
+        ),
       );
     } catch (e) {
       if (mounted) {
@@ -150,7 +156,7 @@ class _ContentFilterScreenState extends ConsumerState<ContentFilterScreen> {
     final shopsAsync = ref.watch(shopsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Content Filter')),
+      appBar: AppBar(title: Text(tr('Content Filter'))),
       body: shopsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => Center(
@@ -158,7 +164,7 @@ class _ContentFilterScreenState extends ConsumerState<ContentFilterScreen> {
         ),
         data: (shops) {
           if (shops.isEmpty) {
-            return const Center(child: Text('Add a shop first.'));
+            return Center(child: Text(tr('Add a shop first.')));
           }
           if (_shopId == null) {
             WidgetsBinding.instance.addPostFrameCallback(
@@ -178,10 +184,10 @@ class _ContentFilterScreenState extends ConsumerState<ContentFilterScreen> {
                   onPressed: (_dirty && !_saving) ? _save : null,
                   child: Text(
                     _saving
-                        ? 'Saving...'
+                        ? tr('Saving...')
                         : _dirty
-                        ? 'Save changes'
-                        : 'All changes saved',
+                        ? tr('Save changes')
+                        : tr('All changes saved'),
                   ),
                 ),
               ),
@@ -201,8 +207,8 @@ class _ContentFilterScreenState extends ConsumerState<ContentFilterScreen> {
             padding: const EdgeInsets.only(bottom: 16),
             child: DropdownButtonFormField<int>(
               initialValue: _shopId,
-              decoration: const InputDecoration(
-                labelText: 'Shop',
+              decoration: InputDecoration(
+                labelText: tr('Shop'),
                 isDense: true,
               ),
               items: [
@@ -227,74 +233,92 @@ class _ContentFilterScreenState extends ConsumerState<ContentFilterScreen> {
           if (!state.allowed)
             Card(
               color: theme.colorScheme.errorContainer,
-              child: const Padding(
+              child: Padding(
                 padding: EdgeInsets.all(12),
                 child: Text(
-                  'Your plan doesn\'t include the content filter. You can still turn everything off.',
+                  tr(
+                    'Your plan doesn\'t include the content filter. You can still turn everything off.',
+                  ),
                 ),
               ),
             ),
-          _card('Protection', 'One switch each, kept up to date for you.', [
-            SwitchListTile(
-              secondary: const Icon(Icons.block_outlined),
-              title: const Text('Block adult content'),
-              subtitle: const Text(
-                'Adult sites. Also blocks malware and scams.',
-              ),
-              value: _blockAdult,
-              onChanged: (v) => _changed(() {
-                _blockAdult = v;
-                if (v) _blockMalware = true;
-              }),
-            ),
-            // 2026-12-27: the adult filter always blocks malware too, so
-            // instead of a locked switch, say so plainly.
-            if (_blockAdult)
-              const ListTile(
-                leading: Icon(Icons.check_circle, color: Colors.green),
-                title: Text('Malware & scam sites are blocked too'),
-                subtitle: Text(
-                  'Included with adult blocking. Turn adult blocking off to choose this separately.',
-                ),
-              )
-            else
-              SwitchListTile(
-                secondary: const Icon(Icons.bug_report_outlined),
-                title: const Text('Block malware & scam sites'),
-                subtitle: const Text('Phishing and sites that spread viruses.'),
-                value: _blockMalware,
-                onChanged: (v) => _changed(() => _blockMalware = v),
-              ),
-          ]),
-          _card('Block a category', 'Tap to block a whole group of sites.', [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final category in state.catalog)
-                    FilterChip(
-                      avatar: Icon(
-                        _icons[category.key] ?? Icons.public,
-                        size: 18,
-                      ),
-                      label: Text('${category.label} (${category.siteCount})'),
-                      tooltip: category.description,
-                      selected: _categories.contains(category.key),
-                      onSelected: (on) => _changed(
-                        () => on
-                            ? _categories.add(category.key)
-                            : _categories.remove(category.key),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ]),
           _card(
-            'Your blocked websites',
-            'Type an address like example.com. Its pages and subdomains are blocked too.',
+            tr('Protection'),
+            tr('One switch each, kept up to date for you.'),
+            [
+              SwitchListTile(
+                secondary: const Icon(Icons.block_outlined),
+                title: Text(tr('Block adult content')),
+                subtitle: Text(
+                  tr('Adult sites. Also blocks malware and scams.'),
+                ),
+                value: _blockAdult,
+                onChanged: (v) => _changed(() {
+                  _blockAdult = v;
+                  if (v) _blockMalware = true;
+                }),
+              ),
+              // 2026-12-27: the adult filter always blocks malware too, so
+              // instead of a locked switch, say so plainly.
+              if (_blockAdult)
+                ListTile(
+                  leading: Icon(Icons.check_circle, color: Colors.green),
+                  title: Text(tr('Malware & scam sites are blocked too')),
+                  subtitle: Text(
+                    tr(
+                      'Included with adult blocking. Turn adult blocking off to choose this separately.',
+                    ),
+                  ),
+                )
+              else
+                SwitchListTile(
+                  secondary: const Icon(Icons.bug_report_outlined),
+                  title: Text(tr('Block malware & scam sites')),
+                  subtitle: Text(
+                    tr('Phishing and sites that spread viruses.'),
+                  ),
+                  value: _blockMalware,
+                  onChanged: (v) => _changed(() => _blockMalware = v),
+                ),
+            ],
+          ),
+          _card(
+            tr('Block a category'),
+            tr('Tap to block a whole group of sites.'),
+            [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final category in state.catalog)
+                      FilterChip(
+                        avatar: Icon(
+                          _icons[category.key] ?? Icons.public,
+                          size: 18,
+                        ),
+                        label: Text(
+                          '${category.label} (${category.siteCount})',
+                        ),
+                        tooltip: category.description,
+                        selected: _categories.contains(category.key),
+                        onSelected: (on) => _changed(
+                          () => on
+                              ? _categories.add(category.key)
+                              : _categories.remove(category.key),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          _card(
+            tr('Your blocked websites'),
+            tr(
+              'Type an address like example.com. Its pages and subdomains are blocked too.',
+            ),
             [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
@@ -316,7 +340,7 @@ class _ContentFilterScreenState extends ConsumerState<ContentFilterScreen> {
                     ),
                     const SizedBox(width: 8),
                     IconButton.filledTonal(
-                      tooltip: 'Add',
+                      tooltip: tr('Add'),
                       onPressed: _add,
                       icon: const Icon(Icons.add),
                     ),
@@ -327,7 +351,7 @@ class _ContentFilterScreenState extends ConsumerState<ContentFilterScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                 child: _domains.isEmpty
                     ? Text(
-                        'No websites added yet.',
+                        tr('No websites added yet.'),
                         style: theme.textTheme.bodySmall,
                       )
                     : Wrap(
@@ -342,37 +366,39 @@ class _ContentFilterScreenState extends ConsumerState<ContentFilterScreen> {
                                     .where((d) => d != domain)
                                     .toList(),
                               ),
-                              deleteButtonTooltipMessage: 'Unblock',
+                              deleteButtonTooltipMessage: tr('Unblock'),
                             ),
                         ],
                       ),
               ),
             ],
           ),
-          _card('Routers', null, [
+          _card(tr('Routers'), null, [
             if (state.routers.isEmpty)
-              const ListTile(
-                title: Text('No routers yet'),
-                subtitle: Text('Settings apply as soon as one is added.'),
+              ListTile(
+                title: Text(tr('No routers yet')),
+                subtitle: Text(tr('Settings apply as soon as one is added.')),
               ),
             for (final router in state.routers)
               ListTile(
                 leading: const Icon(Icons.router_outlined),
                 title: Text(router.name),
                 subtitle: router.status == 'failed'
-                    ? const Text('Router not reachable, will retry.')
+                    ? Text(tr('Router not reachable, will retry.'))
                     : null,
                 trailing: switch (router.status) {
-                  'applied' => const Chip(label: Text('Up to date')),
+                  'applied' => Chip(label: Text(tr('Up to date'))),
                   'failed' => const Icon(Icons.warning_amber_outlined),
-                  _ => const Chip(label: Text('Updating')),
+                  _ => Chip(label: Text(tr('Updating'))),
                 },
               ),
           ]),
           Padding(
             padding: const EdgeInsets.only(top: 4, bottom: 8),
             child: Text(
-              'Blocking applies to everyone on this shop\'s routers. Someone using a VPN can still get around it.',
+              tr(
+                'Blocking applies to everyone on this shop\'s routers. Someone using a VPN can still get around it.',
+              ),
               style: theme.textTheme.bodySmall,
             ),
           ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:mobile/i18n/i18n.dart';
 
 /// "can we have preview of the template on mobile" (2026-12-12) -- hosts
 /// HotspotTemplatePreviewController's own signed-URL page in-app, mirroring
@@ -43,7 +44,13 @@ class _TemplatePreviewWebViewScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('Preview: ${widget.templateLabel}')),
+      appBar: AppBar(
+        title: Text(
+          tr('Preview: :templateLabel', {
+            'templateLabel': widget.templateLabel,
+          }),
+        ),
+      ),
       body: Stack(
         children: [
           WebViewWidget(controller: _controller),

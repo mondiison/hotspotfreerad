@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:mobile/i18n/i18n.dart';
 
 /// Loading for filterable list screens (2026-12-28). Keeps the last results
 /// on screen while a new filter loads (a thin progress bar shows instead of
@@ -79,7 +80,7 @@ class _LiveSearchFieldState extends State<LiveSearchField> {
         suffixIcon: _controller.text.isEmpty
             ? null
             : IconButton(
-                tooltip: 'Clear',
+                tooltip: tr('Clear'),
                 icon: const Icon(Icons.close),
                 onPressed: () {
                   _controller.clear();

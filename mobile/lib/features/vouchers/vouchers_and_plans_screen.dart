@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../packages/packages_list_screen.dart';
 import 'batch_list_screen.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Which half of the Vouchers tab is showing: 0 = Vouchers, 1 = Plans.
 /// A provider (not local state) so Home's "Plans" tile can switch to it
 /// before jumping to the Vouchers tab.
@@ -62,15 +64,15 @@ class _SegmentToggle extends StatelessWidget implements PreferredSizeWidget {
         width: double.infinity,
         child: SegmentedButton<int>(
           showSelectedIcon: false,
-          segments: const [
+          segments: [
             ButtonSegment(
               value: 0,
-              label: Text('Vouchers'),
+              label: Text(tr('Vouchers')),
               icon: Icon(Icons.confirmation_number_outlined),
             ),
             ButtonSegment(
               value: 1,
-              label: Text('Plans'),
+              label: Text(tr('Plans')),
               icon: Icon(Icons.inventory_2_outlined),
             ),
           ],

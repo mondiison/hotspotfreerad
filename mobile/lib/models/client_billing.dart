@@ -1,3 +1,5 @@
+import 'package:mobile/i18n/i18n.dart';
+
 /// Backs GET /api/client/billing/plans -- the platform-wide price list
 /// every tenant's Clients subscribe from (Part C, 2026-12-08: plans are no
 /// longer tenant-owned, see ClientBillingPlan's own backend docblock).
@@ -125,13 +127,19 @@ class ClientCheckoutResult {
   /// checkout already accepts for the identical response shape).
   String get displayMessage {
     return switch (unavailableReason) {
-      'no_plan' => 'No billing plan is set up for your account yet. Contact your provider.',
-      'annual_not_available' => 'Annual billing isn\'t available for your plan yet -- try monthly instead.',
-      'gateway_not_configured' =>
+      'no_plan' => tr(
+        'No billing plan is set up for your account yet. Contact your provider.',
+      ),
+      'annual_not_available' => tr(
+        'Annual billing isn\'t available for your plan yet -- try monthly instead.',
+      ),
+      'gateway_not_configured' => tr(
         'Online payment isn\'t set up yet. Contact your provider.',
-      'missing_credentials' =>
+      ),
+      'missing_credentials' => tr(
         'Online payment isn\'t set up yet. Contact your provider.',
-      _ => 'Could not start checkout right now. Please try again shortly.',
+      ),
+      _ => tr('Could not start checkout right now. Please try again shortly.'),
     };
   }
 }

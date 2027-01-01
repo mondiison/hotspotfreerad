@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:mobile/i18n/i18n.dart';
 
 /// Hosts a gateway's own checkout URL (Monnify/Paystack/Squad/Stripe, or
 /// Flutterwave OPay) in-app. Deliberately does NOT try to detect "payment
@@ -50,11 +51,14 @@ class _CheckoutWebViewScreenState extends State<CheckoutWebViewScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Complete payment'),
+        title: Text(tr('Complete payment')),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Done', style: TextStyle(color: Colors.white)),
+            child: Text(
+              tr('Done'),
+              style: TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),

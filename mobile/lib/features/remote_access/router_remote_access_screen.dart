@@ -8,6 +8,8 @@ import '../../models/mikrotik_router.dart';
 import '../../models/router_credentials.dart';
 import 'remote_access_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// 2026-12-11, direct request ("no router details expose to clients or
 /// tenants, they only see the basic settings that concerns the router
 /// setup, ssid management"): the raw tunnel IP + read-only Winbox/SSH/
@@ -58,7 +60,7 @@ class _RouterRemoteAccessScreenState
       final result = await ref
           .read(remoteAccessRepositoryProvider)
           .updateAntiTethering(widget.router.id, enabled);
-      _notify(result['message'] as String? ?? 'Saved.');
+      _notify(result['message'] as String? ?? tr('Saved.'));
     } on ApiException catch (e) {
       setState(() => _preventTethering = !enabled);
       _notify(e.displayMessage);
@@ -103,7 +105,7 @@ class _RouterRemoteAccessScreenState
 
   Future<void> _copy(String label, String value) async {
     await Clipboard.setData(ClipboardData(text: value));
-    _notify('$label copied to clipboard');
+    _notify(tr(':label copied to clipboard', {'label': label}));
   }
 
   /// No response at all (statusCode null) almost always means this phone
@@ -111,13 +113,15 @@ class _RouterRemoteAccessScreenState
   /// disconnects every device on it, so the change was applied but the
   /// confirmation never arrived (live report, 2026-12-25).
   String _wifiChangeErrorMessage(ApiException e) => e.statusCode == null
-      ? 'The change was sent, but the confirmation didn\x27t arrive. If this phone is on this router\x27s Wi-Fi, the change disconnected it: reconnect with the new name or password to confirm.'
+      ? tr(
+          'The change was sent, but the confirmation didn\x27t arrive. If this phone is on this router\x27s Wi-Fi, the change disconnected it: reconnect with the new name or password to confirm.',
+        )
       : e.displayMessage;
 
   Future<void> _saveSsid() async {
     final ssid = _ssidController.text.trim();
     if (ssid.isEmpty) {
-      _notify('Enter a Wi-Fi name first.');
+      _notify(tr('Enter a Wi-Fi name first.'));
       return;
     }
 
@@ -129,9 +133,9 @@ class _RouterRemoteAccessScreenState
       final success = result['success'] as bool? ?? false;
       _notify(
         success
-            ? 'Wi-Fi name updated.'
+            ? tr('Wi-Fi name updated.')
             : (result['error'] as String? ??
-                  'The router rejected this change.'),
+                  tr('The router rejected this change.')),
       );
     } on ApiException catch (e) {
       _notify(_wifiChangeErrorMessage(e));
@@ -143,7 +147,7 @@ class _RouterRemoteAccessScreenState
   Future<void> _saveMgmtSsid() async {
     final ssid = _mgmtSsidController.text.trim();
     if (ssid.isEmpty) {
-      _notify('Enter a Wi-Fi name first.');
+      _notify(tr('Enter a Wi-Fi name first.'));
       return;
     }
 
@@ -155,9 +159,9 @@ class _RouterRemoteAccessScreenState
       final success = result['success'] as bool? ?? false;
       _notify(
         success
-            ? 'Management Wi-Fi name updated.'
+            ? tr('Management Wi-Fi name updated.')
             : (result['error'] as String? ??
-                  'The router rejected this change.'),
+                  tr('The router rejected this change.')),
       );
     } on ApiException catch (e) {
       _notify(_wifiChangeErrorMessage(e));
@@ -169,7 +173,7 @@ class _RouterRemoteAccessScreenState
   Future<void> _saveMgmtPassword() async {
     final password = _mgmtPasswordController.text.trim();
     if (password.length < 8) {
-      _notify('Password must be at least 8 characters.');
+      _notify(tr('Password must be at least 8 characters.'));
       return;
     }
 
@@ -181,9 +185,9 @@ class _RouterRemoteAccessScreenState
       final success = result['success'] as bool? ?? false;
       _notify(
         success
-            ? 'Management Wi-Fi password updated.'
+            ? tr('Management Wi-Fi password updated.')
             : (result['error'] as String? ??
-                  'The router rejected this change.'),
+                  tr('The router rejected this change.')),
       );
     } on ApiException catch (e) {
       _notify(_wifiChangeErrorMessage(e));
@@ -199,8 +203,8 @@ class _RouterRemoteAccessScreenState
     if (password ? value.length < 8 : value.isEmpty) {
       _notify(
         password
-            ? 'Password must be at least 8 characters.'
-            : 'Enter a Wi-Fi name first.',
+            ? tr('Password must be at least 8 characters.')
+            : tr('Enter a Wi-Fi name first.'),
       );
       return;
     }
@@ -217,15 +221,15 @@ class _RouterRemoteAccessScreenState
       _notify(
         success
             ? (password
-                  ? 'POS Wi-Fi password updated.'
-                  : 'POS Wi-Fi name updated.')
+                  ? tr('POS Wi-Fi password updated.')
+                  : tr('POS Wi-Fi name updated.'))
             : (result['error'] as String? ??
-                  'The router rejected this change.'),
+                  tr('The router rejected this change.')),
       );
     } on ApiException catch (e) {
       _notify(_wifiChangeErrorMessage(e));
     } catch (_) {
-      _notify('Something went wrong. Please try again.');
+      _notify(tr('Something went wrong. Please try again.'));
     } finally {
       if (mounted) {
         setState(
@@ -254,8 +258,8 @@ class _RouterRemoteAccessScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Change Wi-Fi name',
+                Text(
+                  tr('Change Wi-Fi name'),
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 4),
@@ -268,19 +272,23 @@ class _RouterRemoteAccessScreenState
                 // controllers as defense in depth).
                 if (widget.router.hasBuiltinWifi) ...[
                   Text(
-                    'Updates the hotspot\'s broadcast SSID directly -- no Winbox needed.',
+                    tr(
+                      'Updates the hotspot\'s broadcast SSID directly -- no Winbox needed.',
+                    ),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   const SizedBox(height: 12),
                   _SsidField(
                     controller: _ssidController,
-                    label: 'Wi-Fi name',
+                    label: tr('Wi-Fi name'),
                     saving: _savingSsid,
                     onSave: _saveSsid,
                   ),
                 ] else
                   Text(
-                    'This router has no built-in Wi-Fi radio enabled, so there\'s no SSID to change here.',
+                    tr(
+                      'This router has no built-in Wi-Fi radio enabled, so there\'s no SSID to change here.',
+                    ),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
               ],
@@ -293,13 +301,15 @@ class _RouterRemoteAccessScreenState
           const SizedBox(height: 16),
           Card(
             child: SwitchListTile(
-              title: const Text('Stop hotspot sharing'),
+              title: Text(tr('Stop hotspot sharing')),
               // Confirmed live 2026-12-19: with APs in router/NAT mode the AP
               // itself is the extra hop, so every customer loses internet.
-              subtitle: const Text(
-                'Customers can\'t share their hotspot connection with other phones or laptops.\n\n'
-                'Only turn this on if customers connect directly to this router or through access points in bridge (AP) mode. '
-                'Access points in router/NAT mode will cut everyone off -- customers log in but get no internet.',
+              subtitle: Text(
+                tr(
+                  'Customers can\'t share their hotspot connection with other phones or laptops.\n\n'
+                  'Only turn this on if customers connect directly to this router or through access points in bridge (AP) mode. '
+                  'Access points in router/NAT mode will cut everyone off -- customers log in but get no internet.',
+                ),
               ),
               isThreeLine: true,
               value: _preventTethering,
@@ -315,28 +325,30 @@ class _RouterRemoteAccessScreenState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Change management Wi-Fi',
+                  Text(
+                    tr('Change management Wi-Fi'),
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Your own fallback network for reaching this router -- not the customer '
-                    'hotspot.',
+                    tr(
+                      'Your own fallback network for reaching this router -- not the customer '
+                      'hotspot.',
+                    ),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   const SizedBox(height: 12),
                   _SsidField(
                     controller: _mgmtSsidController,
-                    label: 'Management Wi-Fi name',
+                    label: tr('Management Wi-Fi name'),
                     saving: _savingMgmtSsid,
                     onSave: _saveMgmtSsid,
                   ),
                   const Divider(height: 24),
                   _SsidField(
                     controller: _mgmtPasswordController,
-                    label: 'New management Wi-Fi password',
-                    helperText: 'At least 8 characters.',
+                    label: tr('New management Wi-Fi password'),
+                    helperText: tr('At least 8 characters.'),
                     obscureText: true,
                     maxLength: null,
                     saving: _savingMgmtPassword,
@@ -355,28 +367,30 @@ class _RouterRemoteAccessScreenState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Change POS Wi-Fi',
+                  Text(
+                    tr('Change POS Wi-Fi'),
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'The network your POS terminals join. Only registered POS devices get '
-                    'internet on it, even with the password.',
+                    tr(
+                      'The network your POS terminals join. Only registered POS devices get '
+                      'internet on it, even with the password.',
+                    ),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   const SizedBox(height: 12),
                   _SsidField(
                     controller: _posSsidController,
-                    label: 'POS Wi-Fi name',
+                    label: tr('POS Wi-Fi name'),
                     saving: _savingPosSsid,
                     onSave: () => _savePos(password: false),
                   ),
                   const Divider(height: 24),
                   _SsidField(
                     controller: _posPasswordController,
-                    label: 'New POS Wi-Fi password',
-                    helperText: 'At least 8 characters.',
+                    label: tr('New POS Wi-Fi password'),
+                    helperText: tr('At least 8 characters.'),
                     obscureText: true,
                     maxLength: null,
                     saving: _savingPosPassword,
@@ -438,7 +452,7 @@ class _SsidField extends StatelessWidget {
               )
             : IconButton(
                 icon: const Icon(Icons.check_circle_outline),
-                tooltip: 'Save',
+                tooltip: tr('Save'),
                 onPressed: onSave,
               ),
       ),
@@ -475,7 +489,7 @@ class _CredentialsSection extends StatelessWidget {
             child: Text(
               error is ApiException
                   ? error.displayMessage
-                  : 'Could not load credentials: $error',
+                  : tr('Could not load credentials: :error', {'error': error}),
               textAlign: TextAlign.center,
             ),
           );
@@ -513,7 +527,7 @@ class _CredentialsSection extends StatelessWidget {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            'SSH -- reachable from anywhere',
+                            tr('SSH -- reachable from anywhere'),
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                               color: Theme.of(context)
@@ -525,7 +539,9 @@ class _CredentialsSection extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'No VPN needed -- this forwards through the platform\'s own server. Use the same username/password below.',
+                        tr(
+                          'No VPN needed -- this forwards through the platform\'s own server. Use the same username/password below.',
+                        ),
                         style: TextStyle(
                           color: Theme.of(context)
                               .colorScheme
@@ -534,27 +550,31 @@ class _CredentialsSection extends StatelessWidget {
                       ),
                       const Divider(height: 24),
                       _CredentialRow(
-                        label: 'Host',
+                        label: tr('Host'),
                         value: credentials.publicSshHost!,
                         onCopy: () =>
-                            onCopy('Host', credentials.publicSshHost!),
+                            onCopy(tr('Host'), credentials.publicSshHost!),
                       ),
                       _CredentialRow(
-                        label: 'Port',
+                        label: tr('Port'),
                         value: '${credentials.publicSshPort}',
                         onCopy: () =>
-                            onCopy('Port', '${credentials.publicSshPort}'),
+                            onCopy(tr('Port'), '${credentials.publicSshPort}'),
                       ),
                       // Confirmed live (2026-12-08): the ready-to-run
                       // command, not just the separate host/port fields --
                       // one tap/copy, paste straight into a terminal.
                       _CredentialRow(
-                        label: 'Command',
+                        label: tr('Command'),
                         value:
                             'ssh ${credentials.username}@${credentials.publicSshHost} -p ${credentials.publicSshPort}',
                         onCopy: () => onCopy(
-                          'Command',
-                          'ssh ${credentials.username}@${credentials.publicSshHost} -p ${credentials.publicSshPort}',
+                          tr('Command'),
+                          tr('ssh :username@:publicSshHost -p :publicSshPort', {
+                            'username': credentials.username,
+                            'publicSshHost': credentials.publicSshHost,
+                            'publicSshPort': credentials.publicSshPort,
+                          }),
                         ),
                       ),
                     ],
@@ -570,11 +590,11 @@ class _CredentialsSection extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
-                      children: const [
+                      children: [
                         Icon(Icons.visibility_outlined, size: 20),
                         SizedBox(width: 8),
                         Text(
-                          'Read-only login',
+                          tr('Read-only login'),
                           style: TextStyle(fontWeight: FontWeight.bold),
                         ),
                       ],
@@ -587,35 +607,39 @@ class _CredentialsSection extends StatelessWidget {
                     const Divider(height: 24),
                     if (credentials.wireguardIp != null)
                       _CredentialRow(
-                        label: 'IP (WireGuard)',
+                        label: tr('IP (WireGuard)'),
                         value: credentials.wireguardIp!,
                         onCopy: () => onCopy('IP', credentials.wireguardIp!),
                       ),
                     if (credentials.zerotierIp != null)
                       _CredentialRow(
-                        label: 'IP (ZeroTier)',
+                        label: tr('IP (ZeroTier)'),
                         value: credentials.zerotierIp!,
                         onCopy: () => onCopy('IP', credentials.zerotierIp!),
                       ),
                     _CredentialRow(
-                      label: 'Winbox port',
+                      label: tr('Winbox port'),
                       value: '${credentials.winboxPort}',
-                      onCopy: () => onCopy('Port', '${credentials.winboxPort}'),
+                      onCopy: () =>
+                          onCopy(tr('Port'), '${credentials.winboxPort}'),
                     ),
                     _CredentialRow(
-                      label: 'SSH port',
+                      label: tr('SSH port'),
                       value: '${credentials.sshPort}',
-                      onCopy: () => onCopy('Port', '${credentials.sshPort}'),
+                      onCopy: () =>
+                          onCopy(tr('Port'), '${credentials.sshPort}'),
                     ),
                     _CredentialRow(
-                      label: 'Username',
+                      label: tr('Username'),
                       value: credentials.username,
-                      onCopy: () => onCopy('Username', credentials.username),
+                      onCopy: () =>
+                          onCopy(tr('Username'), credentials.username),
                     ),
                     _CredentialRow(
-                      label: 'Password',
+                      label: tr('Password'),
                       value: credentials.password,
-                      onCopy: () => onCopy('Password', credentials.password),
+                      onCopy: () =>
+                          onCopy(tr('Password'), credentials.password),
                     ),
                   ],
                 ),
@@ -657,7 +681,7 @@ class _CredentialRow extends StatelessWidget {
           ),
           IconButton(
             icon: const Icon(Icons.copy, size: 18),
-            tooltip: 'Copy $label',
+            tooltip: tr('Copy :label', {'label': label}),
             onPressed: onCopy,
           ),
         ],

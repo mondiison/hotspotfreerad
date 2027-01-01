@@ -8,6 +8,8 @@ import '../../../widgets/paged_loader.dart';
 import 'notifications_providers.dart';
 import 'notifications_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Loads 20 at a time and the next 20 as you scroll (2026-12-29).
 class CustomerNotificationsScreen extends ConsumerStatefulWidget {
   const CustomerNotificationsScreen({super.key});
@@ -70,7 +72,9 @@ class _CustomerNotificationsScreenState
                   child: Text(
                     error is ApiException
                         ? error.displayMessage
-                        : 'Could not load notifications: $error',
+                        : tr('Could not load notifications: :error', {
+                            'error': error,
+                          }),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -83,11 +87,13 @@ class _CustomerNotificationsScreenState
                 physics: const AlwaysScrollableScrollPhysics(),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                  child: const Center(
+                  child: Center(
                     child: EmptyState(
                       icon: Icons.notifications_none,
-                      title: 'No alerts yet',
-                      message: 'Payment confirmations and plan reminders will show up here.',
+                      title: tr('No alerts yet'),
+                      message: tr(
+                        'Payment confirmations and plan reminders will show up here.',
+                      ),
                     ),
                   ),
                 ),

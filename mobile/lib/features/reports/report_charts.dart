@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:mobile/i18n/i18n.dart';
 
 /// Lightweight report charts (2026-12-18, Phase 1 reports) -- plain
 /// widgets and one CustomPainter, no chart dependency. Each chart is paired
@@ -37,7 +38,7 @@ List<ChartSlice> topSlices(
       ChartSlice(sorted[i].key, sorted[i].value, reportChartPalette[i]),
   ];
   final rest = sorted.skip(5).fold<double>(0, (sum, e) => sum + e.value);
-  if (rest > 0) slices.add(ChartSlice(otherLabel, rest, reportChartOther));
+  if (rest > 0) slices.add(ChartSlice(tr(otherLabel), rest, reportChartOther));
   return slices;
 }
 
@@ -51,9 +52,9 @@ class TrendBars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (points.isEmpty) {
-      return const SizedBox(
+      return SizedBox(
         height: 120,
-        child: Center(child: Text('No sales in this period.')),
+        child: Center(child: Text(tr('No sales in this period.'))),
       );
     }
 
@@ -127,7 +128,9 @@ class TrendBars extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          'Highest: ${format.format(maxValue)}. Long-press a bar for its value.',
+          tr('Highest: :value. Long-press a bar for its value.', {
+            'value': format.format(maxValue),
+          }),
           style: theme.textTheme.bodySmall,
         ),
       ],
@@ -150,9 +153,9 @@ class DonutWithLegend extends StatelessWidget {
   Widget build(BuildContext context) {
     final total = slices.fold<double>(0, (sum, s) => sum + s.value);
     if (total <= 0) {
-      return const SizedBox(
+      return SizedBox(
         height: 120,
-        child: Center(child: Text('No sales in this period.')),
+        child: Center(child: Text(tr('No sales in this period.'))),
       );
     }
 
@@ -257,9 +260,9 @@ class BarList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (rows.isEmpty) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.symmetric(vertical: 16),
-        child: Center(child: Text('No sales in this period.')),
+        child: Center(child: Text(tr('No sales in this period.'))),
       );
     }
 

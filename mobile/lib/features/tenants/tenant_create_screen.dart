@@ -6,6 +6,8 @@ import '../../api/api_client.dart';
 import '../../auth/auth_controller.dart';
 import 'tenant_models.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Super admin: add a tenant from the app (2026-12-28). The owner gets an
 /// email with a temporary password, exactly like the web form. Optionally
 /// starts a free trial on a plan. Pops with the new tenant's id.
@@ -84,7 +86,7 @@ class _TenantCreateScreenState extends ConsumerState<TenantCreateScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(response['message'] as String? ?? 'Tenant created'),
+          content: Text(response['message'] as String? ?? tr('Tenant created')),
         ),
       );
       Navigator.of(context).pop((response['data'] as Map)['id'] as int);
@@ -103,8 +105,8 @@ class _TenantCreateScreenState extends ConsumerState<TenantCreateScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Something went wrong. Please try again.'),
+          SnackBar(
+            content: Text(tr('Something went wrong. Please try again.')),
           ),
         );
       }
@@ -117,7 +119,7 @@ class _TenantCreateScreenState extends ConsumerState<TenantCreateScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Add tenant')),
+      appBar: AppBar(title: Text(tr('Add tenant'))),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -126,31 +128,32 @@ class _TenantCreateScreenState extends ConsumerState<TenantCreateScreen> {
             TextFormField(
               controller: _name,
               decoration: InputDecoration(
-                labelText: 'Business name',
+                labelText: tr('Business name'),
                 errorText: _errors['company_name'],
               ),
               textCapitalization: TextCapitalization.words,
-              validator: (v) =>
-                  (v ?? '').trim().isEmpty ? 'Enter the business name' : null,
+              validator: (v) => (v ?? '').trim().isEmpty
+                  ? tr('Enter the business name')
+                  : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _email,
               decoration: InputDecoration(
-                labelText: 'Owner email',
-                helperText: 'They get a temporary password here.',
+                labelText: tr('Owner email'),
+                helperText: tr('They get a temporary password here.'),
                 errorText: _errors['owner_email'],
               ),
               keyboardType: TextInputType.emailAddress,
               validator: (v) => (v ?? '').contains('@')
                   ? null
-                  : 'Enter a valid email address',
+                  : tr('Enter a valid email address'),
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _phone,
               decoration: InputDecoration(
-                labelText: 'Phone (optional)',
+                labelText: tr('Phone (optional)'),
                 errorText: _errors['contact_phone'],
               ),
               keyboardType: TextInputType.phone,
@@ -163,9 +166,9 @@ class _TenantCreateScreenState extends ConsumerState<TenantCreateScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     SwitchListTile(
-                      title: const Text('Start a free trial'),
-                      subtitle: const Text(
-                        'Off: no subscription until you record a payment.',
+                      title: Text(tr('Start a free trial')),
+                      subtitle: Text(
+                        tr('Off: no subscription until you record a payment.'),
                       ),
                       value: _startTrial && _plans.isNotEmpty,
                       onChanged: _plans.isEmpty
@@ -177,7 +180,9 @@ class _TenantCreateScreenState extends ConsumerState<TenantCreateScreen> {
                         padding: const EdgeInsets.only(left: 12),
                         child: DropdownButtonFormField<int>(
                           initialValue: _planId,
-                          decoration: const InputDecoration(labelText: 'Plan'),
+                          decoration: InputDecoration(
+                            labelText: tr('Plan'),
+                          ),
                           items: [
                             for (final p in _plans)
                               DropdownMenuItem(
@@ -196,14 +201,14 @@ class _TenantCreateScreenState extends ConsumerState<TenantCreateScreen> {
                         child: TextFormField(
                           controller: _trialDays,
                           decoration: InputDecoration(
-                            labelText: 'Trial length (days)',
+                            labelText: tr('Trial length (days)'),
                             errorText: _errors['trial_days'],
                           ),
                           keyboardType: TextInputType.number,
                           validator: (v) {
                             final days = int.tryParse((v ?? '').trim());
                             return days == null || days < 1 || days > 365
-                                ? 'Between 1 and 365 days'
+                                ? tr('Between 1 and 365 days')
                                 : null;
                           },
                         ),
@@ -222,11 +227,13 @@ class _TenantCreateScreenState extends ConsumerState<TenantCreateScreen> {
                       width: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Create tenant'),
+                  : Text(tr('Create tenant')),
             ),
             const SizedBox(height: 8),
             Text(
-              'The owner signs in with the emailed temporary password and is asked to change it.',
+              tr(
+                'The owner signs in with the emailed temporary password and is asked to change it.',
+              ),
               style: theme.textTheme.bodySmall,
               textAlign: TextAlign.center,
             ),

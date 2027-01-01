@@ -12,27 +12,29 @@ import '../../widgets/phone_actions_row.dart';
 import '../vouchers/voucher_providers.dart';
 import 'payment_repository.dart';
 
-const _presetOptions = <String, String>{
-  '': 'Custom range',
-  'today': 'Today',
-  'last_7_days': '7 days',
-  'this_month': 'This month',
-  'last_month': 'Last month',
-  'this_year': 'This year',
+import 'package:mobile/i18n/i18n.dart';
+
+Map<String, String> get _presetOptions => <String, String>{
+  '': tr('Custom range'),
+  'today': tr('Today'),
+  'last_7_days': tr('7 days'),
+  'this_month': tr('This month'),
+  'last_month': tr('Last month'),
+  'this_year': tr('This year'),
 };
 
-const _statusOptions = <String, String>{
-  '': 'All statuses',
-  'attention': 'Needs attention',
-  'pending': 'Pending',
-  'successful': 'Successful',
-  'failed': 'Failed',
+Map<String, String> get _statusOptions => <String, String>{
+  '': tr('All statuses'),
+  'attention': tr('Needs attention'),
+  'pending': tr('Pending'),
+  'successful': tr('Successful'),
+  'failed': tr('Failed'),
 };
 
-const _channelOptions = <String, String>{
-  '': 'All channels',
-  'online': 'Online',
-  'offline': 'Offline',
+Map<String, String> get _channelOptions => <String, String>{
+  '': tr('All channels'),
+  'online': tr('Online'),
+  'offline': tr('Offline'),
 };
 
 /// "Transactions is missing in the features, with advance filters and
@@ -118,7 +120,7 @@ class _OperatorPaymentsScreenState extends ConsumerState<OperatorPaymentsScreen>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Date range',
+                    tr('Date range'),
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                   const SizedBox(height: 8),
@@ -138,7 +140,10 @@ class _OperatorPaymentsScreenState extends ConsumerState<OperatorPaymentsScreen>
                         .toList(),
                   ),
                   const SizedBox(height: 16),
-                  Text('Status', style: Theme.of(context).textTheme.titleSmall),
+                  Text(
+                    tr('Status'),
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
@@ -157,7 +162,7 @@ class _OperatorPaymentsScreenState extends ConsumerState<OperatorPaymentsScreen>
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Channel',
+                    tr('Channel'),
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                   const SizedBox(height: 8),
@@ -194,7 +199,7 @@ class _OperatorPaymentsScreenState extends ConsumerState<OperatorPaymentsScreen>
                             children: [
                               const SizedBox(height: 16),
                               Text(
-                                'Shop',
+                                tr('Shop'),
                                 style: Theme.of(context).textTheme.titleSmall,
                               ),
                               const SizedBox(height: 8),
@@ -203,7 +208,7 @@ class _OperatorPaymentsScreenState extends ConsumerState<OperatorPaymentsScreen>
                                 runSpacing: 8,
                                 children: [
                                   ChoiceChip(
-                                    label: const Text('All shops'),
+                                    label: Text(tr('All shops')),
                                     selected: _shopId.isEmpty,
                                     onSelected: (_) => setSheetState(
                                       () => setState(() => _shopId = ''),
@@ -237,7 +242,7 @@ class _OperatorPaymentsScreenState extends ConsumerState<OperatorPaymentsScreen>
                         setState(_load);
                         Navigator.of(sheetContext).pop();
                       },
-                      child: const Text('Apply'),
+                      child: Text(tr('Apply')),
                     ),
                   ),
                 ],
@@ -276,12 +281,12 @@ class _OperatorPaymentsScreenState extends ConsumerState<OperatorPaymentsScreen>
       setState(_load);
       if (voucherCode != null) {
         await _showCodeDialog(
-          title: 'Access restored',
+          title: tr('Access restored'),
           code: voucherCode,
           phone: payment.customerPhone,
         );
       } else {
-        _notify('Access provisioned.');
+        _notify(tr('Access provisioned.'));
       }
     } on ApiException catch (e) {
       _notify(e.displayMessage);
@@ -298,7 +303,7 @@ class _OperatorPaymentsScreenState extends ConsumerState<OperatorPaymentsScreen>
           .recoverAccess(payment.id);
       setState(_load);
       await _showCodeDialog(
-        title: 'Recovery code generated',
+        title: tr('Recovery code generated'),
         code: voucherCode,
         phone: payment.customerPhone,
       );
@@ -324,12 +329,12 @@ class _OperatorPaymentsScreenState extends ConsumerState<OperatorPaymentsScreen>
       setState(_load);
       if (voucherCode != null) {
         await _showCodeDialog(
-          title: 'Payment verified',
+          title: tr('Payment verified'),
           code: voucherCode,
           phone: payment.customerPhone,
         );
       } else {
-        _notify('Payment verified and access provisioned.');
+        _notify(tr('Payment verified and access provisioned.'));
       }
     } on ApiException catch (e) {
       _notify(e.displayMessage);
@@ -352,7 +357,7 @@ class _OperatorPaymentsScreenState extends ConsumerState<OperatorPaymentsScreen>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Give this code to the customer to redeem:'),
+            Text(tr('Give this code to the customer to redeem:')),
             const SizedBox(height: 12),
             SelectableText(
               code,
@@ -365,15 +370,17 @@ class _OperatorPaymentsScreenState extends ConsumerState<OperatorPaymentsScreen>
             const SizedBox(height: 16),
             PhoneActionsRow(
               phone: phone,
-              message:
-                  'Here is your access code: $code -- enter it under "Have a voucher?" on the hotspot sign-in page.',
+              message: tr(
+                'Here is your access code: :code -- enter it under "Have a voucher?" on the hotspot sign-in page.',
+                {'code': code},
+              ),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Done'),
+            child: Text(tr('Done')),
           ),
         ],
       ),
@@ -391,17 +398,17 @@ class _OperatorPaymentsScreenState extends ConsumerState<OperatorPaymentsScreen>
             ? TextField(
                 controller: _searchController,
                 autofocus: true,
-                decoration: const InputDecoration(
-                  hintText: 'Search reference, shop, voucher...',
+                decoration: InputDecoration(
+                  hintText: tr('Search reference, shop, voucher...'),
                   border: InputBorder.none,
                 ),
                 onChanged: _onSearchChanged,
               )
-            : const Text('Transactions'),
+            : Text(tr('Transactions')),
         actions: [
           IconButton(
             icon: Icon(_searching ? Icons.close : Icons.search),
-            tooltip: _searching ? 'Close search' : 'Search',
+            tooltip: _searching ? tr('Close search') : tr('Search'),
             onPressed: _toggleSearch,
           ),
           IconButton(
@@ -409,7 +416,7 @@ class _OperatorPaymentsScreenState extends ConsumerState<OperatorPaymentsScreen>
               isLabelVisible: _filtersActive,
               child: const Icon(Icons.filter_list),
             ),
-            tooltip: 'Filter',
+            tooltip: tr('Filter'),
             onPressed: _openFilterSheet,
           ),
         ],
@@ -430,7 +437,9 @@ class _OperatorPaymentsScreenState extends ConsumerState<OperatorPaymentsScreen>
                     child: Text(
                       error is ApiException
                           ? error.displayMessage
-                          : 'Could not load transactions: $error',
+                          : tr('Could not load transactions: :error', {
+                              'error': error,
+                            }),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -441,11 +450,13 @@ class _OperatorPaymentsScreenState extends ConsumerState<OperatorPaymentsScreen>
             final payments = items;
             if (payments.isEmpty) {
               return ListView(
-                children: const [
+                children: [
                   EmptyState(
                     icon: Icons.receipt_long_outlined,
-                    title: 'No transactions here',
-                    message: 'Payments will show here as customers buy. Try a different date range or filter.',
+                    title: tr('No transactions here'),
+                    message: tr(
+                      'Payments will show here as customers buy. Try a different date range or filter.',
+                    ),
                   ),
                 ],
               );
@@ -516,11 +527,11 @@ class _PaymentTile extends StatelessWidget {
 
     if (payment.hasAccessRecord == false && payment.status == 'successful') {
       items.add(
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'reprovision',
           child: ListTile(
             leading: Icon(Icons.build_outlined),
-            title: Text('Fix access'),
+            title: Text(tr('Fix access')),
           ),
         ),
       );
@@ -535,11 +546,11 @@ class _PaymentTile extends StatelessWidget {
         payment.voucherCode == null &&
         payment.subscriptionMac != null) {
       items.add(
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'recover',
           child: ListTile(
             leading: Icon(Icons.vpn_key_outlined),
-            title: Text('Send recovery code'),
+            title: Text(tr('Send recovery code')),
           ),
         ),
       );
@@ -551,11 +562,11 @@ class _PaymentTile extends StatelessWidget {
     // query, and an already-successful one has nothing left to verify.
     if (payment.isOnline && payment.status != 'successful') {
       items.add(
-        const PopupMenuItem(
+        PopupMenuItem(
           value: 'verify',
           child: ListTile(
             leading: Icon(Icons.refresh),
-            title: Text('Verify payment'),
+            title: Text(tr('Verify payment')),
           ),
         ),
       );
@@ -645,8 +656,8 @@ class _PaymentTile extends StatelessWidget {
                 const SizedBox(width: 4),
                 Text(
                   payment.hasAccessRecord == true
-                      ? 'Provisioned'
-                      : 'Not provisioned',
+                      ? tr('Provisioned')
+                      : tr('Not provisioned'),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: payment.hasAccessRecord == true
                         ? Colors.green
@@ -675,7 +686,9 @@ class _PaymentTile extends StatelessWidget {
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
-                    'Code: ${payment.voucherCode}',
+                    tr('Code: :voucherCode', {
+                      'voucherCode': payment.voucherCode,
+                    }),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontWeight: FontWeight.bold,
                       fontFamily: 'monospace',
@@ -685,7 +698,7 @@ class _PaymentTile extends StatelessWidget {
                 ),
                 IconButton(
                   icon: const Icon(Icons.copy_outlined, size: 16),
-                  tooltip: 'Copy code',
+                  tooltip: tr('Copy code'),
                   visualDensity: VisualDensity.compact,
                   onPressed: () async {
                     await Clipboard.setData(
@@ -693,7 +706,9 @@ class _PaymentTile extends StatelessWidget {
                     );
                     if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Code copied to clipboard')),
+                      SnackBar(
+                        content: Text(tr('Code copied to clipboard')),
+                      ),
                     );
                   },
                 ),
@@ -705,7 +720,9 @@ class _PaymentTile extends StatelessWidget {
             PhoneActionsRow(
               phone: payment.customerPhone,
               message: payment.voucherCode != null
-                  ? 'Your voucher code is ${payment.voucherCode}.'
+                  ? tr('Your voucher code is :voucherCode.', {
+                      'voucherCode': payment.voucherCode,
+                    })
                   : null,
               compact: true,
             ),

@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import '../../models/mikrotik_router.dart';
 import 'waiting_for_router_screen.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// The RouterOS-6 branch of step 3 of 5 -- RouterOS 6 has no REST API at
 /// all, so the phone cannot push anything to the router automatically the
 /// way it does for RouterOS 7 (see ProvisioningScreen/
@@ -31,35 +33,37 @@ class _ManualBootstrapScreenState extends State<ManualBootstrapScreen> {
       ClipboardData(text: widget.provisioningResult.bootstrapScript),
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Script copied to clipboard')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(tr('Script copied to clipboard'))),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Paste the setup script')),
+      appBar: AppBar(title: Text(tr('Paste the setup script'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'RouterOS 6 -- one manual step',
+              Text(
+                tr('RouterOS 6 -- one manual step'),
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 12),
-              const Text(
-                'Open Winbox or a terminal session to the router, paste the script below into its '
-                'command line, and press Enter. Once it finishes, come back here and continue.',
+              Text(
+                tr(
+                  'Open Winbox or a terminal session to the router, paste the script below into its '
+                  'command line, and press Enter. Once it finishes, come back here and continue.',
+                ),
               ),
               const SizedBox(height: 16),
               OutlinedButton.icon(
                 onPressed: _copyScript,
                 icon: const Icon(Icons.copy),
-                label: const Text('Copy script to clipboard'),
+                label: Text(tr('Copy script to clipboard')),
               ),
               const SizedBox(height: 12),
               Container(
@@ -83,7 +87,7 @@ class _ManualBootstrapScreenState extends State<ManualBootstrapScreen> {
                     ),
                   ),
                 ),
-                child: const Text('I\'ve pasted it -- continue'),
+                child: Text(tr('I\'ve pasted it -- continue')),
               ),
             ],
           ),

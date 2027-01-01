@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/auth_controller.dart';
 import '../../models/shop.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// A super admin acting for one tenant (2026-12-28): Shops, Users and
 /// Expenses show a "Tenant" picker at the top, and adding a shop, user or
 /// expense goes to the picked tenant. The choice is shared across those
@@ -77,16 +79,16 @@ class ActingTenantBar extends ConsumerWidget {
             key: ValueKey('acting-tenant-$valid-${list.length}'),
             initialValue: valid,
             isExpanded: true,
-            decoration: const InputDecoration(
-              labelText: 'Tenant',
+            decoration: InputDecoration(
+              labelText: tr('Tenant'),
               prefixIcon: Icon(Icons.business_outlined),
             ),
-            hint: Text(allowAll ? 'All tenants' : 'Choose a tenant'),
+            hint: Text(allowAll ? tr('All tenants') : tr('Choose a tenant')),
             items: [
               if (allowAll)
-                const DropdownMenuItem<int?>(
+                DropdownMenuItem<int?>(
                   value: null,
-                  child: Text('All tenants'),
+                  child: Text(tr('All tenants')),
                 ),
               for (final t in list)
                 DropdownMenuItem<int?>(
@@ -99,7 +101,7 @@ class ActingTenantBar extends ConsumerWidget {
           );
         },
         loading: () => const LinearProgressIndicator(),
-        error: (_, _) => const Text('Couldn\'t load tenants.'),
+        error: (_, _) => Text(tr('Couldn\'t load tenants.')),
       ),
     );
   }
@@ -123,8 +125,9 @@ class TenantFormField extends ConsumerWidget {
       data: (list) => DropdownButtonFormField<int>(
         initialValue: list.any((t) => t.id == value) ? value : null,
         isExpanded: true,
-        decoration: const InputDecoration(labelText: 'Tenant'),
-        validator: (v) => v == null ? 'Choose which tenant this is for' : null,
+        decoration: InputDecoration(labelText: tr('Tenant')),
+        validator: (v) =>
+            v == null ? tr('Choose which tenant this is for') : null,
         items: [
           for (final t in list)
             DropdownMenuItem(
@@ -135,7 +138,7 @@ class TenantFormField extends ConsumerWidget {
         onChanged: onChanged,
       ),
       loading: () => const LinearProgressIndicator(),
-      error: (_, _) => const Text('Couldn\'t load tenants.'),
+      error: (_, _) => Text(tr('Couldn\'t load tenants.')),
     );
   }
 }

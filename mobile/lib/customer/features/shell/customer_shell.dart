@@ -6,6 +6,8 @@ import '../home/home_screen.dart';
 import '../packages/shops_screen.dart';
 import '../vouchers/voucher_redeem_screen.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Which bottom tab is showing. A provider (not widget state) so the home
 /// screen's "Buy a plan" / "My vouchers" shortcuts can switch tabs.
 class CustomerTabNotifier extends Notifier<int> {
@@ -30,7 +32,12 @@ final customerTabProvider = NotifierProvider<CustomerTabNotifier, int>(
 class CustomerShell extends ConsumerWidget {
   const CustomerShell({super.key});
 
-  static const _titles = ['Home', 'Buy a plan', 'My vouchers', 'Account'];
+  static List<String> get _titles => [
+    tr('Home'),
+    tr('Buy a plan'),
+    tr('My vouchers'),
+    tr('Account'),
+  ];
 
   static const _tabs = [
     CustomerHomeScreen(),
@@ -52,26 +59,26 @@ class CustomerShell extends ConsumerWidget {
         selectedIndex: index,
         onDestinationSelected: (i) =>
             ref.read(customerTabProvider.notifier).select(i),
-        destinations: const [
+        destinations: [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
             selectedIcon: Icon(Icons.home),
-            label: 'Home',
+            label: tr('Home'),
           ),
           NavigationDestination(
             icon: Icon(Icons.shopping_bag_outlined),
             selectedIcon: Icon(Icons.shopping_bag),
-            label: 'Buy',
+            label: tr('Buy'),
           ),
           NavigationDestination(
             icon: Icon(Icons.confirmation_number_outlined),
             selectedIcon: Icon(Icons.confirmation_number),
-            label: 'Vouchers',
+            label: tr('Vouchers'),
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),
             selectedIcon: Icon(Icons.person),
-            label: 'Account',
+            label: tr('Account'),
           ),
         ],
       ),

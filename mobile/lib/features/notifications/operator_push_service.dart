@@ -8,6 +8,8 @@ import '../../auth/auth_controller.dart';
 import '../../notifications/foreground_notifications.dart';
 import 'notification_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 final operatorPushServiceProvider = Provider<OperatorPushService>(
   (ref) => OperatorPushService(ref),
 );
@@ -54,11 +56,13 @@ class OperatorPushService {
       final messaging = FirebaseMessaging.instance;
       final settings = await messaging.requestPermission();
       if (settings.authorizationStatus == AuthorizationStatus.denied) {
-        return 'Notifications are blocked for this app. Allow them in the phone\'s Settings > Apps > MMS Radius > Notifications.';
+        return tr(
+          'Notifications are blocked for this app. Allow them in the phone\'s Settings > Apps > MMS Radius > Notifications.',
+        );
       }
       final token = await messaging.getToken();
       if (token == null) {
-        return 'This phone could not get a push token from Firebase.';
+        return tr('This phone could not get a push token from Firebase.');
       }
       await _ref
           .read(apiClientProvider)
@@ -71,7 +75,7 @@ class OperatorPushService {
           );
       return null;
     } catch (e) {
-      return 'Could not register this phone for push: $e';
+      return tr('Could not register this phone for push: :e', {'e': e});
     }
   }
 

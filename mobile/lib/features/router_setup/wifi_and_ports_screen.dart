@@ -10,6 +10,8 @@ import 'provisioning_screen.dart';
 import 'router_provisioning_providers.dart';
 import 'router_provisioning_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Step 4 of 5 -- the "intelligent" step (2026-12-11): every port picker
 /// here is populated from what HardwareDetectionScreen actually found on
 /// this specific router, not a blind text field, and the whole Wi-Fi
@@ -196,9 +198,9 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
   /// its traffic.
   String? _missingPortsError() {
     final missing = <String>[
-      if (!_skipVlanTrunk && _trunkPorts.isEmpty) 'Trunk uplink',
+      if (!_skipVlanTrunk && _trunkPorts.isEmpty) tr('Trunk uplink'),
       if (_enableLan && _extraLanPorts.isEmpty) 'LAN',
-      if (_enableStaff && _extraStaffPorts.isEmpty) 'Staff & Management',
+      if (_enableStaff && _extraStaffPorts.isEmpty) tr('Staff & Management'),
       if (_enablePos && _extraPosPorts.isEmpty) 'POS',
       if (_enablePppoe && _extraPppoePorts.isEmpty) 'PPPoE',
     ];
@@ -216,11 +218,11 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
     if (!_skipVlanTrunk) return null;
 
     final unreachable = <String>[
-      if (!_enableBuiltinWifi && _extraHotspotPorts.isEmpty) 'Hotspot',
+      if (!_enableBuiltinWifi && _extraHotspotPorts.isEmpty) tr('Hotspot'),
       if (_enablePppoe && _extraPppoePorts.isEmpty) 'PPPoE',
       if (_enableLan && _extraLanPorts.isEmpty) 'LAN',
       if (_enableStaff && !_enableBuiltinWifi && _extraStaffPorts.isEmpty)
-        'Staff & Management',
+        tr('Staff & Management'),
       if (_enablePos && !_enableBuiltinWifi && _extraPosPorts.isEmpty) 'POS',
     ];
     if (unreachable.isEmpty) return null;
@@ -236,8 +238,9 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
   /// the next report of "no dual-band switch" can be settled by reading
   /// this one line instead of guessing at REST response shapes.
   String _wirelessSummary(List<String> names) {
-    if (names.isEmpty) return ' • no built-in wireless radio';
-    if (names.length == 1) return ' • wireless radio detected: ${names[0]}';
+    if (names.isEmpty) return tr(' • no built-in wireless radio');
+    if (names.length == 1)
+      return tr(' • wireless radio detected: :value', {'value': names[0]});
     return ' • ${names.length} wireless radios detected: ${names.join(', ')}';
   }
 
@@ -253,7 +256,9 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
     if (_hasSecondBand &&
         !_mergeSecondBandSsid &&
         _secondBandSsidController.text.trim().isEmpty) {
-      return 'Enter a Wi-Fi name for the second band, or switch "Use the same name on both bands" back on.';
+      return tr(
+        'Enter a Wi-Fi name for the second band, or switch "Use the same name on both bands" back on.',
+      );
     }
     return null;
   }
@@ -276,8 +281,9 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
         (_posSsidController.text.trim().isEmpty ||
             _posPasswordController.text.trim().length < 8)) {
       setState(
-        () => _error =
-            'Enter a POS Wi-Fi name and a password of at least 8 characters.',
+        () => _error = tr(
+          'Enter a POS Wi-Fi name and a password of at least 8 characters.',
+        ),
       );
       return;
     }
@@ -338,9 +344,7 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
             extraStaffPorts: _extraStaffPorts.toList(),
             extraPosPorts: _extraPosPorts.toList(),
             extraPppoePorts: _extraPppoePorts.toList(),
-            extraTrunkPorts: _skipVlanTrunk
-                ? []
-                : _trunkPorts.skip(1).toList(),
+            extraTrunkPorts: _skipVlanTrunk ? [] : _trunkPorts.skip(1).toList(),
             posSsid: (_enablePos && _enableBuiltinWifi)
                 ? _posSsidController.text.trim()
                 : null,
@@ -386,15 +390,15 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
     final hasSwitchChip = hardware.ports.any((p) => p.hasSwitchChip);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Set up ports & Wi-Fi')),
+      appBar: AppBar(title: Text(tr('Set up ports & Wi-Fi'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Step 4 of 5 -- confirm what we found',
+              Text(
+                tr('Step 4 of 5 -- confirm what we found'),
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               if (widget.startedAt != null) ...[
@@ -410,12 +414,19 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${hardware.boardName} (RouterOS ${hardware.version})',
+                        tr(':boardName (RouterOS :version)', {
+                          'boardName': hardware.boardName,
+                          'version': hardware.version,
+                        }),
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       Text(
-                        '${hardware.ports.length} Ethernet port(s) found'
-                        '${_wirelessSummary(hardware.wirelessInterfaceNames)}',
+                        tr(':length Ethernet port(s) found:value', {
+                          'length': hardware.ports.length,
+                          'value': _wirelessSummary(
+                            hardware.wirelessInterfaceNames,
+                          ),
+                        }),
                       ),
                       // 2026-12-13, direct follow-up live report: when
                       // device-mode already allows Hotspot, no dialog is
@@ -429,16 +440,18 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                       // plain status recap, not a second warning.
                       Text(
                         hardware.deviceModeAllowsHotspot
-                            ? ' • device mode: OK'
-                            : ' • device mode: still restricts Hotspot',
+                            ? tr(' • device mode: OK')
+                            : tr(' • device mode: still restricts Hotspot'),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       if (hasSwitchChip) ...[
                         const SizedBox(height: 6),
                         Text(
-                          'Some ports share a hardware switch chip -- avoid manually removing/'
-                          're-adding bridge ports on this router later, since that can silently '
-                          'break other ports.',
+                          tr(
+                            'Some ports share a hardware switch chip -- avoid manually removing/'
+                            're-adding bridge ports on this router later, since that can silently '
+                            'break other ports.',
+                          ),
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -447,13 +460,13 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                 ),
               ),
               const SizedBox(height: 20),
-              const Text(
-                'Port roles',
+              Text(
+                tr('Port roles'),
                 style: TextStyle(fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 8),
               _PortDropdown(
-                label: 'Internet / WAN port',
+                label: tr('Internet / WAN port'),
                 value: _wan1Port,
                 options: _availableFor(_wan1Port),
                 onChanged: (v) => setState(() => _wan1Port = v),
@@ -465,10 +478,12 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
               // its own dedicated access port or the built-in radio.
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('No VLAN trunk uplink'),
-                subtitle: const Text(
-                  'Frees this port. Every enabled network needs its own dedicated '
-                  'access port or built-in Wi-Fi first.',
+                title: Text(tr('No VLAN trunk uplink')),
+                subtitle: Text(
+                  tr(
+                    'Frees this port. Every enabled network needs its own dedicated '
+                    'access port or built-in Wi-Fi first.',
+                  ),
                 ),
                 value: _skipVlanTrunk,
                 onChanged: (value) => setState(() {
@@ -481,7 +496,7 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
               if (!_skipVlanTrunk) ...[
                 const SizedBox(height: 4),
                 Text(
-                  'Trunk / external AP uplink ports',
+                  tr('Trunk / external AP uplink ports'),
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
                 const SizedBox(height: 4),
@@ -490,26 +505,27 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                   ports: hardware.ports.map((p) => p.name).toList(),
                   assigned: _trunkPorts,
                   onToggle: _toggleExtraPort,
-                  optionalLabel:
-                      'The first port you pick is the main uplink. Add more for another access point or switch.',
+                  optionalLabel: tr(
+                    'The first port you pick is the main uplink. Add more for another access point or switch.',
+                  ),
                 ),
               ],
               const SizedBox(height: 12),
               if (!_skipWiredMgmtPort)
                 _PortDropdown(
-                  label: 'Management port (this phone\'s own tunnel)',
+                  label: tr('Management port (this phone\'s own tunnel)'),
                   value: _piPort,
                   options: _availableFor(_piPort),
                   onChanged: (v) => setState(() => _piPort = v),
                 )
               else
                 Text(
-                  'Wi-Fi-only management -- no wired port reserved.',
+                  tr('Wi-Fi-only management -- no wired port reserved.'),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               const SizedBox(height: 12),
               Text(
-                'Extra wired hotspot port(s) -- optional',
+                tr('Extra wired hotspot port(s) -- optional'),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               Wrap(
@@ -531,14 +547,16 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
               ),
               const SizedBox(height: 24),
               if (hardware.hasBuiltinWireless) ...[
-                const Text(
-                  'Customer hotspot Wi-Fi',
+                Text(
+                  tr('Customer hotspot Wi-Fi'),
                   style: TextStyle(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 8),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Turn on the wireless radio for customers'),
+                  title: Text(
+                    tr('Turn on the wireless radio for customers'),
+                  ),
                   value: _enableBuiltinWifi,
                   onChanged: (value) => setState(() {
                     _enableBuiltinWifi = value;
@@ -553,8 +571,8 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                 if (_enableBuiltinWifi) ...[
                   TextFormField(
                     controller: _hotspotSsidController,
-                    decoration: const InputDecoration(
-                      labelText: 'Wi-Fi network name customers will see',
+                    decoration: InputDecoration(
+                      labelText: tr('Wi-Fi network name customers will see'),
                     ),
                     maxLength: 32,
                   ),
@@ -567,19 +585,25 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'A second wireless radio was found '
-                              '(${hardware.wirelessInterfaceNames[1]}) alongside the '
-                              'primary one (${hardware.wirelessInterfaceNames[0]}).',
+                              tr(
+                                'A second wireless radio was found (:value2) alongside the primary one (:value2).',
+                                {
+                                  'value': hardware.wirelessInterfaceNames[1],
+                                  'value2': hardware.wirelessInterfaceNames[0],
+                                },
+                              ),
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                             SwitchListTile(
                               contentPadding: EdgeInsets.zero,
-                              title: const Text(
-                                'Use the same name on both bands',
+                              title: Text(
+                                tr('Use the same name on both bands'),
                               ),
-                              subtitle: const Text(
-                                'On: customers see one Wi-Fi network and roam between bands. '
-                                'Off: give the second band its own name.',
+                              subtitle: Text(
+                                tr(
+                                  'On: customers see one Wi-Fi network and roam between bands. '
+                                  'Off: give the second band its own name.',
+                                ),
                               ),
                               value: _mergeSecondBandSsid,
                               onChanged: (value) =>
@@ -588,8 +612,8 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                             if (!_mergeSecondBandSsid)
                               TextFormField(
                                 controller: _secondBandSsidController,
-                                decoration: const InputDecoration(
-                                  labelText: 'Second band Wi-Fi name',
+                                decoration: InputDecoration(
+                                  labelText: tr('Second band Wi-Fi name'),
                                 ),
                                 maxLength: 32,
                               ),
@@ -601,12 +625,14 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                   const SizedBox(height: 8),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text(
-                      'Also set up a management Wi-Fi fallback',
+                    title: Text(
+                      tr('Also set up a management Wi-Fi fallback'),
                     ),
-                    subtitle: const Text(
-                      'A second, password-protected network you can use to reach this '
-                      'router if its wired management port ever has an issue.',
+                    subtitle: Text(
+                      tr(
+                        'A second, password-protected network you can use to reach this '
+                        'router if its wired management port ever has an issue.',
+                      ),
                     ),
                     value: _enableMgmtWifi,
                     onChanged: (value) => setState(() {
@@ -619,8 +645,8 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                   if (_enableMgmtWifi) ...[
                     TextFormField(
                       controller: _mgmtSsidController,
-                      decoration: const InputDecoration(
-                        labelText: 'Management Wi-Fi name',
+                      decoration: InputDecoration(
+                        labelText: tr('Management Wi-Fi name'),
                       ),
                       maxLength: 32,
                     ),
@@ -628,10 +654,10 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                     TextFormField(
                       controller: _mgmtPasswordController,
                       decoration: InputDecoration(
-                        labelText: 'Management Wi-Fi password',
+                        labelText: tr('Management Wi-Fi password'),
                         suffixIcon: IconButton(
                           icon: const Icon(Icons.refresh),
-                          tooltip: 'Generate a new password',
+                          tooltip: tr('Generate a new password'),
                           onPressed: () => setState(
                             () => _mgmtPasswordController.text =
                                 _generatePassword(),
@@ -642,11 +668,13 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                     const SizedBox(height: 8),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Wi-Fi-only management'),
-                      subtitle: const Text(
-                        'Frees the wired management port -- you reach this router over '
-                        'the management Wi-Fi above instead. If that radio ever fails, '
-                        'there\'s no wired fallback short of a factory reset.',
+                      title: Text(tr('Wi-Fi-only management')),
+                      subtitle: Text(
+                        tr(
+                          'Frees the wired management port -- you reach this router over '
+                          'the management Wi-Fi above instead. If that radio ever fails, '
+                          'there\'s no wired fallback short of a factory reset.',
+                        ),
                       ),
                       value: _skipWiredMgmtPort,
                       onChanged: (value) => setState(() {
@@ -661,8 +689,10 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: Text(
-                      'No built-in wireless radio was detected on this router -- if customers '
-                      'need Wi-Fi, connect an external access point to the trunk port above.',
+                      tr(
+                        'No built-in wireless radio was detected on this router -- if customers '
+                        'need Wi-Fi, connect an external access point to the trunk port above.',
+                      ),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
@@ -688,8 +718,8 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _posSsidController,
-                  decoration: const InputDecoration(
-                    labelText: 'POS Wi-Fi name',
+                  decoration: InputDecoration(
+                    labelText: tr('POS Wi-Fi name'),
                   ),
                   maxLength: 32,
                 ),
@@ -697,11 +727,13 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                 TextFormField(
                   controller: _posPasswordController,
                   decoration: InputDecoration(
-                    labelText: 'POS Wi-Fi password',
-                    helperText: 'Only registered POS devices get internet, even with the password.',
+                    labelText: tr('POS Wi-Fi password'),
+                    helperText: tr(
+                      'Only registered POS devices get internet, even with the password.',
+                    ),
                     suffixIcon: IconButton(
                       icon: const Icon(Icons.refresh),
-                      tooltip: 'Generate a new password',
+                      tooltip: tr('Generate a new password'),
                       onPressed: () => setState(
                         () => _posPasswordController.text = _generatePassword(
                           offset: 5,
@@ -730,7 +762,7 @@ class _WifiAndPortsScreenState extends ConsumerState<WifiAndPortsScreen> {
                           color: Colors.white,
                         ),
                       )
-                    : const Text('Create router & continue'),
+                    : Text(tr('Create router & continue')),
               ),
             ],
           ),
@@ -852,15 +884,17 @@ class _AdditionalNetworksSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Additional networks (optional)',
+        Text(
+          tr('Additional networks (optional)'),
           style: TextStyle(fontWeight: FontWeight.w600),
         ),
         if (anyHidden)
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(
-              'Some networks aren\'t included in this router\'s current plan.',
+              tr(
+                'Some networks aren\'t included in this router\'s current plan.',
+              ),
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
@@ -868,8 +902,10 @@ class _AdditionalNetworksSection extends ConsumerWidget {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('LAN'),
-            subtitle: const Text(
-              'A wired network for other routers/devices to plug straight into.',
+            subtitle: Text(
+              tr(
+                'A wired network for other routers/devices to plug straight into.',
+              ),
             ),
             value: enableLan,
             onChanged: onLanChanged,
@@ -885,9 +921,11 @@ class _AdditionalNetworksSection extends ConsumerWidget {
         if (features.staffWifi) ...[
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Staff & Management network'),
-            subtitle: const Text(
-              'A separate, trusted-device-only network for staff and management access.',
+            title: Text(tr('Staff & Management network')),
+            subtitle: Text(
+              tr(
+                'A separate, trusted-device-only network for staff and management access.',
+              ),
             ),
             value: enableStaff,
             onChanged: onStaffChanged,
@@ -904,8 +942,10 @@ class _AdditionalNetworksSection extends ConsumerWidget {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('POS'),
-            subtitle: const Text(
-              'A registered-devices-only network for point-of-sale terminals.',
+            subtitle: Text(
+              tr(
+                'A registered-devices-only network for point-of-sale terminals.',
+              ),
             ),
             value: enablePos,
             onChanged: onPosChanged,
@@ -922,8 +962,10 @@ class _AdditionalNetworksSection extends ConsumerWidget {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('PPPoE'),
-            subtitle: const Text(
-              'Wired dial-in subscribers, authenticated the same way as hotspot customers.',
+            subtitle: Text(
+              tr(
+                'Wired dial-in subscribers, authenticated the same way as hotspot customers.',
+              ),
             ),
             value: enablePppoe,
             onChanged: onPppoeChanged,
@@ -981,8 +1023,8 @@ class _ExtraPortsPicker extends StatelessWidget {
           Text(
             optionalLabel ??
                 (assigned.isEmpty
-                    ? 'Pick at least one port for this network'
-                    : 'Port(s) assigned'),
+                    ? tr('Pick at least one port for this network')
+                    : tr('Port(s) assigned')),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: assigned.isEmpty && optionalLabel == null
                   ? Theme.of(context).colorScheme.error
@@ -1061,7 +1103,7 @@ class _CatalogMatchCardState extends ConsumerState<_CatalogMatchCard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Recognised: ${match.name}',
+                        tr('Recognised: :name', {'name': match.name}),
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                       for (final warning in match.warnings)

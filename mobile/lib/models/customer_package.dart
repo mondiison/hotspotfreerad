@@ -1,3 +1,5 @@
+import 'package:mobile/i18n/i18n.dart';
+
 /// Mirrors PackageController::index()'s exact return shape -- already
 /// filtered server-side to active, hotspot-capable packages for one shop,
 /// so every field here is display-only, nothing further to branch on.
@@ -34,7 +36,7 @@ class CustomerPackage {
     if (hours >= 24 && hours % 24 == 0)
       return '${hours ~/ 24} day${hours ~/ 24 > 1 ? 's' : ''}';
     if (hours >= 1) return '$hours hour${hours > 1 ? 's' : ''}';
-    return '${limitUptimeSeconds ~/ 60} minutes';
+    return tr(':value minutes', {'value': limitUptimeSeconds ~/ 60});
   }
 
   String? get formattedDataLimit {

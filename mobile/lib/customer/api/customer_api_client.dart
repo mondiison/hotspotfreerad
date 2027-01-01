@@ -6,6 +6,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../../api/api_client.dart' show ApiException;
 
+import 'package:mobile/i18n/i18n.dart';
+
 export '../../api/api_client.dart' show ApiException;
 
 /// The customer app's own HTTP client -- deliberately a separate class
@@ -100,7 +102,9 @@ class CustomerApiClient {
       final data = e.response?.data;
       final message = (data is Map && data['message'] is String)
           ? data['message'] as String
-          : 'Something went wrong. Please check your connection and try again.';
+          : tr(
+              'Something went wrong. Please check your connection and try again.',
+            );
       final errors = (data is Map && data['errors'] is Map)
           ? (data['errors'] as Map).map(
               (key, value) => MapEntry(

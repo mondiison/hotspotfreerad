@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../../widgets/zero_touch_elapsed_banner.dart';
 import 'hardware_detection_screen.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Step 3 of 5 -- the one deliberately manual step in this whole flow (see
 /// CLAUDE.md's "zero-touch phone-to-router provisioning" entry for why: a
 /// fully automated native Wi-Fi join/leave was considered and rejected as
@@ -56,7 +58,7 @@ class _WifiConnectScreenState extends State<WifiConnectScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Connect to the router')),
+      appBar: AppBar(title: Text(tr('Connect to the router'))),
       // SingleChildScrollView, not a plain Column with a Spacer -- confirmed
       // live (2026-11-13) that the Spacer-based layout overflowed ("BOTTOM
       // OVERFLOWED BY 97 PIXELS") the moment the on-screen keyboard opened
@@ -69,8 +71,8 @@ class _WifiConnectScreenState extends State<WifiConnectScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Step 3 of 5 -- join the router\'s own Wi-Fi',
+              Text(
+                tr('Step 3 of 5 -- join the router\'s own Wi-Fi'),
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               if (widget.startedAt != null) ...[
@@ -78,39 +80,46 @@ class _WifiConnectScreenState extends State<WifiConnectScreen> {
                 ZeroTouchElapsedBanner(startedAt: widget.startedAt),
               ],
               const SizedBox(height: 16),
-              const _InstructionStep(
+              _InstructionStep(
                 number: '1',
-                text: 'Power on the router and wait about a minute for it to boot up.',
+                text: tr(
+                  'Power on the router and wait about a minute for it to boot up.',
+                ),
               ),
-              const _InstructionStep(
+              _InstructionStep(
                 number: '2',
-                text: 'Find the Wi-Fi network name printed on a label on the router itself.',
+                text: tr(
+                  'Find the Wi-Fi network name printed on a label on the router itself.',
+                ),
               ),
-              const _InstructionStep(
+              _InstructionStep(
                 number: '3',
-                text: 'Open your phone\'s Wi-Fi settings and connect to that network.',
+                text: tr(
+                  'Open your phone\'s Wi-Fi settings and connect to that network.',
+                ),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: () =>
                     AppSettings.openAppSettings(type: AppSettingsType.wifi),
                 icon: const Icon(Icons.wifi),
-                label: const Text('Open Wi-Fi settings'),
+                label: Text(tr('Open Wi-Fi settings')),
               ),
               const SizedBox(height: 24),
               TextField(
                 controller: _passwordController,
-                decoration: const InputDecoration(
-                  labelText: 'Router admin password',
-                  helperText:
-                      'Usually printed on the same label as the Wi-Fi name. '
-                      'Leave blank for older routers with no default password.',
+                decoration: InputDecoration(
+                  labelText: tr('Router admin password'),
+                  helperText: tr(
+                    'Usually printed on the same label as the Wi-Fi name. '
+                    'Leave blank for older routers with no default password.',
+                  ),
                   helperMaxLines: 2,
                 ),
               ),
               const SizedBox(height: 32),
               Text(
-                'Once connected, come back here and tap Continue.',
+                tr('Once connected, come back here and tap Continue.'),
                 style: Theme.of(context).textTheme.bodySmall,
                 textAlign: TextAlign.center,
               ),
@@ -127,7 +136,7 @@ class _WifiConnectScreenState extends State<WifiConnectScreen> {
                     ),
                   ),
                 ),
-                child: const Text('I\'m connected -- continue'),
+                child: Text(tr('I\'m connected -- continue')),
               ),
             ],
           ),

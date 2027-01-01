@@ -6,6 +6,8 @@ import '../../widgets/zero_touch_elapsed_banner.dart';
 import 'router_provisioning_repository.dart';
 import 'waiting_for_router_screen.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 enum _Stage { detecting, pushing, registeringZeroTier, done, failed }
 
 /// Step 4 of 5 -- the actual bootstrap push. Everything here happens over
@@ -78,7 +80,10 @@ class _ProvisioningScreenState extends ConsumerState<ProvisioningScreen> {
         widget.routerAdminPassword,
       );
       setState(() {
-        _detectedBoard = '${detected.boardName} (RouterOS ${detected.version})';
+        _detectedBoard = tr(':boardName (RouterOS :version)', {
+          'boardName': detected.boardName,
+          'version': detected.version,
+        });
         _stage = _Stage.pushing;
       });
 
@@ -150,15 +155,15 @@ class _ProvisioningScreenState extends ConsumerState<ProvisioningScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Setting up the router')),
+      appBar: AppBar(title: Text(tr('Setting up the router'))),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Text(
-              'Step 4 of 5 -- sending setup instructions',
+            Text(
+              tr('Step 4 of 5 -- sending setup instructions'),
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
             if (widget.startedAt != null) ...[
@@ -175,9 +180,12 @@ class _ProvisioningScreenState extends ConsumerState<ProvisioningScreen> {
               const SizedBox(height: 16),
               Center(
                 child: Text(switch (_stage) {
-                  _Stage.detecting =>
+                  _Stage.detecting => tr(
                     'Looking for the router on this Wi-Fi network...',
-                  _Stage.registeringZeroTier => 'Setting up the backup link...',
+                  ),
+                  _Stage.registeringZeroTier => tr(
+                    'Setting up the backup link...',
+                  ),
                   _ =>
                     'Found it${_detectedBoard != null ? ' ($_detectedBoard)' : ''} -- sending setup instructions...',
                 }, textAlign: TextAlign.center),
@@ -186,8 +194,8 @@ class _ProvisioningScreenState extends ConsumerState<ProvisioningScreen> {
             if (_stage == _Stage.done) ...[
               const Icon(Icons.check_circle, color: Colors.green, size: 48),
               const SizedBox(height: 16),
-              const Text(
-                'Setup instructions sent.',
+              Text(
+                tr('Setup instructions sent.'),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 24),
@@ -200,7 +208,7 @@ class _ProvisioningScreenState extends ConsumerState<ProvisioningScreen> {
                     ),
                   ),
                 ),
-                child: const Text('Continue'),
+                child: Text(tr('Continue')),
               ),
             ],
             if (_stage == _Stage.failed) ...[
@@ -211,11 +219,14 @@ class _ProvisioningScreenState extends ConsumerState<ProvisioningScreen> {
               ),
               const SizedBox(height: 16),
               Text(
-                _error ?? 'Something went wrong.',
+                _error ?? tr('Something went wrong.'),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 24),
-              ElevatedButton(onPressed: _run, child: const Text('Try again')),
+              ElevatedButton(
+                onPressed: _run,
+                child: Text(tr('Try again')),
+              ),
             ],
           ],
         ),

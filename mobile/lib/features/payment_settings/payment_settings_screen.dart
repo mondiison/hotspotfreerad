@@ -5,6 +5,8 @@ import '../../api/api_client.dart';
 import '../../models/client_payment_settings.dart';
 import 'payment_settings_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Client-only (Part C, 2026-12-08) -- a shop's own customer-facing
 /// payment gateway, mirroring App\Livewire\Admin\PaymentSettingsCard's
 /// field-driven rendering: every gateway's credential inputs come
@@ -96,7 +98,7 @@ class _PaymentSettingsScreenState extends ConsumerState<PaymentSettingsScreen> {
           );
       if (!mounted) return;
       setState(() {
-        _successMessage = 'Payment settings saved.';
+        _successMessage = tr('Payment settings saved.');
         _load();
       });
     } on ApiException catch (e) {
@@ -117,7 +119,11 @@ class _PaymentSettingsScreenState extends ConsumerState<PaymentSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('Payment settings -- ${widget.shopName}')),
+      appBar: AppBar(
+        title: Text(
+          tr('Payment settings -- :shopName', {'shopName': widget.shopName}),
+        ),
+      ),
       body: FutureBuilder<PaymentSettingsSnapshot>(
         future: _future,
         builder: (context, snapshot) {
@@ -129,7 +135,9 @@ class _PaymentSettingsScreenState extends ConsumerState<PaymentSettingsScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  'Could not load payment settings: ${snapshot.error}',
+                  tr('Could not load payment settings: :error', {
+                    'error': snapshot.error,
+                  }),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -154,8 +162,8 @@ class _PaymentSettingsScreenState extends ConsumerState<PaymentSettingsScreen> {
                             color: Theme.of(context).colorScheme.primary,
                           ),
                           const SizedBox(width: 8),
-                          const Text(
-                            'Wallet mode active',
+                          Text(
+                            tr('Wallet mode active'),
                             style: TextStyle(fontWeight: FontWeight.bold),
                           ),
                         ],
@@ -190,8 +198,8 @@ class _PaymentSettingsScreenState extends ConsumerState<PaymentSettingsScreen> {
               children: [
                 DropdownButtonFormField<String>(
                   initialValue: _selectedGateway,
-                  decoration: const InputDecoration(
-                    labelText: 'Payment gateway',
+                  decoration: InputDecoration(
+                    labelText: tr('Payment gateway'),
                   ),
                   items: data.gateways
                       .map(
@@ -238,7 +246,7 @@ class _PaymentSettingsScreenState extends ConsumerState<PaymentSettingsScreen> {
                         labelText: entry.value,
                         helperText: data.readiness[entry.key]?.ready == true
                             ? data.readiness[entry.key]!.hint
-                            : 'Leave blank to keep the saved value',
+                            : tr('Leave blank to keep the saved value'),
                       ),
                     ),
                   const SizedBox(height: 16),
@@ -295,7 +303,7 @@ class _PaymentSettingsScreenState extends ConsumerState<PaymentSettingsScreen> {
                             color: Colors.white,
                           ),
                         )
-                      : const Text('Save'),
+                      : Text(tr('Save')),
                 ),
               ],
             ),

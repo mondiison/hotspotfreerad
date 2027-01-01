@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../packages/package_providers.dart' show shopsProvider;
 import 'payment_settings_screen.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Client-only (Part C) -- picks which of the Client's own shops to
 /// configure a customer-facing payment gateway for, then opens
 /// PaymentSettingsScreen for it. A Client with just one shop (the common
@@ -17,19 +19,21 @@ class PaymentSettingsShopListScreen extends ConsumerWidget {
 
     return shopsAsync.when(
       loading: () => Scaffold(
-        appBar: AppBar(title: const Text('Payment settings')),
+        appBar: AppBar(title: Text(tr('Payment settings'))),
         body: const Center(child: CircularProgressIndicator()),
       ),
       error: (error, _) => Scaffold(
-        appBar: AppBar(title: const Text('Payment settings')),
-        body: Center(child: Text('Could not load shops: $error')),
+        appBar: AppBar(title: Text(tr('Payment settings'))),
+        body: Center(
+          child: Text(tr('Could not load shops: :error', {'error': error})),
+        ),
       ),
       data: (shops) {
         if (shops.isEmpty) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Payment settings')),
-            body: const Center(
-              child: Text('No shops found for your account yet.'),
+            appBar: AppBar(title: Text(tr('Payment settings'))),
+            body: Center(
+              child: Text(tr('No shops found for your account yet.')),
             ),
           );
         }
@@ -42,7 +46,7 @@ class PaymentSettingsShopListScreen extends ConsumerWidget {
         }
 
         return Scaffold(
-          appBar: AppBar(title: const Text('Payment settings')),
+          appBar: AppBar(title: Text(tr('Payment settings'))),
           body: ListView.separated(
             itemCount: shops.length,
             separatorBuilder: (_, _) => const Divider(height: 1),

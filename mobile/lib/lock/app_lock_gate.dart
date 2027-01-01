@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app_lock_service.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Wraps a role's home shell only (never the login/registration screens,
 /// which have no session worth protecting yet). Locks the UI behind a
 /// blocking screen whenever the app is reopened from the background, if
@@ -111,16 +113,16 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'App locked',
+                  tr('App locked'),
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 8),
-                Text(widget.message, textAlign: TextAlign.center),
+                Text(tr(widget.message), textAlign: TextAlign.center),
                 const SizedBox(height: 24),
                 FilledButton.icon(
                   onPressed: _authInProgress ? null : _unlock,
                   icon: const Icon(Icons.fingerprint),
-                  label: const Text('Unlock'),
+                  label: Text(tr('Unlock')),
                 ),
               ],
             ),

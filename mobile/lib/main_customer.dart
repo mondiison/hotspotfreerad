@@ -1,6 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'notifications/foreground_notifications.dart';
@@ -9,6 +10,7 @@ import 'customer/auth/customer_auth_state.dart';
 import 'customer/features/auth/login_screen.dart';
 import 'customer/features/notifications/notifications_providers.dart';
 import 'customer/features/shell/customer_shell.dart';
+import 'i18n/i18n.dart';
 import 'lock/app_lock_gate.dart';
 import 'customer/onboarding/onboarding_screen.dart';
 import 'customer/onboarding/onboarding_service.dart';
@@ -68,6 +70,8 @@ void main() async {
     // matching PushNotificationService's own posture.
   }
 
+  await AppLanguage.instance.init();
+
   runApp(
     UncontrolledProviderScope(
       container: _container,
@@ -83,7 +87,23 @@ class CustomerApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(customerAuthControllerProvider);
 
+    return ListenableBuilder(
+      listenable: AppLanguage.instance,
+      builder: (context, _) => _app(auth),
+    );
+  }
+
+  Widget _app(CustomerAuthState auth) {
     return MaterialApp(
+      key: ValueKey(AppLanguage.instance.code),
+      locale: AppLanguage.instance.materialLocale,
+      supportedLocales: const [
+        Locale('en'),
+        Locale('fr'),
+        Locale('pt'),
+        Locale('sw'),
+      ],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: (context, child) => SystemNavInset(child: child!),
       title: 'MMS Radius Wi-Fi',
       debugShowCheckedModeBanner: false,

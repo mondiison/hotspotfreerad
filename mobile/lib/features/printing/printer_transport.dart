@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:mobile/i18n/i18n.dart';
 
 /// A printer the user has saved (2026-12-18, Phase 5): either a paired
 /// classic-Bluetooth printer (most cheap 58/80mm receipt printers) or a
@@ -32,8 +33,15 @@ class SavedPrinter {
   final int paperWidthMm;
 
   String get subtitle => type == network
-      ? '$paperWidthMm mm · network · $address:$port'
-      : '$paperWidthMm mm · Bluetooth · $address';
+      ? tr(':paperWidthMm mm · network · :address::port', {
+          'paperWidthMm': paperWidthMm,
+          'address': address,
+          'port': port,
+        })
+      : tr(':paperWidthMm mm · Bluetooth · :address', {
+          'paperWidthMm': paperWidthMm,
+          'address': address,
+        });
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -130,7 +138,7 @@ class PrinterTransport {
     return raw
         .map(
           (d) => BondedBluetoothDevice(
-            d['name'] as String? ?? 'Printer',
+            d['name'] as String? ?? tr('Printer'),
             d['address'] as String,
           ),
         )
@@ -154,8 +162,8 @@ class PrinterTransport {
     }
 
     if (!await ensureBluetoothPermission()) {
-      throw const PrinterException(
-        'Allow "Nearby devices" for this app to print over Bluetooth.',
+      throw PrinterException(
+        tr('Allow "Nearby devices" for this app to print over Bluetooth.'),
       );
     }
     try {
@@ -165,11 +173,13 @@ class PrinterTransport {
       });
     } on PlatformException catch (e) {
       throw PrinterException(switch (e.code) {
-        'bluetooth_off' => 'Turn on Bluetooth and try again.',
-        'no_permission' =>
+        'bluetooth_off' => tr('Turn on Bluetooth and try again.'),
+        'no_permission' => tr(
           'Allow "Nearby devices" for this app to print over Bluetooth.',
-        _ =>
+        ),
+        _ => tr(
           'Could not reach the printer. Make sure it\'s on, nearby and paired.',
+        ),
       });
     }
   }

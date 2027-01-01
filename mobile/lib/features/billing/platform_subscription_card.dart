@@ -7,6 +7,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../auth/auth_controller.dart';
 import '../../models/platform_subscription.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// The tenant admin's own platform subscription (2026-12-27).
 final platformSubscriptionProvider =
     FutureProvider.autoDispose<PlatformSubscription>((ref) async {
@@ -78,8 +80,8 @@ class PlatformSubscriptionCard extends ConsumerWidget {
                     children: [
                       Text(
                         [
-                          sub.plan ?? 'Your plan',
-                          if (sub.isTrial) 'Free trial',
+                          sub.plan ?? tr('Your plan'),
+                          if (sub.isTrial) tr('Free trial'),
                         ].join(' · '),
                         style: theme.textTheme.bodySmall,
                       ),
@@ -104,11 +106,13 @@ class PlatformSubscriptionCard extends ConsumerWidget {
                             backgroundColor: fg,
                             padding: const EdgeInsets.symmetric(horizontal: 16),
                           ),
-                          child: Text(sub.isEndingSoon ? 'Renew' : 'Renew now'),
+                          child: Text(
+                            sub.isEndingSoon ? tr('Renew') : tr('Renew now'),
+                          ),
                         )
                       : TextButton(
                           onPressed: () => _open(sub.renewUrlWithCoupon),
-                          child: const Text('Manage'),
+                          child: Text(tr('Manage')),
                         ),
               ],
             ),
@@ -134,7 +138,7 @@ class PlatformSubscriptionCard extends ConsumerWidget {
                     size: 18,
                   ),
                   label: Text(
-                    'Pay by bank transfer',
+                    tr('Pay by bank transfer'),
                     style: TextStyle(color: fg, fontWeight: FontWeight.w600),
                   ),
                   style: TextButton.styleFrom(
@@ -170,12 +174,14 @@ class PlatformSubscriptionCard extends ConsumerWidget {
           ),
           trailing: copy
               ? IconButton(
-                  tooltip: 'Copy',
+                  tooltip: tr('Copy'),
                   icon: const Icon(Icons.copy),
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: value));
                     ScaffoldMessenger.of(sheetContext).showSnackBar(
-                      const SnackBar(content: Text('Account number copied')),
+                      SnackBar(
+                        content: Text(tr('Account number copied')),
+                      ),
                     );
                   },
                 )
@@ -188,16 +194,21 @@ class PlatformSubscriptionCard extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Pay by bank transfer', style: theme.textTheme.titleLarge),
+                Text(
+                  tr('Pay by bank transfer'),
+                  style: theme.textTheme.titleLarge,
+                ),
                 const SizedBox(height: 4),
                 Text(
-                  'Transfer to this account, then send us proof of payment. We\'ll renew your subscription once it\'s confirmed.',
+                  tr(
+                    'Transfer to this account, then send us proof of payment. We\'ll renew your subscription once it\'s confirmed.',
+                  ),
                   style: theme.textTheme.bodySmall,
                 ),
                 const SizedBox(height: 8),
-                row('Bank', d.bankName),
-                row('Account number', d.accountNumber, copy: true),
-                row('Account name', d.accountName),
+                row(tr('Bank'), d.bankName),
+                row(tr('Account number'), d.accountNumber, copy: true),
+                row(tr('Account name'), d.accountName),
                 if (sub?.couponCode != null) ...[
                   const SizedBox(height: 4),
                   Text(
@@ -216,7 +227,7 @@ class PlatformSubscriptionCard extends ConsumerWidget {
                   FilledButton.icon(
                     onPressed: () => _open(d.whatsappUrl!),
                     icon: const Icon(Icons.chat_outlined),
-                    label: const Text('Send proof on WhatsApp'),
+                    label: Text(tr('Send proof on WhatsApp')),
                   ),
                 ],
               ],

@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../api/api_client.dart';
 import '../../auth/auth_controller.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Super admin: which kinds of email the platform sends, for everyone
 /// (2026-12-28), from GET/PUT /api/platform/email-settings. Push and in-app
 /// notifications are not affected. Each switch saves straight away.
@@ -41,7 +43,8 @@ class _PlatformEmailSettingsSectionState
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.displayMessage);
     } catch (_) {
-      if (mounted) setState(() => _error = 'Couldn\'t load email settings.');
+      if (mounted)
+        setState(() => _error = tr('Couldn\'t load email settings.'));
     }
   }
 
@@ -76,7 +79,9 @@ class _PlatformEmailSettingsSectionState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            e is ApiException ? e.displayMessage : 'Couldn\'t save. Try again.',
+            e is ApiException
+                ? e.displayMessage
+                : tr('Couldn\'t save. Try again.'),
           ),
         ),
       );
@@ -100,12 +105,14 @@ class _PlatformEmailSettingsSectionState
         const Divider(),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: Text('Platform emails', style: theme.textTheme.titleSmall),
+          child: Text(tr('Platform emails'), style: theme.textTheme.titleSmall),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
           child: Text(
-            'Turn a kind of email off for everyone to send less mail. Push and in-app notifications keep working. Service alerts and account emails are always sent.',
+            tr(
+              'Turn a kind of email off for everyone to send less mail. Push and in-app notifications keep working. Service alerts and account emails are always sent.',
+            ),
             style: theme.textTheme.bodySmall,
           ),
         ),

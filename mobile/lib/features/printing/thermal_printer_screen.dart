@@ -8,6 +8,8 @@ import 'printer_transport.dart';
 import 'printers_screen.dart';
 import 'voucher_receipt_builder.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Print a voucher batch (or one voucher) to a saved thermal printer
 /// (2026-12-18, Phase 5). Printers are saved once (paired Bluetooth or
 /// network), then chosen by name -- no scanning every time. The previous
@@ -95,14 +97,17 @@ class _ThermalPrinterScreenState extends ConsumerState<ThermalPrinterScreen> {
       await ref.read(printerTransportProvider).send(printer, bytes);
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Sent to ${printer.name}.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('Sent to :name.', {'name': printer.name}))),
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            e is PrinterException ? e.message : 'Could not print: $e',
+            e is PrinterException
+                ? e.message
+                : tr('Could not print: :e', {'e': e}),
           ),
         ),
       );
@@ -118,10 +123,10 @@ class _ThermalPrinterScreenState extends ConsumerState<ThermalPrinterScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Print vouchers'),
+        title: Text(tr('Print vouchers')),
         actions: [
           IconButton(
-            tooltip: 'Manage printers',
+            tooltip: tr('Manage printers'),
             icon: const Icon(Icons.settings_outlined),
             onPressed: _printing ? null : _managePrinters,
           ),
@@ -140,7 +145,10 @@ class _ThermalPrinterScreenState extends ConsumerState<ThermalPrinterScreen> {
             children: [
               Text(
                 widget.singleVoucher != null
-                    ? 'Code ${widget.singleVoucher!.code} from "${widget.batch.name}"'
+                    ? tr('Code :code from ":name"', {
+                        'code': widget.singleVoucher!.code,
+                        'name': widget.batch.name,
+                      })
                     : '$count code${count == 1 ? '' : 's'} from "${widget.batch.name}"',
                 style: theme.textTheme.titleMedium,
               ),
@@ -152,13 +160,15 @@ class _ThermalPrinterScreenState extends ConsumerState<ThermalPrinterScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Text(
-                          'No printer saved yet. Add your Bluetooth or network printer once, then print with one tap.',
+                        Text(
+                          tr(
+                            'No printer saved yet. Add your Bluetooth or network printer once, then print with one tap.',
+                          ),
                         ),
                         const SizedBox(height: 12),
                         FilledButton.icon(
                           icon: const Icon(Icons.add),
-                          label: const Text('Add a printer'),
+                          label: Text(tr('Add a printer')),
                           onPressed: _managePrinters,
                         ),
                       ],
@@ -168,13 +178,16 @@ class _ThermalPrinterScreenState extends ConsumerState<ThermalPrinterScreen> {
               else
                 DropdownButtonFormField<String>(
                   initialValue: _selected?.id,
-                  decoration: const InputDecoration(labelText: 'Printer'),
+                  decoration: InputDecoration(labelText: tr('Printer')),
                   items: [
                     for (final p in printers)
                       DropdownMenuItem(
                         value: p.id,
                         child: Text(
-                          '${p.name} (${p.paperWidthMm} mm)',
+                          tr(':name (:paperWidthMm mm)', {
+                            'name': p.name,
+                            'paperWidthMm': p.paperWidthMm,
+                          }),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -191,9 +204,9 @@ class _ThermalPrinterScreenState extends ConsumerState<ThermalPrinterScreen> {
               if (widget.singleVoucher == null) ...[
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Compact'),
-                  subtitle: const Text(
-                    'Code and price only, no blank paper between vouchers',
+                  title: Text(tr('Compact')),
+                  subtitle: Text(
+                    tr('Code and price only, no blank paper between vouchers'),
                   ),
                   value: _compact,
                   onChanged: _printing
@@ -202,7 +215,7 @@ class _ThermalPrinterScreenState extends ConsumerState<ThermalPrinterScreen> {
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Unused codes only'),
+                  title: Text(tr('Unused codes only')),
                   value: _unusedOnly,
                   onChanged: _printing
                       ? null
@@ -212,9 +225,11 @@ class _ThermalPrinterScreenState extends ConsumerState<ThermalPrinterScreen> {
               if (widget.batch.qrUrlTemplate != null)
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('QR codes'),
-                  subtitle: const Text(
-                    'Customers scan to open the Wi-Fi sign-in with the code filled in',
+                  title: Text(tr('QR codes')),
+                  subtitle: Text(
+                    tr(
+                      'Customers scan to open the Wi-Fi sign-in with the code filled in',
+                    ),
                   ),
                   value: _withQr,
                   onChanged: _printing
@@ -230,7 +245,7 @@ class _ThermalPrinterScreenState extends ConsumerState<ThermalPrinterScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.print),
-                label: Text(_printing ? 'Printing...' : 'Print'),
+                label: Text(_printing ? tr('Printing...') : tr('Print')),
                 onPressed: _printing || _selected == null || count == 0
                     ? null
                     : _print,

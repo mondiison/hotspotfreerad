@@ -9,6 +9,8 @@ import 'network_client_devices_screen.dart';
 import 'remote_access_providers.dart';
 import 'resource_history_card.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 const _networkIcons = <String, IconData>{
   'mgmt': Icons.admin_panel_settings_outlined,
   'hotspot': Icons.wifi,
@@ -52,7 +54,9 @@ class RouterOverviewTab extends ConsumerWidget {
               child: Text(
                 error is ApiException
                     ? error.displayMessage
-                    : 'Could not load router details: $error',
+                    : tr('Could not load router details: :error', {
+                        'error': error,
+                      }),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -100,7 +104,7 @@ class _NetworkClientsSection extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Connected Clients',
+              tr('Connected Clients'),
               style: Theme.of(context).textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.bold),
             ),
@@ -113,7 +117,9 @@ class _NetworkClientsSection extends ConsumerWidget {
               error: (error, _) => Text(
                 error is ApiException
                     ? error.displayMessage
-                    : 'Could not load connected clients: $error',
+                    : tr('Could not load connected clients: :error', {
+                        'error': error,
+                      }),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               data: (summary) => Wrap(
@@ -204,7 +210,7 @@ class _NetworkTile extends StatelessWidget {
                   // distinguish the two reasons, so this stays neutral
                   // rather than claiming a plan restriction that might not
                   // be the real cause.
-                  'Unavailable',
+                  tr('Unavailable'),
                   style: Theme.of(context).textTheme.labelSmall
                       ?.copyWith(color: colorScheme.outline),
                 ),
@@ -248,14 +254,14 @@ class _HeartbeatCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Router Health',
+                  tr('Router Health'),
                   style: Theme.of(context).textTheme.titleMedium
                       ?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 _HeartbeatDot(
                   color: colors.dot,
                   animate: tone == _Tone.online,
-                  label: overview.detectedStatus ?? 'Unknown',
+                  label: overview.detectedStatus ?? tr('Unknown'),
                 ),
               ],
             ),
@@ -287,7 +293,7 @@ class _HeartbeatCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                       Text(
-                        overview.boardName ?? 'Model not detected yet',
+                        overview.boardName ?? tr('Model not detected yet'),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
@@ -300,13 +306,13 @@ class _HeartbeatCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: _InfoTile(
-                    label: 'Shop',
+                    label: tr('Shop'),
                     value: overview.shopName ?? '—',
                   ),
                 ),
                 Expanded(
                   child: _InfoTile(
-                    label: 'Tunnel',
+                    label: tr('Tunnel'),
                     value: _tunnelLabel(overview.tunnelMode),
                   ),
                 ),
@@ -317,10 +323,10 @@ class _HeartbeatCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: _InfoTile(
-                    label: 'Last seen',
+                    label: tr('Last seen'),
                     value: overview.lastSeenAt != null
                         ? _timeAgo(overview.lastSeenAt!)
-                        : 'Never',
+                        : tr('Never'),
                   ),
                 ),
                 Expanded(
@@ -341,18 +347,20 @@ class _HeartbeatCard extends StatelessWidget {
   // platform works inside, not something tenants need to see.
   String _tunnelLabel(String mode) {
     return switch (mode) {
-      'wireguard_zerotier' => 'Standard + backup',
-      'zerotier' => 'Backup link',
-      _ => 'Standard',
+      'wireguard_zerotier' => tr('Standard + backup'),
+      'zerotier' => tr('Backup link'),
+      _ => tr('Standard'),
     };
   }
 
   String _timeAgo(DateTime time) {
     final diff = DateTime.now().difference(time);
-    if (diff.inMinutes < 1) return 'Just now';
-    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
-    if (diff.inHours < 24) return '${diff.inHours}h ago';
-    return '${diff.inDays}d ago';
+    if (diff.inMinutes < 1) return tr('Just now');
+    if (diff.inMinutes < 60)
+      return tr(':inMinutesm ago', {'inMinutes': diff.inMinutes});
+    if (diff.inHours < 24)
+      return tr(':inHoursh ago', {'inHours': diff.inHours});
+    return tr(':inDaysd ago', {'inDays': diff.inDays});
   }
 }
 
@@ -530,7 +538,7 @@ class _ResourceSection extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Resources',
+              tr('Resources'),
               style: Theme.of(context).textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.bold),
             ),
@@ -538,7 +546,7 @@ class _ResourceSection extends StatelessWidget {
             if (resource == null) ...[
               const SizedBox(height: 8),
               Text(
-                overview.resourceError ?? 'Could not reach this router.',
+                overview.resourceError ?? tr('Could not reach this router.'),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ] else ...[
@@ -558,7 +566,7 @@ class _ResourceSection extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               _UsageBar(
-                label: 'Disk',
+                label: tr('Disk'),
                 fraction: resource.diskFraction,
                 caption: resource.diskTotalBytes > 0
                     ? '${_formatBytes(resource.diskUsedBytes)} / ${_formatBytes(resource.diskTotalBytes)}'
@@ -566,7 +574,7 @@ class _ResourceSection extends StatelessWidget {
               ),
               const SizedBox(height: 12),
               _InfoTile(
-                label: 'Uptime',
+                label: tr('Uptime'),
                 value: _formatUptime(resource.uptimeSeconds),
               ),
             ],

@@ -6,6 +6,8 @@ import '../../api/api_client.dart';
 import '../../models/client_sales_report.dart';
 import 'reports_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Client-only (Part C) -- a Client's own sales summary, mirroring
 /// resources/views/client/reports/index.blade.php: a preset date-range
 /// picker, headline sales-count/revenue/average-sale figures, and a
@@ -39,7 +41,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Reports')),
+      appBar: AppBar(title: Text(tr('Reports'))),
       body: RefreshIndicator(
         onRefresh: () async => setState(_load),
         child: FutureBuilder<ClientSalesReport>(
@@ -56,7 +58,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   child: Text(
                     error is ApiException
                         ? error.displayMessage
-                        : 'Could not load report: $error',
+                        : tr('Could not load report: :error', {'error': error}),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -89,21 +91,21 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   children: [
                     Expanded(
                       child: _StatCard(
-                        label: 'Sales',
+                        label: tr('Sales'),
                         value: '${report.salesCount}',
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: _StatCard(
-                        label: 'Revenue',
+                        label: tr('Revenue'),
                         value: _numberFormat.format(report.revenue),
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: _StatCard(
-                        label: 'Avg. sale',
+                        label: tr('Avg. sale'),
                         value: _numberFormat.format(report.averageSale),
                       ),
                     ),
@@ -112,7 +114,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 const SizedBox(height: 24),
                 if (report.shopRows.isNotEmpty) ...[
                   Text(
-                    'By shop',
+                    tr('By shop'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
@@ -124,7 +126,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 ],
                 if (report.packageRows.isNotEmpty) ...[
                   Text(
-                    'By package',
+                    tr('By package'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
@@ -134,9 +136,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                   ),
                 ],
                 if (report.shopRows.isEmpty && report.packageRows.isEmpty)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 32),
-                    child: Center(child: Text('No sales in this period yet.')),
+                    child: Center(
+                      child: Text(tr('No sales in this period yet.')),
+                    ),
                   ),
               ],
             );

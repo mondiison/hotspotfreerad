@@ -9,6 +9,8 @@ import 'tenant_create_screen.dart';
 import 'tenant_detail_screen.dart';
 import 'tenant_models.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Super admin: every tenant with their plan and when it ends (2026-12-27).
 /// Tap one to change the plan or end date, switch it off, or send the owner
 /// a password reset link.
@@ -21,11 +23,11 @@ class TenantsScreen extends ConsumerStatefulWidget {
 
 class _TenantsScreenState extends ConsumerState<TenantsScreen>
     with FilteredLoader {
-  static const _filters = [
-    ('', 'All'),
-    ('trial', 'On trial'),
-    ('ending_soon', 'Ending soon'),
-    ('lapsed', 'Lapsed'),
+  static List<(String, String)> get _filters => [
+    ('', tr('All')),
+    ('trial', tr('On trial')),
+    ('ending_soon', tr('Ending soon')),
+    ('lapsed', tr('Lapsed')),
   ];
 
   String _state = '';
@@ -62,18 +64,18 @@ class _TenantsScreenState extends ConsumerState<TenantsScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Tenants')),
+      appBar: AppBar(title: Text(tr('Tenants'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _addTenant,
         icon: const Icon(Icons.add_business_outlined),
-        label: const Text('Add tenant'),
+        label: Text(tr('Add tenant')),
       ),
       body: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: LiveSearchField(
-              hint: 'Search name or owner email',
+              hint: tr('Search name or owner email'),
               onChanged: (value) {
                 if (value == _search) return;
                 setState(() => _search = value);
@@ -127,10 +129,10 @@ class _TenantsScreenState extends ConsumerState<TenantsScreen>
         children: [
           EmptyState(
             icon: Icons.cloud_off_outlined,
-            title: 'Couldn\'t load tenants',
+            title: tr('Couldn\'t load tenants'),
             message: error is ApiException
                 ? error.displayMessage
-                : 'Pull down to try again.',
+                : tr('Pull down to try again.'),
           ),
         ],
       );
@@ -140,11 +142,11 @@ class _TenantsScreenState extends ConsumerState<TenantsScreen>
         .toList();
     if (tenants.isEmpty) {
       return ListView(
-        children: const [
+        children: [
           EmptyState(
             icon: Icons.business_outlined,
-            title: 'No tenants here',
-            message: 'Try a different filter or search.',
+            title: tr('No tenants here'),
+            message: tr('Try a different filter or search.'),
           ),
         ],
       );
@@ -170,12 +172,12 @@ class _TenantCard extends StatelessWidget {
     final theme = Theme.of(context);
     final sub = tenant.subscription;
     final (Color color, String label) = !tenant.isActive
-        ? (Colors.grey, 'Off')
+        ? (Colors.grey, tr('Off'))
         : sub.isLapsed || sub.isNone
-        ? (theme.colorScheme.error, sub.isNone ? 'No plan' : 'Lapsed')
+        ? (theme.colorScheme.error, sub.isNone ? tr('No plan') : tr('Lapsed'))
         : sub.isEndingSoon
-        ? (const Color(0xFFB45309), 'Ending soon')
-        : (const Color(0xFF059669), sub.isTrial ? 'Trial' : 'Active');
+        ? (const Color(0xFFB45309), tr('Ending soon'))
+        : (const Color(0xFF059669), sub.isTrial ? tr('Trial') : tr('Active'));
 
     return Card(
       child: InkWell(
@@ -203,7 +205,7 @@ class _TenantCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       [
-                        sub.plan ?? 'No plan',
+                        sub.plan ?? tr('No plan'),
                         sub.isNone ? null : sub.headline,
                       ].whereType<String>().join(' · '),
                       maxLines: 1,

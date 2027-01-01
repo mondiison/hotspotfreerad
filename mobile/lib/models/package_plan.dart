@@ -1,3 +1,5 @@
+import 'package:mobile/i18n/i18n.dart';
+
 /// Named PackagePlan (not Package) to avoid colliding with Dart's own
 /// package-import vocabulary.
 class PackagePlan {
@@ -53,7 +55,7 @@ class PackagePlan {
 
   String get dataLabel {
     final bytes = dataLimitBytes;
-    if (bytes == null) return 'Unlimited';
+    if (bytes == null) return tr('Unlimited');
     final gb = bytes / 1073741824;
     return bytes % 1073741824 == 0
         ? '${gb.toStringAsFixed(0)} GB'

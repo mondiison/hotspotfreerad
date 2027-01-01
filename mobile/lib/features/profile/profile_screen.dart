@@ -8,6 +8,8 @@ import '../../auth/auth_controller.dart';
 import '../../models/app_user.dart';
 import '../../widgets/user_avatar.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// The signed-in user's own profile (2026-12-27): photo, name and password,
 /// the same as the web profile page (POST /api/profile, or
 /// /api/client/profile for a Client). Email can only be changed by an admin.
@@ -69,18 +71,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           children: [
             ListTile(
               leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Take a photo'),
+              title: Text(tr('Take a photo')),
               onTap: () => Navigator.pop(sheetContext, 'camera'),
             ),
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Choose from gallery'),
+              title: Text(tr('Choose from gallery')),
               onTap: () => Navigator.pop(sheetContext, 'gallery'),
             ),
             if (hasPhoto)
               ListTile(
                 leading: const Icon(Icons.delete_outline),
-                title: const Text('Remove photo'),
+                title: Text(tr('Remove photo')),
                 onTap: () => Navigator.pop(sheetContext, 'remove'),
               ),
           ],
@@ -138,7 +140,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         _removePhoto = false;
       });
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Profile saved')));
+          .showSnackBar(SnackBar(content: Text(tr('Profile saved'))));
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -146,7 +148,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not save. Please try again.')),
+        SnackBar(content: Text(tr('Could not save. Please try again.'))),
       );
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -161,7 +163,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         !_removePhoto && (_newPhotoPath != null || user?.avatarUrl != null);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Profile')),
+      appBar: AppBar(title: Text(tr('Profile'))),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -183,7 +185,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       color: theme.colorScheme.primary,
                       shape: const CircleBorder(),
                       child: IconButton(
-                        tooltip: 'Change photo',
+                        tooltip: tr('Change photo'),
                         icon: const Icon(
                           Icons.photo_camera,
                           color: Colors.white,
@@ -208,58 +210,58 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             TextFormField(
               controller: _name,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                labelText: 'Name',
+              decoration: InputDecoration(
+                labelText: tr('Name'),
                 prefixIcon: Icon(Icons.person_outline),
               ),
               validator: (value) => (value == null || value.trim().isEmpty)
-                  ? 'Enter your name'
+                  ? tr('Enter your name')
                   : null,
             ),
             const SizedBox(height: 28),
-            Text('Change password', style: theme.textTheme.titleSmall),
+            Text(tr('Change password'), style: theme.textTheme.titleSmall),
             const SizedBox(height: 4),
             Text(
-              'Leave blank to keep your current password.',
+              tr('Leave blank to keep your current password.'),
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _current,
               obscureText: !_showPasswords,
-              decoration: const InputDecoration(
-                labelText: 'Current password',
+              decoration: InputDecoration(
+                labelText: tr('Current password'),
                 prefixIcon: Icon(Icons.lock_outline),
               ),
               validator: (value) =>
                   _password.text.isNotEmpty && (value == null || value.isEmpty)
-                  ? 'Enter your current password'
+                  ? tr('Enter your current password')
                   : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _password,
               obscureText: !_showPasswords,
-              decoration: const InputDecoration(
-                labelText: 'New password',
+              decoration: InputDecoration(
+                labelText: tr('New password'),
                 prefixIcon: Icon(Icons.lock_reset),
               ),
               validator: (value) =>
                   value != null && value.isNotEmpty && value.length < 8
-                  ? 'Use at least 8 characters'
+                  ? tr('Use at least 8 characters')
                   : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _confirm,
               obscureText: !_showPasswords,
-              decoration: const InputDecoration(
-                labelText: 'Confirm new password',
+              decoration: InputDecoration(
+                labelText: tr('Confirm new password'),
                 prefixIcon: Icon(Icons.lock_reset),
               ),
               validator: (value) =>
                   _password.text.isNotEmpty && value != _password.text
-                  ? 'Passwords don\'t match'
+                  ? tr('Passwords don\'t match')
                   : null,
             ),
             CheckboxListTile(
@@ -267,7 +269,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               controlAffinity: ListTileControlAffinity.leading,
               value: _showPasswords,
               onChanged: (v) => setState(() => _showPasswords = v ?? false),
-              title: const Text('Show passwords'),
+              title: Text(tr('Show passwords')),
             ),
             const SizedBox(height: 12),
             FilledButton(
@@ -281,7 +283,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         color: Colors.white,
                       ),
                     )
-                  : const Text('Save changes'),
+                  : Text(tr('Save changes')),
             ),
           ],
         ),

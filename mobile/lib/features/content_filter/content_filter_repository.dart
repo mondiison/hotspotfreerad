@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/auth_controller.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 final contentFilterRepositoryProvider = Provider<ContentFilterRepository>(
   (ref) => ContentFilterRepository(ref),
 );
@@ -78,7 +80,7 @@ class ContentFilterState {
           .map((e) => e as Map<String, dynamic>)
           .map(
             (e) => FilterRouterStatus(
-              name: e['name'] as String? ?? 'Router',
+              name: e['name'] as String? ?? tr('Router'),
               status: e['status'] as String? ?? 'pending',
               error: e['error'] as String?,
             ),

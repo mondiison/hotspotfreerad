@@ -3,6 +3,8 @@ import 'package:intl/intl.dart';
 
 import 'tenant_models.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Bottom sheet for recording a subscription renewal a tenant paid outside
 /// the app -- cash or a direct bank transfer (2026-12-28). Pops with the
 /// request body for POST /tenants/{id}/payments, or null if cancelled.
@@ -30,10 +32,10 @@ class RecordPaymentSheet extends StatefulWidget {
 
 class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
   static const _monthOptions = [1, 3, 6, 12];
-  static const _methods = [
-    ('bank_transfer', 'Bank transfer'),
-    ('cash', 'Cash'),
-    ('other', 'Other'),
+  static List<(String, String)> get _methods => [
+    ('bank_transfer', tr('Bank transfer')),
+    ('cash', tr('Cash')),
+    ('other', tr('Other')),
   ];
 
   late BillingPlanOption _plan;
@@ -94,16 +96,18 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Record a payment', style: theme.textTheme.titleLarge),
+              Text(tr('Record a payment'), style: theme.textTheme.titleLarge),
               const SizedBox(height: 4),
               Text(
-                'For a renewal paid by cash or bank transfer. It counts as paid straight away.',
+                tr(
+                  'For a renewal paid by cash or bank transfer. It counts as paid straight away.',
+                ),
                 style: theme.textTheme.bodySmall,
               ),
               const SizedBox(height: 16),
               DropdownButtonFormField<int>(
                 initialValue: _plan.id,
-                decoration: const InputDecoration(labelText: 'Plan'),
+                decoration: InputDecoration(labelText: tr('Plan')),
                 items: [
                   for (final p in widget.plans)
                     DropdownMenuItem(
@@ -119,7 +123,7 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
                 }),
               ),
               const SizedBox(height: 14),
-              Text('Months paid for', style: theme.textTheme.labelLarge),
+              Text(tr('Months paid for'), style: theme.textTheme.labelLarge),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 8,
@@ -139,8 +143,10 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
               TextField(
                 controller: _amount,
                 decoration: InputDecoration(
-                  labelText: 'Amount received (${_plan.currency})',
-                  helperText: 'Change it if they paid a different amount.',
+                  labelText: tr('Amount received (:currency)', {
+                    'currency': _plan.currency,
+                  }),
+                  helperText: tr('Change it if they paid a different amount.'),
                 ),
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
@@ -148,7 +154,7 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
                 onChanged: (_) => _amountEdited = true,
               ),
               const SizedBox(height: 14),
-              Text('Paid by', style: theme.textTheme.labelLarge),
+              Text(tr('Paid by'), style: theme.textTheme.labelLarge),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 8,
@@ -164,18 +170,20 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
               const SizedBox(height: 14),
               TextField(
                 controller: _reference,
-                decoration: const InputDecoration(
-                  labelText: 'Reference (optional)',
-                  hintText: 'e.g. bank transfer reference',
+                decoration: InputDecoration(
+                  labelText: tr('Reference (optional)'),
+                  hintText: tr('e.g. bank transfer reference'),
                 ),
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: _coupon,
                 textCapitalization: TextCapitalization.characters,
-                decoration: const InputDecoration(
-                  labelText: 'Coupon code (optional)',
-                  helperText: 'Checked like online checkout. Leave the amount untouched and the discount is applied for you.',
+                decoration: InputDecoration(
+                  labelText: tr('Coupon code (optional)'),
+                  helperText: tr(
+                    'Checked like online checkout. Leave the amount untouched and the discount is applied for you.',
+                  ),
                   helperMaxLines: 2,
                   prefixIcon: Icon(Icons.local_offer_outlined),
                 ),
@@ -184,7 +192,9 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
               const SizedBox(height: 12),
               TextField(
                 controller: _note,
-                decoration: const InputDecoration(labelText: 'Note (optional)'),
+                decoration: InputDecoration(
+                  labelText: tr('Note (optional)'),
+                ),
               ),
               const SizedBox(height: 16),
               Container(
@@ -206,8 +216,8 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
                   final amount = double.tryParse(_amount.text.trim());
                   if (amount == null || amount < 0) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Enter the amount received'),
+                      SnackBar(
+                        content: Text(tr('Enter the amount received')),
                       ),
                     );
                     return;
@@ -226,7 +236,7 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
                     if (_note.text.trim().isNotEmpty) 'note': _note.text.trim(),
                   });
                 },
-                child: const Text('Record payment'),
+                child: Text(tr('Record payment')),
               ),
             ],
           ),

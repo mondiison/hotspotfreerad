@@ -6,6 +6,8 @@ import 'notification_repository.dart';
 import 'operator_push_service.dart';
 import 'platform_email_settings_section.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Phase 4 (2026-12-18): which events to be told about, and quiet hours
 /// (phone alerts held back; the in-app list still records everything).
 class NotificationSettingsScreen extends ConsumerStatefulWidget {
@@ -40,7 +42,7 @@ class _NotificationSettingsScreenState
       if (!mounted) return;
       setState(() => _apply(prefs));
     } catch (e) {
-      if (mounted) setState(() => _error = 'Could not load settings.');
+      if (mounted) setState(() => _error = tr('Could not load settings.'));
     }
   }
 
@@ -79,13 +81,13 @@ class _NotificationSettingsScreenState
       if (!mounted) return;
       setState(() => _apply(prefs));
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Settings saved.')));
+          .showSnackBar(SnackBar(content: Text(tr('Settings saved.'))));
     } catch (e) {
       if (mounted) {
         setState(
           () => _error = e is ApiException
               ? e.displayMessage
-              : 'Could not save settings.',
+              : tr('Could not save settings.'),
         );
       }
     } finally {
@@ -164,10 +166,10 @@ class _NotificationSettingsScreenState
       builder: (context) => AlertDialog(
         title: Text(
           error != null
-              ? 'Test failed'
+              ? tr('Test failed')
               : delivered
-              ? 'Test sent'
-              : 'Not delivered to this phone',
+              ? tr('Test sent')
+              : tr('Not delivered to this phone'),
         ),
         content: SingleChildScrollView(
           child: Column(
@@ -176,17 +178,19 @@ class _NotificationSettingsScreenState
             children: [
               if (error != null) Text(error),
               if (delivered)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(bottom: 12),
                   child: Text(
-                    'A test notification should appear on this phone within a few seconds.',
+                    tr(
+                      'A test notification should appear on this phone within a few seconds.',
+                    ),
                   ),
                 ),
               if (registerProblem != null)
                 line(
                   Icons.error_outline,
                   scheme.error,
-                  'This phone',
+                  tr('This phone'),
                   registerProblem,
                 ),
               for (final d in report?.deliveries ?? const [])
@@ -194,7 +198,7 @@ class _NotificationSettingsScreenState
                   d.success ? Icons.check_circle_outline : Icons.error_outline,
                   d.success ? Colors.green : scheme.error,
                   d.device,
-                  d.success ? 'Sent' : (d.error ?? 'Not sent'),
+                  d.success ? tr('Sent') : (d.error ?? tr('Not sent')),
                 ),
               for (final c in report?.checks ?? const <NotificationCheck>[])
                 line(
@@ -217,7 +221,7 @@ class _NotificationSettingsScreenState
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Close'),
+            child: Text(tr('Close')),
           ),
         ],
       ),
@@ -229,7 +233,7 @@ class _NotificationSettingsScreenState
     final prefs = _prefs;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Notification settings')),
+      appBar: AppBar(title: Text(tr('Notification settings'))),
       body: prefs == null
           ? Center(
               child: _error == null
@@ -249,9 +253,11 @@ class _NotificationSettingsScreenState
                   ),
                 const Divider(),
                 SwitchListTile(
-                  title: const Text('Quiet hours'),
-                  subtitle: const Text(
-                    'No phone alerts during these hours. Everything still shows in the app.',
+                  title: Text(tr('Quiet hours')),
+                  subtitle: Text(
+                    tr(
+                      'No phone alerts during these hours. Everything still shows in the app.',
+                    ),
                   ),
                   value: _quietStart != null,
                   onChanged: (on) => setState(() {
@@ -269,14 +275,20 @@ class _NotificationSettingsScreenState
                         Expanded(
                           child: OutlinedButton(
                             onPressed: () => _pick(true),
-                            child: Text('From ${_format(_quietStart)}'),
+                            child: Text(
+                              tr('From :value', {
+                                'value': _format(_quietStart),
+                              }),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: OutlinedButton(
                             onPressed: () => _pick(false),
-                            child: Text('Until ${_format(_quietEnd)}'),
+                            child: Text(
+                              tr('Until :value', {'value': _format(_quietEnd)}),
+                            ),
                           ),
                         ),
                       ],
@@ -302,7 +314,7 @@ class _NotificationSettingsScreenState
                             height: 18,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Text('Save'),
+                        : Text(tr('Save')),
                   ),
                 ),
                 Padding(
@@ -316,7 +328,7 @@ class _NotificationSettingsScreenState
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.notifications_active_outlined),
-                    label: const Text('Send test notification'),
+                    label: Text(tr('Send test notification')),
                   ),
                 ),
                 const PlatformEmailSettingsSection(),

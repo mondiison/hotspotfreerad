@@ -9,6 +9,8 @@ import '../../../widgets/empty_state.dart';
 import 'packages_providers.dart';
 import 'packages_screen.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// The "Buy" tab: search shops, then open one shop's plans. The app has no
 /// "device currently on a hotspot" concept (see CheckoutController's own
 /// docblock), so the customer always picks the shop themselves.
@@ -46,8 +48,8 @@ class _CustomerShopsScreenState extends ConsumerState<CustomerShopsScreen> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: TextField(
             onChanged: _onSearchChanged,
-            decoration: const InputDecoration(
-              hintText: 'Search a shop, café or area',
+            decoration: InputDecoration(
+              hintText: tr('Search a shop, café or area'),
               prefixIcon: Icon(Icons.search),
             ),
           ),
@@ -61,21 +63,23 @@ class _CustomerShopsScreenState extends ConsumerState<CustomerShopsScreen> {
                 children: [
                   EmptyState(
                     icon: Icons.cloud_off_outlined,
-                    title: 'Couldn\'t load shops',
+                    title: tr('Couldn\'t load shops'),
                     message: error is ApiException
                         ? error.displayMessage
-                        : 'Check your connection and pull down to try again.',
+                        : tr(
+                            'Check your connection and pull down to try again.',
+                          ),
                   ),
                 ],
               ),
               data: (shops) {
                 if (shops.isEmpty) {
                   return ListView(
-                    children: const [
+                    children: [
                       EmptyState(
                         icon: Icons.storefront_outlined,
-                        title: 'No shops found',
-                        message: 'Try a different name or area.',
+                        title: tr('No shops found'),
+                        message: tr('Try a different name or area.'),
                       ),
                     ],
                   );
@@ -144,7 +148,7 @@ class _ShopCard extends StatelessWidget {
                 ),
               ),
               Text(
-                'See plans',
+                tr('See plans'),
                 style: TextStyle(
                   color: primary,
                   fontWeight: FontWeight.w600,

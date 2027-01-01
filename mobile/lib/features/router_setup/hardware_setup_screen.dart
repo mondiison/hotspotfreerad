@@ -7,6 +7,8 @@ import 'manual_bootstrap_screen.dart';
 import 'router_provisioning_repository.dart';
 import 'wifi_connect_screen.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Step 2 of 5 -- just the one question that decides which path the rest
 /// of this flow takes. Everything else about the hardware (ports, whether
 /// a wireless radio even exists, the SSID) is now DETECTED automatically
@@ -98,15 +100,15 @@ class _HardwareSetupScreenState extends ConsumerState<HardwareSetupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('RouterOS version')),
+      appBar: AppBar(title: Text(tr('RouterOS version'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Step 2 of 5 -- what RouterOS version is this?',
+              Text(
+                tr('Step 2 of 5 -- what RouterOS version is this?'),
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               if (widget.startedAt != null) ...[
@@ -116,17 +118,18 @@ class _HardwareSetupScreenState extends ConsumerState<HardwareSetupScreen> {
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                 initialValue: _rosVersion,
-                decoration: const InputDecoration(
-                  labelText: 'RouterOS version',
-                  helperText:
-                      'Check the label on the router, or RouterOS\'s own "About" screen if '
-                      'it\'s already been touched before. Unsure? Most routers sold new today ship '
-                      'with RouterOS 7.',
+                decoration: InputDecoration(
+                  labelText: tr('RouterOS version'),
+                  helperText: tr(
+                    'Check the label on the router, or RouterOS\'s own "About" screen if '
+                    'it\'s already been touched before. Unsure? Most routers sold new today ship '
+                    'with RouterOS 7.',
+                  ),
                   helperMaxLines: 3,
                 ),
-                items: const [
-                  DropdownMenuItem(value: '7', child: Text('RouterOS 7')),
-                  DropdownMenuItem(value: '6', child: Text('RouterOS 6')),
+                items: [
+                  DropdownMenuItem(value: '7', child: Text(tr('RouterOS 7'))),
+                  DropdownMenuItem(value: '6', child: Text(tr('RouterOS 6'))),
                 ],
                 onChanged: (value) =>
                     setState(() => _rosVersion = value ?? '7'),
@@ -134,17 +137,21 @@ class _HardwareSetupScreenState extends ConsumerState<HardwareSetupScreen> {
               const SizedBox(height: 8),
               if (_rosVersion == '7')
                 Text(
-                  'Next, you\'ll join the router\'s own Wi-Fi so this app can look at what\'s '
-                  'actually there -- ports, whether it has a wireless radio -- and set it up '
-                  'automatically.',
+                  tr(
+                    'Next, you\'ll join the router\'s own Wi-Fi so this app can look at what\'s '
+                    'actually there -- ports, whether it has a wireless radio -- and set it up '
+                    'automatically.',
+                  ),
                   style: Theme.of(context).textTheme.bodySmall,
                 )
               else
                 Text(
-                  'RouterOS 6 has no automatic setup push -- the next step will show a script to '
-                  'paste by hand via Winbox/terminal instead, and built-in Wi-Fi automation isn\'t '
-                  'available (set it up on the router\'s own Wi-Fi menu afterward, or use an '
-                  'external access point).',
+                  tr(
+                    'RouterOS 6 has no automatic setup push -- the next step will show a script to '
+                    'paste by hand via Winbox/terminal instead, and built-in Wi-Fi automation isn\'t '
+                    'available (set it up on the router\'s own Wi-Fi menu afterward, or use an '
+                    'external access point).',
+                  ),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               if (_error != null) ...[
@@ -166,7 +173,7 @@ class _HardwareSetupScreenState extends ConsumerState<HardwareSetupScreen> {
                           color: Colors.white,
                         ),
                       )
-                    : const Text('Continue'),
+                    : Text(tr('Continue')),
               ),
             ],
           ),

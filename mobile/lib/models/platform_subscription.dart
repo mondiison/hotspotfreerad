@@ -1,3 +1,5 @@
+import 'package:mobile/i18n/i18n.dart';
+
 /// The tenant's own platform subscription (2026-12-27), from
 /// GET /api/platform-billing (SubscriptionTimeline::summary on the server).
 class PlatformSubscription {
@@ -39,16 +41,18 @@ class PlatformSubscription {
 
   /// One plain line, e.g. "Free trial ends in 5 days" or "Renews tomorrow".
   String get headline {
-    if (isNone) return 'No active subscription';
-    final what = isTrial ? 'Free trial' : 'Subscription';
-    if (isLapsed) return '$what ended';
+    if (isNone) return tr('No active subscription');
+    final what = isTrial ? tr('Free trial') : tr('Subscription');
+    if (isLapsed) return tr(':what ended', {'what': what});
     final days = daysLeft ?? 0;
     final when = days <= 0
         ? 'today'
         : days == 1
         ? 'tomorrow'
-        : 'in $days days';
-    return isTrial ? 'Free trial ends $when' : 'Renews $when';
+        : tr('in :days days', {'days': days});
+    return isTrial
+        ? tr('Free trial ends :when', {'when': when})
+        : tr('Renews :when', {'when': when});
   }
 
   factory PlatformSubscription.fromJson(

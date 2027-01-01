@@ -12,6 +12,8 @@ import 'portal_design_card.dart';
 import 'live_preview_pane.dart';
 import 'template_preview_webview_screen.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// "custom hotspot login screen, template builder that can help tenant
 /// admin and shop staff to design customize hotspot login screen for
 /// there shops... web admin AND mobile from day one" (2026-12-12) --
@@ -146,14 +148,15 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
       setState(() {
         _hidePoweredBy = updated.hidePoweredBy;
         _dirty = false;
-        _savedMessage =
-            'Changes saved. Customers see them on their next visit.';
+        _savedMessage = tr(
+          'Changes saved. Customers see them on their next visit.',
+        );
       });
     } catch (error) {
       setState(() {
         _error = error is ApiException
             ? error.displayMessage
-            : 'Could not save: $error';
+            : tr('Could not save: :error', {'error': error});
       });
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -162,7 +165,7 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
 
   void _selectTemplate(HotspotTemplateOption template, bool premiumUnlocked) {
     if (template.isPremium && !premiumUnlocked) {
-      setState(() => _error = 'Upgrade your plan to unlock this template.');
+      setState(() => _error = tr('Upgrade your plan to unlock this template.'));
       return;
     }
     setState(() {
@@ -204,7 +207,7 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
       setState(() {
         _error = error is ApiException
             ? error.displayMessage
-            : 'Could not load preview: $error';
+            : tr('Could not load preview: :error', {'error': error});
       });
     }
   }
@@ -215,10 +218,12 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Hotspot Template'),
+        title: Text(tr('Hotspot Template')),
         actions: [
           IconButton(
-            tooltip: _livePreview ? 'Hide live preview' : 'Show live preview',
+            tooltip: _livePreview
+                ? tr('Hide live preview')
+                : tr('Show live preview'),
             icon: Icon(
               _livePreview
                   ? Icons.visibility_off_outlined
@@ -234,16 +239,16 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
           child: Text(
             error is ApiException
                 ? error.displayMessage
-                : 'Could not load shops: $error',
+                : tr('Could not load shops: :error', {'error': error}),
           ),
         ),
         data: (shops) {
           if (shops.isEmpty) {
-            return const Center(
+            return Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Text(
-                  "You don't have a shop yet -- create one first.",
+                  tr("You don't have a shop yet -- create one first."),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -282,7 +287,9 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
                       child: Text(
                         snapshot.error is ApiException
                             ? (snapshot.error as ApiException).displayMessage
-                            : 'Could not load template settings: ${snapshot.error}',
+                            : tr('Could not load template settings: :error', {
+                                'error': snapshot.error,
+                              }),
                       ),
                     );
                   }
@@ -300,8 +307,10 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
                             color: Colors.indigo.withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: const Text(
-                            'Your current plan includes the free "Classic Dark" template, with a "Powered by" link in the footer. Upgrade your platform billing plan to unlock every other template and remove that footer link.',
+                          child: Text(
+                            tr(
+                              'Your current plan includes the free "Classic Dark" template, with a "Powered by" link in the footer. Upgrade your platform billing plan to unlock every other template and remove that footer link.',
+                            ),
                             style: TextStyle(fontSize: 13),
                           ),
                         ),
@@ -324,13 +333,15 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
-                                'Footer',
+                              Text(
+                                tr('Footer'),
                                 style: TextStyle(fontWeight: FontWeight.bold),
                               ),
                               const SizedBox(height: 4),
-                              const Text(
-                                'Every template shows a "Powered by" link at the bottom of the login page. Some plans can remove this.',
+                              Text(
+                                tr(
+                                  'Every template shows a "Powered by" link at the bottom of the login page. Some plans can remove this.',
+                                ),
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: Colors.grey,
@@ -338,8 +349,8 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
                               ),
                               SwitchListTile(
                                 contentPadding: EdgeInsets.zero,
-                                title: const Text(
-                                  'Hide the "Powered by" footer link',
+                                title: Text(
+                                  tr('Hide the "Powered by" footer link'),
                                 ),
                                 value: _hidePoweredBy,
                                 onChanged: settings.poweredByRemovable
@@ -415,8 +426,10 @@ class _HotspotTemplateScreenState extends ConsumerState<HotspotTemplateScreen> {
                       : Icon(_dirty ? Icons.save_outlined : Icons.check),
                   label: Text(
                     _saving
-                        ? 'Saving...'
-                        : (_dirty ? 'Save changes' : 'All changes saved'),
+                        ? tr('Saving...')
+                        : (_dirty
+                              ? tr('Save changes')
+                              : tr('All changes saved')),
                   ),
                 ),
               ),
@@ -440,7 +453,7 @@ class _ShopPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     return DropdownButtonFormField<int>(
       initialValue: selectedId,
-      decoration: const InputDecoration(labelText: 'Shop', isDense: true),
+      decoration: InputDecoration(labelText: tr('Shop'), isDense: true),
       items: shops
           .map(
             (shop) => DropdownMenuItem(value: shop.id, child: Text(shop.name)),
@@ -519,8 +532,8 @@ class _TemplateCard extends StatelessWidget {
                   Chip(
                     label: Text(
                       locked
-                          ? 'Locked'
-                          : (template.isPremium ? 'Premium' : 'Free'),
+                          ? tr('Locked')
+                          : (template.isPremium ? tr('Premium') : tr('Free')),
                       style: const TextStyle(fontSize: 11),
                     ),
                     avatar: locked
@@ -542,8 +555,8 @@ class _TemplateCard extends StatelessWidget {
               ),
               if (selected) ...[
                 const SizedBox(height: 8),
-                const Text(
-                  'Currently selected',
+                Text(
+                  tr('Currently selected'),
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                 ),
               ],
@@ -553,7 +566,7 @@ class _TemplateCard extends StatelessWidget {
                 child: TextButton.icon(
                   onPressed: onPreview,
                   icon: const Icon(Icons.visibility_outlined, size: 18),
-                  label: const Text('Preview'),
+                  label: Text(tr('Preview')),
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                     padding: const EdgeInsets.symmetric(horizontal: 8),

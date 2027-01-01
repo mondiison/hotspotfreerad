@@ -5,6 +5,8 @@ import '../../api/api_client.dart';
 import '../../models/shop_branding.dart';
 import 'branding_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Client-only (Part C) -- a shop's hotspot-portal welcome message and
 /// support phone number. Mirrors resources/views/client/branding/index.blade.php's
 /// text fields exactly; the banner image upload/remove pair stays web-only
@@ -70,7 +72,9 @@ class _BrandingScreenState extends ConsumerState<BrandingScreen> {
       if (!mounted) return;
       setState(() {
         _loaded = updated;
-        _successMessage = 'Branding updated for ${widget.shopName}.';
+        _successMessage = tr('Branding updated for :shopName.', {
+          'shopName': widget.shopName,
+        });
       });
     } on ApiException catch (e) {
       setState(() => _error = e.displayMessage);
@@ -89,7 +93,9 @@ class _BrandingScreenState extends ConsumerState<BrandingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('Branding -- ${widget.shopName}')),
+      appBar: AppBar(
+        title: Text(tr('Branding -- :shopName', {'shopName': widget.shopName})),
+      ),
       body: FutureBuilder<ShopBranding>(
         future: _future,
         builder: (context, snapshot) {
@@ -101,7 +107,9 @@ class _BrandingScreenState extends ConsumerState<BrandingScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Text(
-                  'Could not load branding: ${snapshot.error}',
+                  tr('Could not load branding: :error', {
+                    'error': snapshot.error,
+                  }),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -116,7 +124,7 @@ class _BrandingScreenState extends ConsumerState<BrandingScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'What customers see on your hotspot\'s payment page.',
+                  tr('What customers see on your hotspot\'s payment page.'),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 16),
@@ -131,7 +139,9 @@ class _BrandingScreenState extends ConsumerState<BrandingScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Banner image -- change it from the web dashboard (client/branding).',
+                    tr(
+                      'Banner image -- change it from the web dashboard (client/branding).',
+                    ),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   const SizedBox(height: 16),
@@ -140,18 +150,20 @@ class _BrandingScreenState extends ConsumerState<BrandingScreen> {
                   controller: _welcomeController,
                   maxLines: 3,
                   maxLength: 1000,
-                  decoration: const InputDecoration(
-                    labelText: 'Welcome message',
-                    helperText: 'Shown above your packages on the payment page',
+                  decoration: InputDecoration(
+                    labelText: tr('Welcome message'),
+                    helperText: tr(
+                      'Shown above your packages on the payment page',
+                    ),
                   ),
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'Support phone number',
-                    helperText: 'Shown to customers who need help',
+                  decoration: InputDecoration(
+                    labelText: tr('Support phone number'),
+                    helperText: tr('Shown to customers who need help'),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -182,7 +194,7 @@ class _BrandingScreenState extends ConsumerState<BrandingScreen> {
                             color: Colors.white,
                           ),
                         )
-                      : const Text('Save'),
+                      : Text(tr('Save')),
                 ),
               ],
             ),

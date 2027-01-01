@@ -8,6 +8,8 @@ import '../../models/customer_contact.dart';
 import '../../widgets/phone_actions_row.dart';
 import 'customer_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// "Customer/subscription management" mobile gap (2026-12-12) -- the
 /// mobile sibling of admin/customer-contacts: a deduplicated directory of
 /// every customer-facing phone number this app has ever collected
@@ -38,7 +40,7 @@ class _CustomerContactsScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Customer Contacts')),
+      appBar: AppBar(title: Text(tr('Customer Contacts'))),
       body: RefreshIndicator(
         onRefresh: () async => setState(_load),
         child: FutureBuilder<List<CustomerContact>>(
@@ -56,8 +58,12 @@ class _CustomerContactsScreenState
                     child: Center(
                       child: Text(
                         error is ApiException && error.statusCode == 403
-                            ? 'Your account does not have permission to view customer contacts. Ask an admin to grant it.'
-                            : 'Could not load contacts: $error',
+                            ? tr(
+                                'Your account does not have permission to view customer contacts. Ask an admin to grant it.',
+                              )
+                            : tr('Could not load contacts: :error', {
+                                'error': error,
+                              }),
                         textAlign: TextAlign.center,
                       ),
                     ),
@@ -69,11 +75,13 @@ class _CustomerContactsScreenState
             final contacts = snapshot.data!;
             if (contacts.isEmpty) {
               return ListView(
-                children: const [
+                children: [
                   EmptyState(
                     icon: Icons.contacts_outlined,
-                    title: 'No customer numbers yet',
-                    message: 'Turn on "Ask for phone number" in shop settings to collect them at checkout.',
+                    title: tr('No customer numbers yet'),
+                    message: tr(
+                      'Turn on "Ask for phone number" in shop settings to collect them at checkout.',
+                    ),
                   ),
                 ],
               );

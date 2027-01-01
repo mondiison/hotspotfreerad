@@ -10,6 +10,8 @@ import '../vouchers/voucher_providers.dart';
 import 'shop_edit_screen.dart';
 import 'shop_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// "tenant admin should be able to register shop" (2026-12-11) -- list
 /// reuses the existing shopsProvider (GET /api/shops, already powering
 /// the voucher-creation picker and others), the Add-shop form is the one
@@ -34,11 +36,11 @@ class ShopsScreen extends ConsumerWidget {
     final shops = ref.watch(shopsForTenantProvider(tenantId));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Shops')),
+      appBar: AppBar(title: Text(tr('Shops'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _addShop(context, ref),
         icon: const Icon(Icons.add),
-        label: const Text('Add shop'),
+        label: Text(tr('Add shop')),
       ),
       body: Column(
         children: [
@@ -51,11 +53,13 @@ class ShopsScreen extends ConsumerWidget {
                 data: (list) {
                   if (list.isEmpty) {
                     return ListView(
-                      children: const [
+                      children: [
                         EmptyState(
                           icon: Icons.storefront_outlined,
-                          title: 'No shops yet',
-                          message: 'A shop is a location you sell Wi-Fi from. Add your first one.',
+                          title: tr('No shops yet'),
+                          message: tr(
+                            'A shop is a location you sell Wi-Fi from. Add your first one.',
+                          ),
                         ),
                       ],
                     );
@@ -102,7 +106,9 @@ class ShopsScreen extends ConsumerWidget {
                     child: Text(
                       error is ApiException
                           ? error.displayMessage
-                          : 'Could not load shops: $error',
+                          : tr('Could not load shops: :error', {
+                              'error': error,
+                            }),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -163,7 +169,9 @@ class _AddShopScreenState extends ConsumerState<_AddShopScreen> {
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       setState(() {
-        _error = e is ApiException ? e.displayMessage : 'Could not save shop.';
+        _error = e is ApiException
+            ? e.displayMessage
+            : tr('Could not save shop.');
       });
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -173,7 +181,7 @@ class _AddShopScreenState extends ConsumerState<_AddShopScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Add shop')),
+      appBar: AppBar(title: Text(tr('Add shop'))),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -196,14 +204,17 @@ class _AddShopScreenState extends ConsumerState<_AddShopScreen> {
             ],
             TextFormField(
               controller: _nameController,
-              decoration: const InputDecoration(labelText: 'Shop name'),
-              validator: (value) =>
-                  (value == null || value.trim().isEmpty) ? 'Required' : null,
+              decoration: InputDecoration(labelText: tr('Shop name')),
+              validator: (value) => (value == null || value.trim().isEmpty)
+                  ? tr('Required')
+                  : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _cityController,
-              decoration: const InputDecoration(labelText: 'City (optional)'),
+              decoration: InputDecoration(
+                labelText: tr('City (optional)'),
+              ),
             ),
             const SizedBox(height: 24),
             FilledButton(
@@ -214,7 +225,7 @@ class _AddShopScreenState extends ConsumerState<_AddShopScreen> {
                       width: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Save'),
+                  : Text(tr('Save')),
             ),
           ],
         ),

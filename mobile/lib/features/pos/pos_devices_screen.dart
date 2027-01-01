@@ -11,13 +11,15 @@ import '../../models/pos_device.dart';
 import 'create_pos_device_screen.dart';
 import 'pos_repository.dart';
 
-const _statusOptions = <String, String>{
-  '': 'All',
-  'online': 'Connected now',
-  'active': 'Active',
-  'expiring_soon': 'Expiring soon',
-  'expired': 'Expired',
-  'disabled': 'Disabled',
+import 'package:mobile/i18n/i18n.dart';
+
+Map<String, String> get _statusOptions => <String, String>{
+  '': tr('All'),
+  'online': tr('Connected now'),
+  'active': tr('Active'),
+  'expiring_soon': tr('Expiring soon'),
+  'expired': tr('Expired'),
+  'disabled': tr('Disabled'),
 };
 
 /// "another gap left... POS devices" (2026-12-12) -- mirrors
@@ -70,7 +72,7 @@ class _PosDevicesScreenState extends ConsumerState<PosDevicesScreen>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Filter by status',
+                tr('Filter by status'),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 12),
@@ -123,19 +125,21 @@ class _PosDevicesScreenState extends ConsumerState<PosDevicesScreen>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Renew this device?'),
+        title: Text(tr('Renew this device?')),
         content: Text(
-          'Extends ${device.deviceName}\'s access by the full duration of '
-          'its "${device.package.name}" package and records the payment.',
+          tr(
+            'Extends :deviceName\'s access by the full duration of its ":name" package and records the payment.',
+            {'deviceName': device.deviceName, 'name': device.package.name},
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Renew'),
+            child: Text(tr('Renew')),
           ),
         ],
       ),
@@ -146,9 +150,13 @@ class _PosDevicesScreenState extends ConsumerState<PosDevicesScreen>
       await ref.read(posRepositoryProvider).renew(device.id);
       if (!mounted) return;
       setState(_load);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('${device.deviceName} renewed.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(':deviceName renewed.', {'deviceName': device.deviceName}),
+          ),
+        ),
+      );
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -176,17 +184,17 @@ class _PosDevicesScreenState extends ConsumerState<PosDevicesScreen>
             ? TextField(
                 controller: _searchController,
                 autofocus: true,
-                decoration: const InputDecoration(
-                  hintText: 'Search devices...',
+                decoration: InputDecoration(
+                  hintText: tr('Search devices...'),
                   border: InputBorder.none,
                 ),
                 onChanged: _onSearchChanged,
               )
-            : const Text('POS Devices'),
+            : Text(tr('POS Devices')),
         actions: [
           IconButton(
             icon: Icon(_searching ? Icons.close : Icons.search),
-            tooltip: _searching ? 'Close search' : 'Search',
+            tooltip: _searching ? tr('Close search') : tr('Search'),
             onPressed: _toggleSearch,
           ),
           IconButton(
@@ -194,7 +202,7 @@ class _PosDevicesScreenState extends ConsumerState<PosDevicesScreen>
               isLabelVisible: _status.isNotEmpty,
               child: const Icon(Icons.filter_list),
             ),
-            tooltip: 'Filter',
+            tooltip: tr('Filter'),
             onPressed: _openFilterSheet,
           ),
         ],
@@ -242,8 +250,12 @@ class _PosDevicesScreenState extends ConsumerState<PosDevicesScreen>
                     padding: const EdgeInsets.all(24),
                     child: Text(
                       error is ApiException && error.statusCode == 403
-                          ? 'Your account does not have permission to manage POS devices. Ask an admin to grant it.'
-                          : 'Could not load devices: $error',
+                          ? tr(
+                              'Your account does not have permission to manage POS devices. Ask an admin to grant it.',
+                            )
+                          : tr('Could not load devices: :error', {
+                              'error': error,
+                            }),
                       textAlign: TextAlign.center,
                     ),
                   );
@@ -253,10 +265,12 @@ class _PosDevicesScreenState extends ConsumerState<PosDevicesScreen>
                 if (devices.isEmpty) {
                   return EmptyState(
                     icon: Icons.point_of_sale_outlined,
-                    title: 'No POS devices here',
+                    title: tr('No POS devices here'),
                     message: canManagePos
-                        ? 'Tap + to register one, or try a different filter.'
-                        : 'Try a different filter.',
+                        ? tr(
+                            'Tap + to register one, or try a different filter.',
+                          )
+                        : tr('Try a different filter.'),
                   );
                 }
 
@@ -321,10 +335,12 @@ class _DeviceTile extends StatelessWidget {
     final String statusLine;
     final Color statusColor;
     if (!device.isActive) {
-      statusLine = 'Disabled';
+      statusLine = tr('Disabled');
       statusColor = scheme.onSurfaceVariant;
     } else if (expired) {
-      statusLine = 'Expired ${dateFormat.format(expiresAt)}';
+      statusLine = tr('Expired :value', {
+        'value': dateFormat.format(expiresAt),
+      });
       statusColor = scheme.error;
     } else if (device.isOnline && device.connectedSince != null) {
       statusLine =
@@ -333,14 +349,18 @@ class _DeviceTile extends StatelessWidget {
       statusColor = Colors.green.shade700;
     } else {
       statusLine = expiresAt != null
-          ? 'Offline • expires ${dateFormat.format(expiresAt)}'
-          : 'Offline • no expiry';
+          ? tr('Offline • expires :value', {
+              'value': dateFormat.format(expiresAt),
+            })
+          : tr('Offline • no expiry');
       statusColor = scheme.onSurfaceVariant;
     }
 
     final renewedLine = device.lastRenewedAt != null
-        ? 'Last renewed ${dateFormat.format(device.lastRenewedAt!)}'
-        : 'Never renewed';
+        ? tr('Last renewed :value', {
+            'value': dateFormat.format(device.lastRenewedAt!),
+          })
+        : tr('Never renewed');
 
     return ListTile(
       onTap: onTap,
@@ -402,7 +422,7 @@ class _DeviceTile extends StatelessWidget {
       trailing: canRenew
           ? IconButton(
               icon: const Icon(Icons.autorenew),
-              tooltip: 'Renew',
+              tooltip: tr('Renew'),
               onPressed: onRenew,
             )
           : null,
@@ -440,17 +460,19 @@ class _HistorySheet extends ConsumerWidget {
             const SizedBox(height: 8),
             Text(
               expiresAt == null
-                  ? 'No expiry set'
+                  ? tr('No expiry set')
                   : '${expiresAt.isBefore(DateTime.now()) ? 'Expired' : 'Expires'} ${dateFormat.format(expiresAt)}',
             ),
             if (device.isOnline && device.connectedSince != null)
               Text(
-                'Online since ${dateFormat.format(device.connectedSince!)}',
+                tr('Online since :value', {
+                  'value': dateFormat.format(device.connectedSince!),
+                }),
                 style: TextStyle(color: Colors.green.shade700),
               ),
             const SizedBox(height: 12),
             Text(
-              'Renewal history',
+              tr('Renewal history'),
               style: Theme.of(context).textTheme.titleSmall,
             ),
             const SizedBox(height: 4),
@@ -464,16 +486,18 @@ class _HistorySheet extends ConsumerWidget {
                   );
                 }
                 if (snapshot.hasError) {
-                  return const Padding(
+                  return Padding(
                     padding: EdgeInsets.symmetric(vertical: 12),
-                    child: Text('Could not load the history right now.'),
+                    child: Text(tr('Could not load the history right now.')),
                   );
                 }
                 final payments = snapshot.data ?? [];
                 if (payments.isEmpty) {
-                  return const Padding(
+                  return Padding(
                     padding: EdgeInsets.symmetric(vertical: 12),
-                    child: Text('No payments recorded for this device yet.'),
+                    child: Text(
+                      tr('No payments recorded for this device yet.'),
+                    ),
                   );
                 }
                 return ConstrainedBox(
@@ -492,7 +516,7 @@ class _HistorySheet extends ConsumerWidget {
                         title: Text(
                           payment.paidAt != null
                               ? dateFormat.format(payment.paidAt!)
-                              : 'Not paid',
+                              : tr('Not paid'),
                         ),
                         subtitle: Text(
                           '${payment.packageName ?? 'Deleted plan'} • '

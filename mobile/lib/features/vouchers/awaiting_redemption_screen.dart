@@ -9,6 +9,8 @@ import '../../api/api_client.dart';
 import '../../widgets/phone_actions_row.dart';
 import 'voucher_providers.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Shared between tenant_admin/tenant_staff and Client (2026-12-12 fix --
 /// see VoucherRepository.fetchAwaitingRedemption()'s own docblock for why
 /// this was wrongly Client-only before) -- a voucher bought online for
@@ -36,7 +38,7 @@ class AwaitingRedemptionScreen extends ConsumerWidget {
     final currency = ref.watch(authControllerProvider).user?.tenant?.currency;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Awaiting redemption')),
+      appBar: AppBar(title: Text(tr('Awaiting redemption'))),
       body: RefreshIndicator(
         onRefresh: () async =>
             ref.invalidate(voucherAwaitingRedemptionProvider),
@@ -48,18 +50,20 @@ class AwaitingRedemptionScreen extends ConsumerWidget {
               child: Text(
                 error is ApiException
                     ? error.displayMessage
-                    : 'Could not load this list: $error',
+                    : tr('Could not load this list: :error', {'error': error}),
                 textAlign: TextAlign.center,
               ),
             ),
           ),
           data: (vouchers) {
             if (vouchers.isEmpty) {
-              return const Center(
+              return Center(
                 child: Padding(
                   padding: EdgeInsets.all(24),
                   child: Text(
-                    'Nothing outstanding -- every online voucher purchase has been claimed.',
+                    tr(
+                      'Nothing outstanding -- every online voucher purchase has been claimed.',
+                    ),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -109,14 +113,16 @@ class AwaitingRedemptionScreen extends ConsumerWidget {
                             ],
                             if (voucher.txRef != null)
                               Text(
-                                'Ref: ${voucher.txRef}',
+                                tr('Ref: :txRef', {'txRef': voucher.txRef}),
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: theme.colorScheme.outline,
                                 ),
                               ),
                             if (voucher.paidAt != null)
                               Text(
-                                'Bought ${dateFormat.format(voucher.paidAt!)}',
+                                tr('Bought :value', {
+                                  'value': dateFormat.format(voucher.paidAt!),
+                                }),
                                 style: theme.textTheme.bodySmall,
                               ),
                             if (voucher.email != null)
@@ -131,7 +137,7 @@ class AwaitingRedemptionScreen extends ConsumerWidget {
                               ),
                             if (voucher.phone == null && voucher.email == null)
                               Text(
-                                'No contact info collected at checkout',
+                                tr('No contact info collected at checkout'),
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   fontStyle: FontStyle.italic,
                                   color: theme.colorScheme.outline,
@@ -143,8 +149,10 @@ class AwaitingRedemptionScreen extends ConsumerWidget {
                       if (voucher.phone != null)
                         PhoneActionsRow(
                           phone: voucher.phone,
-                          message:
-                              'Your voucher code is ${voucher.code} -- enter it under "Have a voucher?" on the hotspot sign-in page.',
+                          message: tr(
+                            'Your voucher code is :code -- enter it under "Have a voucher?" on the hotspot sign-in page.',
+                            {'code': voucher.code},
+                          ),
                         ),
                     ],
                   ),

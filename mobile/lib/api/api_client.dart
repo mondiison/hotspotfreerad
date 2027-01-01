@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:mobile/i18n/i18n.dart';
 
 /// Thrown for any non-2xx API response so screens can show the backend's
 /// own validation/error message instead of a generic Dio exception.
@@ -162,7 +163,11 @@ class ApiClient {
       return response.data ?? const [];
     } on DioException catch (e) {
       throw ApiException(
-        e.response?.statusCode == 403 ? 'You do not have access to this.' : 'Could not download the file. Please check your connection and try again.',
+        e.response?.statusCode == 403
+            ? tr('You do not have access to this.')
+            : tr(
+                'Could not download the file. Please check your connection and try again.',
+              ),
         statusCode: e.response?.statusCode,
       );
     }
@@ -189,7 +194,10 @@ class ApiClient {
       if (data is Map<String, dynamic>) return data;
       if (data == null) return <String, dynamic>{};
       throw ApiException(
-        'Unexpected response from the server (expected JSON, got ${data.runtimeType}).',
+        tr(
+          'Unexpected response from the server (expected JSON, got :runtimeType).',
+          {'runtimeType': data.runtimeType},
+        ),
         statusCode: response.statusCode,
       );
     } on DioException catch (e) {
@@ -197,10 +205,12 @@ class ApiClient {
       // 413 comes from the web server itself (no JSON body), when an upload
       // is bigger than it allows.
       final message = e.response?.statusCode == 413
-          ? 'That file is too large to upload. Try a smaller photo.'
+          ? tr('That file is too large to upload. Try a smaller photo.')
           : (data is Map && data['message'] is String)
           ? data['message'] as String
-          : 'Something went wrong. Please check your connection and try again.';
+          : tr(
+              'Something went wrong. Please check your connection and try again.',
+            );
       final errors = (data is Map && data['errors'] is Map)
           ? (data['errors'] as Map).map(
               (key, value) => MapEntry(

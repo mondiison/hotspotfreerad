@@ -7,6 +7,8 @@ import '../../auth/auth_controller.dart';
 import '../../widgets/empty_state.dart';
 import '../tenants/tenant_detail_screen.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Super admin: platform billing at a glance (2026-12-28) -- how many
 /// tenants are on trial, active, ending soon or lapsed, who needs chasing,
 /// platform revenue, and the latest subscription payments.
@@ -39,7 +41,7 @@ class _PlatformBillingScreenState extends ConsumerState<PlatformBillingScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Platform billing')),
+      appBar: AppBar(title: Text(tr('Platform billing'))),
       body: RefreshIndicator(
         onRefresh: () async => _reload(),
         child: FutureBuilder<Map<String, dynamic>>(
@@ -54,10 +56,10 @@ class _PlatformBillingScreenState extends ConsumerState<PlatformBillingScreen> {
                 children: [
                   EmptyState(
                     icon: Icons.cloud_off_outlined,
-                    title: 'Couldn\'t load billing',
+                    title: tr('Couldn\'t load billing'),
                     message: error is ApiException
                         ? error.displayMessage
-                        : 'Pull down to try again.',
+                        : tr('Pull down to try again.'),
                   ),
                 ],
               );
@@ -83,28 +85,28 @@ class _PlatformBillingScreenState extends ConsumerState<PlatformBillingScreen> {
                   childAspectRatio: 2.1,
                   children: [
                     _Stat(
-                      'Revenue this month',
+                      tr('Revenue this month'),
                       _money(payments['revenue_this_month']),
                     ),
                     _Stat(
-                      'Revenue all time',
+                      tr('Revenue all time'),
                       _money(payments['revenue_total']),
                     ),
-                    _Stat('Tenants', '${tenants['total']}'),
-                    _Stat('On trial', '${tenants['trial']}'),
-                    _Stat('Active (paid)', '${tenants['active']}'),
+                    _Stat(tr('Tenants'), '${tenants['total']}'),
+                    _Stat(tr('On trial'), '${tenants['trial']}'),
+                    _Stat(tr('Active (paid)'), '${tenants['active']}'),
                     _Stat(
-                      'Ending soon',
+                      tr('Ending soon'),
                       '${tenants['ending_soon']}',
                       warn: (tenants['ending_soon'] as int? ?? 0) > 0,
                     ),
                     _Stat(
-                      'Lapsed',
+                      tr('Lapsed'),
                       '${tenants['lapsed']}',
                       warn: (tenants['lapsed'] as int? ?? 0) > 0,
                     ),
                     _Stat(
-                      'Failed payments',
+                      tr('Failed payments'),
                       '${payments['failed']}',
                       warn: (payments['failed'] as int? ?? 0) > 0,
                     ),
@@ -113,13 +115,13 @@ class _PlatformBillingScreenState extends ConsumerState<PlatformBillingScreen> {
                 const SizedBox(height: 20),
                 const _RenewalCouponCard(),
                 const SizedBox(height: 20),
-                Text('Needs attention', style: theme.textTheme.titleMedium),
+                Text(tr('Needs attention'), style: theme.textTheme.titleMedium),
                 const SizedBox(height: 8),
                 if (attention.isEmpty)
-                  const Card(
+                  Card(
                     child: ListTile(
                       leading: Icon(Icons.check_circle_outline),
-                      title: Text('Every tenant is paid up'),
+                      title: Text(tr('Every tenant is paid up')),
                     ),
                   )
                 else
@@ -146,11 +148,13 @@ class _PlatformBillingScreenState extends ConsumerState<PlatformBillingScreen> {
                     ),
                   ),
                 const SizedBox(height: 20),
-                Text('Recent payments', style: theme.textTheme.titleMedium),
+                Text(tr('Recent payments'), style: theme.textTheme.titleMedium),
                 const SizedBox(height: 8),
                 if (recent.isEmpty)
-                  const Card(
-                    child: ListTile(title: Text('No platform payments yet')),
+                  Card(
+                    child: ListTile(
+                      title: Text(tr('No platform payments yet')),
+                    ),
                   )
                 else
                   Card(
@@ -159,7 +163,7 @@ class _PlatformBillingScreenState extends ConsumerState<PlatformBillingScreen> {
                         for (final p in recent)
                           ListTile(
                             title: Text(
-                              p['tenant_name'] as String? ?? 'Tenant',
+                              p['tenant_name'] as String? ?? tr('Tenant'),
                             ),
                             subtitle: Text(
                               [
@@ -203,10 +207,10 @@ class _PlatformBillingScreenState extends ConsumerState<PlatformBillingScreen> {
   }
 
   static String _statusLabel(String? status) => switch (status) {
-    'successful' => 'Paid',
-    'pending' => 'Pending',
+    'successful' => tr('Paid'),
+    'pending' => tr('Pending'),
     null => '',
-    _ => 'Failed',
+    _ => tr('Failed'),
   };
 
   static String? _date(dynamic value) {
@@ -217,13 +221,14 @@ class _PlatformBillingScreenState extends ConsumerState<PlatformBillingScreen> {
   static String _subLine(dynamic sub) {
     final s = sub as Map<String, dynamic>;
     final days = s['days_left'] as int?;
-    final plan = s['plan'] as String? ?? 'No plan';
+    final plan = s['plan'] as String? ?? tr('No plan');
     final trial = s['is_trial'] == true ? ' trial' : '';
     if (days == null) return plan;
     if (days < 0) {
       return '$plan$trial · ended ${-days} day${days == -1 ? '' : 's'} ago';
     }
-    if (days == 0) return '$plan$trial · ends today';
+    if (days == 0)
+      return tr(':plan:trial · ends today', {'plan': plan, 'trial': trial});
     return '$plan$trial · ends in $days day${days == 1 ? '' : 's'}';
   }
 }
@@ -319,14 +324,16 @@ class _RenewalCouponCardState extends ConsumerState<_RenewalCouponCard> {
         child: ListView(
           shrinkWrap: true,
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
               child: Text(
-                'Put in every tenant\'s renewal reminders and pre-filled on their Billing page. Only offered while they can still use it.',
+                tr(
+                  'Put in every tenant\'s renewal reminders and pre-filled on their Billing page. Only offered while they can still use it.',
+                ),
               ),
             ),
             ListTile(
-              title: const Text('None'),
+              title: Text(tr('None')),
               trailing: _couponId == null ? const Icon(Icons.check) : null,
               onTap: () => Navigator.pop(sheetContext, 0),
             ),
@@ -354,7 +361,9 @@ class _RenewalCouponCardState extends ConsumerState<_RenewalCouponCard> {
       _apply(response);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(response['message'] as String? ?? 'Saved')),
+          SnackBar(
+            content: Text(response['message'] as String? ?? tr('Saved')),
+          ),
         );
       }
     } catch (e) {
@@ -364,7 +373,7 @@ class _RenewalCouponCardState extends ConsumerState<_RenewalCouponCard> {
             content: Text(
               e is ApiException
                   ? e.displayMessage
-                  : 'Couldn\'t save. Try again.',
+                  : tr('Couldn\'t save. Try again.'),
             ),
           ),
         );
@@ -380,13 +389,13 @@ class _RenewalCouponCardState extends ConsumerState<_RenewalCouponCard> {
     return Card(
       child: ListTile(
         leading: const Icon(Icons.local_offer_outlined),
-        title: const Text('Renewal coupon for all tenants'),
+        title: Text(tr('Renewal coupon for all tenants')),
         subtitle: Text(
           !_loaded
-              ? 'Loading...'
+              ? tr('Loading...')
               : current != null
               ? '${current['code']} · ${current['summary']}'
-              : 'None',
+              : tr('None'),
         ),
         trailing: _saving
             ? const SizedBox(
@@ -396,7 +405,7 @@ class _RenewalCouponCardState extends ConsumerState<_RenewalCouponCard> {
               )
             : TextButton(
                 onPressed: _loaded ? _change : null,
-                child: const Text('Change'),
+                child: Text(tr('Change')),
               ),
       ),
     );

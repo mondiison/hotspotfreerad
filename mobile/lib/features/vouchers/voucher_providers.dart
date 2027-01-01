@@ -5,6 +5,8 @@ import '../../models/voucher_awaiting_redemption.dart';
 import '../../models/voucher_batch.dart';
 import 'voucher_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 final shopsProvider = FutureProvider.autoDispose<List<Shop>>((ref) {
   return ref.read(voucherRepositoryProvider).fetchShops();
 });
@@ -27,11 +29,11 @@ final voucherAwaitingRedemptionProvider =
 
 /// Characters a voucher code can be made of -- mirrors
 /// VoucherManagementService::CHARACTER_SETS on the server (2026-12-31).
-const voucherCharacterSets = <String, String>{
-  'alnum': 'Letters and numbers',
-  'alnum_safe': 'Easy to read',
-  'numeric': 'Numbers only',
-  'alpha': 'Letters only',
+Map<String, String> get voucherCharacterSets => <String, String>{
+  'alnum': tr('Letters and numbers'),
+  'alnum_safe': tr('Easy to read'),
+  'numeric': tr('Numbers only'),
+  'alpha': tr('Letters only'),
 };
 
 /// The last characters picked this session. The server remembers the

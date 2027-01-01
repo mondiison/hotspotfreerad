@@ -1,5 +1,6 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:mobile/i18n/i18n.dart';
 
 /// Shows a push in the notification bar when it arrives while the app is
 /// open (2026-12-29).
@@ -17,10 +18,10 @@ class ForegroundNotifications {
   static bool _ready = false;
   static int _nextId = 0;
 
-  static const _channel = AndroidNotificationDetails(
+  static final _channel = AndroidNotificationDetails(
     'mms_alerts',
-    'Alerts',
-    channelDescription: 'Payments, router alerts and reminders.',
+    tr('Alerts'),
+    channelDescription: tr('Payments, router alerts and reminders.'),
     importance: Importance.high,
     priority: Priority.high,
     icon: '@mipmap/ic_launcher_monochrome',
@@ -54,7 +55,7 @@ class ForegroundNotifications {
         id: _nextId++,
         title: title?.toString(),
         body: body?.toString(),
-        notificationDetails: const NotificationDetails(
+        notificationDetails: NotificationDetails(
           android: _channel,
           iOS: DarwinNotificationDetails(),
         ),

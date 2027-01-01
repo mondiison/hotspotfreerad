@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../packages/package_providers.dart' show shopsProvider;
 import 'branding_screen.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Client-only (Part C) -- picks which of the Client's own shops to edit
 /// portal branding for, then opens BrandingScreen for it. Mirrors
 /// PaymentSettingsShopListScreen exactly, including skipping straight past
@@ -17,19 +19,21 @@ class BrandingShopListScreen extends ConsumerWidget {
 
     return shopsAsync.when(
       loading: () => Scaffold(
-        appBar: AppBar(title: const Text('Branding')),
+        appBar: AppBar(title: Text(tr('Branding'))),
         body: const Center(child: CircularProgressIndicator()),
       ),
       error: (error, _) => Scaffold(
-        appBar: AppBar(title: const Text('Branding')),
-        body: Center(child: Text('Could not load shops: $error')),
+        appBar: AppBar(title: Text(tr('Branding'))),
+        body: Center(
+          child: Text(tr('Could not load shops: :error', {'error': error})),
+        ),
       ),
       data: (shops) {
         if (shops.isEmpty) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Branding')),
-            body: const Center(
-              child: Text('No shops found for your account yet.'),
+            appBar: AppBar(title: Text(tr('Branding'))),
+            body: Center(
+              child: Text(tr('No shops found for your account yet.')),
             ),
           );
         }
@@ -42,7 +46,7 @@ class BrandingShopListScreen extends ConsumerWidget {
         }
 
         return Scaffold(
-          appBar: AppBar(title: const Text('Branding')),
+          appBar: AppBar(title: Text(tr('Branding'))),
           body: ListView.separated(
             itemCount: shops.length,
             separatorBuilder: (_, _) => const Divider(height: 1),

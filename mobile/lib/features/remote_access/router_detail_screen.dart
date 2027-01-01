@@ -11,6 +11,8 @@ import 'router_network_docs_tab.dart';
 import 'router_overview_tab.dart';
 import 'router_remote_access_screen.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// 2026-12-11, direct request: "why not put it as a tab when someone click
 /// on the router" -- a router's own page is a tabbed screen rather than a
 /// single scrolled page. "the first tab should [be] details of the
@@ -45,11 +47,11 @@ class RouterDetailScreen extends ConsumerWidget {
     final isSuperAdmin = user?.isSuperAdmin ?? false;
 
     final tabs = <Tab>[
-      if (!isClient) const Tab(text: 'Overview'),
-      if (!isClient) const Tab(text: 'Availability'),
-      if (isSuperAdmin) const Tab(text: 'Network docs'),
-      const Tab(text: 'Remote access'),
-      const Tab(text: 'Connected now'),
+      if (!isClient) Tab(text: tr('Overview')),
+      if (!isClient) Tab(text: tr('Availability')),
+      if (isSuperAdmin) Tab(text: tr('Network docs')),
+      Tab(text: tr('Remote access')),
+      Tab(text: tr('Connected now')),
     ];
     final panels = <Widget>[
       if (!isClient) RouterOverviewTab(router: router),
@@ -104,7 +106,9 @@ class _ConnectedNowTab extends ConsumerWidget {
               child: Text(
                 error is ApiException
                     ? error.displayMessage
-                    : 'Could not load connected devices: $error',
+                    : tr('Could not load connected devices: :error', {
+                        'error': error,
+                      }),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -114,10 +118,10 @@ class _ConnectedNowTab extends ConsumerWidget {
           if (summary.sessions.isEmpty) {
             return ListView(
               padding: const EdgeInsets.all(24),
-              children: const [
+              children: [
                 Center(
                   child: Text(
-                    'No one is connected to this router right now.',
+                    tr('No one is connected to this router right now.'),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -136,7 +140,9 @@ class _ConnectedNowTab extends ConsumerWidget {
                 title: Text(session.username),
                 subtitle: session.startedAt != null
                     ? Text(
-                        'Connected since ${timeFormat.format(session.startedAt!)}',
+                        tr('Connected since :value', {
+                          'value': timeFormat.format(session.startedAt!),
+                        }),
                       )
                     : null,
                 trailing: Text(session.dataUsedLabel),

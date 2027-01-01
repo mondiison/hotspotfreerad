@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mobile/i18n/i18n.dart';
 
 class _OnboardingSlide {
   const _OnboardingSlide({
@@ -12,26 +13,34 @@ class _OnboardingSlide {
   final String body;
 }
 
-const _slides = [
+List<_OnboardingSlide> get _slides => [
   _OnboardingSlide(
     icon: Icons.wifi_tethering,
-    title: 'Check your plan anytime',
-    body: 'See how much time and data you have left on every active plan, at a glance.',
+    title: tr('Check your plan anytime'),
+    body: tr(
+      'See how much time and data you have left on every active plan, at a glance.',
+    ),
   ),
   _OnboardingSlide(
     icon: Icons.inventory_2_outlined,
-    title: 'Buy a package in seconds',
-    body: 'Browse shops near you, pick a package, and pay with your usual bank app or card.',
+    title: tr('Buy a package in seconds'),
+    body: tr(
+      'Browse shops near you, pick a package, and pay with your usual bank app or card.',
+    ),
   ),
   _OnboardingSlide(
     icon: Icons.confirmation_number_outlined,
-    title: 'Redeem vouchers on any device',
-    body: 'Got a printed code or one from a friend? Redeem it here and get connected.',
+    title: tr('Redeem vouchers on any device'),
+    body: tr(
+      'Got a printed code or one from a friend? Redeem it here and get connected.',
+    ),
   ),
   _OnboardingSlide(
     icon: Icons.notifications_outlined,
-    title: 'Never miss an expiry',
-    body: 'Get notified before your plan runs out, and whenever a payment is confirmed.',
+    title: tr('Never miss an expiry'),
+    body: tr(
+      'Get notified before your plan runs out, and whenever a payment is confirmed.',
+    ),
   ),
 ];
 
@@ -83,7 +92,7 @@ class _CustomerOnboardingScreenState extends State<CustomerOnboardingScreen> {
                 padding: const EdgeInsets.all(8),
                 child: TextButton(
                   onPressed: widget.onDone,
-                  child: const Text('Skip'),
+                  child: Text(tr('Skip')),
                 ),
               ),
             ),
@@ -123,7 +132,7 @@ class _CustomerOnboardingScreenState extends State<CustomerOnboardingScreen> {
                 width: double.infinity,
                 child: FilledButton(
                   onPressed: _next,
-                  child: Text(_isLastSlide ? 'Get started' : 'Next'),
+                  child: Text(_isLastSlide ? tr('Get started') : tr('Next')),
                 ),
               ),
             ),

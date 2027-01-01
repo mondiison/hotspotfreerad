@@ -10,6 +10,8 @@ import '../../auth/remembered_user_storage.dart';
 import '../../theming/app_theme.dart';
 import '../../widgets/brand_hero_header.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Operator sign-in (redesigned 2026-12-27 to match the web sign-in pages):
 /// a dark brand header, then a plain white form with show/hide password,
 /// one error banner and a "Forgot password?" link to the web reset page.
@@ -83,7 +85,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             // A stable per-install label, not something the user types --
             // see AuthController.login()/the backend's own docblock for why
             // this replaces (rather than accumulates) a token per device.
-            Platform.isAndroid ? 'Android device' : 'Mobile device',
+            Platform.isAndroid ? tr('Android device') : tr('Mobile device'),
           );
     } on ApiException catch (e) {
       setState(() => _error = e.displayMessage);
@@ -115,7 +117,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const BrandHeroHeader(product: 'Business'),
+            BrandHeroHeader(product: tr('Business')),
             SafeArea(
               top: false,
               child: Padding(
@@ -151,7 +153,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Welcome back, ${remembered.name}',
+                                    tr('Welcome back, :name', {
+                                      'name': remembered.name,
+                                    }),
                                     style: theme.textTheme.titleLarge,
                                   ),
                                   const SizedBox(height: 2),
@@ -167,10 +171,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ],
                         ),
                       ] else ...[
-                        Text('Welcome', style: theme.textTheme.headlineSmall),
+                        Text(
+                          tr('Welcome'),
+                          style: theme.textTheme.headlineSmall,
+                        ),
                         const SizedBox(height: 4),
                         Text(
-                          'Sign in to manage your Wi-Fi business.',
+                          tr('Sign in to manage your Wi-Fi business.'),
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: muted,
                           ),
@@ -187,12 +194,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           keyboardType: TextInputType.emailAddress,
                           autofillHints: const [AutofillHints.email],
                           textInputAction: TextInputAction.next,
-                          decoration: const InputDecoration(
-                            labelText: 'Email',
+                          decoration: InputDecoration(
+                            labelText: tr('Email'),
                             prefixIcon: Icon(Icons.mail_outline),
                           ),
                           validator: (value) => (value == null || value.isEmpty)
-                              ? 'Enter your email'
+                              ? tr('Enter your email')
                               : null,
                         ),
                         const SizedBox(height: 16),
@@ -203,12 +210,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         autofocus: remembered != null,
                         autofillHints: const [AutofillHints.password],
                         decoration: InputDecoration(
-                          labelText: 'Password',
+                          labelText: tr('Password'),
                           prefixIcon: const Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
                             tooltip: _showPassword
-                                ? 'Hide password'
-                                : 'Show password',
+                                ? tr('Hide password')
+                                : tr('Show password'),
                             icon: Icon(
                               _showPassword
                                   ? Icons.visibility_off_outlined
@@ -219,7 +226,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                         ),
                         validator: (value) => (value == null || value.isEmpty)
-                            ? 'Enter your password'
+                            ? tr('Enter your password')
                             : null,
                         onFieldSubmitted: (_) => _submit(),
                       ),
@@ -227,7 +234,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         alignment: Alignment.centerRight,
                         child: TextButton(
                           onPressed: _openForgotPassword,
-                          child: const Text('Forgot password?'),
+                          child: Text(tr('Forgot password?')),
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -242,13 +249,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   color: Colors.white,
                                 ),
                               )
-                            : Text(remembered != null ? 'Continue' : 'Sign in'),
+                            : Text(
+                                remembered != null
+                                    ? tr('Continue')
+                                    : tr('Sign in'),
+                              ),
                       ),
                       if (remembered != null) ...[
                         const SizedBox(height: 8),
                         TextButton(
                           onPressed: _submitting ? null : _useDifferentAccount,
-                          child: const Text('Not you? Use a different account'),
+                          child: Text(
+                            tr('Not you? Use a different account'),
+                          ),
                         ),
                       ],
                     ],

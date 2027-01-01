@@ -3,6 +3,8 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../models/setup_flyer_data.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// The branded summary card itself -- extracted into its own reusable
 /// widget (2026-12-13, direct refinement: "the flier should be like a
 /// summary card for the zero touch provision, it should be auto
@@ -69,7 +71,7 @@ class FlyerCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'is now live!',
+                  tr('is now live!'),
                   style: TextStyle(color: Colors.greenAccent.shade400),
                 ),
               ],
@@ -105,8 +107,8 @@ class FlyerCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          const Text(
-            'Powered by MMS Radius',
+          Text(
+            tr('Powered by MMS Radius'),
             style: TextStyle(
               color: Colors.white54,
               fontSize: 11,

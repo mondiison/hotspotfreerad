@@ -7,6 +7,8 @@ import '../../widgets/paged_loader.dart';
 import '../../models/client_payment.dart';
 import 'payment_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Client-only -- "Transactions" on the More tab. Read-only; no admin-style
 /// confirm/verify/recover actions here, this screen only ever answers "what
 /// came in" for a Client's own shops, scoped via ClientAccess::scopePayments()
@@ -49,7 +51,7 @@ class _PaymentsListScreenState extends ConsumerState<PaymentsListScreen>
     final dateFormat = DateFormat.yMMMd().add_jm();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Transactions')),
+      appBar: AppBar(title: Text(tr('Transactions'))),
       body: RefreshIndicator(
         onRefresh: reload,
         child: Builder(
@@ -65,7 +67,9 @@ class _PaymentsListScreenState extends ConsumerState<PaymentsListScreen>
                   child: Text(
                     error is ApiException
                         ? error.displayMessage
-                        : 'Could not load transactions: $error',
+                        : tr('Could not load transactions: :error', {
+                            'error': error,
+                          }),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -74,11 +78,11 @@ class _PaymentsListScreenState extends ConsumerState<PaymentsListScreen>
 
             final payments = items;
             if (payments.isEmpty) {
-              return const Center(
+              return Center(
                 child: Padding(
                   padding: EdgeInsets.all(24),
                   child: Text(
-                    'No transactions yet.',
+                    tr('No transactions yet.'),
                     textAlign: TextAlign.center,
                   ),
                 ),

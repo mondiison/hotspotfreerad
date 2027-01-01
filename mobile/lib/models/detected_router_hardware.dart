@@ -1,3 +1,5 @@
+import 'package:mobile/i18n/i18n.dart';
+
 /// One physical Ethernet port, as read directly off a factory router's own
 /// local REST API (RouterProvisioningRepository.detectRouterHardware()) --
 /// mirrors RouterOsConnectionService::mapEthernetRows()'s shape on the
@@ -93,7 +95,7 @@ class DetectedRouterHardware {
 
   factory DetectedRouterHardware.fromJson(Map<String, dynamic> json) {
     return DetectedRouterHardware(
-      boardName: json['board_name'] as String? ?? 'Unknown board',
+      boardName: json['board_name'] as String? ?? tr('Unknown board'),
       version: json['version'] as String,
       ports: (json['ports'] as List<dynamic>)
           .map((row) => DetectedPort.fromJson(row as Map<String, dynamic>))

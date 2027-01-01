@@ -5,6 +5,8 @@ import '../../api/api_client.dart';
 import '../vouchers/voucher_providers.dart';
 import 'shop_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Edit one shop's details and hotspot checkout options (2026-12-26), the
 /// same fields as the web shop form.
 class ShopEditScreen extends ConsumerStatefulWidget {
@@ -85,7 +87,7 @@ class _ShopEditScreenState extends ConsumerState<ShopEditScreen> {
 
   Future<void> _save() async {
     if (_name.text.trim().isEmpty) {
-      setState(() => _error = 'Enter a shop name.');
+      setState(() => _error = tr('Enter a shop name.'));
       return;
     }
     setState(() {
@@ -109,7 +111,7 @@ class _ShopEditScreenState extends ConsumerState<ShopEditScreen> {
       if (!mounted) return;
       setState(() => _settings = saved);
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Shop saved.')));
+          .showSnackBar(SnackBar(content: Text(tr('Shop saved.'))));
     } catch (e) {
       if (mounted) {
         setState(
@@ -174,7 +176,7 @@ class _ShopEditScreenState extends ConsumerState<ShopEditScreen> {
     final settings = _settings;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Edit shop')),
+      appBar: AppBar(title: Text(tr('Edit shop'))),
       body: settings == null
           ? Center(
               child: _error == null
@@ -187,80 +189,88 @@ class _ShopEditScreenState extends ConsumerState<ShopEditScreen> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                _section('Details', [
-                  _field(_name, 'Shop name'),
-                  _field(_city, 'City'),
+                _section(tr('Details'), [
+                  _field(_name, tr('Shop name')),
+                  _field(_city, tr('City')),
                   _field(
                     _phone,
-                    'Contact phone',
-                    hint: 'Shown to customers who need a voucher code',
+                    tr('Contact phone'),
+                    hint: tr('Shown to customers who need a voucher code'),
                     keyboard: TextInputType.phone,
                   ),
                   const SizedBox(height: 8),
                   _switch(
                     'is_active',
-                    'Shop is open',
-                    'Turn off to pause this shop.',
+                    tr('Shop is open'),
+                    tr('Turn off to pause this shop.'),
                   ),
                 ]),
-                _section('Checkout', [
+                _section(tr('Checkout'), [
                   _switch(
                     'collect_customer_phone',
-                    'Ask for phone number',
-                    'So you can follow up on failed payments.',
+                    tr('Ask for phone number'),
+                    tr('So you can follow up on failed payments.'),
                   ),
                   _switch(
                     'require_customer_phone',
-                    'Make phone number required',
-                    'Customers can\'t pay without entering it.',
+                    tr('Make phone number required'),
+                    tr('Customers can\'t pay without entering it.'),
                     enabled: _flag('collect_customer_phone'),
                   ),
                   _switch(
                     'collect_customer_email',
-                    'Ask for email',
-                    'Optional field at checkout.',
+                    tr('Ask for email'),
+                    tr('Optional field at checkout.'),
                   ),
                 ]),
-                _section('Free trial', [
+                _section(tr('Free trial'), [
                   _switch(
                     'trial_enabled',
-                    'Offer a free trial',
-                    'A short free session customers can start once or twice a day.',
+                    tr('Offer a free trial'),
+                    tr(
+                      'A short free session customers can start once or twice a day.',
+                    ),
                   ),
                   if (_flag('trial_enabled')) ...[
                     _field(
                       _trialMinutes,
-                      'Trial length (minutes)',
+                      tr('Trial length (minutes)'),
                       keyboard: TextInputType.number,
                     ),
                     _field(
                       _trialUses,
-                      'Trials per device per day',
+                      tr('Trials per device per day'),
                       keyboard: TextInputType.number,
                     ),
                     _field(
                       _trialSpeed,
-                      'Trial speed',
-                      hint: 'upload/download, e.g. 1M/1M',
+                      tr('Trial speed'),
+                      hint: tr('upload/download, e.g. 1M/1M'),
                     ),
                     const SizedBox(height: 8),
                   ],
                 ]),
-                _section('Advanced', [
+                _section(tr('Advanced'), [
                   _switch(
                     'allow_test_access',
-                    'Staff test button',
-                    'Shows "Start test access" on the sign-in page for checking a router. Not for customers.',
+                    tr('Staff test button'),
+                    tr(
+                      'Shows "Start test access" on the sign-in page for checking a router. Not for customers.',
+                    ),
                   ),
                   _switch(
                     'auto_recover_mac_changes',
-                    'Keep access when a phone changes its address',
-                    'Moves a paid session to the new address automatically when the phone allows it.',
+                    tr('Keep access when a phone changes its address'),
+                    tr(
+                      'Moves a paid session to the new address automatically when the phone allows it.',
+                    ),
                   ),
                   _switch(
                     'pppoe_expiry_reminders_enabled',
-                    'PPPoE expiry reminders',
-                    'Email subscribers 3 days and 1 day before expiry, with a pay link.',
+                    tr('PPPoE expiry reminders'),
+                    tr(
+                      'Email subscribers 3 days and 1 day before expiry, with a pay link.',
+                    ),
                   ),
                 ]),
                 if (_error != null)
@@ -281,7 +291,7 @@ class _ShopEditScreenState extends ConsumerState<ShopEditScreen> {
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Text('Save changes'),
+                      : Text(tr('Save changes')),
                 ),
               ],
             ),

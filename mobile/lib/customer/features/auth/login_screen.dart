@@ -8,6 +8,8 @@ import '../../auth/customer_auth_controller.dart';
 import '../../../widgets/brand_hero_header.dart';
 import 'register_screen.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 class CustomerLoginScreen extends ConsumerStatefulWidget {
   const CustomerLoginScreen({super.key});
 
@@ -45,7 +47,9 @@ class _CustomerLoginScreenState extends ConsumerState<CustomerLoginScreen> {
           .login(
             phone: _phoneController.text.trim(),
             pin: _pinController.text,
-            deviceName: Platform.isAndroid ? 'Android device' : 'Mobile device',
+            deviceName: Platform.isAndroid
+                ? tr('Android device')
+                : tr('Mobile device'),
           );
     } on ApiException catch (e) {
       setState(() => _error = e.displayMessage);
@@ -64,9 +68,9 @@ class _CustomerLoginScreenState extends ConsumerState<CustomerLoginScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const BrandHeroHeader(
-              line1: 'Wi-Fi when you need it.',
-              line2: 'Buy, top up, connect.',
+            BrandHeroHeader(
+              line1: tr('Wi-Fi when you need it.'),
+              line2: tr('Buy, top up, connect.'),
               product: 'Wi-Fi',
             ),
             SafeArea(
@@ -78,10 +82,10 @@ class _CustomerLoginScreenState extends ConsumerState<CustomerLoginScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text('Welcome', style: theme.textTheme.headlineSmall),
+                      Text(tr('Welcome'), style: theme.textTheme.headlineSmall),
                       const SizedBox(height: 4),
                       Text(
-                        'Sign in to check your balance and buy plans.',
+                        tr('Sign in to check your balance and buy plans.'),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -125,12 +129,12 @@ class _CustomerLoginScreenState extends ConsumerState<CustomerLoginScreen> {
                         keyboardType: TextInputType.phone,
                         autofillHints: const [AutofillHints.telephoneNumber],
                         textInputAction: TextInputAction.next,
-                        decoration: const InputDecoration(
-                          labelText: 'Phone number',
+                        decoration: InputDecoration(
+                          labelText: tr('Phone number'),
                           prefixIcon: Icon(Icons.phone_outlined),
                         ),
                         validator: (value) => (value == null || value.isEmpty)
-                            ? 'Enter your phone number'
+                            ? tr('Enter your phone number')
                             : null,
                       ),
                       const SizedBox(height: 16),
@@ -142,7 +146,7 @@ class _CustomerLoginScreenState extends ConsumerState<CustomerLoginScreen> {
                           labelText: 'PIN',
                           prefixIcon: const Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
-                            tooltip: _showPin ? 'Hide PIN' : 'Show PIN',
+                            tooltip: _showPin ? tr('Hide PIN') : tr('Show PIN'),
                             icon: Icon(
                               _showPin
                                   ? Icons.visibility_off_outlined
@@ -153,7 +157,7 @@ class _CustomerLoginScreenState extends ConsumerState<CustomerLoginScreen> {
                           ),
                         ),
                         validator: (value) => (value == null || value.isEmpty)
-                            ? 'Enter your PIN'
+                            ? tr('Enter your PIN')
                             : null,
                         onFieldSubmitted: (_) => _submit(),
                       ),
@@ -169,14 +173,14 @@ class _CustomerLoginScreenState extends ConsumerState<CustomerLoginScreen> {
                                   color: Colors.white,
                                 ),
                               )
-                            : const Text('Sign in'),
+                            : Text(tr('Sign in')),
                       ),
                       const SizedBox(height: 20),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Text(
-                            'New here?',
+                            tr('New here?'),
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -190,7 +194,7 @@ class _CustomerLoginScreenState extends ConsumerState<CustomerLoginScreen> {
                                           const CustomerRegisterScreen(),
                                     ),
                                   ),
-                            child: const Text('Create an account'),
+                            child: Text(tr('Create an account')),
                           ),
                         ],
                       ),

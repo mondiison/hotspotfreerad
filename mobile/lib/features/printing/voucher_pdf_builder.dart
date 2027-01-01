@@ -4,6 +4,8 @@ import 'package:pdf/widgets.dart' as pw;
 import '../../models/voucher.dart';
 import '../../models/voucher_batch.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Voucher sheet layouts -- the mobile twin of the backend's
 /// App\Support\VoucherPrintLayout (2026-12-18, "compact printing": voucher
 /// output wasted paper). Same three layouts and the same A4 geometry, so
@@ -226,7 +228,9 @@ class VoucherPdfBuilder {
           style: const pw.TextStyle(fontSize: 8),
         ),
         pw.Text(
-          'Connect to Wi-Fi, open the portal, choose voucher and enter this code.',
+          tr(
+            'Connect to Wi-Fi, open the portal, choose voucher and enter this code.',
+          ),
           maxLines: 2,
           style: const pw.TextStyle(fontSize: 6.5, color: PdfColors.grey700),
         ),

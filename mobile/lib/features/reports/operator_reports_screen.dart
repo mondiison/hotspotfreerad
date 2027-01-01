@@ -10,6 +10,8 @@ import '../../models/operator_sales_report.dart';
 import 'report_charts.dart';
 import 'reports_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// "i have not seen report module in the mobile app" (2026-12-11) -- the
 /// operator app's own window onto the exact same figures
 /// admin/reports/sales already shows on web (same SalesReportService,
@@ -94,28 +96,44 @@ class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         build: (context) => [
-          pw.Header(level: 0, text: 'Sales report'),
-          pw.Text('${report.from} to ${report.to}'),
-          pw.Text('Sales: ${report.summary.salesCount}'),
-          pw.Text('Revenue: ${_numberFormat.format(report.summary.revenue)}'),
+          pw.Header(level: 0, text: tr('Sales report')),
+          pw.Text(tr(':from to :to', {'from': report.from, 'to': report.to})),
           pw.Text(
-            'Previous period: ${_numberFormat.format(report.summary.previousRevenue)}',
+            tr('Sales: :salesCount', {'salesCount': report.summary.salesCount}),
           ),
           pw.Text(
-            'Net (after platform fee): ${_numberFormat.format(report.summary.tenantNet)}',
+            tr('Revenue: :value', {
+              'value': _numberFormat.format(report.summary.revenue),
+            }),
           ),
-          pw.Text('Expenses: ${_numberFormat.format(report.summary.expenses)}'),
           pw.Text(
-            'Estimated profit: ${_numberFormat.format(report.summary.estimatedProfit)}',
+            tr('Previous period: :value', {
+              'value': _numberFormat.format(report.summary.previousRevenue),
+            }),
+          ),
+          pw.Text(
+            tr('Net (after platform fee): :value', {
+              'value': _numberFormat.format(report.summary.tenantNet),
+            }),
+          ),
+          pw.Text(
+            tr('Expenses: :value', {
+              'value': _numberFormat.format(report.summary.expenses),
+            }),
+          ),
+          pw.Text(
+            tr('Estimated profit: :value', {
+              'value': _numberFormat.format(report.summary.estimatedProfit),
+            }),
           ),
           pw.SizedBox(height: 16),
           if (report.shopRows.isNotEmpty) ...[
             pw.Text(
-              'By shop',
+              tr('By shop'),
               style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
             ),
             pw.TableHelper.fromTextArray(
-              headers: ['Shop', 'Sales', 'Revenue'],
+              headers: [tr('Shop'), tr('Sales'), tr('Revenue')],
               data: report.shopRows
                   .map(
                     (row) => [
@@ -130,11 +148,11 @@ class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
           ],
           if (report.packageRows.isNotEmpty) ...[
             pw.Text(
-              'By package',
+              tr('By package'),
               style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
             ),
             pw.TableHelper.fromTextArray(
-              headers: ['Package', 'Sales', 'Revenue'],
+              headers: [tr('Package'), tr('Sales'), tr('Revenue')],
               data: report.packageRows
                   .map(
                     (row) => [
@@ -149,11 +167,11 @@ class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
           ],
           if (report.operatorRows.isNotEmpty) ...[
             pw.Text(
-              'By operator',
+              tr('By operator'),
               style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
             ),
             pw.TableHelper.fromTextArray(
-              headers: ['Sold by', 'Sales', 'Revenue'],
+              headers: [tr('Sold by'), tr('Sales'), tr('Revenue')],
               data: report.operatorRows
                   .map(
                     (row) => [
@@ -168,11 +186,11 @@ class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
           ],
           if (report.expenseRows.isNotEmpty) ...[
             pw.Text(
-              'Expenses by category',
+              tr('Expenses by category'),
               style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
             ),
             pw.TableHelper.fromTextArray(
-              headers: ['Category', 'Count', 'Amount'],
+              headers: [tr('Category'), tr('Count'), tr('Amount')],
               data: report.expenseRows
                   .map(
                     (row) => [
@@ -198,7 +216,7 @@ class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Reports'),
+        title: Text(tr('Reports')),
         actions: [
           FutureBuilder<OperatorSalesReport>(
             future: _future,
@@ -206,7 +224,7 @@ class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
               if (!snapshot.hasData) return const SizedBox.shrink();
               return IconButton(
                 icon: const Icon(Icons.ios_share),
-                tooltip: 'Export report',
+                tooltip: tr('Export report'),
                 onPressed: () => _exportPdf(snapshot.data!),
               );
             },
@@ -229,7 +247,7 @@ class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
                   child: Text(
                     error is ApiException
                         ? error.displayMessage
-                        : 'Could not load report: $error',
+                        : tr('Could not load report: :error', {'error': error}),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -258,8 +276,11 @@ class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
                       avatar: const Icon(Icons.date_range, size: 18),
                       label: Text(
                         _customRange == null
-                            ? 'Custom'
-                            : '${report.from} to ${report.to}',
+                            ? tr('Custom')
+                            : tr(':from to :to', {
+                                'from': report.from,
+                                'to': report.to,
+                              }),
                       ),
                       selected: _customRange != null,
                       onSelected: (_) => _pickCustomRange(),
@@ -270,14 +291,14 @@ class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
                   const SizedBox(height: 12),
                   DropdownButtonFormField<int?>(
                     initialValue: report.shopIdSelected,
-                    decoration: const InputDecoration(
-                      labelText: 'Shop',
+                    decoration: InputDecoration(
+                      labelText: tr('Shop'),
                       isDense: true,
                     ),
                     items: [
-                      const DropdownMenuItem<int?>(
+                      DropdownMenuItem<int?>(
                         value: null,
-                        child: Text('All shops'),
+                        child: Text(tr('All shops')),
                       ),
                       for (final shop in report.shops)
                         DropdownMenuItem<int?>(
@@ -300,14 +321,14 @@ class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
                         key: ValueKey('plan-${report.shopIdSelected}'),
                         initialValue: report.packageIdSelected,
                         isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Plan',
+                        decoration: InputDecoration(
+                          labelText: tr('Plan'),
                           isDense: true,
                         ),
                         items: [
-                          const DropdownMenuItem<int?>(
+                          DropdownMenuItem<int?>(
                             value: null,
-                            child: Text('All plans'),
+                            child: Text(tr('All plans')),
                           ),
                           for (final option in report.packages)
                             DropdownMenuItem<int?>(
@@ -326,14 +347,14 @@ class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
                       child: DropdownButtonFormField<String?>(
                         initialValue: report.operatorSelected,
                         isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Sold by',
+                        decoration: InputDecoration(
+                          labelText: tr('Sold by'),
                           isDense: true,
                         ),
                         items: [
-                          const DropdownMenuItem<String?>(
+                          DropdownMenuItem<String?>(
                             value: null,
-                            child: Text('Everyone'),
+                            child: Text(tr('Everyone')),
                           ),
                           for (final option in report.operators)
                             DropdownMenuItem<String?>(
@@ -359,40 +380,43 @@ class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
                   childAspectRatio: 1.8,
                   children: [
                     _StatCard(
-                      label: 'Sales',
+                      label: tr('Sales'),
                       value: '${report.summary.salesCount}',
                     ),
                     _StatCard(
                       label: report.summary.revenueChange == null
-                          ? 'Revenue'
+                          ? tr('Revenue')
                           : 'Revenue (${report.summary.revenueChange! >= 0 ? '+' : ''}${report.summary.revenueChange}%)',
                       value: _numberFormat.format(report.summary.revenue),
                     ),
                     _StatCard(
-                      label: 'Net (after fee)',
+                      label: tr('Net (after fee)'),
                       value: _numberFormat.format(report.summary.tenantNet),
                     ),
                     _StatCard(
-                      label: 'Expenses',
+                      label: tr('Expenses'),
                       value: _numberFormat.format(report.summary.expenses),
                     ),
                     _StatCard(
-                      label: 'Estimated profit',
+                      label: tr('Estimated profit'),
                       value: _numberFormat.format(
                         report.summary.estimatedProfit,
                       ),
                     ),
                     _StatCard(
-                      label: 'Avg. sale',
+                      label: tr('Avg. sale'),
                       value: _numberFormat.format(report.summary.averageSale),
                     ),
                   ],
                 ),
                 const SizedBox(height: 24),
                 _ChartCard(
-                  title: 'Revenue over time',
-                  subtitle:
-                      'Previous period: ${_numberFormat.format(report.summary.previousRevenue)}',
+                  title: tr('Revenue over time'),
+                  subtitle: tr('Previous period: :value', {
+                    'value': _numberFormat.format(
+                      report.summary.previousRevenue,
+                    ),
+                  }),
                   child: TrendBars(
                     points: [
                       for (final row in report.periodRows)
@@ -402,17 +426,17 @@ class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
                   ),
                 ),
                 _ChartCard(
-                  title: 'Sales by plan',
+                  title: tr('Sales by plan'),
                   child: DonutWithLegend(
                     slices: topSlices({
                       for (final row in report.packageRows)
                         row.label: row.revenue,
-                    }, otherLabel: 'Other plans'),
+                    }, otherLabel: tr('Other plans')),
                     format: _numberFormat,
                   ),
                 ),
                 _ChartCard(
-                  title: 'Sales by channel',
+                  title: tr('Sales by channel'),
                   child: BarList(
                     rows: [
                       for (final row in report.channelRows)
@@ -422,8 +446,8 @@ class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
                   ),
                 ),
                 _ChartCard(
-                  title: 'Sales by operator',
-                  subtitle: 'Online checkouts are self-serve.',
+                  title: tr('Sales by operator'),
+                  subtitle: tr('Online checkouts are self-serve.'),
                   child: BarList(
                     rows: [
                       for (final row in report.operatorRows)
@@ -440,7 +464,7 @@ class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
                 const SizedBox(height: 8),
                 if (report.shopRows.isNotEmpty) ...[
                   Text(
-                    'By shop',
+                    tr('By shop'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
@@ -452,7 +476,7 @@ class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
                 ],
                 if (report.packageRows.isNotEmpty) ...[
                   Text(
-                    'By package',
+                    tr('By package'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
@@ -464,7 +488,7 @@ class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
                 ],
                 if (report.expenseRows.isNotEmpty) ...[
                   Text(
-                    'Expenses by category',
+                    tr('Expenses by category'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
@@ -492,10 +516,10 @@ class _OperatorReportsScreenState extends ConsumerState<OperatorReportsScreen> {
                 if (report.shopRows.isEmpty &&
                     report.packageRows.isEmpty &&
                     report.expenseRows.isEmpty)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 32),
                     child: Center(
-                      child: Text('No activity in this period yet.'),
+                      child: Text(tr('No activity in this period yet.')),
                     ),
                   ),
               ],

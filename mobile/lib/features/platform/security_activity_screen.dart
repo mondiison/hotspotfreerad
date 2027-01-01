@@ -8,6 +8,8 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/filtered_loader.dart';
 import '../../widgets/paged_loader.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Super admin: the security activity log across every tenant (2026-12-28)
 /// -- sign-ins, failed 2FA, password and passkey changes. "Needs attention"
 /// shows only the events worth a second look, the same set the web page
@@ -22,11 +24,11 @@ class SecurityActivityScreen extends ConsumerStatefulWidget {
 
 class _SecurityActivityScreenState extends ConsumerState<SecurityActivityScreen>
     with PagedLoader<SecurityActivityScreen, Map<String, dynamic>> {
-  static const _presets = [
-    ('7', '7 days'),
-    ('30', '30 days'),
-    ('90', '90 days'),
-    ('all', 'All time'),
+  static List<(String, String)> get _presets => [
+    ('7', tr('7 days')),
+    ('30', tr('30 days')),
+    ('90', tr('90 days')),
+    ('all', tr('All time')),
   ];
 
   bool _attentionOnly = false;
@@ -81,13 +83,13 @@ class _SecurityActivityScreenState extends ConsumerState<SecurityActivityScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Security activity')),
+      appBar: AppBar(title: Text(tr('Security activity'))),
       body: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
             child: LiveSearchField(
-              hint: 'Search user, tenant or IP',
+              hint: tr('Search user, tenant or IP'),
               onChanged: (value) {
                 if (value == _search) return;
                 _set(() => _search = value);
@@ -104,7 +106,7 @@ class _SecurityActivityScreenState extends ConsumerState<SecurityActivityScreen>
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: FilterChip(
                     avatar: const Icon(Icons.flag_outlined, size: 16),
-                    label: const Text('Needs attention'),
+                    label: Text(tr('Needs attention')),
                     selected: _attentionOnly,
                     onSelected: (value) => _set(() => _attentionOnly = value),
                   ),
@@ -123,7 +125,7 @@ class _SecurityActivityScreenState extends ConsumerState<SecurityActivityScreen>
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 children: [
-                  _chip('All events', _group.isEmpty, () {
+                  _chip(tr('All events'), _group.isEmpty, () {
                     if (_group.isNotEmpty) _set(() => _group = '');
                   }),
                   for (final g in _groups)
@@ -157,10 +159,10 @@ class _SecurityActivityScreenState extends ConsumerState<SecurityActivityScreen>
         children: [
           EmptyState(
             icon: Icons.cloud_off_outlined,
-            title: 'Couldn\'t load activity',
+            title: tr('Couldn\'t load activity'),
             message: error is ApiException
                 ? error.displayMessage
-                : 'Pull down to try again.',
+                : tr('Pull down to try again.'),
           ),
         ],
       );
@@ -168,11 +170,11 @@ class _SecurityActivityScreenState extends ConsumerState<SecurityActivityScreen>
     final total = _total;
     if (items.isEmpty) {
       return ListView(
-        children: const [
+        children: [
           EmptyState(
             icon: Icons.shield_outlined,
-            title: 'No activity',
-            message: 'Nothing matches these filters.',
+            title: tr('No activity'),
+            message: tr('Nothing matches these filters.'),
           ),
         ],
       );
@@ -212,7 +214,7 @@ class _ActivityTile extends StatelessWidget {
     final when = DateTime.tryParse(activity['created_at'] as String? ?? '')
         ?.toLocal();
     final who =
-        activity['user_name'] ?? activity['user_email'] ?? 'Unknown user';
+        activity['user_name'] ?? activity['user_email'] ?? tr('Unknown user');
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),

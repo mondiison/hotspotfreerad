@@ -7,6 +7,8 @@ import '../../models/router_network_clients.dart';
 import '../pos/create_pos_device_screen.dart';
 import 'remote_access_providers.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 const _networkIcons = <String, IconData>{
   'mgmt': Icons.admin_panel_settings_outlined,
   'hotspot': Icons.wifi,
@@ -56,7 +58,7 @@ class NetworkClientDevicesScreen extends ConsumerWidget {
         : _pendingSection(context, ref, pending);
 
     return Scaffold(
-      appBar: AppBar(title: Text('$label clients')),
+      appBar: AppBar(title: Text(tr(':label clients', {'label': label}))),
       body: RefreshIndicator(
         onRefresh: refresh,
 
@@ -69,7 +71,7 @@ class NetworkClientDevicesScreen extends ConsumerWidget {
                 child: Text(
                   error is ApiException
                       ? error.displayMessage
-                      : 'Could not load devices: $error',
+                      : tr('Could not load devices: :error', {'error': error}),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -81,12 +83,12 @@ class NetworkClientDevicesScreen extends ConsumerWidget {
               children: [
                 ...pendingSection,
                 if (pendingSection.isNotEmpty)
-                  const _SectionHeader('Connected now'),
+                  _SectionHeader(tr('Connected now')),
                 if (devices.isEmpty)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.all(24),
                     child: Center(
-                      child: Text('No devices currently connected here.'),
+                      child: Text(tr('No devices currently connected here.')),
                     ),
                   )
                 else
@@ -110,15 +112,15 @@ List<Widget> _pendingSection(
 ) {
   final theme = Theme.of(context);
   return pending.when(
-    loading: () => const [
-      _SectionHeader('Waiting to be registered'),
+    loading: () => [
+      _SectionHeader(tr('Waiting to be registered')),
       Padding(padding: EdgeInsets.all(16), child: LinearProgressIndicator()),
     ],
     error: (_, _) => const [],
     data: (result) {
       if (result.error != null) {
         return [
-          const _SectionHeader('Waiting to be registered'),
+          _SectionHeader(tr('Waiting to be registered')),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Text(result.error!, style: theme.textTheme.bodySmall),
@@ -127,7 +129,7 @@ List<Widget> _pendingSection(
       }
       if (result.devices.isEmpty) return const [];
       return [
-        const _SectionHeader('Waiting to be registered'),
+        _SectionHeader(tr('Waiting to be registered')),
         for (final device in result.devices) ...[
           ListTile(
             leading: const CircleAvatar(child: Icon(Icons.add_link)),
@@ -159,16 +161,18 @@ List<Widget> _pendingSection(
                   ref.invalidate(routerNetworkClientDevicesProvider);
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
+                      SnackBar(
                         content: Text(
-                          'POS device registered. It gets internet the next time it reconnects.',
+                          tr(
+                            'POS device registered. It gets internet the next time it reconnects.',
+                          ),
                         ),
                       ),
                     );
                   }
                 }
               },
-              child: const Text('Register'),
+              child: Text(tr('Register')),
             ),
           ),
           const Divider(height: 1),
@@ -207,7 +211,7 @@ class _DeviceTile extends StatelessWidget {
         device.ownerName!,
       device.identifier,
       if (device.connectedSince != null)
-        'since ${_timeAgo(device.connectedSince!)}',
+        tr('since :value', {'value': _timeAgo(device.connectedSince!)}),
     ];
 
     return ListTile(
@@ -235,10 +239,12 @@ class _DeviceTile extends StatelessWidget {
 
   String _timeAgo(DateTime time) {
     final diff = DateTime.now().difference(time);
-    if (diff.inMinutes < 1) return 'just now';
-    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
-    if (diff.inHours < 24) return '${diff.inHours}h ago';
-    return '${diff.inDays}d ago';
+    if (diff.inMinutes < 1) return tr('just now');
+    if (diff.inMinutes < 60)
+      return tr(':inMinutesm ago', {'inMinutes': diff.inMinutes});
+    if (diff.inHours < 24)
+      return tr(':inHoursh ago', {'inHours': diff.inHours});
+    return tr(':inDaysd ago', {'inDays': diff.inDays});
   }
 
   String _formatBytes(int bytes) {

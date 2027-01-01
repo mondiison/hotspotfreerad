@@ -10,6 +10,8 @@ import 'batch_detail_screen.dart';
 import 'voucher_providers.dart';
 import 'voucher_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// A sample code for each character choice, shown on its chip.
 const _characterSetExamples = <String, String>{
   'alnum': 'A7K9Q0',
@@ -28,7 +30,7 @@ class CreateVoucherScreen extends ConsumerStatefulWidget {
 
 class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController(text: 'Voucher batch');
+  final _nameController = TextEditingController(text: tr('Voucher batch'));
   final _quantityController = TextEditingController(text: '10');
   final _codeLengthController = TextEditingController(text: '8');
   final _prefixController = TextEditingController();
@@ -62,7 +64,7 @@ class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedShop == null || _selectedPackage == null) {
-      setState(() => _error = 'Pick a shop and a plan first.');
+      setState(() => _error = tr('Pick a shop and a plan first.'));
       return;
     }
 
@@ -127,18 +129,21 @@ class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
     final shopsAsync = ref.watch(shopsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('New voucher batch')),
+      appBar: AppBar(title: Text(tr('New voucher batch'))),
       body: shopsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) =>
-            Center(child: Text('Could not load shops: $error')),
+        error: (error, _) => Center(
+          child: Text(tr('Could not load shops: :error', {'error': error})),
+        ),
         data: (shops) {
           if (shops.isEmpty) {
-            return const Center(
+            return Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Text(
-                  'No shops found for your account yet. Ask an admin to set one up on the web dashboard first.',
+                  tr(
+                    'No shops found for your account yet. Ask an admin to set one up on the web dashboard first.',
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -154,7 +159,7 @@ class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
                 children: [
                   DropdownButtonFormField<Shop>(
                     initialValue: _selectedShop,
-                    decoration: const InputDecoration(labelText: 'Shop'),
+                    decoration: InputDecoration(labelText: tr('Shop')),
                     items: shops
                         .map(
                           (shop) => DropdownMenuItem(
@@ -167,12 +172,13 @@ class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
                       _selectedShop = shop;
                       _selectedPackage = null;
                     }),
-                    validator: (value) => value == null ? 'Pick a shop' : null,
+                    validator: (value) =>
+                        value == null ? tr('Pick a shop') : null,
                   ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<PackagePlan>(
                     initialValue: _selectedPackage,
-                    decoration: const InputDecoration(labelText: 'Plan'),
+                    decoration: InputDecoration(labelText: tr('Plan')),
                     items: (_selectedShop?.packages ?? [])
                         .map(
                           (package) => DropdownMenuItem(
@@ -187,7 +193,8 @@ class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
                         ? null
                         : (package) =>
                               setState(() => _selectedPackage = package),
-                    validator: (value) => value == null ? 'Pick a plan' : null,
+                    validator: (value) =>
+                        value == null ? tr('Pick a plan') : null,
                   ),
                   if (_selectedShop != null &&
                       (ref
@@ -199,16 +206,19 @@ class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
                       alignment: Alignment.centerRight,
                       child: TextButton.icon(
                         icon: const Icon(Icons.add, size: 18),
-                        label: const Text('New plan'),
+                        label: Text(tr('New plan')),
                         onPressed: _createPlan,
                       ),
                     ),
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _nameController,
-                    decoration: const InputDecoration(labelText: 'Batch name'),
-                    validator: (value) =>
-                        (value == null || value.isEmpty) ? 'Required' : null,
+                    decoration: InputDecoration(
+                      labelText: tr('Batch name'),
+                    ),
+                    validator: (value) => (value == null || value.isEmpty)
+                        ? tr('Required')
+                        : null,
                   ),
                   const SizedBox(height: 16),
                   Row(
@@ -217,8 +227,8 @@ class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
                         child: TextFormField(
                           controller: _quantityController,
                           keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Quantity',
+                          decoration: InputDecoration(
+                            labelText: tr('Quantity'),
                           ),
                           validator: (value) {
                             final n = int.tryParse(value ?? '');
@@ -232,8 +242,8 @@ class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
                         child: TextFormField(
                           controller: _codeLengthController,
                           keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(
-                            labelText: 'Code length',
+                          decoration: InputDecoration(
+                            labelText: tr('Code length'),
                           ),
                           validator: (value) {
                             final n = int.tryParse(value ?? '');
@@ -247,21 +257,21 @@ class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _prefixController,
-                    decoration: const InputDecoration(
-                      labelText: 'Prefix (optional)',
-                      helperText: 'Letters, numbers, - and _ only',
+                    decoration: InputDecoration(
+                      labelText: tr('Prefix (optional)'),
+                      helperText: tr('Letters, numbers, - and _ only'),
                     ),
                   ),
                   const SizedBox(height: 8),
                   ExpansionTile(
-                    title: const Text('Advanced'),
+                    title: Text(tr('Advanced')),
                     tilePadding: EdgeInsets.zero,
                     childrenPadding: const EdgeInsets.only(bottom: 12),
                     expandedCrossAxisAlignment: CrossAxisAlignment.start,
                     initiallyExpanded: _characterSet != 'alnum',
                     children: [
                       Text(
-                        'Code characters',
+                        tr('Code characters'),
                         style: Theme.of(context).textTheme.labelLarge,
                       ),
                       const SizedBox(height: 8),
@@ -286,7 +296,7 @@ class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Your choice is remembered for the next batch.',
+                        tr('Your choice is remembered for the next batch.'),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ],
@@ -295,8 +305,8 @@ class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
                   TextFormField(
                     controller: _notesController,
                     maxLines: 2,
-                    decoration: const InputDecoration(
-                      labelText: 'Notes (optional)',
+                    decoration: InputDecoration(
+                      labelText: tr('Notes (optional)'),
                     ),
                   ),
                   if (_error != null) ...[
@@ -320,7 +330,7 @@ class _CreateVoucherScreenState extends ConsumerState<CreateVoucherScreen> {
                               color: Colors.white,
                             ),
                           )
-                        : const Text('Generate vouchers'),
+                        : Text(tr('Generate vouchers')),
                   ),
                 ],
               ),

@@ -14,6 +14,8 @@ import '../shell/customer_shell.dart';
 import '../vouchers/voucher_redeem_screen.dart' show myVouchersProvider;
 import 'home_providers.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Customer home (redesigned 2026-12-27): a branded header with a greeting
 /// and the alerts bell, the current plan front and centre (time and data
 /// left), then shortcuts to buy a plan or use a voucher.
@@ -50,7 +52,9 @@ class CustomerHomeScreen extends ConsumerWidget {
                   child: Text(
                     error is ApiException
                         ? error.displayMessage
-                        : 'Could not load your plans. Pull down to try again.',
+                        : tr(
+                            'Could not load your plans. Pull down to try again.',
+                          ),
                   ),
                 ),
                 data: (subscriptions) => _Plans(subscriptions: subscriptions),
@@ -115,7 +119,9 @@ class _Header extends ConsumerWidget {
                       const BrandWordmark(size: 15, product: 'Wi-Fi'),
                       const SizedBox(height: 18),
                       Text(
-                        firstName.isEmpty ? 'Hi there' : 'Hi, $firstName',
+                        firstName.isEmpty
+                            ? tr('Hi there')
+                            : tr('Hi, :firstName', {'firstName': firstName}),
                         style: const TextStyle(
                           fontFamily: AppTheme.displayFont,
                           fontSize: 26,
@@ -125,7 +131,7 @@ class _Header extends ConsumerWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Here\'s your Wi-Fi at a glance.',
+                        tr('Here\'s your Wi-Fi at a glance.'),
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.75),
                         ),
@@ -134,11 +140,11 @@ class _Header extends ConsumerWidget {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Alerts',
+                  tooltip: tr('Alerts'),
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => Scaffold(
-                        appBar: AppBar(title: const Text('Alerts')),
+                        appBar: AppBar(title: Text(tr('Alerts'))),
                         body: const CustomerNotificationsScreen(),
                       ),
                     ),
@@ -238,7 +244,7 @@ class _ActivePlanCard extends StatelessWidget {
             children: [
               _Pill(
                 icon: subscription.isHotspot ? Icons.wifi : Icons.router,
-                label: subscription.isHotspot ? 'Hotspot' : 'PPPoE',
+                label: subscription.isHotspot ? tr('Hotspot') : 'PPPoE',
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -258,7 +264,7 @@ class _ActivePlanCard extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               Text(
-                'Active',
+                tr('Active'),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: const Color(0xFF047857),
                   fontWeight: FontWeight.w600,
@@ -269,7 +275,9 @@ class _ActivePlanCard extends StatelessWidget {
           const SizedBox(height: 14),
           Text(
             subscription.package ??
-                (subscription.isHotspot ? 'Hotspot plan' : 'PPPoE plan'),
+                (subscription.isHotspot
+                    ? tr('Hotspot plan')
+                    : tr('PPPoE plan')),
             style: theme.textTheme.titleMedium,
           ),
           SizedBox(height: compact ? 6 : 10),
@@ -304,12 +312,15 @@ class _ActivePlanCard extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              '${_formatBytes(dataLeft)} of ${_formatBytes(dataLimit)} data left',
+              tr(':value of :value2 data left', {
+                'value': _formatBytes(dataLeft),
+                'value2': _formatBytes(dataLimit),
+              }),
               style: theme.textTheme.bodySmall,
             ),
           ] else if (subscription.isHotspot) ...[
             const SizedBox(height: 6),
-            Text('Unlimited data', style: theme.textTheme.bodySmall),
+            Text(tr('Unlimited data'), style: theme.textTheme.bodySmall),
           ],
           if (expiry != null) ...[
             const SizedBox(height: 10),
@@ -319,7 +330,7 @@ class _ActivePlanCard extends StatelessWidget {
                 const SizedBox(width: 6),
                 Flexible(
                   child: Text(
-                    'Ends ${_formatExpiry(expiry)}',
+                    tr('Ends :value', {'value': _formatExpiry(expiry)}),
                     style: theme.textTheme.bodySmall,
                   ),
                 ),
@@ -356,10 +367,10 @@ class _NoPlanCard extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 14),
-          Text('No active plan', style: theme.textTheme.titleMedium),
+          Text(tr('No active plan'), style: theme.textTheme.titleMedium),
           const SizedBox(height: 4),
           Text(
-            'Buy a plan or use a voucher to get online.',
+            tr('Buy a plan or use a voucher to get online.'),
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
@@ -373,7 +384,7 @@ class _NoPlanCard extends ConsumerWidget {
                   .read(customerTabProvider.notifier)
                   .select(CustomerTabNotifier.buy),
               icon: const Icon(Icons.shopping_bag_outlined),
-              label: const Text('Buy a plan'),
+              label: Text(tr('Buy a plan')),
             ),
           ),
         ],
@@ -405,24 +416,29 @@ class _QuickActions extends ConsumerWidget {
               iconColor: Theme.of(context).colorScheme.primary,
               title: Text(
                 unusedCount == 1
-                    ? 'You have 1 unused voucher'
-                    : 'You have $unusedCount unused vouchers',
+                    ? tr('You have 1 unused voucher')
+                    : tr('You have :unusedCount unused vouchers', {
+                        'unusedCount': unusedCount,
+                      }),
               ),
-              subtitle: const Text('Tap to view and use it.'),
+              subtitle: Text(tr('Tap to view and use it.')),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => go(CustomerTabNotifier.vouchers),
             ),
           ),
           const SizedBox(height: 16),
         ],
-        Text('Quick actions', style: Theme.of(context).textTheme.titleMedium),
+        Text(
+          tr('Quick actions'),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
         const SizedBox(height: 10),
         Row(
           children: [
             Expanded(
               child: _ActionTile(
                 icon: Icons.shopping_bag_outlined,
-                label: 'Buy a plan',
+                label: tr('Buy a plan'),
                 onTap: () => go(CustomerTabNotifier.buy),
               ),
             ),
@@ -430,7 +446,7 @@ class _QuickActions extends ConsumerWidget {
             Expanded(
               child: _ActionTile(
                 icon: Icons.qr_code_2,
-                label: 'Use a voucher',
+                label: tr('Use a voucher'),
                 onTap: () => go(CustomerTabNotifier.vouchers),
               ),
             ),
@@ -438,11 +454,11 @@ class _QuickActions extends ConsumerWidget {
             Expanded(
               child: _ActionTile(
                 icon: Icons.notifications_outlined,
-                label: 'Alerts',
+                label: tr('Alerts'),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => Scaffold(
-                      appBar: AppBar(title: const Text('Alerts')),
+                      appBar: AppBar(title: Text(tr('Alerts'))),
                       body: const CustomerNotificationsScreen(),
                     ),
                   ),
@@ -570,7 +586,10 @@ String _formatExpiry(DateTime expiry) {
       expiry.month == tomorrow.month &&
       expiry.day == tomorrow.day;
   final time = DateFormat.jm().format(expiry);
-  if (sameDay) return 'today at $time';
-  if (isTomorrow) return 'tomorrow at $time';
-  return '${DateFormat.MMMd().format(expiry)} at $time';
+  if (sameDay) return tr('today at :time', {'time': time});
+  if (isTomorrow) return tr('tomorrow at :time', {'time': time});
+  return tr(':value at :time', {
+    'value': DateFormat.MMMd().format(expiry),
+    'time': time,
+  });
 }

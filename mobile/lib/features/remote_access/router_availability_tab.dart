@@ -7,6 +7,8 @@ import '../../models/mikrotik_router.dart';
 import '../../models/router_availability.dart';
 import 'remote_access_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// "where would be the best to add timeline outage graph" (2026-12-12) --
 /// the mobile sibling of the web admin's own "Availability" tab
 /// (RouterAvailability Livewire component / router-availability.blade.php):
@@ -37,10 +39,10 @@ class _RouterAvailabilityTabState extends ConsumerState<RouterAvailabilityTab> {
   String _range = '7d';
   late Future<RouterAvailability> _future;
 
-  static const _presets = [
-    (key: 'today', label: 'Today'),
-    (key: '7d', label: '7 days'),
-    (key: '30d', label: '30 days'),
+  static List<({String key, String label})> get _presets => [
+    (key: 'today', label: tr('Today')),
+    (key: '7d', label: tr('7 days')),
+    (key: '30d', label: tr('30 days')),
   ];
 
   @override
@@ -94,7 +96,9 @@ class _RouterAvailabilityTabState extends ConsumerState<RouterAvailabilityTab> {
                     child: Text(
                       snapshot.error is ApiException
                           ? (snapshot.error as ApiException).displayMessage
-                          : 'Could not load availability: ${snapshot.error}',
+                          : tr('Could not load availability: :error', {
+                              'error': snapshot.error,
+                            }),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -117,11 +121,11 @@ class _AvailabilityBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!availability.hasSamples) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.only(top: 24),
         child: Center(
           child: Text(
-            'No monitoring data for this range yet.',
+            tr('No monitoring data for this range yet.'),
             textAlign: TextAlign.center,
           ),
         ),
@@ -159,7 +163,10 @@ class _UptimeSummaryCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Uptime', style: Theme.of(context).textTheme.bodySmall),
+                  Text(
+                    tr('Uptime'),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                   Text(
                     uptimePercent != null
                         ? '${uptimePercent.toStringAsFixed(2)}%'
@@ -175,7 +182,7 @@ class _UptimeSummaryCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Downtime',
+                    tr('Downtime'),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   Text(
@@ -217,7 +224,7 @@ class _TimelineCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Timeline',
+              tr('Timeline'),
               style: Theme.of(context).textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.bold),
             ),
@@ -258,10 +265,10 @@ class _TimelineCard extends StatelessWidget {
             Wrap(
               spacing: 16,
               runSpacing: 4,
-              children: const [
-                _LegendDot(color: Colors.green, label: 'Online'),
-                _LegendDot(color: Colors.red, label: 'Offline'),
-                _LegendDot(color: Colors.grey, label: 'No data'),
+              children: [
+                _LegendDot(color: Colors.green, label: tr('Online')),
+                _LegendDot(color: Colors.red, label: tr('Offline')),
+                _LegendDot(color: Colors.grey, label: tr('No data')),
               ],
             ),
           ],
@@ -318,14 +325,14 @@ class _DowntimeIncidentsCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Downtime incidents',
+              tr('Downtime incidents'),
               style: Theme.of(context).textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             if (incidents.isEmpty)
               Text(
-                'No downtime recorded in this range.',
+                tr('No downtime recorded in this range.'),
                 style: Theme.of(context).textTheme.bodySmall,
               )
             else

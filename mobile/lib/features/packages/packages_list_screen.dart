@@ -9,6 +9,8 @@ import 'package_form_screen.dart';
 import 'package_providers.dart';
 import 'package_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Plans list for Clients, tenant admins and operators (gated by
 /// AppUser.canManagePackages at the call site). Normally hosted inside the
 /// Vouchers tab as the "Plans" half of its [Vouchers | Plans] switch.
@@ -21,11 +23,11 @@ class PackagesListScreen extends ConsumerStatefulWidget {
   ConsumerState<PackagesListScreen> createState() => _PackagesListScreenState();
 }
 
-const _serviceFilters = <String?, String>{
-  null: 'All',
-  'hotspot': 'Hotspot',
+Map<String?, String> get _serviceFilters => <String?, String>{
+  null: tr('All'),
+  'hotspot': tr('Hotspot'),
   'pppoe': 'PPPoE',
-  'both': 'Both',
+  'both': tr('Both'),
 };
 
 class _PackagesListScreenState extends ConsumerState<PackagesListScreen> {
@@ -36,7 +38,10 @@ class _PackagesListScreenState extends ConsumerState<PackagesListScreen> {
     final packagesAsync = ref.watch(clientPackagesProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Plans'), bottom: widget.appBarBottom),
+      appBar: AppBar(
+        title: Text(tr('Plans')),
+        bottom: widget.appBarBottom,
+      ),
       body: RefreshIndicator(
         onRefresh: () async => ref.invalidate(clientPackagesProvider),
         child: packagesAsync.when(
@@ -45,7 +50,7 @@ class _PackagesListScreenState extends ConsumerState<PackagesListScreen> {
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Text(
-                'Could not load plans: $error',
+                tr('Could not load plans: :error', {'error': error}),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -85,11 +90,13 @@ class _PackagesListScreenState extends ConsumerState<PackagesListScreen> {
                   EmptyState(
                     icon: Icons.sell_outlined,
                     title: allPackages.isEmpty
-                        ? 'No plans yet'
-                        : 'No plans of this type',
+                        ? tr('No plans yet')
+                        : tr('No plans of this type'),
                     message: allPackages.isEmpty
-                        ? 'Plans are what customers buy. Tap + to create your first one.'
-                        : 'Try a different filter.',
+                        ? tr(
+                            'Plans are what customers buy. Tap + to create your first one.',
+                          )
+                        : tr('Try a different filter.'),
                   ),
                 ],
               );
@@ -132,18 +139,20 @@ class _PackageTile extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete plan?'),
+        title: Text(tr('Delete plan?')),
         content: Text(
-          '"${package.name}" will be removed. This cannot be undone.',
+          tr('":name" will be removed. This cannot be undone.', {
+            'name': package.name,
+          }),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Delete'),
+            child: Text(tr('Delete')),
           ),
         ],
       ),
@@ -194,7 +203,8 @@ class _PackageTile extends ConsumerWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    package.shopName ?? 'Shop #${package.shopId}',
+                    package.shopName ??
+                        tr('Shop #:shopId', {'shopId': package.shopId}),
                     style: theme.textTheme.bodySmall,
                   ),
                   const SizedBox(height: 8),
@@ -227,9 +237,9 @@ class _PackageTile extends ConsumerWidget {
                   _delete(context, ref);
                 }
               },
-              itemBuilder: (context) => const [
-                PopupMenuItem(value: 'edit', child: Text('Edit')),
-                PopupMenuItem(value: 'delete', child: Text('Delete')),
+              itemBuilder: (context) => [
+                PopupMenuItem(value: 'edit', child: Text(tr('Edit'))),
+                PopupMenuItem(value: 'delete', child: Text(tr('Delete'))),
               ],
             ),
           ],

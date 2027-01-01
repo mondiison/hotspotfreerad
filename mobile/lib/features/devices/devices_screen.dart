@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../api/api_client.dart';
 import 'device_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Security audit (2026-12-12) -- "Sanctum tokens never expire, and
 /// there's no active devices/revoke screen anywhere." This is that
 /// screen: every phone/tablet currently signed in to this account with
@@ -21,7 +23,7 @@ class DevicesScreen extends ConsumerWidget {
     final devicesAsync = ref.watch(devicesProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Devices')),
+      appBar: AppBar(title: Text(tr('Devices'))),
       body: RefreshIndicator(
         onRefresh: () async => ref.invalidate(devicesProvider),
         child: devicesAsync.when(
@@ -32,18 +34,18 @@ class DevicesScreen extends ConsumerWidget {
               child: Text(
                 error is ApiException
                     ? error.displayMessage
-                    : 'Could not load devices: $error',
+                    : tr('Could not load devices: :error', {'error': error}),
                 textAlign: TextAlign.center,
               ),
             ),
           ),
           data: (devices) {
             if (devices.isEmpty) {
-              return const Center(
+              return Center(
                 child: Padding(
                   padding: EdgeInsets.all(24),
                   child: Text(
-                    'No devices have signed in to the app yet.',
+                    tr('No devices have signed in to the app yet.'),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -73,8 +75,8 @@ class DevicesScreen extends ConsumerWidget {
                       ),
                       if (device.isCurrent) ...[
                         const SizedBox(width: 8),
-                        const Chip(
-                          label: Text('This device'),
+                        Chip(
+                          label: Text(tr('This device')),
                           visualDensity: VisualDensity.compact,
                           materialTapTargetSize:
                               MaterialTapTargetSize.shrinkWrap,
@@ -90,25 +92,28 @@ class DevicesScreen extends ConsumerWidget {
                       ? null
                       : IconButton(
                           icon: const Icon(Icons.delete_outline),
-                          tooltip: 'Revoke',
+                          tooltip: tr('Revoke'),
                           onPressed: () async {
                             final confirmed = await showDialog<bool>(
                               context: context,
                               builder: (context) => AlertDialog(
-                                title: const Text('Revoke this device?'),
+                                title: Text(tr('Revoke this device?')),
                                 content: Text(
-                                  '"${device.name}" will need to sign in again to use the app.',
+                                  tr(
+                                    '":name" will need to sign in again to use the app.',
+                                    {'name': device.name},
+                                  ),
                                 ),
                                 actions: [
                                   TextButton(
                                     onPressed: () =>
                                         Navigator.of(context).pop(false),
-                                    child: const Text('Cancel'),
+                                    child: Text(tr('Cancel')),
                                   ),
                                   FilledButton(
                                     onPressed: () =>
                                         Navigator.of(context).pop(true),
-                                    child: const Text('Revoke'),
+                                    child: Text(tr('Revoke')),
                                   ),
                                 ],
                               ),
@@ -128,7 +133,9 @@ class DevicesScreen extends ConsumerWidget {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   SnackBar(
                                     content: Text(
-                                      'Revoked access for "${device.name}".',
+                                      tr('Revoked access for ":name".', {
+                                        'name': device.name,
+                                      }),
                                     ),
                                   ),
                                 );
@@ -140,7 +147,7 @@ class DevicesScreen extends ConsumerWidget {
                                     content: Text(
                                       error is ApiException
                                           ? error.displayMessage
-                                          : 'Could not revoke this device.',
+                                          : tr('Could not revoke this device.'),
                                     ),
                                   ),
                                 );
@@ -165,8 +172,9 @@ class DevicesScreen extends ConsumerWidget {
 /// established "don't share until a third call site needs it" precedent.
 String _relativeTime(DateTime when) {
   final diff = DateTime.now().difference(when);
-  if (diff.inMinutes < 1) return 'just now';
-  if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
-  if (diff.inHours < 24) return '${diff.inHours}h ago';
-  return '${diff.inDays}d ago';
+  if (diff.inMinutes < 1) return tr('just now');
+  if (diff.inMinutes < 60)
+    return tr(':inMinutesm ago', {'inMinutes': diff.inMinutes});
+  if (diff.inHours < 24) return tr(':inHoursh ago', {'inHours': diff.inHours});
+  return tr(':inDaysd ago', {'inDays': diff.inDays});
 }

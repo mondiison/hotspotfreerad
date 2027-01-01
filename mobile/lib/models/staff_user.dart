@@ -1,3 +1,5 @@
+import 'package:mobile/i18n/i18n.dart';
+
 /// Backs GET/POST /api/users (StaffUserResource) -- a managed staff/admin
 /// user, distinct from AppUser (the logged-in caller, see GET /api/me).
 class StaffUser {
@@ -45,13 +47,13 @@ class StaffUser {
 /// hardcoding it here (matching the web form's own catalog() order and
 /// wording, shortened where the web label is long) is simpler than adding
 /// one just for this picker.
-const staffPermissionCatalog = <String, String>{
-  'vouchers': 'Vouchers',
-  'pos': 'POS devices',
-  'pppoe': 'PPPoE subscribers',
-  'customers': 'Customer access',
-  'routers': 'Network (router list, topology, trusted Wi-Fi)',
-  'payments': 'Payments',
-  'expenses': 'Expenses',
-  'reports': 'Reports',
+Map<String, String> get staffPermissionCatalog => <String, String>{
+  'vouchers': tr('Vouchers'),
+  'pos': tr('POS devices'),
+  'pppoe': tr('PPPoE subscribers'),
+  'customers': tr('Customer access'),
+  'routers': tr('Network (router list, topology, trusted Wi-Fi)'),
+  'payments': tr('Payments'),
+  'expenses': tr('Expenses'),
+  'reports': tr('Reports'),
 };

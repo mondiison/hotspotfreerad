@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'printer_transport.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Saved printers (2026-12-18, Phase 5): add a paired Bluetooth printer or
 /// a network printer once, then pick it by name whenever you print.
 class PrintersScreen extends ConsumerStatefulWidget {
@@ -35,17 +37,17 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
           children: [
             ListTile(
               leading: const Icon(Icons.bluetooth),
-              title: const Text('Bluetooth printer'),
-              subtitle: const Text(
-                'Pair it in your phone\'s Bluetooth settings first',
+              title: Text(tr('Bluetooth printer')),
+              subtitle: Text(
+                tr('Pair it in your phone\'s Bluetooth settings first'),
               ),
               onTap: () => Navigator.pop(context, SavedPrinter.bluetooth),
             ),
             ListTile(
               leading: const Icon(Icons.lan_outlined),
-              title: const Text('Network printer'),
-              subtitle: const Text(
-                'Wi-Fi or Ethernet printer, usually port 9100',
+              title: Text(tr('Network printer')),
+              subtitle: Text(
+                tr('Wi-Fi or Ethernet printer, usually port 9100'),
               ),
               onTap: () => Navigator.pop(context, SavedPrinter.network),
             ),
@@ -72,7 +74,7 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
     try {
       if (!await transport.ensureBluetoothPermission()) {
         _snack(
-          'Allow "Nearby devices" for this app to use Bluetooth printers.',
+          tr('Allow "Nearby devices" for this app to use Bluetooth printers.'),
         );
         return null;
       }
@@ -80,14 +82,16 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
       if (!mounted) return null;
       if (devices.isEmpty) {
         _snack(
-          'No paired devices. Pair the printer in your phone\'s Bluetooth settings first.',
+          tr(
+            'No paired devices. Pair the printer in your phone\'s Bluetooth settings first.',
+          ),
         );
         return null;
       }
       final device = await showDialog<BondedBluetoothDevice>(
         context: context,
         builder: (context) => SimpleDialog(
-          title: const Text('Paired devices'),
+          title: Text(tr('Paired devices')),
           children: [
             for (final d in devices)
               SimpleDialogOption(
@@ -112,7 +116,7 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
         paperWidthMm: paper,
       );
     } catch (_) {
-      _snack('Turn on Bluetooth and try again.');
+      _snack(tr('Turn on Bluetooth and try again.'));
       return null;
     }
   }
@@ -120,15 +124,15 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
   Future<int?> _pickPaper() => showDialog<int>(
     context: context,
     builder: (context) => SimpleDialog(
-      title: const Text('Paper width'),
+      title: Text(tr('Paper width')),
       children: [
         SimpleDialogOption(
           onPressed: () => Navigator.pop(context, 58),
-          child: const Text('58 mm (most portable printers)'),
+          child: Text(tr('58 mm (most portable printers)')),
         ),
         SimpleDialogOption(
           onPressed: () => Navigator.pop(context, 80),
-          child: const Text('80 mm'),
+          child: Text(tr('80 mm')),
         ),
       ],
     ),
@@ -149,13 +153,13 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.pickMode ? 'Choose a printer' : 'Printers'),
+        title: Text(widget.pickMode ? tr('Choose a printer') : tr('Printers')),
       ),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'printers-fab',
         onPressed: _add,
         icon: const Icon(Icons.add),
-        label: const Text('Add printer'),
+        label: Text(tr('Add printer')),
       ),
       body: FutureBuilder<List<SavedPrinter>>(
         future: _future,
@@ -165,11 +169,13 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
           }
           final printers = snapshot.data ?? [];
           if (printers.isEmpty) {
-            return const Center(
+            return Center(
               child: Padding(
                 padding: EdgeInsets.all(32),
                 child: Text(
-                  'No printers yet.\nTap "Add printer" to save a Bluetooth or network printer.',
+                  tr(
+                    'No printers yet.\nTap "Add printer" to save a Bluetooth or network printer.',
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -193,7 +199,7 @@ class _PrintersScreenState extends ConsumerState<PrintersScreen> {
                     ? () => Navigator.pop(context, printer)
                     : null,
                 trailing: IconButton(
-                  tooltip: 'Remove',
+                  tooltip: tr('Remove'),
                   icon: const Icon(Icons.delete_outline),
                   onPressed: () => _remove(printer),
                 ),
@@ -214,7 +220,7 @@ class _NetworkPrinterDialog extends StatefulWidget {
 }
 
 class _NetworkPrinterDialogState extends State<_NetworkPrinterDialog> {
-  final _name = TextEditingController(text: 'Counter printer');
+  final _name = TextEditingController(text: tr('Counter printer'));
   final _host = TextEditingController();
   final _port = TextEditingController(text: '9100');
   int _paper = 80;
@@ -232,7 +238,7 @@ class _NetworkPrinterDialogState extends State<_NetworkPrinterDialog> {
     final host = _host.text.trim();
     final port = int.tryParse(_port.text.trim());
     if (host.isEmpty || port == null || port <= 0 || port > 65535) {
-      setState(() => _error = 'Enter the printer\'s IP address and port.');
+      setState(() => _error = tr('Enter the printer\'s IP address and port.'));
       return;
     }
     Navigator.pop(
@@ -251,33 +257,33 @@ class _NetworkPrinterDialogState extends State<_NetworkPrinterDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Network printer'),
+      title: Text(tr('Network printer')),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: _name,
-              decoration: const InputDecoration(labelText: 'Name'),
+              decoration: InputDecoration(labelText: tr('Name')),
             ),
             TextField(
               controller: _host,
               keyboardType: TextInputType.url,
-              decoration: const InputDecoration(
-                labelText: 'IP address',
+              decoration: InputDecoration(
+                labelText: tr('IP address'),
                 hintText: '192.168.1.50',
               ),
             ),
             TextField(
               controller: _port,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Port'),
+              decoration: InputDecoration(labelText: tr('Port')),
             ),
             const SizedBox(height: 12),
             SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(value: 58, label: Text('58 mm')),
-                ButtonSegment(value: 80, label: Text('80 mm')),
+              segments: [
+                ButtonSegment(value: 58, label: Text(tr('58 mm'))),
+                ButtonSegment(value: 80, label: Text(tr('80 mm'))),
               ],
               selected: {_paper},
               onSelectionChanged: (s) => setState(() => _paper = s.first),
@@ -295,9 +301,9 @@ class _NetworkPrinterDialogState extends State<_NetworkPrinterDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
-        FilledButton(onPressed: _save, child: const Text('Save')),
+        FilledButton(onPressed: _save, child: Text(tr('Save'))),
       ],
     );
   }

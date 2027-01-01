@@ -10,6 +10,8 @@ import '../../auth/auth_controller.dart';
 import '../tenants/acting_tenant.dart';
 import 'user_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// "add register/assigned user to a shop the user only see the data of
 /// that shop (voucher/transaction/router/expenses)" (2026-12-11) --
 /// tenant_admin-only screen to register a staff member and pin them to
@@ -36,11 +38,11 @@ class UsersScreen extends ConsumerWidget {
     final users = ref.watch(staffUsersProvider(tenantId));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Users')),
+      appBar: AppBar(title: Text(tr('Users'))),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _addUser(context, ref),
         icon: const Icon(Icons.person_add_outlined),
-        label: const Text('Add user'),
+        label: Text(tr('Add user')),
       ),
       body: Column(
         children: [
@@ -53,11 +55,13 @@ class UsersScreen extends ConsumerWidget {
                 data: (list) {
                   if (list.isEmpty) {
                     return ListView(
-                      children: const [
+                      children: [
                         EmptyState(
                           icon: Icons.group_outlined,
-                          title: 'No team members yet',
-                          message: 'Add operators to give staff their own login for one shop.',
+                          title: tr('No team members yet'),
+                          message: tr(
+                            'Add operators to give staff their own login for one shop.',
+                          ),
                         ),
                       ],
                     );
@@ -70,9 +74,9 @@ class UsersScreen extends ConsumerWidget {
                     itemBuilder: (context, index) {
                       final user = list[index];
                       final roleLabel = switch (user.role) {
-                        'super_admin' => 'Super admin',
-                        'tenant_admin' => 'Tenant admin',
-                        'tenant_staff' => 'Staff',
+                        'super_admin' => tr('Super admin'),
+                        'tenant_admin' => tr('Tenant admin'),
+                        'tenant_staff' => tr('Staff'),
                         _ => user.role,
                       };
 
@@ -112,7 +116,9 @@ class UsersScreen extends ConsumerWidget {
                     child: Text(
                       error is ApiException
                           ? error.displayMessage
-                          : 'Could not load users: $error',
+                          : tr('Could not load users: :error', {
+                              'error': error,
+                            }),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -185,7 +191,9 @@ class _AddUserScreenState extends ConsumerState<_AddUserScreen> {
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       setState(() {
-        _error = e is ApiException ? e.displayMessage : 'Could not save user.';
+        _error = e is ApiException
+            ? e.displayMessage
+            : tr('Could not save user.');
       });
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -202,7 +210,7 @@ class _AddUserScreenState extends ConsumerState<_AddUserScreen> {
         : ref.watch(shopsForTenantProvider(null));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Add user')),
+      appBar: AppBar(title: Text(tr('Add user'))),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -227,37 +235,41 @@ class _AddUserScreenState extends ConsumerState<_AddUserScreen> {
             ],
             TextFormField(
               controller: _nameController,
-              decoration: const InputDecoration(labelText: 'Name'),
-              validator: (value) =>
-                  (value == null || value.trim().isEmpty) ? 'Required' : null,
+              decoration: InputDecoration(labelText: tr('Name')),
+              validator: (value) => (value == null || value.trim().isEmpty)
+                  ? tr('Required')
+                  : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _emailController,
-              decoration: const InputDecoration(labelText: 'Email'),
+              decoration: InputDecoration(labelText: tr('Email')),
               keyboardType: TextInputType.emailAddress,
               validator: (value) => (value == null || !value.contains('@'))
-                  ? 'Enter a valid email'
+                  ? tr('Enter a valid email')
                   : null,
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _passwordController,
-              decoration: const InputDecoration(labelText: 'Password'),
+              decoration: InputDecoration(labelText: tr('Password')),
               obscureText: true,
               validator: (value) => (value == null || value.length < 8)
-                  ? 'At least 8 characters'
+                  ? tr('At least 8 characters')
                   : null,
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: _role,
-              decoration: const InputDecoration(labelText: 'Role'),
-              items: const [
-                DropdownMenuItem(value: 'tenant_staff', child: Text('Staff')),
+              decoration: InputDecoration(labelText: tr('Role')),
+              items: [
+                DropdownMenuItem(
+                  value: 'tenant_staff',
+                  child: Text(tr('Staff')),
+                ),
                 DropdownMenuItem(
                   value: 'tenant_admin',
-                  child: Text('Tenant admin'),
+                  child: Text(tr('Tenant admin')),
                 ),
               ],
               onChanged: (value) =>
@@ -269,13 +281,15 @@ class _AddUserScreenState extends ConsumerState<_AddUserScreen> {
                 data: (list) => DropdownButtonFormField<int?>(
                   key: ValueKey('shop-for-$_tenantId'),
                   initialValue: _shopId,
-                  decoration: const InputDecoration(
-                    labelText: 'Assigned shop',
-                    helperText: 'An operator runs one shop and only sees that shop\'s data.',
+                  decoration: InputDecoration(
+                    labelText: tr('Assigned shop'),
+                    helperText: tr(
+                      'An operator runs one shop and only sees that shop\'s data.',
+                    ),
                     helperMaxLines: 2,
                   ),
                   validator: (value) => value == null
-                      ? 'Choose the shop this operator runs.'
+                      ? tr('Choose the shop this operator runs.')
                       : null,
                   items: [
                     for (final shop in list)
@@ -291,7 +305,7 @@ class _AddUserScreenState extends ConsumerState<_AddUserScreen> {
               ),
               const SizedBox(height: 16),
               Text(
-                'What can they manage?',
+                tr('What can they manage?'),
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               for (final entry in staffPermissionCatalog.entries)
@@ -319,7 +333,7 @@ class _AddUserScreenState extends ConsumerState<_AddUserScreen> {
                       width: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Text('Save'),
+                  : Text(tr('Save')),
             ),
           ],
         ),

@@ -8,6 +8,8 @@ import '../../widgets/mac_address_formatter.dart';
 import '../vouchers/voucher_providers.dart' show shopsProvider;
 import 'pos_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// "another gap left... POS devices" (2026-12-12) -- mirrors
 /// CreateVoucherScreen's own shop/package-picker shape directly (POS
 /// packages share the exact same service_type in [hotspot, both] filter
@@ -70,7 +72,7 @@ class _CreatePosDeviceScreenState extends ConsumerState<CreatePosDeviceScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     if (_selectedShop == null || _selectedPackage == null) {
-      setState(() => _error = 'Pick a shop and a package first.');
+      setState(() => _error = tr('Pick a shop and a package first.'));
       return;
     }
 
@@ -97,7 +99,7 @@ class _CreatePosDeviceScreenState extends ConsumerState<CreatePosDeviceScreen> {
     } on ApiException catch (e) {
       setState(() => _error = e.displayMessage);
     } catch (_) {
-      setState(() => _error = 'Something went wrong. Please try again.');
+      setState(() => _error = tr('Something went wrong. Please try again.'));
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -108,18 +110,21 @@ class _CreatePosDeviceScreenState extends ConsumerState<CreatePosDeviceScreen> {
     final shopsAsync = ref.watch(shopsProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('New POS device')),
+      appBar: AppBar(title: Text(tr('New POS device'))),
       body: shopsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) =>
-            Center(child: Text('Could not load shops: $error')),
+        error: (error, _) => Center(
+          child: Text(tr('Could not load shops: :error', {'error': error})),
+        ),
         data: (shops) {
           if (shops.isEmpty) {
-            return const Center(
+            return Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Text(
-                  'No shops found for your account yet. Ask an admin to set one up on the web dashboard first.',
+                  tr(
+                    'No shops found for your account yet. Ask an admin to set one up on the web dashboard first.',
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -145,7 +150,7 @@ class _CreatePosDeviceScreenState extends ConsumerState<CreatePosDeviceScreen> {
                 children: [
                   DropdownButtonFormField<Shop>(
                     initialValue: _selectedShop,
-                    decoration: const InputDecoration(labelText: 'Shop'),
+                    decoration: InputDecoration(labelText: tr('Shop')),
                     items: shops
                         .map(
                           (shop) => DropdownMenuItem(
@@ -158,12 +163,13 @@ class _CreatePosDeviceScreenState extends ConsumerState<CreatePosDeviceScreen> {
                       _selectedShop = shop;
                       _selectedPackage = null;
                     }),
-                    validator: (value) => value == null ? 'Pick a shop' : null,
+                    validator: (value) =>
+                        value == null ? tr('Pick a shop') : null,
                   ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<PackagePlan>(
                     initialValue: _selectedPackage,
-                    decoration: const InputDecoration(labelText: 'Package'),
+                    decoration: InputDecoration(labelText: tr('Package')),
                     items: (_selectedShop?.packages ?? [])
                         .map(
                           (package) => DropdownMenuItem(
@@ -179,18 +185,18 @@ class _CreatePosDeviceScreenState extends ConsumerState<CreatePosDeviceScreen> {
                         : (package) =>
                               setState(() => _selectedPackage = package),
                     validator: (value) =>
-                        value == null ? 'Pick a package' : null,
+                        value == null ? tr('Pick a package') : null,
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _deviceNameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Device name',
-                      helperText: 'E.g. "Till 1" or "Front Desk POS"',
+                    decoration: InputDecoration(
+                      labelText: tr('Device name'),
+                      helperText: tr('E.g. "Till 1" or "Front Desk POS"'),
                     ),
                     validator: (value) =>
                         (value == null || value.trim().isEmpty)
-                        ? 'Required'
+                        ? tr('Required')
                         : null,
                   ),
                   const SizedBox(height: 16),
@@ -199,37 +205,39 @@ class _CreatePosDeviceScreenState extends ConsumerState<CreatePosDeviceScreen> {
                     inputFormatters: [MacAddressInputFormatter()],
                     textCapitalization: TextCapitalization.characters,
                     autocorrect: false,
-                    decoration: const InputDecoration(
-                      labelText: 'MAC address',
-                      helperText: 'Type the 12 letters/numbers -- the colons are added for you.',
+                    decoration: InputDecoration(
+                      labelText: tr('MAC address'),
+                      helperText: tr(
+                        'Type the 12 letters/numbers -- the colons are added for you.',
+                      ),
                     ),
                     validator: (value) =>
                         (value ?? '').replaceAll(':', '').length != 12
-                        ? 'Enter all 12 characters of the MAC address'
+                        ? tr('Enter all 12 characters of the MAC address')
                         : null,
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _ownerNameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Owner name (optional)',
+                    decoration: InputDecoration(
+                      labelText: tr('Owner name (optional)'),
                     ),
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _phoneController,
                     keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'Phone (optional)',
-                      helperText: 'Local number, or + and the country code',
+                    decoration: InputDecoration(
+                      labelText: tr('Phone (optional)'),
+                      helperText: tr('Local number, or + and the country code'),
                     ),
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                      labelText: 'Email (optional)',
+                    decoration: InputDecoration(
+                      labelText: tr('Email (optional)'),
                     ),
                   ),
                   if (_error != null) ...[
@@ -253,7 +261,7 @@ class _CreatePosDeviceScreenState extends ConsumerState<CreatePosDeviceScreen> {
                               color: Colors.white,
                             ),
                           )
-                        : const Text('Create device'),
+                        : Text(tr('Create device')),
                   ),
                 ],
               ),

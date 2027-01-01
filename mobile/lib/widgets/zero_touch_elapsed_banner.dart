@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:mobile/i18n/i18n.dart';
 
 /// A small, self-ticking "total time elapsed" indicator threaded through
 /// every screen of the zero-touch router setup flow (2026-12-13, direct
@@ -65,7 +66,11 @@ class _ZeroTouchElapsedBannerState extends State<ZeroTouchElapsedBanner> {
         ),
         const SizedBox(width: 4),
         Text(
-          'Total setup time: ${formatZeroTouchElapsed(DateTime.now().difference(startedAt))}',
+          tr('Total setup time: :value', {
+            'value': formatZeroTouchElapsed(
+              DateTime.now().difference(startedAt),
+            ),
+          }),
           style: Theme.of(context).textTheme.bodySmall
               ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),

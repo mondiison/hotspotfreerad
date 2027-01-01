@@ -10,6 +10,8 @@ import '../remote_access/router_list_screen.dart';
 import '../vouchers/batch_list_screen.dart';
 import '../vouchers/vouchers_and_plans_screen.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Part C (2026-12-08): the operator app's real navigation shell -- before
 /// this, main.dart routed straight onto BatchListScreen and treated it as
 /// "home," with every other feature (router setup, remote access,
@@ -97,33 +99,33 @@ class _OperatorShellState extends ConsumerState<OperatorShell> {
     ];
 
     final destinations = <NavigationDestination>[
-      const NavigationDestination(
+      NavigationDestination(
         icon: Icon(Icons.home_outlined),
         selectedIcon: Icon(Icons.home),
-        label: 'Home',
+        label: tr('Home'),
       ),
       if (canManageVouchers)
-        const NavigationDestination(
+        NavigationDestination(
           icon: Icon(Icons.confirmation_number_outlined),
           selectedIcon: Icon(Icons.confirmation_number),
-          label: 'Vouchers',
+          label: tr('Vouchers'),
         ),
       if (packagesIndex != null)
-        const NavigationDestination(
+        NavigationDestination(
           icon: Icon(Icons.inventory_2_outlined),
           selectedIcon: Icon(Icons.inventory_2),
-          label: 'Plans',
+          label: tr('Plans'),
         ),
       if (canSeeRouters)
-        const NavigationDestination(
+        NavigationDestination(
           icon: Icon(Icons.router_outlined),
           selectedIcon: Icon(Icons.router),
-          label: 'Routers',
+          label: tr('Routers'),
         ),
-      const NavigationDestination(
+      NavigationDestination(
         icon: Icon(Icons.more_horiz),
         selectedIcon: Icon(Icons.menu),
-        label: 'More',
+        label: tr('More'),
       ),
     ];
 

@@ -14,6 +14,8 @@ import '../remote_access/router_detail_screen.dart';
 import 'router_provisioning_providers.dart';
 import 'router_provisioning_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Step 5 of 5 -- switch back to normal Wi-Fi/data, then wait.
 ///
 /// This screen owns the markBootstrapPushed() call deliberately, not
@@ -80,7 +82,9 @@ class _WaitingForRouterScreenState
       } catch (_) {
         if (!mounted) return;
         setState(
-          () => _confirmStatus = 'Still waiting for your phone to reconnect...',
+          () => _confirmStatus = tr(
+            'Still waiting for your phone to reconnect...',
+          ),
         );
         await Future.delayed(const Duration(seconds: 4));
       }
@@ -90,7 +94,7 @@ class _WaitingForRouterScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Finishing setup')),
+      appBar: AppBar(title: Text(tr('Finishing setup'))),
       // SingleChildScrollView, not a fixed-height Expanded/Center --
       // confirmed by a real test overflow, not just a hunch: once the
       // "done" state can show the full branded summary card (a 320px-wide
@@ -107,8 +111,8 @@ class _WaitingForRouterScreenState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Step 5 of 5 -- switch back and wait',
+              Text(
+                tr('Step 5 of 5 -- switch back and wait'),
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               if (widget.startedAt != null) ...[
@@ -116,15 +120,17 @@ class _WaitingForRouterScreenState
                 ZeroTouchElapsedBanner(startedAt: widget.startedAt),
               ],
               const SizedBox(height: 16),
-              const Text(
-                'Switch your phone back to your normal Wi-Fi or mobile data now.',
+              Text(
+                tr(
+                  'Switch your phone back to your normal Wi-Fi or mobile data now.',
+                ),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: () =>
                     AppSettings.openAppSettings(type: AppSettingsType.wifi),
                 icon: const Icon(Icons.wifi),
-                label: const Text('Open Wi-Fi settings'),
+                label: Text(tr('Open Wi-Fi settings')),
               ),
               const SizedBox(height: 32),
               Center(
@@ -157,7 +163,7 @@ class _ConfirmingPush extends StatelessWidget {
         const CircularProgressIndicator(),
         const SizedBox(height: 16),
         Text(
-          status ?? 'Confirming setup with MMS Radius...',
+          status ?? tr('Confirming setup with MMS Radius...'),
           textAlign: TextAlign.center,
         ),
       ],
@@ -200,8 +206,10 @@ class _StatusPoller extends ConsumerWidget {
 
     return statusAsync.when(
       loading: () => const CircularProgressIndicator(),
-      error: (error, _) =>
-          Text('Could not check status: $error', textAlign: TextAlign.center),
+      error: (error, _) => Text(
+        tr('Could not check status: :error', {'error': error}),
+        textAlign: TextAlign.center,
+      ),
       data: (status) {
         if (status.autoProvisionedAt != null) {
           // Direct live report (2026-12-13): this kept counting up even
@@ -227,13 +235,13 @@ class _StatusPoller extends ConsumerWidget {
               const Icon(Icons.check_circle, color: Colors.green, size: 56),
               const SizedBox(height: 16),
               Text(
-                '${router.name} is online and ready!',
+                tr(':name is online and ready!', {'name': router.name}),
                 textAlign: TextAlign.center,
               ),
               if (totalTime != null) ...[
                 const SizedBox(height: 4),
                 Text(
-                  'Setup completed in $totalTime',
+                  tr('Setup completed in :totalTime', {'totalTime': totalTime}),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
@@ -253,7 +261,7 @@ class _StatusPoller extends ConsumerWidget {
             const CircularProgressIndicator(),
             const SizedBox(height: 16),
             Text(
-              'Waiting for the router to come online...',
+              tr('Waiting for the router to come online...'),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 4),
@@ -276,7 +284,7 @@ class _StatusPoller extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'This is taking longer than usual',
+                        tr('This is taking longer than usual'),
                         style: Theme.of(context).textTheme.titleSmall
                             ?.copyWith(fontWeight: FontWeight.bold),
                       ),
@@ -289,26 +297,24 @@ class _StatusPoller extends ConsumerWidget {
                         // is stuck, versus a tunnel that never came up at
                         // all.
                         status.isOnline
-                            ? '${router.name} is reachable over its tunnel, but the final setup '
-                                  'step hasn\'t finished. This can happen if the bootstrap or '
-                                  'infrastructure script hit an error on the router\'s own console -- '
-                                  'check the router\'s page in the admin app for details, or try the '
-                                  '"Provision via API" action there directly.'
-                            : '${router.name} hasn\'t come online at all yet. Check that it has a '
-                                  'working internet connection on its WAN port, that the setup script '
-                                  'actually ran on the router (no error shown on its own terminal), '
-                                  'and that your phone was fully reconnected to the router\'s factory '
-                                  'Wi-Fi when it was sent.',
+                            ? tr(
+                                ':name is reachable over its tunnel, but the final setup step hasn\'t finished. This can happen if the bootstrap or infrastructure script hit an error on the router\'s own console -- check the router\'s page in the admin app for details, or try the "Provision via API" action there directly.',
+                                {'name': router.name},
+                              )
+                            : tr(
+                                ':name hasn\'t come online at all yet. Check that it has a working internet connection on its WAN port, that the setup script actually ran on the router (no error shown on its own terminal), and that your phone was fully reconnected to the router\'s factory Wi-Fi when it was sent.',
+                                {'name': router.name},
+                              ),
                       ),
                     ],
                   ),
                 ),
               ),
             ] else
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: 4),
                 child: Text(
-                  'This can take a minute or two.',
+                  tr('This can take a minute or two.'),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -401,13 +407,15 @@ class _RouterReadySummaryState extends ConsumerState<_RouterReadySummary> {
               mimeType: 'image/png',
             ),
           ],
-          text:
-              '${data.routerName} is live! Powered by MMS Radius -- ${data.websiteUrl}',
+          text: tr(
+            ':routerName is live! Powered by MMS Radius -- :websiteUrl',
+            {'routerName': data.routerName, 'websiteUrl': data.websiteUrl},
+          ),
         ),
       );
     } catch (e) {
       if (!mounted) return;
-      setState(() => _shareError = 'Could not share: $e');
+      setState(() => _shareError = tr('Could not share: :e', {'e': e}));
     } finally {
       if (mounted) setState(() => _sharing = false);
     }
@@ -429,7 +437,7 @@ class _RouterReadySummaryState extends ConsumerState<_RouterReadySummary> {
     if (data == null) {
       return ElevatedButton(
         onPressed: _proceedToRouter,
-        child: const Text('Proceed to router'),
+        child: Text(tr('Proceed to router')),
       );
     }
 
@@ -461,12 +469,12 @@ class _RouterReadySummaryState extends ConsumerState<_RouterReadySummary> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.share),
-              label: const Text('Share'),
+              label: Text(tr('Share')),
             ),
             const SizedBox(width: 8),
             ElevatedButton(
               onPressed: _proceedToRouter,
-              child: const Text('Proceed to router'),
+              child: Text(tr('Proceed to router')),
             ),
           ],
         ),

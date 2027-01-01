@@ -7,6 +7,8 @@ import 'package:image_picker/image_picker.dart';
 import '../../api/api_client.dart';
 import 'tenant_brand_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Brand (2026-12-26): the same fields as the web Brand page -- logo,
 /// colour, the public site's text, contact details, the code style for
 /// vouchers bought online, and the hero/flyer images.
@@ -144,7 +146,7 @@ class _TenantBrandScreenState extends ConsumerState<TenantBrandScreen> {
       if (!mounted) return;
       setState(() => _fill(saved));
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Brand saved.')));
+          .showSnackBar(SnackBar(content: Text(tr('Brand saved.'))));
     } catch (e) {
       if (mounted) {
         setState(() => _error = e is ApiException ? e.displayMessage : '$e');
@@ -182,7 +184,7 @@ class _TenantBrandScreenState extends ConsumerState<TenantBrandScreen> {
 
   Future<void> _chooseCountry() async {
     final countries = _list('countries');
-    final picked = await _pickFrom('Country', [
+    final picked = await _pickFrom(tr('Country'), [
       for (final c in countries)
         (value: c['code'] as String, label: c['name'] as String),
     ]);
@@ -196,7 +198,7 @@ class _TenantBrandScreenState extends ConsumerState<TenantBrandScreen> {
   }
 
   Future<void> _chooseCurrency() async {
-    final picked = await _pickFrom('Currency', [
+    final picked = await _pickFrom(tr('Currency'), [
       for (final c in _list('currencies'))
         (value: c['code'] as String, label: '${c['code']} (${c['used_in']})'),
     ]);
@@ -205,7 +207,7 @@ class _TenantBrandScreenState extends ConsumerState<TenantBrandScreen> {
 
   Future<void> _chooseTimezone() async {
     final zones = ((_brand?['timezones'] as List?) ?? []).cast<String>();
-    final picked = await _pickFrom('Time zone', [
+    final picked = await _pickFrom(tr('Time zone'), [
       for (final z in zones) (value: z, label: z.replaceAll('_', ' ')),
     ]);
     if (picked != null && mounted) setState(() => _timezone = picked);
@@ -250,11 +252,11 @@ class _TenantBrandScreenState extends ConsumerState<TenantBrandScreen> {
         children: [
           TextButton(
             onPressed: () => _pick(key),
-            child: Text(hasImage ? 'Change' : 'Add'),
+            child: Text(hasImage ? tr('Change') : tr('Add')),
           ),
           if (hasImage)
             IconButton(
-              tooltip: 'Remove',
+              tooltip: tr('Remove'),
               icon: const Icon(Icons.delete_outline),
               onPressed: () => setState(() {
                 _newImages.remove('${key}_image');
@@ -310,7 +312,7 @@ class _TenantBrandScreenState extends ConsumerState<TenantBrandScreen> {
     final brand = _brand;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Brand')),
+      appBar: AppBar(title: Text(tr('Brand'))),
       body: brand == null
           ? Center(
               child: _error == null
@@ -323,11 +325,11 @@ class _TenantBrandScreenState extends ConsumerState<TenantBrandScreen> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                _section('Logo & colour', [
+                _section(tr('Logo & colour'), [
                   _image(
                     'logo',
-                    'Logo',
-                    'Shown on your sign-in page and public site',
+                    tr('Logo'),
+                    tr('Shown on your sign-in page and public site'),
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -355,32 +357,46 @@ class _TenantBrandScreenState extends ConsumerState<TenantBrandScreen> {
                     ),
                   ),
                 ]),
-                _section('Public site', [
+                _section(tr('Public site'), [
                   _field(
                     _tagline,
-                    'Tagline',
-                    hint: 'e.g. Fast, affordable Wi-Fi',
+                    tr('Tagline'),
+                    hint: tr('e.g. Fast, affordable Wi-Fi'),
                   ),
-                  _field(_about, 'About', lines: 4),
+                  _field(_about, tr('About'), lines: 4),
                   const SizedBox(height: 8),
-                  _image('hero', 'Hero image', 'Large banner at the top'),
-                  _image('flyer', 'Flyer', 'A promo image customers can see'),
+                  _image(
+                    'hero',
+                    tr('Hero image'),
+                    tr('Large banner at the top'),
+                  ),
+                  _image(
+                    'flyer',
+                    tr('Flyer'),
+                    tr('A promo image customers can see'),
+                  ),
                 ]),
-                _section('Country & currency', [
+                _section(tr('Country & currency'), [
                   ListTile(
                     leading: const Icon(Icons.public),
-                    title: const Text('Country'),
+                    title: Text(tr('Country')),
                     subtitle: Text(_countryName(_country)),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: _chooseCountry,
                   ),
                   ListTile(
                     leading: const Icon(Icons.payments_outlined),
-                    title: const Text('Currency'),
+                    title: Text(tr('Currency')),
                     subtitle: Text(
                       _currencyLocked
-                          ? '$_currency, fixed because you already have sales'
-                          : "$_currency, can't be changed after your first sale",
+                          ? tr(
+                              ':currency, fixed because you already have sales',
+                              {'currency': _currency},
+                            )
+                          : tr(
+                              ':currency, can\'t be changed after your first sale',
+                              {'currency': _currency},
+                            ),
                     ),
                     trailing: _currencyLocked
                         ? const Icon(Icons.lock_outline)
@@ -389,28 +405,32 @@ class _TenantBrandScreenState extends ConsumerState<TenantBrandScreen> {
                   ),
                   ListTile(
                     leading: const Icon(Icons.schedule),
-                    title: const Text('Time zone'),
+                    title: Text(tr('Time zone')),
                     subtitle: Text(_timezone.replaceAll('_', ' ')),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: _chooseTimezone,
                   ),
                 ]),
-                _section('Contact', [
-                  _field(_phone, 'Phone', keyboard: TextInputType.phone),
-                  _field(_email, 'Email', keyboard: TextInputType.emailAddress),
-                  _field(_address, 'Address', lines: 2),
+                _section(tr('Contact'), [
+                  _field(_phone, tr('Phone'), keyboard: TextInputType.phone),
+                  _field(
+                    _email,
+                    tr('Email'),
+                    keyboard: TextInputType.emailAddress,
+                  ),
+                  _field(_address, tr('Address'), lines: 2),
                   const SizedBox(height: 8),
                 ]),
-                _section('Vouchers bought online', [
+                _section(tr('Vouchers bought online'), [
                   _field(
                     _prefix,
-                    'Code prefix',
-                    hint: 'Letters and numbers, e.g. BUY',
+                    tr('Code prefix'),
+                    hint: tr('Letters and numbers, e.g. BUY'),
                   ),
                   _field(
                     _length,
-                    'Code length',
-                    hint: '6 to 16 characters',
+                    tr('Code length'),
+                    hint: tr('6 to 16 characters'),
                     keyboard: TextInputType.number,
                   ),
                   const SizedBox(height: 8),
@@ -433,7 +453,7 @@ class _TenantBrandScreenState extends ConsumerState<TenantBrandScreen> {
                           height: 18,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Text('Save changes'),
+                      : Text(tr('Save changes')),
                 ),
               ],
             ),
@@ -477,7 +497,9 @@ class _SearchPickerState extends State<_SearchPicker> {
             child: TextField(
               autofocus: true,
               decoration: InputDecoration(
-                hintText: 'Search ${widget.title.toLowerCase()}',
+                hintText: tr('Search :value', {
+                  'value': widget.title.toLowerCase(),
+                }),
                 prefixIcon: const Icon(Icons.search),
               ),
               onChanged: (value) => setState(() => _query = value),

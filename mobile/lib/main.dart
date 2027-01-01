@@ -1,5 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'auth/auth_controller.dart';
@@ -7,6 +8,7 @@ import 'auth/auth_state.dart';
 import 'features/auth/login_screen.dart';
 import 'features/billing/client_billing_gate.dart';
 import 'features/shell/operator_shell.dart';
+import 'i18n/i18n.dart';
 import 'lock/app_lock_gate.dart';
 import 'theming/app_theme.dart';
 import 'widgets/system_nav_inset.dart';
@@ -18,6 +20,7 @@ Future<void> main() async {
   try {
     await Firebase.initializeApp();
   } catch (_) {}
+  await AppLanguage.instance.init();
   runApp(const ProviderScope(child: HotspotFreeRadApp()));
 }
 
@@ -42,7 +45,23 @@ class HotspotFreeRadApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final auth = ref.watch(authControllerProvider);
 
+    return ListenableBuilder(
+      listenable: AppLanguage.instance,
+      builder: (context, _) => _app(auth),
+    );
+  }
+
+  Widget _app(AuthState auth) {
     return MaterialApp(
+      key: ValueKey(AppLanguage.instance.code),
+      locale: AppLanguage.instance.materialLocale,
+      supportedLocales: const [
+        Locale('en'),
+        Locale('fr'),
+        Locale('pt'),
+        Locale('sw'),
+      ],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       builder: (context, child) => SystemNavInset(child: child!),
       title: 'MMS Radius Business',
       debugShowCheckedModeBanner: false,
@@ -50,9 +69,9 @@ class HotspotFreeRadApp extends ConsumerWidget {
       home: switch (auth.status) {
         AuthStatus.bootstrapping => const _SplashScreen(),
         AuthStatus.unauthenticated => const LoginScreen(),
-        AuthStatus.authenticated => const AppLockGate(
-          message: 'Unlock to access your account and routers.',
-          child: ClientBillingGate(child: OperatorShell()),
+        AuthStatus.authenticated => AppLockGate(
+          message: tr('Unlock to access your account and routers.'),
+          child: const ClientBillingGate(child: OperatorShell()),
         ),
       },
     );

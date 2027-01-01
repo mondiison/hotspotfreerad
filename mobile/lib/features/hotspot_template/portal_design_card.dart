@@ -6,6 +6,8 @@ import '../../api/api_client.dart';
 import '../../models/hotspot_template_settings.dart';
 import 'hotspot_template_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Portal design editor on mobile (Phase 3, 2026-12-18) -- the twin of the
 /// web editor's Design section. Fixed options only (no free-form HTML), so
 /// the payment and login forms on the portal always keep working.
@@ -115,7 +117,7 @@ class PortalDesignCardState extends ConsumerState<PortalDesignCard> {
       setState(
         () => _uploadError = e is ApiException
             ? e.displayMessage
-            : 'Could not update the photo.',
+            : tr('Could not update the photo.'),
       );
     } finally {
       if (mounted) setState(() => _uploading = false);
@@ -151,7 +153,7 @@ class PortalDesignCardState extends ConsumerState<PortalDesignCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final fonts = widget.settings.fonts.isEmpty
-        ? const {'default': 'Default'}
+        ? {'default': tr('Default')}
         : widget.settings.fonts;
     final hasBackground = _design.backgroundUrl != null;
 
@@ -161,16 +163,20 @@ class PortalDesignCardState extends ConsumerState<PortalDesignCard> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Design', style: theme.textTheme.titleMedium),
+            Text(tr('Design'), style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(
               _unlocked
-                  ? 'Personalise the login page. Use Preview on a template to see it.'
-                  : 'The design editor isn\'t included in your current plan.',
+                  ? tr(
+                      'Personalise the login page. Use Preview on a template to see it.',
+                    )
+                  : tr(
+                      'The design editor isn\'t included in your current plan.',
+                    ),
               style: theme.textTheme.bodySmall,
             ),
 
-            const _SectionTitle('Background'),
+            _SectionTitle(tr('Background')),
             _BackgroundPicker(
               url: _design.backgroundUrl,
               busy: _uploading,
@@ -197,7 +203,7 @@ class PortalDesignCardState extends ConsumerState<PortalDesignCard> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Photo shading',
+                      tr('Photo shading'),
                       style: theme.textTheme.bodyMedium,
                     ),
                   ),
@@ -220,20 +226,20 @@ class PortalDesignCardState extends ConsumerState<PortalDesignCard> {
                     : null,
               ),
               Text(
-                'Shades the photo so the text on top stays readable.',
+                tr('Shades the photo so the text on top stays readable.'),
                 style: theme.textTheme.bodySmall,
               ),
             ],
 
-            const _SectionTitle('Style'),
-            Text('Card style', style: theme.textTheme.bodyMedium),
+            _SectionTitle(tr('Style')),
+            Text(tr('Card style'), style: theme.textTheme.bodyMedium),
             const SizedBox(height: 8),
             SegmentedButton<String>(
               showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(value: 'solid', label: Text('Solid')),
-                ButtonSegment(value: 'glass', label: Text('Glass')),
-                ButtonSegment(value: 'outline', label: Text('Outline')),
+              segments: [
+                ButtonSegment(value: 'solid', label: Text(tr('Solid'))),
+                ButtonSegment(value: 'glass', label: Text(tr('Glass'))),
+                ButtonSegment(value: 'outline', label: Text(tr('Outline'))),
               ],
               selected: {_design.cardStyle},
               onSelectionChanged: _unlocked
@@ -241,17 +247,17 @@ class PortalDesignCardState extends ConsumerState<PortalDesignCard> {
                   : null,
             ),
             const SizedBox(height: 16),
-            Text('Button colour', style: theme.textTheme.bodyMedium),
+            Text(tr('Button colour'), style: theme.textTheme.bodyMedium),
             const SizedBox(height: 8),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
                   _Swatch(
-                    tooltip: 'Brand colour',
+                    tooltip: tr('Brand colour'),
                     color: theme.colorScheme.primary,
                     selected: _design.accentColor == null,
-                    label: 'Brand',
+                    label: tr('Brand'),
                     onTap: _unlocked
                         ? () => _update(_design.copyWith(clearAccent: true))
                         : null,
@@ -273,7 +279,7 @@ class PortalDesignCardState extends ConsumerState<PortalDesignCard> {
               initialValue: fonts.containsKey(_design.font)
                   ? _design.font
                   : fonts.keys.first,
-              decoration: const InputDecoration(labelText: 'Font'),
+              decoration: InputDecoration(labelText: tr('Font')),
               items: [
                 for (final entry in fonts.entries)
                   DropdownMenuItem(value: entry.key, child: Text(entry.value)),
@@ -283,25 +289,25 @@ class PortalDesignCardState extends ConsumerState<PortalDesignCard> {
                   : null,
             ),
 
-            const _SectionTitle('Content'),
+            _SectionTitle(tr('Content')),
             TextField(
               controller: _headingController,
               enabled: _unlocked,
               maxLength: 80,
-              decoration: const InputDecoration(
-                labelText: 'Heading',
-                hintText: 'Choose internet access',
-                helperText: 'Leave blank to use the default.',
+              decoration: InputDecoration(
+                labelText: tr('Heading'),
+                hintText: tr('Choose internet access'),
+                helperText: tr('Leave blank to use the default.'),
               ),
             ),
             const SizedBox(height: 12),
-            Text('Voucher box', style: theme.textTheme.bodyMedium),
+            Text(tr('Voucher box'), style: theme.textTheme.bodyMedium),
             const SizedBox(height: 8),
             SegmentedButton<String>(
               showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(value: 'top', label: Text('Above plans')),
-                ButtonSegment(value: 'bottom', label: Text('Below plans')),
+              segments: [
+                ButtonSegment(value: 'top', label: Text(tr('Above plans'))),
+                ButtonSegment(value: 'bottom', label: Text(tr('Below plans'))),
               ],
               selected: {_design.voucherPosition},
               onSelectionChanged: _unlocked && _design.showVoucherBox
@@ -311,8 +317,10 @@ class PortalDesignCardState extends ConsumerState<PortalDesignCard> {
             const SizedBox(height: 4),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Show the voucher box'),
-              subtitle: const Text('Always shown when online payments are off'),
+              title: Text(tr('Show the voucher box')),
+              subtitle: Text(
+                tr('Always shown when online payments are off'),
+              ),
               value: _design.showVoucherBox,
               onChanged: _unlocked
                   ? (v) => _update(_design.copyWith(showVoucherBox: v))
@@ -320,7 +328,7 @@ class PortalDesignCardState extends ConsumerState<PortalDesignCard> {
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Show the banner images'),
+              title: Text(tr('Show the banner images')),
               value: _design.showBanner,
               onChanged: _unlocked
                   ? (v) => _update(_design.copyWith(showBanner: v))
@@ -410,11 +418,14 @@ class _BackgroundPicker extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                url == null ? 'No photo' : 'Photo set',
+                url == null ? tr('No photo') : tr('Photo set'),
                 style: theme.textTheme.bodyMedium,
               ),
               const SizedBox(height: 2),
-              Text('Uploads straight away', style: theme.textTheme.bodySmall),
+              Text(
+                tr('Uploads straight away'),
+                style: theme.textTheme.bodySmall,
+              ),
               Row(
                 children: [
                   TextButton(
@@ -423,7 +434,9 @@ class _BackgroundPicker extends StatelessWidget {
                       padding: EdgeInsets.zero,
                       visualDensity: VisualDensity.compact,
                     ),
-                    child: Text(url == null ? 'Choose photo' : 'Change'),
+                    child: Text(
+                      url == null ? tr('Choose photo') : tr('Change'),
+                    ),
                   ),
                   if (url != null) ...[
                     const SizedBox(width: 12),
@@ -434,7 +447,7 @@ class _BackgroundPicker extends StatelessWidget {
                         visualDensity: VisualDensity.compact,
                         foregroundColor: theme.colorScheme.error,
                       ),
-                      child: const Text('Remove'),
+                      child: Text(tr('Remove')),
                     ),
                   ],
                 ],

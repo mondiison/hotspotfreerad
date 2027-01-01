@@ -11,6 +11,8 @@ import '../printing/voucher_pdf_builder.dart';
 import 'voucher_providers.dart';
 import 'voucher_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 class BatchDetailScreen extends ConsumerStatefulWidget {
   const BatchDetailScreen({super.key, required this.batchId});
 
@@ -46,7 +48,11 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
   Future<void> _copyAll(VoucherBatch batch) async {
     final codes = batch.vouchers.map((v) => v.code).join('\n');
     await Clipboard.setData(ClipboardData(text: codes));
-    _notify('${batch.vouchers.length} code(s) copied to clipboard');
+    _notify(
+      tr(':length code(s) copied to clipboard', {
+        'length': batch.vouchers.length,
+      }),
+    );
   }
 
   // "we should have copy button on vouchers, so we can copy, then mark
@@ -56,7 +62,7 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
   // specific buyer, then immediately mark that one sold.
   Future<void> _copyCode(Voucher voucher) async {
     await Clipboard.setData(ClipboardData(text: voucher.code));
-    _notify('Code copied to clipboard');
+    _notify(tr('Code copied to clipboard'));
   }
 
   // "we can make make sold > warning message > copy" (2026-12-13,
@@ -95,7 +101,9 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
       // which shared the identical narrow catch) is visible instead of
       // invisible, whatever it turns out to be.
       _notify(
-        e is ApiException ? e.displayMessage : 'Something went wrong: $e',
+        e is ApiException
+            ? e.displayMessage
+            : tr('Something went wrong: :e', {'e': e}),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -106,19 +114,21 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Void unused vouchers?'),
-        content: const Text(
-          'Every code in this batch that has not been sold or redeemed will be permanently voided. '
-          'This cannot be undone.',
+        title: Text(tr('Void unused vouchers?')),
+        content: Text(
+          tr(
+            'Every code in this batch that has not been sold or redeemed will be permanently voided. '
+            'This cannot be undone.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton.tonal(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Void unused'),
+            child: Text(tr('Void unused')),
           ),
         ],
       ),
@@ -132,7 +142,7 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
           .voidUnused(batch.id);
       _reload();
       ref.invalidate(voucherBatchesProvider);
-      _notify('$voided voucher(s) voided');
+      _notify(tr(':voided voucher(s) voided', {'voided': voided}));
     } catch (e) {
       // Widened from `on ApiException catch` the same day as a live
       // report: "mark sold never marks after first click" -- confirmed
@@ -148,7 +158,9 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
       // which shared the identical narrow catch) is visible instead of
       // invisible, whatever it turns out to be.
       _notify(
-        e is ApiException ? e.displayMessage : 'Something went wrong: $e',
+        e is ApiException
+            ? e.displayMessage
+            : tr('Something went wrong: :e', {'e': e}),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -172,7 +184,9 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
           .fetchArchiveChallenge(batch.id);
     } catch (e) {
       _notify(
-        e is ApiException ? e.displayMessage : 'Something went wrong: $e',
+        e is ApiException
+            ? e.displayMessage
+            : tr('Something went wrong: :e', {'e': e}),
       );
 
       return;
@@ -193,7 +207,7 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
           .archiveBatch(batch.id, challenge.code, challenge.token);
       _reload();
       ref.invalidate(voucherBatchesProvider);
-      _notify('Batch archived.');
+      _notify(tr('Batch archived.'));
     } catch (e) {
       // Widened from `on ApiException catch` the same day as a live
       // report: "mark sold never marks after first click" -- confirmed
@@ -209,7 +223,9 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
       // which shared the identical narrow catch) is visible instead of
       // invisible, whatever it turns out to be.
       _notify(
-        e is ApiException ? e.displayMessage : 'Something went wrong: $e',
+        e is ApiException
+            ? e.displayMessage
+            : tr('Something went wrong: :e', {'e': e}),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -222,7 +238,7 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
       await ref.read(voucherRepositoryProvider).restoreBatch(batch.id);
       _reload();
       ref.invalidate(voucherBatchesProvider);
-      _notify('Batch restored.');
+      _notify(tr('Batch restored.'));
     } catch (e) {
       // Widened from `on ApiException catch` the same day as a live
       // report: "mark sold never marks after first click" -- confirmed
@@ -238,7 +254,9 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
       // which shared the identical narrow catch) is visible instead of
       // invisible, whatever it turns out to be.
       _notify(
-        e is ApiException ? e.displayMessage : 'Something went wrong: $e',
+        e is ApiException
+            ? e.displayMessage
+            : tr('Something went wrong: :e', {'e': e}),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -259,7 +277,7 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
         ? batch.vouchers.where((v) => v.status == 'unused').toList()
         : batch.vouchers;
     if (vouchers.isEmpty) {
-      _notify('No vouchers to print with this filter.');
+      _notify(tr('No vouchers to print with this filter.'));
       return;
     }
 
@@ -275,7 +293,7 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
         filename: '${batch.name}.pdf',
       );
     } catch (e) {
-      _notify('Could not create the PDF: $e');
+      _notify(tr('Could not create the PDF: :e', {'e': e}));
     }
   }
 
@@ -306,7 +324,7 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Batch details'),
+        title: Text(tr('Batch details')),
         actions: [
           FutureBuilder<VoucherBatch>(
             future: _future,
@@ -321,41 +339,41 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
                 enabled: !_busy,
                 onSelected: (action) => _handleMenuAction(action, batch),
                 itemBuilder: (context) => [
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: _BatchMenuAction.copyAll,
                     child: ListTile(
                       leading: Icon(Icons.copy),
-                      title: Text('Copy all codes'),
+                      title: Text(tr('Copy all codes')),
                     ),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: _BatchMenuAction.sharePdf,
                     child: ListTile(
                       leading: Icon(Icons.picture_as_pdf),
-                      title: Text('Share as PDF'),
+                      title: Text(tr('Share as PDF')),
                     ),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: _BatchMenuAction.print,
                     child: ListTile(
                       leading: Icon(Icons.print),
-                      title: Text('Print'),
+                      title: Text(tr('Print')),
                     ),
                   ),
                   if (unusedCount > 0 && batch.status != 'void')
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: _BatchMenuAction.voidUnused,
                       child: ListTile(
                         leading: Icon(Icons.block),
-                        title: Text('Void unused'),
+                        title: Text(tr('Void unused')),
                       ),
                     ),
                   if (batch.isArchived)
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: _BatchMenuAction.restore,
                       child: ListTile(
                         leading: Icon(Icons.unarchive_outlined),
-                        title: Text('Restore from archive'),
+                        title: Text(tr('Restore from archive')),
                       ),
                     )
                   else
@@ -373,11 +391,11 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
                       enabled: batch.isExhausted,
                       child: ListTile(
                         leading: const Icon(Icons.archive_outlined),
-                        title: const Text('Archive batch'),
+                        title: Text(tr('Archive batch')),
                         subtitle: batch.isExhausted
                             ? null
-                            : const Text(
-                                'Available once every code is used or void',
+                            : Text(
+                                tr('Available once every code is used or void'),
                               ),
                       ),
                     ),
@@ -395,7 +413,9 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
           }
           if (snapshot.hasError) {
             return Center(
-              child: Text('Could not load batch: ${snapshot.error}'),
+              child: Text(
+                tr('Could not load batch: :error', {'error': snapshot.error}),
+              ),
             );
           }
 
@@ -436,7 +456,7 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              'Archived -- restore to make it active again',
+                              tr('Archived -- restore to make it active again'),
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ],
@@ -469,7 +489,7 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
                         children: [
                           IconButton(
                             icon: const Icon(Icons.print_outlined),
-                            tooltip: 'Print this one',
+                            tooltip: tr('Print this one'),
                             visualDensity: VisualDensity.compact,
                             onPressed: () => Navigator.of(context).push(
                               MaterialPageRoute(
@@ -482,7 +502,7 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
                           ),
                           IconButton(
                             icon: const Icon(Icons.copy_outlined),
-                            tooltip: 'Copy this code',
+                            tooltip: tr('Copy this code'),
                             visualDensity: VisualDensity.compact,
                             onPressed: () => _copyCode(voucher),
                           ),
@@ -491,7 +511,7 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
                               onPressed: _busy
                                   ? null
                                   : () => _markSold(voucher),
-                              child: const Text('Mark sold'),
+                              child: Text(tr('Mark sold')),
                             )
                           else
                             Icon(
@@ -514,13 +534,13 @@ class _BatchDetailScreenState extends ConsumerState<BatchDetailScreen> {
   String _statusLabel(String status) {
     switch (status) {
       case 'unused':
-        return 'Unused';
+        return tr('Unused');
       case 'sold':
-        return 'Sold';
+        return tr('Sold');
       case 'used':
-        return 'Redeemed';
+        return tr('Redeemed');
       case 'void':
-        return 'Voided';
+        return tr('Voided');
       default:
         return status;
     }
@@ -565,7 +585,7 @@ class _ArchiveConfirmDialogState extends State<_ArchiveConfirmDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Archive this batch?'),
+      title: Text(tr('Archive this batch?')),
       // 2026-12-14, direct report ("the box also is overflow"): a plain
       // Column with no scroll wrapper could overflow on a small phone --
       // a SingleChildScrollView is cheap insurance regardless of how
@@ -577,11 +597,13 @@ class _ArchiveConfirmDialogState extends State<_ArchiveConfirmDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'This batch is fully exhausted (every code used or voided). '
-              'It will be hidden from the normal list and permanently deleted '
-              'after the retention window -- a tenant admin can restore it any '
-              'time before then. Type the code below to confirm:',
+            Text(
+              tr(
+                'This batch is fully exhausted (every code used or voided). '
+                'It will be hidden from the normal list and permanently deleted '
+                'after the retention window -- a tenant admin can restore it any '
+                'time before then. Type the code below to confirm:',
+              ),
             ),
             const SizedBox(height: 12),
             Text(
@@ -598,7 +620,7 @@ class _ArchiveConfirmDialogState extends State<_ArchiveConfirmDialog> {
               controller: _controller,
               autofocus: true,
               maxLength: 6,
-              decoration: const InputDecoration(labelText: 'Code'),
+              decoration: InputDecoration(labelText: tr('Code')),
               onChanged: (value) => setState(
                 () => _matches = value.toUpperCase() == widget.challengeCode,
               ),
@@ -609,11 +631,11 @@ class _ArchiveConfirmDialogState extends State<_ArchiveConfirmDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
         FilledButton.tonal(
           onPressed: _matches ? () => Navigator.pop(context, true) : null,
-          child: const Text('Archive'),
+          child: Text(tr('Archive')),
         ),
       ],
     );
@@ -632,15 +654,17 @@ class _MarkSoldConfirmDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Mark this voucher sold?'),
+      title: Text(tr('Mark this voucher sold?')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Copy this code and give it to the customer before confirming -- '
-            'you can still find it later under this batch, but copying it now '
-            'is the safer order.',
+          Text(
+            tr(
+              'Copy this code and give it to the customer before confirming -- '
+              'you can still find it later under this batch, but copying it now '
+              'is the safer order.',
+            ),
           ),
           const SizedBox(height: 12),
           Container(
@@ -665,13 +689,13 @@ class _MarkSoldConfirmDialog extends StatelessWidget {
                 ),
                 IconButton(
                   icon: const Icon(Icons.copy_outlined),
-                  tooltip: 'Copy code',
+                  tooltip: tr('Copy code'),
                   onPressed: () async {
                     await Clipboard.setData(ClipboardData(text: voucher.code));
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Code copied to clipboard'),
+                        SnackBar(
+                          content: Text(tr('Code copied to clipboard')),
                         ),
                       );
                     }
@@ -685,11 +709,11 @@ class _MarkSoldConfirmDialog extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
         FilledButton.tonal(
           onPressed: () => Navigator.pop(context, true),
-          child: const Text('Confirm sold'),
+          child: Text(tr('Confirm sold')),
         ),
       ],
     );
@@ -737,7 +761,7 @@ class _PdfLayoutSheetState extends State<_PdfLayoutSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Voucher sheet',
+              tr('Voucher sheet'),
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 4),
@@ -755,11 +779,11 @@ class _PdfLayoutSheetState extends State<_PdfLayoutSheet> {
                     RadioListTile<VoucherPrintLayout>(
                       contentPadding: EdgeInsets.zero,
                       value: layout,
-                      title: Text(layout.label),
+                      title: Text(tr(layout.label)),
                       subtitle: Text(
-                        '${layout.description}\n'
-                        '${layout.perPage} per page · '
-                        '${layout.pagesFor(count)} page${layout.pagesFor(count) == 1 ? '' : 's'}',
+                        '${tr(layout.description)}\n'
+                        '${tr(':count per page', {'count': layout.perPage})} · '
+                        '${trPlural(':count page|:count pages', layout.pagesFor(count))}',
                       ),
                       isThreeLine: true,
                     ),
@@ -768,7 +792,7 @@ class _PdfLayoutSheetState extends State<_PdfLayoutSheet> {
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Unused codes only'),
+              title: Text(tr('Unused codes only')),
               value: _unusedOnly,
               onChanged: (value) => setState(() => _unusedOnly = value),
             ),
@@ -776,9 +800,11 @@ class _PdfLayoutSheetState extends State<_PdfLayoutSheet> {
                 widget.batch.qrUrlTemplate != null)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('QR codes'),
-                subtitle: const Text(
-                  'Customers scan to open the Wi-Fi sign-in with the code filled in',
+                title: Text(tr('QR codes')),
+                subtitle: Text(
+                  tr(
+                    'Customers scan to open the Wi-Fi sign-in with the code filled in',
+                  ),
                 ),
                 value: _withQr,
                 onChanged: (value) => setState(() => _withQr = value),
@@ -786,7 +812,7 @@ class _PdfLayoutSheetState extends State<_PdfLayoutSheet> {
             const SizedBox(height: 8),
             FilledButton.icon(
               icon: const Icon(Icons.picture_as_pdf_outlined),
-              label: const Text('Create PDF'),
+              label: Text(tr('Create PDF')),
               onPressed: count == 0
                   ? null
                   : () =>

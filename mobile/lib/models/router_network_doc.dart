@@ -1,3 +1,5 @@
+import 'package:mobile/i18n/i18n.dart';
+
 /// A router's network documentation (GET /routers/{id}/network-doc),
 /// built server-side by App\Support\RouterNetworkDocumentation.
 class RouterNetworkDoc {
@@ -116,17 +118,17 @@ class DocPort {
 
   String get modeLabel => switch (mode) {
     'wan' => 'WAN',
-    'trunk' => 'Trunk',
-    'access' => 'Access',
-    _ => 'Disabled',
+    'trunk' => tr('Trunk'),
+    'access' => tr('Access'),
+    _ => tr('Disabled'),
   };
 
   /// One short line for a port tile: "VLAN 20", "Tagged", "Uplink", "Off".
   String get shortVlan => switch (mode) {
     'access' => 'VLAN $pvid',
-    'trunk' => 'Tagged',
-    'wan' => 'Uplink',
-    _ => 'Off',
+    'trunk' => tr('Tagged'),
+    'wan' => tr('Uplink'),
+    _ => tr('Off'),
   };
 
   factory DocPort.fromJson(Map<String, dynamic> json) => DocPort(

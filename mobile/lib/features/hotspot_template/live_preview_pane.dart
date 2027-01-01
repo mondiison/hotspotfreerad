@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:mobile/i18n/i18n.dart';
 
 /// The live preview panel on the Hotspot Template screen (2026-12-18).
 ///
@@ -79,14 +80,14 @@ class _LivePreviewPaneState extends State<LivePreviewPane> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    'Live preview -- what customers will see',
+                    tr('Live preview -- what customers will see'),
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ),
                 if (_loading)
-                  Text('Updating...', style: theme.textTheme.labelSmall),
+                  Text(tr('Updating...'), style: theme.textTheme.labelSmall),
               ],
             ),
           ),

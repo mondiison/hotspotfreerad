@@ -9,6 +9,8 @@ import 'customer_voucher.dart';
 import 'voucher_redeem_repository.dart';
 import 'voucher_redeem_result.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// "End users able to buy voucher on their app and it's stored there until
 /// when they use it" (2026-12-11) -- every voucher this account bought
 /// through the app, so a purchased code is never lost.
@@ -106,7 +108,7 @@ class _CustomerVoucherRedeemScreenState
     await Clipboard.setData(ClipboardData(text: code));
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Code copied')));
+        .showSnackBar(SnackBar(content: Text(tr('Code copied'))));
   }
 
   @override
@@ -151,12 +153,15 @@ class _CustomerVoucherRedeemScreenState
             children: [
               Icon(Icons.qr_code_2, color: theme.colorScheme.primary),
               const SizedBox(width: 10),
-              Text('Use a voucher code', style: theme.textTheme.titleMedium),
+              Text(
+                tr('Use a voucher code'),
+                style: theme.textTheme.titleMedium,
+              ),
             ],
           ),
           const SizedBox(height: 6),
           Text(
-            'Enter the code and the MAC address of the device to connect.',
+            tr('Enter the code and the MAC address of the device to connect.'),
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 18),
@@ -168,24 +173,24 @@ class _CustomerVoucherRedeemScreenState
               fontWeight: FontWeight.w700,
               letterSpacing: 2,
             ),
-            decoration: const InputDecoration(
-              labelText: 'Voucher code',
+            decoration: InputDecoration(
+              labelText: tr('Voucher code'),
               prefixIcon: Icon(Icons.confirmation_number_outlined),
             ),
             validator: (value) => (value == null || value.trim().isEmpty)
-                ? 'Enter the voucher code'
+                ? tr('Enter the voucher code')
                 : null,
           ),
           const SizedBox(height: 14),
           TextFormField(
             controller: _macController,
-            decoration: const InputDecoration(
-              labelText: 'Device MAC address',
+            decoration: InputDecoration(
+              labelText: tr('Device MAC address'),
               hintText: 'AA:BB:CC:DD:EE:FF',
               prefixIcon: Icon(Icons.devices_other),
             ),
             validator: (value) => (value == null || value.trim().isEmpty)
-                ? 'Enter the device MAC address'
+                ? tr('Enter the device MAC address')
                 : null,
             onFieldSubmitted: (_) => _submit(),
           ),
@@ -205,7 +210,7 @@ class _CustomerVoucherRedeemScreenState
                       color: Colors.white,
                     ),
                   )
-                : const Text('Connect device'),
+                : Text(tr('Connect device')),
           ),
         ],
       ),
@@ -228,23 +233,24 @@ class _CustomerVoucherRedeemScreenState
         ),
         const SizedBox(height: 10),
         Text(
-          'You\'re connected!',
+          tr('You\'re connected!'),
           textAlign: TextAlign.center,
           style: theme.textTheme.titleLarge,
         ),
         const SizedBox(height: 16),
-        if (result.shop != null) _InfoRow(label: 'Shop', value: result.shop!),
+        if (result.shop != null)
+          _InfoRow(label: tr('Shop'), value: result.shop!),
         if (result.package != null)
-          _InfoRow(label: 'Plan', value: result.package!),
+          _InfoRow(label: tr('Plan'), value: result.package!),
         if (expiry != null)
           _InfoRow(
-            label: 'Ends',
+            label: tr('Ends'),
             value: DateFormat.MMMd().add_jm().format(expiry),
           ),
         const SizedBox(height: 16),
         OutlinedButton(
           onPressed: _redeemAnother,
-          child: const Text('Use another code'),
+          child: Text(tr('Use another code')),
         ),
       ],
     );
@@ -284,9 +290,11 @@ class _Wallet extends ConsumerWidget {
                   color: theme.colorScheme.primary,
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Vouchers you buy in the app are saved here until you use them.',
+                    tr(
+                      'Vouchers you buy in the app are saved here until you use them.',
+                    ),
                   ),
                 ),
               ],
@@ -301,7 +309,7 @@ class _Wallet extends ConsumerWidget {
           children: [
             if (unused.isNotEmpty) ...[
               Text(
-                'Ready to use (${unused.length})',
+                tr('Ready to use (:length)', {'length': unused.length}),
                 style: theme.textTheme.titleMedium,
               ),
               const SizedBox(height: 10),
@@ -316,7 +324,7 @@ class _Wallet extends ConsumerWidget {
             ],
             if (used.isNotEmpty) ...[
               const SizedBox(height: 6),
-              Text('Used', style: theme.textTheme.titleMedium),
+              Text(tr('Used'), style: theme.textTheme.titleMedium),
               const SizedBox(height: 6),
               Card(
                 child: Column(
@@ -336,7 +344,9 @@ class _Wallet extends ConsumerWidget {
                           [
                             voucher.package,
                             if (voucher.usedAt != null)
-                              'used ${dateFormat.format(voucher.usedAt!)}',
+                              tr('used :value', {
+                                'value': dateFormat.format(voucher.usedAt!),
+                              }),
                           ].whereType<String>().join(' · '),
                         ),
                       ),
@@ -405,7 +415,7 @@ class _Ticket extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: 'Copy code',
+                tooltip: tr('Copy code'),
                 onPressed: onCopy,
                 icon: const Icon(Icons.copy_rounded, color: Colors.white),
               ),
@@ -424,7 +434,7 @@ class _Ticket extends StatelessWidget {
                   vertical: 10,
                 ),
               ),
-              child: const Text('Use now'),
+              child: Text(tr('Use now')),
             ),
           ),
         ],

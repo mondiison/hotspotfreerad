@@ -11,6 +11,8 @@ import 'packages_providers.dart';
 import 'packages_repository.dart';
 import '../../../theming/app_theme.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 class CustomerPackagesScreen extends ConsumerStatefulWidget {
   const CustomerPackagesScreen({super.key, required this.shop});
 
@@ -56,7 +58,7 @@ class _CustomerPackagesScreenState
                   ),
                   _InfoChip(
                     icon: Icons.data_usage,
-                    label: package.formattedDataLimit ?? 'Unlimited data',
+                    label: package.formattedDataLimit ?? tr('Unlimited data'),
                   ),
                 ],
               ),
@@ -68,13 +70,15 @@ class _CustomerPackagesScreenState
                       .withValues(alpha: 0.07),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
                     Icon(Icons.confirmation_number_outlined, size: 20),
                     SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'You\'ll get a voucher code, saved in My vouchers, to use on any device.',
+                        tr(
+                          'You\'ll get a voucher code, saved in My vouchers, to use on any device.',
+                        ),
                       ),
                     ),
                   ],
@@ -84,13 +88,15 @@ class _CustomerPackagesScreenState
               FilledButton(
                 onPressed: () => Navigator.of(sheetContext).pop(true),
                 child: Text(
-                  'Pay ${_formatPrice(package.price, package.currency)}',
+                  tr('Pay :value', {
+                    'value': _formatPrice(package.price, package.currency),
+                  }),
                 ),
               ),
               const SizedBox(height: 4),
               TextButton(
                 onPressed: () => Navigator.of(sheetContext).pop(false),
-                child: const Text('Cancel'),
+                child: Text(tr('Cancel')),
               ),
             ],
           ),
@@ -119,7 +125,9 @@ class _CustomerPackagesScreenState
         if (mounted) await _showBankTransferDetails(result.manualBankTransfer!);
       } else {
         _notify(
-          'This shop can\'t take payments right now. Please try another shop.',
+          tr(
+            'This shop can\'t take payments right now. Please try another shop.',
+          ),
         );
       }
     } on ApiException catch (e) {
@@ -145,30 +153,32 @@ class _CustomerPackagesScreenState
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Pay by bank transfer',
+              tr('Pay by bank transfer'),
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 4),
             Text(
-              'Transfer the exact amount, then your voucher will arrive once it\'s confirmed.',
+              tr(
+                'Transfer the exact amount, then your voucher will arrive once it\'s confirmed.',
+              ),
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 16),
             if (details.bankName != null)
               _DetailRow(
-                label: 'Bank',
+                label: tr('Bank'),
                 value: details.bankName!,
                 onCopy: _copy,
               ),
             if (details.accountNumber != null)
               _DetailRow(
-                label: 'Account number',
+                label: tr('Account number'),
                 value: details.accountNumber!,
                 onCopy: _copy,
               ),
             if (details.accountName != null)
               _DetailRow(
-                label: 'Account name',
+                label: tr('Account name'),
                 value: details.accountName!,
                 onCopy: _copy,
               ),
@@ -184,7 +194,7 @@ class _CustomerPackagesScreenState
               width: double.infinity,
               child: FilledButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Done'),
+                child: Text(tr('Done')),
               ),
             ),
           ],
@@ -195,7 +205,7 @@ class _CustomerPackagesScreenState
 
   Future<void> _copy(String value) async {
     await Clipboard.setData(ClipboardData(text: value));
-    _notify('Copied to clipboard');
+    _notify(tr('Copied to clipboard'));
   }
 
   void _notify(String message) {
@@ -221,12 +231,12 @@ class _CustomerPackagesScreenState
           error: (error, _) => _ScrollableMessage(
             message: error is ApiException
                 ? error.displayMessage
-                : 'Could not load packages: $error',
+                : tr('Could not load packages: :error', {'error': error}),
           ),
           data: (packages) {
             if (packages.isEmpty) {
-              return const _ScrollableMessage(
-                message: 'This shop has no packages available right now.',
+              return _ScrollableMessage(
+                message: tr('This shop has no packages available right now.'),
               );
             }
 
@@ -280,7 +290,7 @@ class _CustomerPackagesScreenState
                               icon: Icons.data_usage,
                               label:
                                   package.formattedDataLimit ??
-                                  'Unlimited data',
+                                  tr('Unlimited data'),
                             ),
                           ],
                         ),
@@ -300,7 +310,7 @@ class _CustomerPackagesScreenState
                                       color: Colors.white,
                                     ),
                                   )
-                                : const Text('Buy'),
+                                : Text(tr('Buy')),
                           ),
                         ),
                       ],

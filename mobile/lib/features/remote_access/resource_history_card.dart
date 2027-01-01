@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/router_metrics.dart';
 import 'remote_access_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// CPU / RAM / disk history on the router Overview tab (2026-12-18, Phase
 /// 1). Reads the per-minute samples the server already records -- no live
 /// RouterOS polling from the phone. 1 hour shows one point per minute; 24
@@ -20,7 +22,7 @@ class ResourceHistoryCard extends ConsumerStatefulWidget {
       _ResourceHistoryCardState();
 }
 
-const _ranges = {'1h': '1 hour', '24h': '24 hours', '7d': '7 days'};
+Map<String, String> get _ranges => {'1h': tr('1 hour'), '24h': tr('24 hours'), '7d': tr('7 days')};
 
 const _cpuColor = Color(0xFF2563EB);
 const _ramColor = Color(0xFF8B5CF6);
@@ -53,7 +55,7 @@ class _ResourceHistoryCardState extends ConsumerState<ResourceHistoryCard> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'History',
+              tr('History'),
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.bold,
               ),
@@ -84,9 +86,9 @@ class _ResourceHistoryCardState extends ConsumerState<ResourceHistoryCard> {
                   );
                 }
                 if (snapshot.hasError) {
-                  return const SizedBox(
+                  return SizedBox(
                     height: 80,
-                    child: Center(child: Text('Could not load history.')),
+                    child: Center(child: Text(tr('Could not load history.'))),
                   );
                 }
                 final points = snapshot.data!;
@@ -95,7 +97,7 @@ class _ResourceHistoryCardState extends ConsumerState<ResourceHistoryCard> {
                     height: 80,
                     child: Center(
                       child: Text(
-                        'Not enough samples yet for this range.',
+                        tr('Not enough samples yet for this range.'),
                         style: theme.textTheme.bodySmall,
                       ),
                     ),
@@ -151,7 +153,7 @@ class _ResourceHistoryCardState extends ConsumerState<ResourceHistoryCard> {
                           _latest(points, (p) => p.ram),
                         ),
                         _Legend(
-                          'Disk',
+                          tr('Disk'),
                           _diskColor,
                           _latest(points, (p) => p.disk),
                         ),

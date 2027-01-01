@@ -8,6 +8,8 @@ import '../../widgets/phone_actions_row.dart';
 import 'record_payment_sheet.dart';
 import 'tenant_models.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// One tenant, for a super admin (2026-12-27): change the plan, change when
 /// the subscription or trial ends, switch the tenant on or off, and send the
 /// owner a password reset link.
@@ -81,7 +83,7 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
     } on ApiException catch (e) {
       _toast(e.displayMessage);
     } catch (_) {
-      _toast('Something went wrong. Please try again.');
+      _toast(tr('Something went wrong. Please try again.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -103,8 +105,8 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
       firstDate: now.subtract(const Duration(days: 365)),
       lastDate: now.add(const Duration(days: 365 * 3)),
       helpText: tenant.subscription.isTrial
-          ? 'Trial ends on'
-          : 'Subscription ends on',
+          ? tr('Trial ends on')
+          : tr('Subscription ends on'),
     );
     if (picked == null) return;
     await _run(
@@ -114,7 +116,7 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
             '/tenants/${tenant.id}/end-date',
             data: {'ends_on': DateFormat('yyyy-MM-dd').format(picked)},
           ),
-      'End date updated',
+      tr('End date updated'),
     );
   }
 
@@ -127,10 +129,12 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
         child: ListView(
           shrinkWrap: true,
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(20, 0, 20, 4),
               child: Text(
-                'Assigning a plan starts a new month on it, paid and active.',
+                tr(
+                  'Assigning a plan starts a new month on it, paid and active.',
+                ),
               ),
             ),
             for (final option in _plans)
@@ -156,7 +160,7 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
             '/tenants/${tenant.id}/plan',
             data: {'billing_plan_id': plan.id},
           ),
-      'Plan updated',
+      tr('Plan updated'),
     );
   }
 
@@ -166,18 +170,21 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('Switch this tenant off?'),
+          title: Text(tr('Switch this tenant off?')),
           content: Text(
-            '${tenant.companyName} and its owner won\'t be able to sign in until you switch it back on.',
+            tr(
+              ':companyName and its owner won\'t be able to sign in until you switch it back on.',
+              {'companyName': tenant.companyName},
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel'),
+              child: Text(tr('Cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Switch off'),
+              child: Text(tr('Switch off')),
             ),
           ],
         ),
@@ -188,7 +195,7 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
       () => ref
           .read(apiClientProvider)
           .post('/tenants/${tenant.id}/active', data: {'is_active': value}),
-      value ? 'Tenant switched on' : 'Tenant switched off',
+      value ? tr('Tenant switched on') : tr('Tenant switched off'),
     );
   }
 
@@ -211,7 +218,7 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
       () => ref
           .read(apiClientProvider)
           .post('/tenants/${tenant.id}/payments', data: body),
-      'Payment recorded',
+      tr('Payment recorded'),
     );
   }
 
@@ -225,14 +232,16 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
         child: ListView(
           shrinkWrap: true,
           children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
               child: Text(
-                'Offered in their renewal reminders and on their Billing page.',
+                tr(
+                  'Offered in their renewal reminders and on their Billing page.',
+                ),
               ),
             ),
             ListTile(
-              title: const Text('Use the one for all tenants'),
+              title: Text(tr('Use the one for all tenants')),
               trailing: _tenantCouponId == null
                   ? const Icon(Icons.check)
                   : null,
@@ -259,7 +268,7 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
             '/tenants/${tenant.id}/renewal-coupon',
             data: {'coupon_id': picked == 0 ? null : picked},
           ),
-      'Renewal coupon updated',
+      tr('Renewal coupon updated'),
     );
   }
 
@@ -271,7 +280,7 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Send a renewal reminder?'),
+        title: Text(tr('Send a renewal reminder?')),
         content: Text(
           'Their admins get it now as a notification'
           '${offer != null ? ', with code $offer' : ''}.',
@@ -279,11 +288,11 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Send'),
+            child: Text(tr('Send')),
           ),
         ],
       ),
@@ -291,7 +300,7 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
     if (confirmed != true) return;
     await _run(
       () => ref.read(apiClientProvider).post('/tenants/${tenant.id}/remind'),
-      'Reminder sent',
+      tr('Reminder sent'),
     );
   }
 
@@ -300,7 +309,7 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
       () => ref
           .read(apiClientProvider)
           .post('/tenants/${_tenant!.id}/reset-link'),
-      'Reset link sent',
+      tr('Reset link sent'),
     );
   }
 
@@ -310,7 +319,7 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: Text(tenant?.companyName ?? 'Tenant')),
+      appBar: AppBar(title: Text(tenant?.companyName ?? tr('Tenant'))),
       body: tenant == null
           ? Center(
               child: _error != null
@@ -333,21 +342,21 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Subscription',
+                            tr('Subscription'),
                             style: theme.textTheme.titleSmall,
                           ),
                           const SizedBox(height: 8),
                           Text(
                             [
-                              tenant.subscription.plan ?? 'No plan',
-                              if (tenant.subscription.isTrial) 'Free trial',
+                              tenant.subscription.plan ?? tr('No plan'),
+                              if (tenant.subscription.isTrial) tr('Free trial'),
                             ].join(' · '),
                             style: theme.textTheme.titleMedium,
                           ),
                           const SizedBox(height: 2),
                           Text(
                             tenant.subscription.isNone
-                                ? 'No subscription yet'
+                                ? tr('No subscription yet')
                                 : '${tenant.subscription.headline}'
                                       '${tenant.subscription.endsAt != null ? ' (${DateFormat('d MMM yyyy').format(tenant.subscription.endsAt!)})' : ''}',
                             style: theme.textTheme.bodyMedium?.copyWith(
@@ -365,7 +374,7 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
                                 FilledButton.icon(
                                   onPressed: _recordPayment,
                                   icon: const Icon(Icons.payments_outlined),
-                                  label: const Text('Record payment'),
+                                  label: Text(tr('Record payment')),
                                 ),
                               if (!tenant.subscription.isNone)
                                 OutlinedButton.icon(
@@ -373,22 +382,22 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
                                   icon: const Icon(Icons.event_outlined),
                                   label: Text(
                                     tenant.subscription.isTrial
-                                        ? 'Change trial end'
-                                        : 'Change end date',
+                                        ? tr('Change trial end')
+                                        : tr('Change end date'),
                                   ),
                                 ),
                               if (_plans.isNotEmpty)
                                 OutlinedButton.icon(
                                   onPressed: _changePlan,
                                   icon: const Icon(Icons.swap_horiz),
-                                  label: const Text('Change plan'),
+                                  label: Text(tr('Change plan')),
                                 ),
                               OutlinedButton.icon(
                                 onPressed: _sendReminder,
                                 icon: const Icon(
                                   Icons.notifications_active_outlined,
                                 ),
-                                label: const Text('Send reminder'),
+                                label: Text(tr('Send reminder')),
                               ),
                             ],
                           ),
@@ -400,15 +409,15 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
                   Card(
                     child: ListTile(
                       leading: const Icon(Icons.local_offer_outlined),
-                      title: const Text('Renewal coupon'),
+                      title: Text(tr('Renewal coupon')),
                       subtitle: Text(
                         _offer != null
                             ? '${_offer!['code']} · ${_offer!['summary']}${_tenantCouponId == null ? ' (for all tenants)' : ''}'
-                            : 'None offered',
+                            : tr('None offered'),
                       ),
                       trailing: TextButton(
                         onPressed: _changeRenewalCoupon,
-                        child: const Text('Change'),
+                        child: Text(tr('Change')),
                       ),
                     ),
                   ),
@@ -421,7 +430,7 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
                           Padding(
                             padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
                             child: Text(
-                              'Payments',
+                              tr('Payments'),
                               style: theme.textTheme.titleSmall,
                             ),
                           ),
@@ -435,9 +444,11 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
                     child: Column(
                       children: [
                         SwitchListTile(
-                          title: const Text('Tenant active'),
-                          subtitle: const Text(
-                            'Off stops the tenant and its owner from signing in.',
+                          title: Text(tr('Tenant active')),
+                          subtitle: Text(
+                            tr(
+                              'Off stops the tenant and its owner from signing in.',
+                            ),
                           ),
                           value: tenant.isActive,
                           onChanged: _toggleActive,
@@ -445,12 +456,14 @@ class _TenantDetailScreenState extends ConsumerState<TenantDetailScreen> {
                         const Divider(height: 1),
                         ListTile(
                           leading: const Icon(Icons.mail_outline),
-                          title: Text(tenant.ownerEmail ?? 'No owner email'),
-                          subtitle: const Text('Owner'),
+                          title: Text(
+                            tenant.ownerEmail ?? tr('No owner email'),
+                          ),
+                          subtitle: Text(tr('Owner')),
                           trailing: tenant.ownerEmail != null
                               ? TextButton(
                                   onPressed: _sendResetLink,
-                                  child: const Text('Send reset link'),
+                                  child: Text(tr('Send reset link')),
                                 )
                               : null,
                         ),
@@ -500,18 +513,18 @@ class _PaymentRow extends StatelessWidget {
       (payment['paid_at'] ?? payment['created_at']) as String? ?? '',
     )?.toLocal();
     final method = switch (payment['method'] as String?) {
-      'bank_transfer' => 'Bank transfer',
-      'cash' => 'Cash',
-      'other' => 'Other',
+      'bank_transfer' => tr('Bank transfer'),
+      'cash' => tr('Cash'),
+      'other' => tr('Other'),
       _ => switch (payment['provider'] as String?) {
         null => null,
         final p => p[0].toUpperCase() + p.substring(1),
       },
     };
     final (Color color, String label) = switch (status) {
-      'successful' => (const Color(0xFF059669), 'Paid'),
-      'pending' => (const Color(0xFFB45309), 'Pending'),
-      _ => (theme.colorScheme.error, 'Failed'),
+      'successful' => (const Color(0xFF059669), tr('Paid')),
+      'pending' => (const Color(0xFFB45309), tr('Pending')),
+      _ => (theme.colorScheme.error, tr('Failed')),
     };
     return ListTile(
       dense: true,

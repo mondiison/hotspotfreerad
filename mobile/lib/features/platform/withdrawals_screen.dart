@@ -9,6 +9,8 @@ import '../../widgets/empty_state.dart';
 import '../../widgets/paged_loader.dart';
 import '../../widgets/phone_actions_row.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Super admin: the wallet withdrawal queue (2026-12-28). Approve, reject
 /// (refunds the wallet) or mark paid once the money has been sent from the
 /// bank app -- the same WalletWithdrawalService actions as the web queue.
@@ -21,12 +23,12 @@ class WithdrawalsScreen extends ConsumerStatefulWidget {
 
 class _WithdrawalsScreenState extends ConsumerState<WithdrawalsScreen>
     with PagedLoader<WithdrawalsScreen, Map<String, dynamic>> {
-  static const _filters = [
-    ('pending', 'Pending'),
-    ('approved', 'Approved'),
-    ('paid', 'Paid'),
-    ('rejected', 'Rejected'),
-    ('all', 'All'),
+  static List<(String, String)> get _filters => [
+    ('pending', tr('Pending')),
+    ('approved', tr('Approved')),
+    ('paid', tr('Paid')),
+    ('rejected', tr('Rejected')),
+    ('all', tr('All')),
   ];
 
   String _status = 'pending';
@@ -57,7 +59,7 @@ class _WithdrawalsScreenState extends ConsumerState<WithdrawalsScreen>
   Widget build(BuildContext context) {
     final counts = _counts;
     return Scaffold(
-      appBar: AppBar(title: const Text('Withdrawals')),
+      appBar: AppBar(title: Text(tr('Withdrawals'))),
       body: Column(
         children: [
           SizedBox(
@@ -104,10 +106,10 @@ class _WithdrawalsScreenState extends ConsumerState<WithdrawalsScreen>
         children: [
           EmptyState(
             icon: Icons.cloud_off_outlined,
-            title: 'Couldn\'t load withdrawals',
+            title: tr('Couldn\'t load withdrawals'),
             message: error is ApiException
                 ? error.displayMessage
-                : 'Pull down to try again.',
+                : tr('Pull down to try again.'),
           ),
         ],
       );
@@ -118,11 +120,11 @@ class _WithdrawalsScreenState extends ConsumerState<WithdrawalsScreen>
           EmptyState(
             icon: Icons.account_balance_wallet_outlined,
             title: _status == 'pending'
-                ? 'Nothing waiting'
-                : 'No withdrawals here',
+                ? tr('Nothing waiting')
+                : tr('No withdrawals here'),
             message: _status == 'pending'
-                ? 'New withdrawal requests from tenants will show up here.'
-                : 'Try a different filter.',
+                ? tr('New withdrawal requests from tenants will show up here.')
+                : tr('Try a different filter.'),
           ),
         ],
       );
@@ -187,8 +189,8 @@ class _WithdrawalCardState extends ConsumerState<_WithdrawalCard> {
                 controller: notesController,
                 decoration: InputDecoration(
                   labelText: action == 'reject'
-                      ? 'Reason (shown to the tenant)'
-                      : 'Note (optional)',
+                      ? tr('Reason (shown to the tenant)')
+                      : tr('Note (optional)'),
                 ),
                 maxLines: 2,
               ),
@@ -198,7 +200,7 @@ class _WithdrawalCardState extends ConsumerState<_WithdrawalCard> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
@@ -217,12 +219,12 @@ class _WithdrawalCardState extends ConsumerState<_WithdrawalCard> {
             '/platform/withdrawals/${w['id']}',
             data: {'action': action, 'notes': notesController.text.trim()},
           );
-      _toast(response['message'] as String? ?? 'Updated');
+      _toast(response['message'] as String? ?? tr('Updated'));
       widget.onChanged();
     } on ApiException catch (e) {
       _toast(e.displayMessage);
     } catch (_) {
-      _toast('Something went wrong. Please try again.');
+      _toast(tr('Something went wrong. Please try again.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -241,10 +243,10 @@ class _WithdrawalCardState extends ConsumerState<_WithdrawalCard> {
     final created = DateTime.tryParse(w['created_at'] as String? ?? '')
         ?.toLocal();
     final (Color color, String label) = switch (status) {
-      'approved' => (const Color(0xFF2563EB), 'Approved'),
-      'paid' => (const Color(0xFF059669), 'Paid'),
-      'rejected' => (theme.colorScheme.error, 'Rejected'),
-      _ => (const Color(0xFFB45309), 'Pending'),
+      'approved' => (const Color(0xFF2563EB), tr('Approved')),
+      'paid' => (const Color(0xFF059669), tr('Paid')),
+      'rejected' => (theme.colorScheme.error, tr('Rejected')),
+      _ => (const Color(0xFFB45309), tr('Pending')),
     };
     final phone = w['tenant_phone'] as String?;
 
@@ -258,7 +260,7 @@ class _WithdrawalCardState extends ConsumerState<_WithdrawalCard> {
               children: [
                 Expanded(
                   child: Text(
-                    w['tenant_name'] as String? ?? 'Tenant',
+                    w['tenant_name'] as String? ?? tr('Tenant'),
                     style: theme.textTheme.titleMedium,
                   ),
                 ),
@@ -309,13 +311,13 @@ class _WithdrawalCardState extends ConsumerState<_WithdrawalCard> {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Copy account number',
+                  tooltip: tr('Copy account number'),
                   icon: const Icon(Icons.copy, size: 18),
                   onPressed: () {
                     Clipboard.setData(
                       ClipboardData(text: '${w['account_number']}'),
                     );
-                    _toast('Account number copied');
+                    _toast(tr('Account number copied'));
                   },
                 ),
               ],
@@ -348,23 +350,29 @@ class _WithdrawalCardState extends ConsumerState<_WithdrawalCard> {
                   children: [
                     if (status == 'pending')
                       OutlinedButton(
-                        onPressed: () =>
-                            _act('reject', 'Reject this withdrawal?', 'Reject'),
-                        child: const Text('Reject'),
+                        onPressed: () => _act(
+                          'reject',
+                          tr('Reject this withdrawal?'),
+                          tr('Reject'),
+                        ),
+                        child: Text(tr('Reject')),
                       ),
                     if (status == 'pending')
                       OutlinedButton(
                         onPressed: () => _act(
                           'approve',
-                          'Approve this withdrawal?',
-                          'Approve',
+                          tr('Approve this withdrawal?'),
+                          tr('Approve'),
                         ),
-                        child: const Text('Approve'),
+                        child: Text(tr('Approve')),
                       ),
                     FilledButton(
-                      onPressed: () =>
-                          _act('mark_paid', 'Mark as paid?', 'Mark paid'),
-                      child: const Text('Mark paid'),
+                      onPressed: () => _act(
+                        'mark_paid',
+                        tr('Mark as paid?'),
+                        tr('Mark paid'),
+                      ),
+                      child: Text(tr('Mark paid')),
                     ),
                   ],
                 ),

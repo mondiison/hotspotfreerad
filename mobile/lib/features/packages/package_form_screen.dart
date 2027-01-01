@@ -8,6 +8,8 @@ import '../../models/shop.dart';
 import 'package_providers.dart';
 import 'package_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// One form for both create and edit -- [existing] null means create.
 ///
 /// 2026-12-18 (Phase 1, "Plans on mobile"): rebuilt around a Simple layout
@@ -163,11 +165,11 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     if (_durationSeconds < 60) {
-      setState(() => _error = 'Duration must be at least 1 minute.');
+      setState(() => _error = tr('Duration must be at least 1 minute.'));
       return;
     }
     if (!_isEditing && _selectedShop == null) {
-      setState(() => _error = 'Pick a shop first.');
+      setState(() => _error = tr('Pick a shop first.'));
       return;
     }
 
@@ -230,7 +232,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
       setState(
         () => _error = e is ApiException
             ? e.displayMessage
-            : 'Could not save plan.',
+            : tr('Could not save plan.'),
       );
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -239,7 +241,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
 
   String? _positiveNumber(String? value) {
     final n = double.tryParse(value ?? '');
-    return (n == null || n <= 0) ? 'Required' : null;
+    return (n == null || n <= 0) ? tr('Required') : null;
   }
 
   Widget _speedRow(
@@ -265,9 +267,9 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
           child: DropdownButtonFormField<String>(
             initialValue: unit,
             decoration: const InputDecoration(),
-            items: const [
-              DropdownMenuItem(value: 'M', child: Text('Mb')),
-              DropdownMenuItem(value: 'k', child: Text('Kb')),
+            items: [
+              DropdownMenuItem(value: 'M', child: Text(tr('Mb'))),
+              DropdownMenuItem(value: 'k', child: Text(tr('Kb'))),
             ],
             onChanged: (value) => onUnit(value ?? 'M'),
           ),
@@ -297,7 +299,9 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: Text(_isEditing ? 'Edit plan' : 'New plan')),
+      appBar: AppBar(
+        title: Text(_isEditing ? tr('Edit plan') : tr('New plan')),
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -310,7 +314,9 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                   shopsAsync.when(
                     loading: () =>
                         const Center(child: CircularProgressIndicator()),
-                    error: (error, _) => Text('Could not load shops: $error'),
+                    error: (error, _) => Text(
+                      tr('Could not load shops: :error', {'error': error}),
+                    ),
                     data: (shops) {
                       if (_selectedShop == null) {
                         // An operator only ever has one shop; a pre-selected
@@ -327,7 +333,9 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
 
                       return DropdownButtonFormField<Shop>(
                         initialValue: _selectedShop,
-                        decoration: const InputDecoration(labelText: 'Shop'),
+                        decoration: InputDecoration(
+                          labelText: tr('Shop'),
+                        ),
                         items: shops
                             .map(
                               (shop) => DropdownMenuItem(
@@ -339,7 +347,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                         onChanged: (shop) =>
                             setState(() => _selectedShop = shop),
                         validator: (value) =>
-                            value == null ? 'Pick a shop' : null,
+                            value == null ? tr('Pick a shop') : null,
                       );
                     },
                   )
@@ -354,13 +362,14 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                 if (!_isEditing) const SizedBox(height: 16),
                 TextFormField(
                   controller: _nameController,
-                  decoration: const InputDecoration(
-                    labelText: 'Plan name',
-                    helperText:
-                        'What customers see, e.g. "1 Hour" or "Daily 5GB"',
+                  decoration: InputDecoration(
+                    labelText: tr('Plan name'),
+                    helperText: tr(
+                      'What customers see, e.g. "1 Hour" or "Daily 5GB"',
+                    ),
                   ),
                   validator: (value) => (value == null || value.trim().isEmpty)
-                      ? 'Required'
+                      ? tr('Required')
                       : null,
                 ),
                 const SizedBox(height: 16),
@@ -373,10 +382,12 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
-                        decoration: const InputDecoration(labelText: 'Price'),
+                        decoration: InputDecoration(
+                          labelText: tr('Price'),
+                        ),
                         validator: (value) {
                           final n = double.tryParse(value ?? '');
-                          return (n == null || n < 1) ? 'Required' : null;
+                          return (n == null || n < 1) ? tr('Required') : null;
                         },
                       ),
                     ),
@@ -386,83 +397,86 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                         controller: _currencyController,
                         readOnly: true,
                         textCapitalization: TextCapitalization.characters,
-                        decoration: const InputDecoration(
-                          labelText: 'Currency',
+                        decoration: InputDecoration(
+                          labelText: tr('Currency'),
                         ),
                         validator: (value) =>
                             (value == null || value.trim().length != 3)
-                            ? '3 letters'
+                            ? tr('3 letters')
                             : null,
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 20),
-                Text('Speed', style: theme.textTheme.titleSmall),
+                Text(tr('Speed'), style: theme.textTheme.titleSmall),
                 const SizedBox(height: 8),
                 if (_useRawRateLimit)
                   TextFormField(
                     controller: _rawRateLimitController,
-                    decoration: const InputDecoration(
-                      labelText: 'MikroTik rate limit',
-                      helperText: 'Upload/download, e.g. "2M/5M"',
+                    decoration: InputDecoration(
+                      labelText: tr('MikroTik rate limit'),
+                      helperText: tr('Upload/download, e.g. "2M/5M"'),
                     ),
                     validator: (value) =>
                         (value == null || value.trim().isEmpty)
-                        ? 'Required'
+                        ? tr('Required')
                         : null,
                   )
                 else ...[
                   _speedRow(
-                    'Upload',
+                    tr('Upload'),
                     _uploadController,
                     _uploadUnit,
                     (unit) => setState(() => _uploadUnit = unit),
                   ),
                   const SizedBox(height: 12),
                   _speedRow(
-                    'Download',
+                    tr('Download'),
                     _downloadController,
                     _downloadUnit,
                     (unit) => setState(() => _downloadUnit = unit),
                   ),
                 ],
                 const SizedBox(height: 20),
-                Text('Duration', style: theme.textTheme.titleSmall),
+                Text(tr('Duration'), style: theme.textTheme.titleSmall),
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    _durationField('Days', _daysController),
+                    _durationField(tr('Days'), _daysController),
                     const SizedBox(width: 8),
-                    _durationField('Hours', _hoursController),
+                    _durationField(tr('Hours'), _hoursController),
                     const SizedBox(width: 8),
-                    _durationField('Minutes', _minutesController),
+                    _durationField(tr('Minutes'), _minutesController),
                   ],
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   initialValue: _serviceType,
-                  decoration: const InputDecoration(labelText: 'Used for'),
-                  items: const [
-                    DropdownMenuItem(value: 'hotspot', child: Text('Hotspot')),
+                  decoration: InputDecoration(labelText: tr('Used for')),
+                  items: [
+                    DropdownMenuItem(
+                      value: 'hotspot',
+                      child: Text(tr('Hotspot')),
+                    ),
                     DropdownMenuItem(value: 'pppoe', child: Text('PPPoE')),
-                    DropdownMenuItem(value: 'both', child: Text('Both')),
+                    DropdownMenuItem(value: 'both', child: Text(tr('Both'))),
                   ],
                   onChanged: (value) =>
                       setState(() => _serviceType = value ?? 'hotspot'),
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Active'),
-                  subtitle: const Text(
-                    'Shown to customers and in voucher creation',
+                  title: Text(tr('Active')),
+                  subtitle: Text(
+                    tr('Shown to customers and in voucher creation'),
                   ),
                   value: _isActive,
                   onChanged: (value) => setState(() => _isActive = value),
                 ),
                 ExpansionTile(
                   tilePadding: EdgeInsets.zero,
-                  title: const Text('Advanced'),
+                  title: Text(tr('Advanced')),
                   initiallyExpanded:
                       _useRawRateLimit ||
                       _dataLimitGbController.text.isNotEmpty ||
@@ -473,22 +487,24 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
-                      decoration: const InputDecoration(
-                        labelText: 'Data cap in GB (optional)',
-                        helperText: 'Leave blank for unlimited data',
+                      decoration: InputDecoration(
+                        labelText: tr('Data cap in GB (optional)'),
+                        helperText: tr('Leave blank for unlimited data'),
                       ),
                     ),
                     const SizedBox(height: 16),
                     Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        'Fair use (optional)',
+                        tr('Fair use (optional)'),
                         style: theme.textTheme.titleSmall,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'After a customer uses this much data, their speed drops instead of cutting off.',
+                      tr(
+                        'After a customer uses this much data, their speed drops instead of cutting off.',
+                      ),
                       style: theme.textTheme.bodySmall,
                     ),
                     const SizedBox(height: 8),
@@ -500,8 +516,8 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
-                            decoration: const InputDecoration(
-                              labelText: 'After (GB)',
+                            decoration: InputDecoration(
+                              labelText: tr('After (GB)'),
                             ),
                           ),
                         ),
@@ -509,8 +525,8 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                         Expanded(
                           child: TextFormField(
                             controller: _fupSpeedController,
-                            decoration: const InputDecoration(
-                              labelText: 'Slow to',
+                            decoration: InputDecoration(
+                              labelText: tr('Slow to'),
                               hintText: '1M/1M',
                             ),
                             validator: (value) {
@@ -520,7 +536,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                               final hasThreshold = gb != null && gb > 0;
                               return hasThreshold &&
                                       (value == null || value.trim().isEmpty)
-                                  ? 'Required'
+                                  ? tr('Required')
                                   : null;
                             },
                           ),
@@ -529,15 +545,19 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Slowed speed is upload/download, e.g. "1M/1M".',
+                      tr('Slowed speed is upload/download, e.g. "1M/1M".'),
                       style: theme.textTheme.bodySmall,
                     ),
                     const SizedBox(height: 8),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Type the MikroTik rate limit myself'),
-                      subtitle: const Text(
-                        'For burst or priority settings beyond simple speeds',
+                      title: Text(
+                        tr('Type the MikroTik rate limit myself'),
+                      ),
+                      subtitle: Text(
+                        tr(
+                          'For burst or priority settings beyond simple speeds',
+                        ),
                       ),
                       value: _useRawRateLimit,
                       onChanged: (value) => setState(() {
@@ -566,7 +586,9 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                           width: 20,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : Text(_isEditing ? 'Save changes' : 'Create plan'),
+                      : Text(
+                          _isEditing ? tr('Save changes') : tr('Create plan'),
+                        ),
                 ),
               ],
             ),

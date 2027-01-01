@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 import '../../api/api_client.dart';
 import '../../models/client_online_session.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// "Users online" drill-down -- originally Client-only (from the Home stat
 /// tile), widened 2026-12-11 to also back the operator app's own "clients
 /// connected to hotspot/management/pppoe" screen rather than duplicating
@@ -31,7 +33,7 @@ class OnlineSessionsScreen extends ConsumerWidget {
     final timeFormat = DateFormat.jm();
 
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(title: Text(tr(title))),
       body: RefreshIndicator(
         onRefresh: () async => ref.invalidate(provider),
         child: summaryAsync.when(
@@ -42,18 +44,18 @@ class OnlineSessionsScreen extends ConsumerWidget {
               child: Text(
                 error is ApiException
                     ? error.displayMessage
-                    : 'Could not load sessions: $error',
+                    : tr('Could not load sessions: :error', {'error': error}),
                 textAlign: TextAlign.center,
               ),
             ),
           ),
           data: (summary) {
             if (summary.sessions.isEmpty) {
-              return const Center(
+              return Center(
                 child: Padding(
                   padding: EdgeInsets.all(24),
                   child: Text(
-                    'No one is connected right now.',
+                    tr('No one is connected right now.'),
                     textAlign: TextAlign.center,
                   ),
                 ),

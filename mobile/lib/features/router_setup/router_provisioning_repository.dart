@@ -10,6 +10,8 @@ import '../../models/router_catalog_match.dart';
 import '../../models/mikrotik_router.dart';
 import '../../models/setup_flyer_data.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 final routerProvisioningRepositoryProvider =
     Provider<RouterProvisioningRepository>((ref) {
       return RouterProvisioningRepository(ref);
@@ -425,13 +427,15 @@ class RouterProvisioningRepository {
 
       if (!version.startsWith('7.')) {
         throw LocalRouterException(
-          'This router is running RouterOS $version. Zero-touch setup needs RouterOS 7 -- '
-          'ask your provider to set this router up the usual way instead.',
+          tr(
+            'This router is running RouterOS :version. Zero-touch setup needs RouterOS 7 -- ask your provider to set this router up the usual way instead.',
+            {'version': version},
+          ),
         );
       }
 
       return (
-        boardName: (data['board-name'] as String?) ?? 'Unknown board',
+        boardName: (data['board-name'] as String?) ?? tr('Unknown board'),
         version: version,
       );
     } on DioException catch (e) {
@@ -461,8 +465,10 @@ class RouterProvisioningRepository {
 
       if (!version.startsWith('7.')) {
         throw LocalRouterException(
-          'This router is running RouterOS $version. Zero-touch setup needs RouterOS 7 -- '
-          'ask your provider to set this router up the usual way instead.',
+          tr(
+            'This router is running RouterOS :version. Zero-touch setup needs RouterOS 7 -- ask your provider to set this router up the usual way instead.',
+            {'version': version},
+          ),
         );
       }
 
@@ -496,7 +502,7 @@ class RouterProvisioningRepository {
       );
 
       return DetectedRouterHardware(
-        boardName: (resource['board-name'] as String?) ?? 'Unknown board',
+        boardName: (resource['board-name'] as String?) ?? tr('Unknown board'),
         version: version,
         ports: ports,
         wirelessInterfaceNames: wirelessInterfaceNames,
@@ -763,8 +769,10 @@ class RouterProvisioningRepository {
   String _describeConnectionFailure(DioException e) {
     if (e.type == DioExceptionType.connectionTimeout ||
         e.type == DioExceptionType.connectionError) {
-      return 'Could not reach a router at $factoryRouterHost. Make sure your phone is still '
-          'connected to the router\'s own Wi-Fi network, then try again.';
+      return tr(
+        'Could not reach a router at :factoryRouterHost. Make sure your phone is still connected to the router\'s own Wi-Fi network, then try again.',
+        {'factoryRouterHost': factoryRouterHost},
+      );
     }
 
     // Confirmed live (2026-11-13): a factory router with a non-blank
@@ -773,15 +781,17 @@ class RouterProvisioningRepository {
     // actionable message rather than Dio's generic (and, for 401
     // specifically, misleading -- it describes 400, not 401) default text.
     if (e.response?.statusCode == 401) {
-      return 'The router rejected this password. Check the label on the router for its real '
-          'admin password, go back, and try again.';
+      return tr(
+        'The router rejected this password. Check the label on the router for its real '
+        'admin password, go back, and try again.',
+      );
     }
 
     final data = e.response?.data;
     final detail = (data is Map && data['detail'] is String)
         ? data['detail'] as String
         : e.message;
-    return 'The router rejected this request: $detail';
+    return tr('The router rejected this request: :detail', {'detail': detail});
   }
 
   /// A separate Dio instance from the app's main ApiClient on purpose --

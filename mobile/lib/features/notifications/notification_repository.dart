@@ -5,6 +5,8 @@ import '../../widgets/paged_loader.dart';
 import '../../api/api_scope.dart';
 import '../../auth/auth_controller.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 final notificationRepositoryProvider = Provider<NotificationRepository>(
   (ref) => NotificationRepository(ref),
 );
@@ -37,7 +39,7 @@ class AppNotification {
   factory AppNotification.fromJson(Map<String, dynamic> json) {
     return AppNotification(
       id: json['id'] as String,
-      title: json['title'] as String? ?? 'Notification',
+      title: json['title'] as String? ?? tr('Notification'),
       body: json['body'] as String? ?? '',
       event: json['event'] as String?,
       readAt: DateTime.tryParse(json['read_at'] as String? ?? '')?.toLocal(),
@@ -133,7 +135,7 @@ class NotificationTestReport {
           .map((e) => e as Map<String, dynamic>)
           .map(
             (e) => (
-              device: e['device'] as String? ?? 'Phone',
+              device: e['device'] as String? ?? tr('Phone'),
               success: e['success'] as bool? ?? false,
               error: e['error'] as String?,
             ),

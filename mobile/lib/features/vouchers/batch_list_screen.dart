@@ -14,6 +14,8 @@ import 'create_voucher_screen.dart';
 import 'voucher_providers.dart';
 import 'voucher_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Part C (2026-12-08): this app's "Vouchers" tab. Used to also carry
 /// toolbar icons for remote access, router setup, a Packages/Billing/
 /// Payment-settings popup menu, and sign out -- every one of those now
@@ -52,15 +54,15 @@ class BatchListScreen extends ConsumerStatefulWidget {
 
 const _defaultStatus = 'unused';
 
-const _statusOptions = <String, String>{
-  '': 'All',
-  'unused': 'Unused',
-  'sold': 'Sold',
-  'used': 'Used',
-  'void': 'Void',
+Map<String, String> get _statusOptions => <String, String>{
+  '': tr('All'),
+  'unused': tr('Unused'),
+  'sold': tr('Sold'),
+  'used': tr('Used'),
+  'void': tr('Void'),
   // tenant_admin/tenant_staff-only -- see VoucherRepository.archiveBatch()'s
   // own docblock for why this never shows for a Client.
-  'archived': 'Archived',
+  'archived': tr('Archived'),
 };
 
 /// What the filter sheet hands back -- either a status pick (chosen
@@ -188,7 +190,7 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Filter by status',
+                tr('Filter by status'),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 12),
@@ -210,14 +212,17 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
               ),
               if (shops.length > 1) ...[
                 const SizedBox(height: 16),
-                Text('Shop', style: Theme.of(context).textTheme.titleMedium),
+                Text(
+                  tr('Shop'),
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: [
                     ChoiceChip(
-                      label: const Text('All shops'),
+                      label: Text(tr('All shops')),
                       selected: _shopId == null,
                       onSelected: (_) =>
                           Navigator.of(context)
@@ -286,18 +291,18 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
             ? TextField(
                 controller: _searchController,
                 autofocus: true,
-                decoration: const InputDecoration(
-                  hintText: 'Search batches...',
+                decoration: InputDecoration(
+                  hintText: tr('Search batches...'),
                   border: InputBorder.none,
                 ),
                 onChanged: _onSearchChanged,
               )
-            : const Text('Vouchers'),
+            : Text(tr('Vouchers')),
         bottom: widget.appBarBottom,
         actions: [
           IconButton(
             icon: Icon(_searching ? Icons.close : Icons.search),
-            tooltip: _searching ? 'Close search' : 'Search',
+            tooltip: _searching ? tr('Close search') : tr('Search'),
             onPressed: _toggleSearch,
           ),
           IconButton(
@@ -305,7 +310,7 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
               isLabelVisible: _status != _defaultStatus,
               child: const Icon(Icons.filter_list),
             ),
-            tooltip: 'Filter',
+            tooltip: tr('Filter'),
             onPressed: _openFilterSheet,
           ),
         ],
@@ -343,7 +348,7 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
                           ),
                         ),
                         subtitle: Text(
-                          'Tap to follow up with the customer',
+                          tr('Tap to follow up with the customer'),
                           style: TextStyle(
                             color: Theme.of(context)
                                 .colorScheme
@@ -368,7 +373,9 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
                 children: [
                   InputChip(
                     label: Text(
-                      'Status: ${_statusOptions[_status] ?? _status}',
+                      tr('Status: :value', {
+                        'value': _statusOptions[_status] ?? _status,
+                      }),
                     ),
                     onPressed: _openFilterSheet,
                     onDeleted: _status == _defaultStatus
@@ -380,7 +387,9 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
                   ),
                   if (_shopId != null)
                     InputChip(
-                      label: Text('Shop: ${_shopName ?? _shopId}'),
+                      label: Text(
+                        tr('Shop: :value', {'value': _shopName ?? _shopId}),
+                      ),
                       onPressed: _openFilterSheet,
                       onDeleted: () => setState(() {
                         _shopId = null;
@@ -412,9 +421,15 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
                                 // (hasUsableBillingAccess() false) -- this is the one
                                 // place a 403 here means "payment overdue," not "missing
                                 // staff permission," so it needs its own message.
-                                ? 'Your subscription payment is overdue -- settle billing to regain access.'
-                                : 'Your account does not have permission to manage vouchers. Ask an admin to grant it.')
-                          : 'Could not load batches: $error',
+                                ? tr(
+                                    'Your subscription payment is overdue -- settle billing to regain access.',
+                                  )
+                                : tr(
+                                    'Your account does not have permission to manage vouchers. Ask an admin to grant it.',
+                                  ))
+                          : tr('Could not load batches: :error', {
+                              'error': error,
+                            }),
                       textAlign: TextAlign.center,
                     ),
                   );
@@ -429,10 +444,12 @@ class _BatchListScreenState extends ConsumerState<BatchListScreen> {
                     if (batches.isEmpty)
                       EmptyState(
                         icon: Icons.confirmation_number_outlined,
-                        title: 'No voucher batches here',
+                        title: tr('No voucher batches here'),
                         message: canManageVouchers
-                            ? 'Tap + to create one, or try a different filter.'
-                            : 'Try a different filter.',
+                            ? tr(
+                                'Tap + to create one, or try a different filter.',
+                              )
+                            : tr('Try a different filter.'),
                       )
                     else
                       // One rounded card holding the rows (2026-12-27):
@@ -499,10 +516,10 @@ class _VoucherSummaryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final stats = <(String, int, Color)>[
-      ('Unused', summary.unused, Colors.blueGrey),
-      ('Sold', summary.sold, Colors.orange),
-      ('Used', summary.used, Colors.green),
-      ('Voided', summary.voided, Colors.redAccent),
+      (tr('Unused'), summary.unused, Colors.blueGrey),
+      (tr('Sold'), summary.sold, Colors.orange),
+      (tr('Used'), summary.used, Colors.green),
+      (tr('Voided'), summary.voided, Colors.redAccent),
     ];
 
     return Padding(
@@ -609,8 +626,9 @@ class _BatchTile extends StatelessWidget {
 /// call sites).
 String _relativeTime(DateTime when) {
   final diff = DateTime.now().difference(when);
-  if (diff.inMinutes < 1) return 'just now';
-  if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
-  if (diff.inHours < 24) return '${diff.inHours}h ago';
-  return '${diff.inDays}d ago';
+  if (diff.inMinutes < 1) return tr('just now');
+  if (diff.inMinutes < 60)
+    return tr(':inMinutesm ago', {'inMinutes': diff.inMinutes});
+  if (diff.inHours < 24) return tr(':inHoursh ago', {'inHours': diff.inHours});
+  return tr(':inDaysd ago', {'inDays': diff.inDays});
 }

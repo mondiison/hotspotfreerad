@@ -6,6 +6,8 @@ import '../../widgets/zero_touch_elapsed_banner.dart';
 import 'router_provisioning_repository.dart';
 import 'wifi_and_ports_screen.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// New step between "join the router's Wi-Fi" and "set it up" (2026-12-11):
 /// reads the router's real ethernet ports and wireless capability directly
 /// over the phone's own local connection, before ever asking about port
@@ -121,25 +123,27 @@ class _HardwareDetectionScreenState
         context: context,
         barrierDismissible: false,
         builder: (context) => AlertDialog(
-          title: const Text('Restart the router to apply this'),
-          content: const Text(
-            'This router\'s hardware mode was restricting Hotspot support. '
-            'We\'ve switched it to advanced mode, but the router has to '
-            'restart before this actually takes effect -- continuing '
-            'before that happens can lead to errors later in setup.\n\n'
-            'Power-cycle the router now (unplug it and plug it back in, '
-            'or use its power switch), wait for it to fully come back '
-            'online and its Wi-Fi network to reappear, then reconnect '
-            'your phone to that network before tapping below.',
+          title: Text(tr('Restart the router to apply this')),
+          content: Text(
+            tr(
+              'This router\'s hardware mode was restricting Hotspot support. '
+              'We\'ve switched it to advanced mode, but the router has to '
+              'restart before this actually takes effect -- continuing '
+              'before that happens can lead to errors later in setup.\n\n'
+              'Power-cycle the router now (unplug it and plug it back in, '
+              'or use its power switch), wait for it to fully come back '
+              'online and its Wi-Fi network to reappear, then reconnect '
+              'your phone to that network before tapping below.',
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop('continue'),
-              child: const Text('Continue anyway'),
+              child: Text(tr('Continue anyway')),
             ),
             FilledButton(
               onPressed: () => Navigator.of(context).pop('recheck'),
-              child: const Text('I\'ve restarted it'),
+              child: Text(tr('I\'ve restarted it')),
             ),
           ],
         ),
@@ -163,14 +167,14 @@ class _HardwareDetectionScreenState
         await showDialog<void>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('Hotspot support confirmed'),
-            content: const Text(
-              'The router is back online and now allows Hotspot support.',
+            title: Text(tr('Hotspot support confirmed')),
+            content: Text(
+              tr('The router is back online and now allows Hotspot support.'),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Continue'),
+                child: Text(tr('Continue')),
               ),
             ],
           ),
@@ -189,7 +193,7 @@ class _HardwareDetectionScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Looking at the router')),
+      appBar: AppBar(title: Text(tr('Looking at the router'))),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -205,8 +209,8 @@ class _HardwareDetectionScreenState
             if (_detecting) ...[
               const Center(child: CircularProgressIndicator()),
               const SizedBox(height: 16),
-              const Text(
-                'Checking the router\'s ports and wireless radio...',
+              Text(
+                tr('Checking the router\'s ports and wireless radio...'),
                 textAlign: TextAlign.center,
               ),
             ] else ...[
@@ -217,13 +221,13 @@ class _HardwareDetectionScreenState
               ),
               const SizedBox(height: 16),
               Text(
-                _error ?? 'Something went wrong.',
+                _error ?? tr('Something went wrong.'),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 24),
               ElevatedButton(
                 onPressed: _detect,
-                child: const Text('Try again'),
+                child: Text(tr('Try again')),
               ),
             ],
           ],

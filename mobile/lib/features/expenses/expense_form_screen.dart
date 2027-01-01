@@ -8,6 +8,8 @@ import '../../models/expense_category.dart';
 import 'expense_providers.dart';
 import 'expense_repository.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// "Record expense" -- mirrors PackageFormScreen's own form conventions
 /// (OutlineInputBorder everywhere, inline error text, a loading button).
 /// No receipt-photo upload in this first mobile pass, matching this
@@ -22,11 +24,11 @@ class ExpenseFormScreen extends ConsumerStatefulWidget {
   ConsumerState<ExpenseFormScreen> createState() => _ExpenseFormScreenState();
 }
 
-const _frequencies = {
-  'weekly': 'Weekly',
-  'monthly': 'Monthly',
-  'quarterly': 'Quarterly',
-  'yearly': 'Yearly',
+Map<String, String> get _frequencies => {
+  'weekly': tr('Weekly'),
+  'monthly': tr('Monthly'),
+  'quarterly': tr('Quarterly'),
+  'yearly': tr('Yearly'),
 };
 
 class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
@@ -108,7 +110,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Record expense')),
+      appBar: AppBar(title: Text(tr('Record expense'))),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -119,12 +121,12 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
               children: [
                 TextFormField(
                   controller: _titleController,
-                  decoration: const InputDecoration(
-                    labelText: 'Title',
-                    helperText: 'E.g. "Router repair at Main Shop"',
+                  decoration: InputDecoration(
+                    labelText: tr('Title'),
+                    helperText: tr('E.g. "Router repair at Main Shop"'),
                   ),
                   validator: (value) => (value == null || value.trim().isEmpty)
-                      ? 'Required'
+                      ? tr('Required')
                       : null,
                 ),
                 const SizedBox(height: 16),
@@ -137,10 +139,12 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
                         ),
-                        decoration: const InputDecoration(labelText: 'Amount'),
+                        decoration: InputDecoration(
+                          labelText: tr('Amount'),
+                        ),
                         validator: (value) {
                           final n = double.tryParse(value ?? '');
-                          return (n == null || n <= 0) ? 'Required' : null;
+                          return (n == null || n <= 0) ? tr('Required') : null;
                         },
                       ),
                     ),
@@ -150,12 +154,12 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                         controller: _currencyController,
                         readOnly: true,
                         textCapitalization: TextCapitalization.characters,
-                        decoration: const InputDecoration(
-                          labelText: 'Currency',
+                        decoration: InputDecoration(
+                          labelText: tr('Currency'),
                         ),
                         validator: (value) =>
                             (value == null || value.trim().length != 3)
-                            ? '3 letters'
+                            ? tr('3 letters')
                             : null,
                       ),
                     ),
@@ -165,20 +169,21 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                 InkWell(
                   onTap: _pickDate,
                   child: InputDecorator(
-                    decoration: const InputDecoration(labelText: 'Date'),
+                    decoration: InputDecoration(labelText: tr('Date')),
                     child: Text(_dateFormat.format(_incurredOn)),
                   ),
                 ),
                 const SizedBox(height: 16),
                 categoriesAsync.when(
                   loading: () => const LinearProgressIndicator(),
-                  error: (error, _) =>
-                      Text('Could not load categories: $error'),
+                  error: (error, _) => Text(
+                    tr('Could not load categories: :error', {'error': error}),
+                  ),
                   data: (categories) =>
                       DropdownButtonFormField<ExpenseCategory>(
                         initialValue: _category,
-                        decoration: const InputDecoration(
-                          labelText: 'Category (optional)',
+                        decoration: InputDecoration(
+                          labelText: tr('Category (optional)'),
                         ),
                         items: categories
                             .map(
@@ -195,15 +200,15 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _vendorController,
-                  decoration: const InputDecoration(
-                    labelText: 'Vendor (optional)',
+                  decoration: InputDecoration(
+                    labelText: tr('Vendor (optional)'),
                   ),
                 ),
                 const SizedBox(height: 8),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Recurring'),
-                  subtitle: const Text('Repeats on a regular schedule'),
+                  title: Text(tr('Recurring')),
+                  subtitle: Text(tr('Repeats on a regular schedule')),
                   value: _isRecurring,
                   onChanged: (value) => setState(() => _isRecurring = value),
                 ),
@@ -211,7 +216,9 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
                     initialValue: _recurringFrequency,
-                    decoration: const InputDecoration(labelText: 'Frequency'),
+                    decoration: InputDecoration(
+                      labelText: tr('Frequency'),
+                    ),
                     items: _frequencies.entries
                         .map(
                           (entry) => DropdownMenuItem(
@@ -229,8 +236,8 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                 TextFormField(
                   controller: _notesController,
                   maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Notes (optional)',
+                  decoration: InputDecoration(
+                    labelText: tr('Notes (optional)'),
                   ),
                 ),
                 if (_error != null) ...[
@@ -254,7 +261,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                             color: Colors.white,
                           ),
                         )
-                      : const Text('Save expense'),
+                      : Text(tr('Save expense')),
                 ),
               ],
             ),

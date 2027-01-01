@@ -1,3 +1,5 @@
+import 'package:mobile/i18n/i18n.dart';
+
 /// Backs /api/client/packages -- a fuller shape than PackagePlan (which
 /// only ever describes a package embedded inside a shop/voucher-batch
 /// response), since a Client managing its own packages also needs
@@ -71,7 +73,7 @@ class ClientPackage {
 
   String get dataLabel {
     final bytes = dataLimitBytes;
-    if (bytes == null) return 'Unlimited';
+    if (bytes == null) return tr('Unlimited');
     final gb = bytes / 1073741824;
     return bytes % 1073741824 == 0
         ? '${gb.toStringAsFixed(0)} GB'

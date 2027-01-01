@@ -11,6 +11,8 @@ import '../router_setup/add_router_screen.dart';
 import 'remote_access_providers.dart';
 import 'router_detail_screen.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 /// Part C (2026-12-08): this app's "Routers" tab -- the list this screen
 /// already showed (reusing GET /api/routers / RouterResource, which
 /// deliberately omits every technical/secret field) plus, now, the "+ Add
@@ -29,7 +31,7 @@ class RouterListScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Routers'),
+        title: Text(tr('Routers')),
         // "clients connected to hotspot or management or pppoe" (2026-12-11)
         // -- reuses the same OnlineSessionsScreen widget the Client app's
         // Home tile already uses, just pointed at the operator-scoped
@@ -37,12 +39,12 @@ class RouterListScreen extends ConsumerWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.people_outline),
-            tooltip: 'Who\'s connected right now',
+            tooltip: tr('Who\'s connected right now'),
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => OnlineSessionsScreen(
                   provider: operatorOnlineSessionsProvider,
-                  title: 'Connected now',
+                  title: tr('Connected now'),
                 ),
               ),
             ),
@@ -57,7 +59,7 @@ class RouterListScreen extends ConsumerWidget {
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute(builder: (_) => const AddRouterScreen()),
               ),
-              tooltip: 'Set up a new router',
+              tooltip: tr('Set up a new router'),
               child: const Icon(Icons.add),
             )
           : null,
@@ -71,7 +73,7 @@ class RouterListScreen extends ConsumerWidget {
               child: Text(
                 error is ApiException
                     ? error.displayMessage
-                    : 'Could not load routers: $error',
+                    : tr('Could not load routers: :error', {'error': error}),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -81,10 +83,10 @@ class RouterListScreen extends ConsumerWidget {
               return Center(
                 child: EmptyState(
                   icon: Icons.router_outlined,
-                  title: 'No routers yet',
+                  title: tr('No routers yet'),
                   message: canProvisionRouters
-                      ? 'Tap + to set up your first router from your phone.'
-                      : 'Routers your admin adds will show here.',
+                      ? tr('Tap + to set up your first router from your phone.')
+                      : tr('Routers your admin adds will show here.'),
                 ),
               );
             }
@@ -97,11 +99,13 @@ class RouterListScreen extends ConsumerWidget {
                 final router = routers[index];
                 final status =
                     router.detectedStatus ??
-                    (router.isOnline ? 'Online' : 'Offline');
+                    (router.isOnline ? tr('Online') : tr('Offline'));
                 final detailLine = [
                   if (router.shopName != null) router.shopName,
                   if (router.lastSeenAt != null)
-                    'last seen ${_relativeTime(router.lastSeenAt!)}',
+                    tr('last seen :value', {
+                      'value': _relativeTime(router.lastSeenAt!),
+                    }),
                 ].join(' • ');
 
                 return Card(
@@ -171,10 +175,11 @@ class RouterListScreen extends ConsumerWidget {
 /// just for this.
 String _relativeTime(DateTime when) {
   final diff = DateTime.now().difference(when);
-  if (diff.inMinutes < 1) return 'just now';
-  if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
-  if (diff.inHours < 24) return '${diff.inHours}h ago';
-  return '${diff.inDays}d ago';
+  if (diff.inMinutes < 1) return tr('just now');
+  if (diff.inMinutes < 60)
+    return tr(':inMinutesm ago', {'inMinutes': diff.inMinutes});
+  if (diff.inHours < 24) return tr(':inHoursh ago', {'inHours': diff.inHours});
+  return tr(':inDaysd ago', {'inDays': diff.inDays});
 }
 
 /// The router's catalog photo when its model is listed (Phase 2,

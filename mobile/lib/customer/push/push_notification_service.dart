@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/customer_auth_controller.dart';
 
+import 'package:mobile/i18n/i18n.dart';
+
 final pushNotificationServiceProvider = Provider<PushNotificationService>((
   ref,
 ) {
@@ -56,8 +58,8 @@ class PushNotificationService {
         data: {
           'token': token,
           'device_name': Platform.isAndroid
-              ? 'Android device'
-              : 'Mobile device',
+              ? tr('Android device')
+              : tr('Mobile device'),
         },
       );
     } catch (_) {
