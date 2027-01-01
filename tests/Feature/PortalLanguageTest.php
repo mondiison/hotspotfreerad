@@ -93,6 +93,22 @@ class PortalLanguageTest extends TestCase
             ->assertSessionHasErrors(['voucher_code' => 'Ba a samo lambar voucher a wannan hotspot ba.']);
     }
 
+    public function test_landing_page_follows_the_browser_language_and_the_picker(): void
+    {
+        $this->get('/', ['Accept-Language' => 'fr-FR,fr;q=0.9'])
+            ->assertOk()
+            ->assertSee('Vendez du Wi-Fi. Soyez payé.')
+            ->assertSee('Questions fréquentes');
+
+        $this->get('/?lang=sw')
+            ->assertOk()
+            ->assertSee('Uza Wi-Fi. Lipwa.')
+            ->assertSee('portal-language', false)
+            ->assertCookie(Locales::COOKIE, 'sw');
+
+        $this->get('/')->assertOk()->assertSee('Sell Wi-Fi. Get paid.');
+    }
+
     public function test_every_language_file_is_valid_json(): void
     {
         foreach (array_keys(Locales::SUPPORTED) as $code) {

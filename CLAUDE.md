@@ -2253,7 +2253,8 @@ Seven languages: English, French, Portuguese, Swahili, Hausa, Yoruba, Igbo (`App
 - **Writing new portal text**: wrap it in `__()`, use named placeholders (`__('Device :mac', ['mac' => $mac])`), never split one sentence across several `__()` calls, and add the key to all six JSON files. Because `__()` output is escaped, a test asserting a sentence with an apostrophe must use `assertSee($text)` (escaped), not `assertSee($text, false)`.
 - **Tooling gotcha**: the Bash tool collapses backslashes inside heredocs, which silently broke several regexes while building this and blanked files when a failed `preg_replace` returned null. Write regex-heavy scripts with the Write tool, and never write a file from an unchecked `preg_replace` result.
 - **Quality**: translations were written by Claude, not professional translators. French and Portuguese should read well; Swahili, Hausa, Yoruba and Igbo need a native speaker's review before being promoted.
-- **Not yet translated**: the landing page, the web admin, both mobile apps and emails (later phases).
+- **Phase 2, the landing page** (same day): `marketing/home.blade.php` and the shared `<x-site-footer>` are translated too (373 strings per language in total). The feature cards and comparison table are PHP arrays inside `@foreach ([...])`, converted by wrapping each string in `__()`; pricing-card lines use `trans_choice('Up to :count shop|Up to :count shops', ...)`. The footer shows the language picker only on the home route, since admin pages don't follow the cookie yet.
+- **Not yet translated**: the web admin, both mobile apps and emails (later phases).
 
 ### Voucher PDF pages came out scattered or empty (2027-01-01)
 
