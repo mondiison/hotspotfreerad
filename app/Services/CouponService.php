@@ -184,6 +184,22 @@ class CouponService
     }
 
     /**
+     * A fixed-amount coupon is an amount of money in one currency, so it
+     * can only come off a payment in that currency (regional pricing,
+     * 2027-01-01). Percentage and free-month coupons work in any currency.
+     * A fixed coupon saved without a currency is treated as NGN, the only
+     * currency plans were priced in before regional pricing.
+     */
+    public function usableInCurrency(Coupon $coupon, string $currency): bool
+    {
+        if ($coupon->discount_type !== 'fixed') {
+            return true;
+        }
+
+        return strtoupper((string) ($coupon->currency ?: 'NGN')) === strtoupper($currency);
+    }
+
+    /**
      * @return array{charge_amount: float, discount_amount: float, free_months: int}
      */
     public function previewDiscount(Coupon $coupon, float $planAmount): array

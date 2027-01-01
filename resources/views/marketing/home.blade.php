@@ -602,6 +602,17 @@
                 <p class="text-teal text-sm font-semibold uppercase tracking-wider">Pricing</p>
                 <h2 class="font-display mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Simple monthly plans</h2>
                 <p class="mt-4 text-lg leading-7 text-zinc-600 dark:text-zinc-400">Start small and grow. Every plan includes the app, vouchers, reports and router monitoring.</p>
+
+                {{-- Regional pricing: the visitor's currency is detected from their country; they can switch. --}}
+                <div class="mt-6 inline-flex flex-wrap items-center justify-center gap-1 rounded-full border border-zinc-200 bg-white p-1 text-sm dark:border-white/10 dark:bg-zinc-900" aria-label="Show prices in">
+                    @foreach ($pricingCurrencies as $code)
+                        <a href="{{ request()->fullUrlWithQuery(['currency' => $code]) }}#pricing" @class([
+                            'rounded-full px-3 py-1 font-medium transition',
+                            'btn-primary' => $code === $pricingCurrency,
+                            'text-zinc-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white' => $code !== $pricingCurrency,
+                        ]) @if ($code === $pricingCurrency) aria-current="true" @endif>{{ $code }}</a>
+                    @endforeach
+                </div>
             </div>
 
             @if ($plans->isNotEmpty())
@@ -618,6 +629,7 @@
                     @foreach ($plans as $plan)
                         @php
                             $featured = $loop->iteration === $featuredIndex;
+                            $shownPrice = $plan->displayPrice($pricingCurrency);
                             $planPoints = array_merge(
                                 [
                                     $plan->shop_limit ? 'Up to '.number_format($plan->shop_limit).' '.\Illuminate\Support\Str::plural('shop', $plan->shop_limit) : 'Unlimited shops',
@@ -644,7 +656,7 @@
                             @endif
                             <h3 class="font-display text-lg font-semibold">{{ $plan->name }}</h3>
                             <p class="mt-4 flex flex-wrap items-baseline gap-x-1">
-                                <span class="font-display whitespace-nowrap text-3xl font-bold tracking-tight">{{ $plan->currency }} {{ number_format($plan->monthly_price, 0) }}</span>
+                                <span class="font-display whitespace-nowrap text-3xl font-bold tracking-tight">{{ \App\Support\PricingRegions::format($shownPrice['amount'], $shownPrice['currency']) }}</span>
                                 <span @class(['text-sm', 'text-zinc-500 dark:text-zinc-400' => ! $featured, 'text-zinc-400' => $featured])>/month</span>
                             </p>
 

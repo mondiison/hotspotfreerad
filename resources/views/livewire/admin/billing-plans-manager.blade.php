@@ -30,6 +30,33 @@
                     <flux:badge :color="$plan->is_active ? 'emerald' : 'zinc'" size="sm">{{ $plan->is_active ? 'Active' : 'Hidden' }}</flux:badge>
                 </div>
                 <p class="mt-4 text-2xl font-semibold">{{ $plan->currency }} {{ number_format($plan->monthly_price, 2) }}</p>
+                @php $comparison = $planComparisons[$plan->id] ?? null; @endphp
+                @if ($comparison)
+                    <div class="mt-3 rounded-md border border-zinc-200 dark:border-zinc-700 text-xs">
+                        <div class="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-700 px-3 py-2 text-zinc-500 dark:text-zinc-400">
+                            <span>Regional prices vs USD</span>
+                            <span>{{ $comparison['usd'] ? ($comparison['has_usd_price'] ? 'USD '.number_format($comparison['usd'], 2) : '≈ USD '.number_format($comparison['usd'], 2).' (converted)') : 'No USD reference' }}</span>
+                        </div>
+                        @foreach ($comparison['rows'] as $row)
+                            <div class="flex items-center justify-between gap-2 px-3 py-1.5">
+                                <span class="font-medium">{{ $row['currency'] }}</span>
+                                @if ($row['price'] !== null)
+                                    <span class="text-right">
+                                        {{ number_format($row['price'], 0) }}
+                                        @if ($row['usd_value'] !== null)
+                                            <span class="text-zinc-500 dark:text-zinc-400">≈ ${{ number_format($row['usd_value'], 2) }}</span>
+                                        @endif
+                                        @if ($row['difference_percent'] !== null)
+                                            <span class="{{ abs($row['difference_percent']) > 25 ? 'text-amber-600 dark:text-amber-400' : 'text-zinc-500 dark:text-zinc-400' }}">{{ $row['difference_percent'] > 0 ? '+' : '' }}{{ $row['difference_percent'] }}%</span>
+                                        @endif
+                                    </span>
+                                @else
+                                    <span class="text-zinc-400">Not set{{ $row['suggested'] ? ' · suggested '.number_format($row['suggested'], 0) : '' }}</span>
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
                 <dl class="mt-4 grid grid-cols-3 gap-2 text-xs text-zinc-500 dark:text-zinc-400">
                     <div>
                         <dt>Shops</dt>
@@ -118,6 +145,50 @@
                         <flux:input maxlength="3" wire:model.blur="currency" class="uppercase" icon="currency-dollar" required />
                         <flux:error name="currency" />
                     </flux:field>
+
+                    <section class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 p-4 md:col-span-2">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                                <h2 class="text-sm font-semibold text-zinc-950 dark:text-zinc-100">Regional prices</h2>
+                                <p class="mt-1 text-sm leading-6 text-zinc-600 dark:text-zinc-400">Visitors see the price for their country (Nigeria, Kenya, Ghana, South Africa) and everyone else sees USD. Tenants are charged in their own currency when this plan has a price for it, otherwise in USD, otherwise in {{ strtoupper($currency) }}. Leave a currency empty to not offer it.</p>
+                            </div>
+                            <p class="text-xs text-zinc-500 dark:text-zinc-400">
+                                @if ($rates['fetched_at'])
+                                    Rates {{ $rates['stale'] ? 'from' : 'updated' }} {{ $rates['fetched_at']->diffForHumans() }}{{ $rates['stale'] ? ' (could not refresh)' : '' }}
+                                @else
+                                    Exchange rates unavailable right now
+                                @endif
+                            </p>
+                        </div>
+
+                        <p class="mt-3 text-xs text-zinc-500 dark:text-zinc-400">
+                            Comparing against {{ $formUsdReference ? (isset($regional_prices['USD']) && filled($regional_prices['USD']) || strtoupper($currency) === 'USD' ? 'your USD price of $'.number_format($formUsdReference, 2) : 'your '.strtoupper($currency).' price, about $'.number_format($formUsdReference, 2)) : 'nothing yet: set a price first' }}. Today's rates are a guide only; nothing is converted automatically.
+                        </p>
+
+                        <div class="mt-3 grid gap-3 md:grid-cols-2">
+                            @foreach ($regionalCurrencies as $regionCurrency)
+                                @php $row = collect($formComparison)->firstWhere('currency', $regionCurrency); @endphp
+                                <flux:field wire:key="regional-price-{{ $regionCurrency }}">
+                                    <flux:label>{{ $regionCurrency }} · {{ \App\Support\PricingRegions::name($regionCurrency) }}</flux:label>
+                                    <div class="flex gap-2">
+                                        <flux:input type="number" step="0.01" min="0" wire:model.live.debounce.500ms="regional_prices.{{ $regionCurrency }}" placeholder="Not offered" />
+                                        @if ($row && $row['suggested'])
+                                            <flux:button type="button" size="sm" variant="ghost" wire:click="useSuggested('{{ $regionCurrency }}')">Use {{ number_format($row['suggested'], 0) }}</flux:button>
+                                        @endif
+                                    </div>
+                                    <flux:description>
+                                        @if ($row && $row['rate'])
+                                            $1 = {{ number_format($row['rate'], $row['rate'] < 10 ? 2 : 0) }} {{ $regionCurrency }}.
+                                        @endif
+                                        @if ($row && $row['usd_value'] !== null)
+                                            This is about ${{ number_format($row['usd_value'], 2) }}{{ $row['difference_percent'] !== null ? ', '.abs($row['difference_percent']).'% '.($row['difference_percent'] >= 0 ? 'above' : 'below').' the USD price' : '' }}.
+                                        @endif
+                                    </flux:description>
+                                    <flux:error name="regional_prices.{{ $regionCurrency }}" />
+                                </flux:field>
+                            @endforeach
+                        </div>
+                    </section>
 
                     <section class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 p-4 md:col-span-2">
                         <h2 class="text-sm font-semibold text-zinc-950 dark:text-zinc-100">Usage limits</h2>

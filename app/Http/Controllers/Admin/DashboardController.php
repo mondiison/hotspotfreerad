@@ -666,7 +666,7 @@ class DashboardController extends Controller
 
         return [
             'plan_name' => $plan?->name ?? 'No platform plan',
-            'price' => $plan ? $plan->currency.' '.number_format((float) $plan->monthly_price, 2).'/month' : 'Choose a plan to unlock tenant growth',
+            'price' => $plan ? $plan->chargeFor($tenant)['currency'].' '.number_format($plan->chargeFor($tenant)['amount'], 2).'/month' : 'Choose a plan to unlock tenant growth',
             'status' => $subscription ? str($subscription->status)->replace('_', ' ')->title()->toString() : 'Not subscribed',
             'period_label' => $this->billingPeriodLabel($subscription),
             'usage' => [

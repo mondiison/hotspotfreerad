@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\BillingPlan;
 use App\Models\User;
+use App\Support\PricingRegions;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -24,6 +25,9 @@ class BillingPlanManagementService
             ],
             'monthly_price' => ['required', 'numeric', 'min:0', 'max:99999999.99'],
             'currency' => ['required', 'string', 'size:3'],
+            // Regional prices (2027-01-01): a price per supported currency.
+            'regional_prices' => ['nullable', 'array'],
+            'regional_prices.*' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],
             'shop_limit' => ['nullable', 'integer', 'min:1'],
             'router_limit' => ['nullable', 'integer', 'min:1'],
             'package_limit' => ['nullable', 'integer', 'min:1'],
@@ -99,6 +103,15 @@ class BillingPlanManagementService
     {
         $data['slug'] = Str::slug(($data['slug'] ?? null) ?: $data['name']);
         $data['currency'] = strtoupper($data['currency']);
+        if (array_key_exists('regional_prices', $data)) {
+            $data['regional_prices'] = collect((array) $data['regional_prices'])
+                ->mapWithKeys(fn ($price, $currency): array => [strtoupper((string) $currency) => $price])
+                ->filter(fn ($price, string $currency): bool => PricingRegions::isSupported($currency)
+                    && $currency !== $data['currency']
+                    && is_numeric($price))
+                ->map(fn ($price): float => round((float) $price, 2))
+                ->all() ?: null;
+        }
         $data['is_active'] = (bool) ($data['is_active'] ?? false);
         $data['supports_wallet'] = (bool) ($data['supports_wallet'] ?? false);
         $data['wallet_commission_rate'] = filled($data['wallet_commission_rate'] ?? null) ? (float) $data['wallet_commission_rate'] : null;

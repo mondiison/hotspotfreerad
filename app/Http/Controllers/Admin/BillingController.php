@@ -85,13 +85,14 @@ class BillingController extends Controller
         ]);
 
         $plan = BillingPlan::findOrFail($data['billing_plan_id']);
+        $charge = $plan->chargeFor(Tenant::find($data['tenant_id']));
 
         TenantBillingSubscription::create([
             'tenant_id' => $data['tenant_id'],
             'billing_plan_id' => $plan->id,
             'status' => $data['status'],
-            'amount' => $plan->monthly_price,
-            'currency' => $plan->currency,
+            'amount' => $charge['amount'],
+            'currency' => $charge['currency'],
             'trial_ends_at' => $data['trial_ends_at'] ?? null,
             'current_period_starts_at' => $data['current_period_starts_at'] ?? now(),
             'current_period_ends_at' => $data['current_period_ends_at'] ?? now()->addMonth(),
@@ -213,8 +214,12 @@ class BillingController extends Controller
         // 2026-12-11: resolved before the gateway-readiness checks below --
         // a bad/expired code should be rejected immediately, not after
         // already confirming the gateway is configured.
+        // Regional pricing (2027-01-01): the tenant's own currency when the
+        // plan has a price in it and the platform gateway can charge it,
+        // otherwise USD, otherwise the plan's base price.
+        $charge = $plan->chargeFor($tenant, $platformSettings->activeGateway());
         $coupon = null;
-        $discount = ['charge_amount' => (float) $plan->monthly_price, 'discount_amount' => 0.0, 'free_months' => 0];
+        $discount = ['charge_amount' => $charge['amount'], 'discount_amount' => 0.0, 'free_months' => 0];
 
         if (filled($data['coupon_code'] ?? null)) {
             try {
@@ -225,7 +230,13 @@ class BillingController extends Controller
                     ->withErrors($exception->errors());
             }
 
-            $discount = $coupons->previewDiscount($coupon, (float) $plan->monthly_price);
+            if (! $coupons->usableInCurrency($coupon, $charge['currency'])) {
+                return redirect()
+                    ->route('admin.billing.index')
+                    ->withErrors(['coupon_code' => 'This coupon is for '.strtoupper((string) $coupon->currency).' payments and can\'t be used for a '.$charge['currency'].' payment.']);
+            }
+
+            $discount = $coupons->previewDiscount($coupon, $charge['amount']);
         }
 
         // A coupon that covers the full price (100% off, or a fixed/free
@@ -243,7 +254,7 @@ class BillingController extends Controller
                 'tx_ref' => 'PBF-'.now()->format('YmdHis').'-'.str()->upper(str()->random(8)),
                 'provider_reference' => 'coupon:'.$coupon->code,
                 'amount' => 0,
-                'currency' => $plan->currency,
+                'currency' => $charge['currency'],
                 'status' => 'pending',
                 'payload' => [
                     'started_by' => $request->user()->email,
@@ -284,7 +295,7 @@ class BillingController extends Controller
             'provider' => $gateway,
             'tx_ref' => 'PBF-'.now()->format('YmdHis').'-'.str()->upper(str()->random(8)),
             'amount' => $discount['charge_amount'],
-            'currency' => $plan->currency,
+            'currency' => $charge['currency'],
             'status' => 'pending',
             'payload' => [
                 'started_by' => $request->user()->email,

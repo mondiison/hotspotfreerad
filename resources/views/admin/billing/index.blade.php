@@ -362,7 +362,8 @@
                         <div class="flex items-start justify-between gap-3">
                             <div>
                                 <h3 class="font-semibold">{{ $plan->name }}</h3>
-                                <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{{ $plan->currency }} {{ number_format($plan->monthly_price, 2) }} / month</p>
+                                <?php $planCharge = $plan->chargeFor($tenant ?? null, app(\App\Services\PlatformPaymentSettingsService::class)->activeGateway()); ?>
+                                <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{{ $planCharge['currency'] }} {{ number_format($planCharge['amount'], 2) }} / month</p>
                             </div>
                             @if ($currentSubscription?->billing_plan_id === $plan->id && $currentSubscription?->status === 'active')
                                 <flux:badge color="emerald" size="sm">Current</flux:badge>

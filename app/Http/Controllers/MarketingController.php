@@ -6,9 +6,11 @@ use App\Models\BillingPlan;
 use App\Models\SupportedRouterModel;
 use App\Models\Testimonial;
 use App\Support\MarketingLinks;
+use App\Support\PricingRegions;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Str;
 
 class MarketingController extends Controller
@@ -23,8 +25,16 @@ class MarketingController extends Controller
             ->orderBy('monthly_price')
             ->get();
 
+        // Regional pricing (2027-01-01): a chosen currency is remembered for a year.
+        $pricingCurrency = PricingRegions::fromRequest($request);
+        if (PricingRegions::isSupported($request->query('currency'))) {
+            Cookie::queue(PricingRegions::COOKIE, $pricingCurrency, 60 * 24 * 365);
+        }
+
         return view('marketing.home', [
             'plans' => $plans,
+            'pricingCurrency' => $pricingCurrency,
+            'pricingCurrencies' => PricingRegions::CURRENCIES,
             'routerModels' => SupportedRouterModel::query()->published()->get(),
             'testimonials' => Testimonial::query()->public()->get(),
             'showcase' => $this->showcaseImages(),

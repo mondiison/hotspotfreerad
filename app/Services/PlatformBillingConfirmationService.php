@@ -113,7 +113,7 @@ class PlatformBillingConfirmationService
                     $payment->coupon,
                     $payment->tenant,
                     $subscription,
-                    max(0.0, (float) $payment->billingPlan->monthly_price - (float) $payment->amount),
+                    max(0.0, (float) ($payment->billingPlan->priceIn($payment->currency) ?? $payment->billingPlan->monthly_price) - (float) $payment->amount),
                     (int) $payment->coupon_free_months,
                 );
             }

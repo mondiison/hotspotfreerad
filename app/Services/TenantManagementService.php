@@ -271,8 +271,8 @@ class TenantManagementService
             'tenant_id' => $tenant->id,
             'billing_plan_id' => $plan->id,
             'status' => 'active',
-            'amount' => $plan->monthly_price,
-            'currency' => $plan->currency,
+            'amount' => $plan->chargeFor($tenant)['amount'],
+            'currency' => $plan->chargeFor($tenant)['currency'],
             'current_period_starts_at' => now(),
             'current_period_ends_at' => now()->addMonth(),
             'payload' => [
@@ -311,8 +311,8 @@ class TenantManagementService
             'tenant_id' => $tenant->id,
             'billing_plan_id' => $plan->id,
             'status' => 'trialing',
-            'amount' => $plan->monthly_price,
-            'currency' => $plan->currency,
+            'amount' => $plan->chargeFor($tenant)['amount'],
+            'currency' => $plan->chargeFor($tenant)['currency'],
             'trial_ends_at' => $endsAt,
             'current_period_starts_at' => now(),
             'current_period_ends_at' => $endsAt,
@@ -340,7 +340,8 @@ class TenantManagementService
         $this->assertSuperAdmin($actor);
         $plan = BillingPlan::findOrFail($data['billing_plan_id']);
         $months = max(1, (int) $data['months']);
-        $fullPrice = round((float) $plan->monthly_price * $months, 2);
+        $charge = $plan->chargeFor($tenant);
+        $fullPrice = round($charge['amount'] * $months, 2);
 
         // A coupon (2026-12-28) is checked exactly like online checkout, so
         // its limits hold either way. Percentage off applies to the whole
@@ -350,6 +351,9 @@ class TenantManagementService
         if (filled($data['coupon_code'] ?? null)) {
             $coupons = app(CouponService::class);
             $coupon = $coupons->resolveForCheckout((string) $data['coupon_code'], $plan, $tenant);
+            if (! $coupons->usableInCurrency($coupon, $charge['currency'])) {
+                throw ValidationException::withMessages(['coupon_code' => 'This coupon is for '.strtoupper((string) $coupon->currency).' payments and can\'t be used for a '.$charge['currency'].' payment.']);
+            }
             $discount = $coupons->previewDiscount($coupon, $fullPrice);
         }
 
@@ -357,7 +361,7 @@ class TenantManagementService
             ? round((float) $data['amount'], 2)
             : (float) $discount['charge_amount'];
 
-        return DB::transaction(function () use ($tenant, $plan, $months, $amount, $data, $actor, $coupon, $discount, $fullPrice): PlatformBillingPayment {
+        return DB::transaction(function () use ($tenant, $plan, $months, $amount, $data, $actor, $coupon, $discount, $fullPrice, $charge): PlatformBillingPayment {
             $current = $tenant->loadMissing('currentBillingSubscription')->currentBillingSubscription;
             $currentEnd = SubscriptionTimeline::endsAt($current);
             $startsAt = ($currentEnd && $currentEnd->isFuture() && ! SubscriptionTimeline::isLapsed($current))
@@ -372,7 +376,7 @@ class TenantManagementService
                 'billing_plan_id' => $plan->id,
                 'status' => 'active',
                 'amount' => $amount,
-                'currency' => $plan->currency,
+                'currency' => $charge['currency'],
                 'current_period_starts_at' => $startsAt,
                 'current_period_ends_at' => $endsAt,
                 'provider' => 'offline',
@@ -394,7 +398,7 @@ class TenantManagementService
                 'tx_ref' => $txRef,
                 'provider_reference' => $reference,
                 'amount' => $amount,
-                'currency' => $plan->currency,
+                'currency' => $charge['currency'],
                 'status' => 'successful',
                 'paid_at' => now(),
                 'coupon_id' => $coupon?->id,

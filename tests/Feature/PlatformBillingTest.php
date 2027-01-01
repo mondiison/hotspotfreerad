@@ -885,6 +885,49 @@ class PlatformBillingTest extends TestCase
         ]);
     }
 
+    public function test_platform_checkout_charges_the_tenants_regional_price(): void
+    {
+        $this->configurePlatformStripe();
+        config(['services.stripe.base_url' => 'https://api.stripe.com/v1']);
+        Http::fake([
+            'api.stripe.com/v1/checkout/sessions' => fn ($request) => Http::response([
+                'id' => 'cs_platform_usd',
+                'object' => 'checkout.session',
+                'url' => 'https://checkout.stripe.com/c/pay/cs_platform_usd',
+                'client_reference_id' => $request['client_reference_id'],
+            ]),
+        ]);
+        $tenant = Tenant::create(['company_name' => 'US Wifi', 'owner_email' => 'us@example.com', 'country' => 'US', 'currency' => 'USD']);
+        $plan = BillingPlan::where('slug', 'growth')->firstOrFail();
+        $plan->update(['regional_prices' => ['USD' => 25, 'KES' => 3000]]);
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+
+        $this->actingAs($user)
+            ->post(route('admin.billing.payments.checkout'), ['billing_plan_id' => $plan->id])
+            ->assertRedirect('https://checkout.stripe.com/c/pay/cs_platform_usd');
+
+        $payment = PlatformBillingPayment::firstOrFail();
+        $this->assertSame('USD', $payment->currency);
+        $this->assertEquals(25, (float) $payment->amount);
+        Http::assertSent(fn ($request) => str_contains($request->url(), '/checkout/sessions')
+            && $request['line_items'][0]['price_data']['unit_amount'] === 2500
+            && strtolower($request['line_items'][0]['price_data']['currency']) === 'usd');
+    }
+
+    public function test_platform_checkout_falls_back_to_the_base_price_when_the_gateway_cannot_charge_the_regional_currency(): void
+    {
+        $plan = BillingPlan::where('slug', 'growth')->firstOrFail();
+        $plan->update(['regional_prices' => ['USD' => 25, 'KES' => 3000]]);
+        $tenant = Tenant::create(['company_name' => 'KE Wifi', 'owner_email' => 'ke@example.com', 'country' => 'KE', 'currency' => 'KES']);
+
+        $this->assertSame(['amount' => 3000.0, 'currency' => 'KES'], $plan->chargeFor($tenant, 'flutterwave'));
+        $this->assertSame(['amount' => 3000.0, 'currency' => 'KES'], $plan->chargeFor($tenant, 'stripe'));
+        // Squad has neither KES nor USD, so the base NGN price.
+        $this->assertSame('NGN', $plan->chargeFor($tenant, 'squad')['currency']);
+        $this->assertSame('NGN', $plan->chargeFor($tenant, 'monnify')['currency']);
+        $this->assertSame(['amount' => 25.0, 'currency' => 'USD'], $plan->displayPrice('EUR'));
+    }
+
     public function test_tenant_admin_can_start_platform_stripe_subscription_checkout(): void
     {
         $this->configurePlatformStripe();

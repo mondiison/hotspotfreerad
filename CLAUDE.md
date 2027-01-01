@@ -2236,6 +2236,15 @@ Customers are charged in the tenant's currency, so a shop can only use a gateway
 - Wallet mode can't be enabled when the platform's wallet gateway can't charge in the tenant's currency; the Client checkout gateway is validated the same way; the Client app's payment-settings API only lists supported gateways (plus the current one).
 - Platform billing (tenants paying MMS Radius) is unchanged: still NGN.
 
+### International, step 4: regional platform pricing (2027-01-01)
+
+Platform plans (tenants paying MMS Radius) can be priced per currency: `billing_plans.regional_prices` JSON (e.g. `{"USD": 12, "KES": 1500}`) alongside the base `monthly_price`/`currency`. `App\Support\PricingRegions` lists the supported currencies (NGN, USD, KES, GHS, ZAR; NG/KE/GH/ZA map to their own, every other country to USD).
+- **Landing page**: the visitor's currency comes from `?currency=` (remembered a year in the `pricing_currency` cookie), then that cookie, then Cloudflare's `CF-IPCountry` header (mmsradius.com is behind Cloudflare). Each plan shows `BillingPlan::displayPrice()`: that currency, else USD, else the base price. A NGN/USD/KES/GHS/ZAR switcher sits under the pricing heading.
+- **Charging**: `BillingPlan::chargeFor($tenant, ?$gateway)` picks the tenant's own currency if the plan is priced in it (and the gateway can charge it), else USD, else the base price. Used by platform checkout (with the active platform gateway), super-admin plan assignment, trials, offline payments, the tenant's plan list and the dashboard label. A fixed-amount coupon only applies to a payment in its own currency (`CouponService::usableInCurrency()`; a fixed coupon with no currency counts as NGN). The offline bank-transfer details still show the base price, since that account is a Nigerian one.
+- **Super admin intelligence**: `App\Services\ExchangeRateService` fetches today's USD rates from a free keyless API (`services.exchange_rates.url`, default open.er-api.com), cached 12h, with the last good rates kept in `platform_settings` (`exchange_rates.usd`) and shown as stale if a refresh fails. It is only ever a guide, never used to charge. The Billing Plans manager shows, per plan, each regional price, its USD value at today's rate and the % above/below the plan's USD price (or the base price converted, when no USD price is set), and the edit form has a per-currency "Use <suggested>" button (USD price x rate, rounded to a tidy step).
+- Tests set `EXCHANGE_RATES_URL` to empty in `phpunit.xml` so pages that render the plans manager never call the network; `RegionalPricingTest` sets it back and fakes the response.
+- No public self-signup exists (super admins create tenants), so there's no signup step to pre-fill from the detected country.
+
 ### Voucher PDF pages came out scattered or empty (2027-01-01)
 
 Reported: Standard and Compact PDFs from the app were "scattered or empty", while Cut strips worked. Reproduced by rendering the generated PDFs with poppler's `pdftoppm` (installed at `C:\Program Files\poppler`). Standard produced a page with only the header line, and Compact fitted 4 per row instead of 5.

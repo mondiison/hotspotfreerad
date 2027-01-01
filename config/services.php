@@ -183,4 +183,10 @@ return [
         'base_url' => env('STRIPE_BASE_URL', 'https://api.stripe.com/v1'),
     ],
 
+    // Today's USD rates, only for the super admin's regional-price
+    // comparison (App\Services\ExchangeRateService). Free, no API key.
+    'exchange_rates' => [
+        'url' => env('EXCHANGE_RATES_URL', 'https://open.er-api.com/v6/latest/USD'),
+    ],
+
 ];
