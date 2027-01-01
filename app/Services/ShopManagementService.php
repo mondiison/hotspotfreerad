@@ -5,8 +5,10 @@ namespace App\Services;
 use App\Models\Shop;
 use App\Models\User;
 use App\Support\BillingPlanLimits;
+use App\Support\Locales;
 use App\Support\TenantAccess;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class ShopManagementService
 {
@@ -17,6 +19,7 @@ class ShopManagementService
             'name' => ['required', 'string', 'max:255'],
             'location_city' => ['nullable', 'string', 'max:255'],
             'contact_phone' => ['nullable', 'string', 'max:255'],
+            'portal_locale' => ['nullable', Rule::in(array_keys(Locales::SUPPORTED))],
             'is_active' => ['nullable', 'boolean'],
             'allow_test_access' => ['nullable', 'boolean'],
             'auto_recover_mac_changes' => ['nullable', 'boolean'],
@@ -70,6 +73,10 @@ class ShopManagementService
 
         $data['location_city'] = filled($data['location_city'] ?? null) ? $data['location_city'] : null;
         $data['contact_phone'] = filled($data['contact_phone'] ?? null) ? $data['contact_phone'] : null;
+        // Only touched when sent, so callers that don't know this field (the app) leave it alone.
+        if (array_key_exists('portal_locale', $data)) {
+            $data['portal_locale'] = filled($data['portal_locale']) ? strtolower((string) $data['portal_locale']) : null;
+        }
         $data['is_active'] = (bool) ($data['is_active'] ?? false);
         $data['allow_test_access'] = (bool) ($data['allow_test_access'] ?? false);
         $data['auto_recover_mac_changes'] = (bool) ($data['auto_recover_mac_changes'] ?? false);

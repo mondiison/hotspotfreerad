@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Voucher Purchased</title>
+    <title>{{ __('Voucher Purchased') }}</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -22,7 +22,7 @@
         if ($seconds >= 86400) {
             $days = (int) round($seconds / 86400);
 
-            return $days.' '.\Illuminate\Support\Str::plural('day', $days);
+            return $days.' '.trans_choice(':count day|:count days', $days);
         }
 
         if ($seconds >= 3600) {
@@ -34,7 +34,7 @@
 
         $minutes = (int) max(1, round($seconds / 60));
 
-        return $minutes.' '.\Illuminate\Support\Str::plural('minute', $minutes);
+        return $minutes.' '.trans_choice(':count minute|:count minutes', $minutes);
     };
 @endphp
 <body class="min-h-screen bg-zinc-950 text-white antialiased" style="--brand: {{ $brandColor }}" x-data="{ copied: false }">
@@ -45,10 +45,10 @@
             @endif
 
             <div class="p-6">
-                <p class="text-sm font-medium" style="color: var(--brand)">Payment received</p>
-                <h1 class="mt-2 text-2xl font-semibold">Here's your voucher code.</h1>
+                <p class="text-sm font-medium" style="color: var(--brand)">{{ __('Payment received') }}</p>
+                <h1 class="mt-2 text-2xl font-semibold">{{ __('Here\'s your voucher code.') }}</h1>
                 <p class="mt-2 text-sm text-zinc-600">
-                    This wasn't connected to this device -- it's a code you can save, use later, or give to another device/person. Nothing is charged again when it's redeemed.
+                    {{ __('This wasn\'t connected to this device -- it\'s a code you can save, use later, or give to another device/person. Nothing is charged again when it\'s redeemed.') }}
                 </p>
 
                 <div class="mt-5 flex items-center justify-between gap-3 rounded-md border border-zinc-200 bg-zinc-50 px-4 py-4">
@@ -58,24 +58,24 @@
                         class="flex shrink-0 items-center gap-2 rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700"
                         @click="copied = await window.copyText(@js($voucher->code)); setTimeout(() => copied = false, 1800)"
                     >
-                        <span x-show="! copied">Copy</span>
-                        <span x-cloak x-show="copied">Copied</span>
+                        <span x-show="! copied">{{ __('Copy') }}</span>
+                        <span x-cloak x-show="copied">{{ __('Copied') }}</span>
                     </button>
                 </div>
 
                 <dl class="mt-5 space-y-3 text-sm">
                     <div>
-                        <dt class="text-zinc-500">Package</dt>
+                        <dt class="text-zinc-500">{{ __('Package') }}</dt>
                         <dd class="font-medium">{{ $package->name }}</dd>
                     </div>
                     <div>
-                        <dt class="text-zinc-500">Gets you</dt>
-                        <dd class="font-medium">{{ $formatDuration($package->limit_uptime_seconds) }} on {{ $package->speed_limit_profile }}</dd>
+                        <dt class="text-zinc-500">{{ __('Gets you') }}</dt>
+                        <dd class="font-medium">{{ __(':duration on :speed', ['duration' => $formatDuration($package->limit_uptime_seconds), 'speed' => $package->speed_limit_profile]) }}</dd>
                     </div>
                 </dl>
 
                 <div class="mt-6 rounded-md bg-zinc-100 p-4 text-sm text-zinc-700">
-                    To redeem: connect to this hotspot on any device, open the "Have a voucher?" box on the portal, and enter this code.
+                    {{ __('To redeem: connect to this hotspot on any device, open the "Have a voucher?" box on the portal, and enter this code.') }}
                 </div>
             </div>
         </section>

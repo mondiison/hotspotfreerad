@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $shop->name }} Hotspot</title>
+    <title>{{ __(':shop Hotspot', ['shop' => $shop->name]) }}</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -27,16 +27,18 @@
                 </div>
             </div>
 
-            <h1 class="mt-4 text-2xl font-semibold">Connect to Wi-Fi first</h1>
+            <h1 class="mt-4 text-2xl font-semibold">{{ __('Connect to Wi-Fi first') }}</h1>
             <p class="mt-2 text-sm leading-6 text-zinc-600">
-                This link remembers your device once you've connected to the <span class="font-medium text-zinc-950">{{ $shop->name }}</span> hotspot at least once. Join the Wi-Fi, complete the sign-in page that appears, then come back here (or scan this QR code again) to view packages or buy a voucher anytime -- even after your free trial ends.
+                {{ __('This link remembers your device once you\'ve connected to the :shop hotspot at least once. Join the Wi-Fi, complete the sign-in page that appears, then come back here (or scan this QR code again) to view packages or buy a voucher anytime -- even after your free trial ends.', ['shop' => $shop->name]) }}
             </p>
 
             @if ($shop->contactPhone())
                 <a href="tel:{{ $shop->contactPhone() }}" class="mt-4 inline-block text-sm font-medium underline decoration-zinc-300 underline-offset-4" style="color: var(--brand)">
-                    Need help? Call {{ $shop->contactPhone() }}
+                    {{ __('Need help? Call :phone', ['phone' => $shop->contactPhone()]) }}
                 </a>
             @endif
+
+            <x-hotspot.language-switcher class="mt-6 text-zinc-500" />
         </section>
     </main>
 </body>

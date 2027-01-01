@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Renew - {{ $subscriber->shop->name }}</title>
+    <title>{{ __('Renew - :shop', ['shop' => $subscriber->shop->name]) }}</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -29,22 +29,22 @@
                 </div>
             </div>
 
-            <h1 class="mt-4 text-2xl font-semibold">Renew your internet plan</h1>
+            <h1 class="mt-4 text-2xl font-semibold">{{ __('Renew your internet plan') }}</h1>
             <p class="mt-2 text-sm text-zinc-600">
                 @if ($isExpired)
-                    Your plan has expired. Pay below to get back online right away.
+                    {{ __('Your plan has expired. Pay below to get back online right away.') }}
                 @else
-                    Your plan is due to expire soon. Pay below to keep your access running with no interruption.
+                    {{ __('Your plan is due to expire soon. Pay below to keep your access running with no interruption.') }}
                 @endif
             </p>
 
             <dl class="mt-5 space-y-3 text-sm">
                 <div>
-                    <dt class="text-zinc-500">Account</dt>
+                    <dt class="text-zinc-500">{{ __('Account') }}</dt>
                     <dd class="font-mono font-medium">{{ $subscriber->username }}</dd>
                 </div>
                 <div>
-                    <dt class="text-zinc-500">Plan</dt>
+                    <dt class="text-zinc-500">{{ __('Plan') }}</dt>
                     <dd class="font-medium">{{ $subscriber->package->name }}</dd>
                 </div>
                 <div>
@@ -52,7 +52,7 @@
                     <dd class="font-medium">{{ $subscriber->expires_at?->displayTz(\App\Support\DisplayTime::forTenant($subscriber->shop?->tenant))->format('M j, Y g:i A') ?? 'Unknown' }}</dd>
                 </div>
                 <div>
-                    <dt class="text-zinc-500">Amount due</dt>
+                    <dt class="text-zinc-500">{{ __('Amount due') }}</dt>
                     <dd class="text-xl font-semibold">{{ $subscriber->package->currency }} {{ number_format($subscriber->package->price, 2) }}</dd>
                 </div>
             </dl>
@@ -61,13 +61,13 @@
                 @csrf
                 <button class="flex w-full items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium text-white disabled:cursor-wait disabled:opacity-75" style="background-color: var(--brand)" :disabled="paying">
                     <span x-show="paying" x-cloak class="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>
-                    <span x-text="paying ? 'Opening payment...' : 'Pay and renew now'">Pay and renew now</span>
+                    <span x-text="paying ? @js(__('Opening payment...')) : @js(__('Pay and renew now'))">{{ __('Pay and renew now') }}</span>
                 </button>
             </form>
 
             @if ($subscriber->shop->contactPhone())
                 <p class="mt-4 text-center text-xs text-zinc-500">
-                    Having trouble? Call {{ $subscriber->shop->contactPhone() }}.
+                    {{ __('Having trouble? Call :phone.', ['phone' => $subscriber->shop->contactPhone()]) }}
                 </p>
             @endif
         </section>

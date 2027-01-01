@@ -1232,7 +1232,7 @@ class HotspotPortalTest extends TestCase
             ->assertOk()
             ->assertSee('Your balance')
             ->assertSee('1 GB') // 2 GB cap minus 1 GB used
-            ->assertSee("You're already connected on this plan", false)
+            ->assertSee("You're already connected on this plan")
             ->assertDontSee('Reopen a website');
     }
 
@@ -3118,7 +3118,7 @@ class HotspotPortalTest extends TestCase
             'tx_ref' => $payment->tx_ref,
         ])
             ->assertOk()
-            ->assertSee("Here's your voucher code.", false)
+            ->assertSee("Here's your voucher code.")
             ->assertSee('One Hour Ultra')
             ->assertDontSee('Access provisioned')
             ->assertDontSee('id="mikrotik-login"', false);

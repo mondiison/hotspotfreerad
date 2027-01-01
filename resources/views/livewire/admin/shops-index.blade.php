@@ -146,6 +146,18 @@
                         <flux:error name="contact_phone" />
                     </flux:field>
 
+                    <flux:field>
+                        <flux:label>{{ __('Portal language') }}</flux:label>
+                        <flux:select wire:model="portal_locale">
+                            <flux:select.option value="">{{ __('Automatic (customer\'s phone language)') }}</flux:select.option>
+                            @foreach (\App\Support\Locales::SUPPORTED as $code => $languageName)
+                                <flux:select.option value="{{ $code }}">{{ $languageName }}</flux:select.option>
+                            @endforeach
+                        </flux:select>
+                        <flux:description>{{ __('The language the Wi-Fi portal opens in. Customers can still switch language at the bottom of the page.') }}</flux:description>
+                        <flux:error name="portal_locale" />
+                    </flux:field>
+
                     <flux:checkbox wire:model.live="is_active" label="Active" />
 
                     <flux:field class="md:col-span-2">

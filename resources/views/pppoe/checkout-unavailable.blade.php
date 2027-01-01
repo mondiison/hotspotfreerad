@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Checkout - {{ $subscriber->shop->name }}</title>
+    <title>{{ __('Checkout - :shop', ['shop' => $subscriber->shop->name]) }}</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -25,25 +25,25 @@
                 <p class="text-sm font-medium" style="color: var(--brand)">{{ $tenant->company_name }}</p>
             </div>
 
-            <h1 class="mt-4 text-2xl font-semibold">Payment could not start</h1>
-            <p class="mt-2 text-sm text-zinc-600">A pending payment was created, but online checkout could not continue.</p>
+            <h1 class="mt-4 text-2xl font-semibold">{{ __('Payment could not start') }}</h1>
+            <p class="mt-2 text-sm text-zinc-600">{{ __('A pending payment was created, but online checkout could not continue.') }}</p>
 
             <dl class="mt-5 space-y-3 text-sm">
                 <div>
-                    <dt class="text-zinc-500">Account</dt>
+                    <dt class="text-zinc-500">{{ __('Account') }}</dt>
                     <dd class="font-mono font-medium">{{ $subscriber->username }}</dd>
                 </div>
                 <div>
-                    <dt class="text-zinc-500">Transaction reference</dt>
+                    <dt class="text-zinc-500">{{ __('Transaction reference') }}</dt>
                     <dd class="font-mono text-xs font-medium">{{ $payment->tx_ref }}</dd>
                 </div>
             </dl>
 
             <div class="mt-6 rounded-md bg-amber-50 p-4 text-sm leading-6 text-amber-800">
                 @if (($checkoutUnavailableReason ?? null) === 'missing_credentials')
-                    This shop has no complete gateway client ID and client secret saved. Contact the operator.
+                    {{ __('This shop has no complete gateway client ID and client secret saved. Contact the operator.') }}
                 @elseif (($checkoutUnavailableReason ?? null) === 'missing_manual_bank_details')
-                    Manual bank transfer is selected for this shop, but bank name, account name, or account number is missing. Contact the operator.
+                    {{ __('Manual bank transfer is selected for this shop, but bank name, account name, or account number is missing. Contact the operator.') }}
                 @elseif (($checkoutUnavailableReason ?? null) === 'missing_gateway_secret_key')
                     {{ $shop->paymentGatewayName() }} checkout needs the gateway secret key. Contact the operator.
                 @elseif (($checkoutUnavailableReason ?? null) === 'currency_not_supported')
@@ -51,14 +51,14 @@
                 @elseif (($checkoutUnavailableReason ?? null) === 'gateway_not_live')
                     {{ $shop->paymentGatewayName() }} has been selected for this shop, but its checkout adapter is not live yet. Contact the operator.
                 @elseif (($checkoutUnavailableReason ?? null) === 'missing_checkout_url')
-                    The payment gateway accepted the request, but did not return a checkout link. Contact the operator.
+                    {{ __('The payment gateway accepted the request, but did not return a checkout link. Contact the operator.') }}
                 @else
-                    Gateway checkout could not start. Contact the operator, or try again in a moment.
+                    {{ __('Gateway checkout could not start. Contact the operator, or try again in a moment.') }}
                 @endif
             </div>
 
             @if ($shop->contactPhone())
-                <p class="mt-4 text-center text-xs text-zinc-500">Call {{ $shop->contactPhone() }} for help.</p>
+                <p class="mt-4 text-center text-xs text-zinc-500">{{ __('Call :phone for help.', ['phone' => $shop->contactPhone()]) }}</p>
             @endif
         </section>
     </main>

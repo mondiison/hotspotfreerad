@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Checkout - {{ $shop->name }}</title>
+    <title>{{ __('Checkout - :shop', ['shop' => $shop->name]) }}</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -28,7 +28,7 @@
                 @endif
 
                 <div class="mt-6">
-                    <p class="text-sm text-zinc-400">Hotspot location</p>
+                    <p class="text-sm text-zinc-400">{{ __('Hotspot location') }}</p>
                     <p class="mt-1 text-xl font-semibold">{{ $shop->name }}</p>
                 </div>
             </div>
@@ -42,49 +42,49 @@
                 @endif
                 <p class="text-sm font-medium" style="color: var(--brand)">{{ $tenant->company_name }}</p>
             </div>
-            <h1 class="mt-2 text-2xl font-semibold">Confirm internet access</h1>
-            <p class="mt-2 text-sm text-zinc-600">A pending payment has been created, but online checkout could not continue from this hotspot.</p>
+            <h1 class="mt-2 text-2xl font-semibold">{{ __('Confirm internet access') }}</h1>
+            <p class="mt-2 text-sm text-zinc-600">{{ __('A pending payment has been created, but online checkout could not continue from this hotspot.') }}</p>
 
             <dl class="mt-5 space-y-3 text-sm">
                 <div>
-                    <dt class="text-zinc-500">Package</dt>
+                    <dt class="text-zinc-500">{{ __('Package') }}</dt>
                     <dd class="font-medium">{{ $package->name }}</dd>
                 </div>
                 <div>
-                    <dt class="text-zinc-500">Amount</dt>
+                    <dt class="text-zinc-500">{{ __('Amount') }}</dt>
                     <dd class="font-medium">{{ $payment->currency }} {{ number_format($payment->amount, 2) }}</dd>
                 </div>
                 <div>
-                    <dt class="text-zinc-500">Transaction reference</dt>
+                    <dt class="text-zinc-500">{{ __('Transaction reference') }}</dt>
                     <dd class="font-mono text-xs font-medium">{{ $payment->tx_ref }}</dd>
                 </div>
                 <div>
-                    <dt class="text-zinc-500">Device</dt>
+                    <dt class="text-zinc-500">{{ __('Device') }}</dt>
                     <dd class="font-mono text-xs font-medium">{{ $macAddress }}</dd>
                 </div>
             </dl>
 
             <div class="mt-6 rounded-md bg-amber-50 p-4 text-sm leading-6 text-amber-800">
                 @if (($checkoutUnavailableReason ?? null) === 'missing_credentials')
-                    This shop has no complete gateway client ID and client secret saved for hotspot customer payments. Check Payment Setup for {{ $shop->name }}.
+                    {{ __('This shop has no complete gateway client ID and client secret saved for hotspot customer payments. Check Payment Setup for :shop.', ['shop' => $shop->name]) }}
                 @elseif (($checkoutUnavailableReason ?? null) === 'missing_manual_bank_details')
-                    Manual bank transfer is selected for this shop, but bank name, account name, or account number is missing. Ask the hotspot operator to complete Payment Setup for {{ $shop->name }}.
+                    {{ __('Manual bank transfer is selected for this shop, but bank name, account name, or account number is missing. Ask the hotspot operator to complete Payment Setup for :shop.', ['shop' => $shop->name]) }}
                 @elseif (($checkoutUnavailableReason ?? null) === 'missing_gateway_secret_key')
-                    {{ $shop->paymentGatewayName() }} checkout needs the tenant gateway secret key. Ask the hotspot operator to add it under Payment Setup for {{ $shop->name }}.
+                    {{ __(':gateway checkout needs the tenant gateway secret key. Ask the hotspot operator to add it under Payment Setup for :shop.', ['gateway' => $shop->paymentGatewayName(), 'shop' => $shop->name]) }}
                 @elseif (($checkoutUnavailableReason ?? null) === 'currency_not_supported')
                     {{ $shop->paymentGatewayName() }} can't take payments in {{ $package->currency }}. Ask the hotspot operator to choose a payment gateway that supports {{ $package->currency }} under Payment Setup for {{ $shop->name }}.
                 @elseif (($checkoutUnavailableReason ?? null) === 'gateway_not_live')
                     {{ $shop->paymentGatewayName() }} has been selected for this shop, but its checkout adapter is not live yet. Ask the hotspot operator to switch this shop to a live gateway.
                 @elseif (($checkoutUnavailableReason ?? null) === 'missing_checkout_url')
-                    The payment gateway accepted the payment request, but did not return a checkout link. Check the tenant gateway account/payment method configuration.
+                    {{ __('The payment gateway accepted the payment request, but did not return a checkout link. Check the tenant gateway account/payment method configuration.') }}
                 @elseif (($checkoutUnavailableReason ?? null) === 'missing_card_secret_key')
-                    Card checkout needs the tenant gateway secret key. Ask the hotspot operator to add it under Payment Setup for {{ $shop->name }}.
+                    {{ __('Card checkout needs the tenant gateway secret key. Ask the hotspot operator to add it under Payment Setup for :shop.', ['shop' => $shop->name]) }}
                 @elseif (($checkoutUnavailableReason ?? null) === 'invalid_card_secret_key')
-                    The payment gateway rejected the saved card checkout secret key. Check Payment Setup for {{ $shop->name }} and paste the hosted checkout Secret Key, not the client secret.
+                    {{ __('The payment gateway rejected the saved card checkout secret key. Check Payment Setup for :shop and paste the hosted checkout Secret Key, not the client secret.', ['shop' => $shop->name]) }}
                 @elseif (($checkoutUnavailableReason ?? null) === 'invalid_gateway_secret_key')
-                    {{ $shop->paymentGatewayName() }} rejected the saved secret key. Check Payment Setup for {{ $shop->name }} and paste the correct secret key for this gateway.
+                    {{ __(':gateway rejected the saved secret key. Check Payment Setup for :shop and paste the correct secret key for this gateway.', ['gateway' => $shop->paymentGatewayName(), 'shop' => $shop->name]) }}
                 @else
-                    Gateway checkout could not start even though credentials were found for {{ $credentialSource['label'] ?? $shop->name }}. Check the saved client ID/secret, payment method, and Laravel logs.
+                    {{ __('Gateway checkout could not start even though credentials were found for :source. Check the saved client ID/secret, payment method, and Laravel logs.', ['source' => $credentialSource['label'] ?? $shop->name]) }}
                 @endif
             </div>
 
@@ -101,7 +101,7 @@
                         <input type="hidden" name="link-orig" value="{{ $originalUrl }}">
                     @endif
                     <button class="w-full rounded-md px-4 py-2 text-sm font-medium text-white" style="background-color: var(--brand)">
-                        Start test access
+                        {{ __('Start test access') }}
                     </button>
                 </form>
             @endif

@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>POS Access - {{ $shop->name }}</title>
+    <title>{{ __('POS Access - :shop', ['shop' => $shop->name]) }}</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -38,33 +38,33 @@
             </div>
 
             @if (! $device)
-                <p class="mt-4 text-sm font-medium text-red-600">Not allowed on this network</p>
-                <h1 class="mt-2 text-2xl font-semibold">This device is not registered for POS access.</h1>
-                <p class="mt-2 text-sm text-zinc-600">Ask your administrator to register this device's MAC address before connecting it here.</p>
+                <p class="mt-4 text-sm font-medium text-red-600">{{ __('Not allowed on this network') }}</p>
+                <h1 class="mt-2 text-2xl font-semibold">{{ __('This device is not registered for POS access.') }}</h1>
+                <p class="mt-2 text-sm text-zinc-600">{{ __('Ask your administrator to register this device\'s MAC address before connecting it here.') }}</p>
             @elseif ($isExpired)
-                <p class="mt-4 text-sm font-medium text-red-600">POS package expired</p>
-                <h1 class="mt-2 text-2xl font-semibold">This POS device's package has expired.</h1>
-                <p class="mt-2 text-sm text-zinc-600">Internet access for this terminal has been suspended. Contact your administrator to renew it.</p>
+                <p class="mt-4 text-sm font-medium text-red-600">{{ __('POS package expired') }}</p>
+                <h1 class="mt-2 text-2xl font-semibold">{{ __('This POS device\'s package has expired.') }}</h1>
+                <p class="mt-2 text-sm text-zinc-600">{{ __('Internet access for this terminal has been suspended. Contact your administrator to renew it.') }}</p>
             @else
-                <p class="mt-4 text-sm font-medium text-amber-600">Reconnecting</p>
-                <h1 class="mt-2 text-2xl font-semibold">This POS device is registered but not connected yet.</h1>
-                <p class="mt-2 text-sm text-zinc-600">We're connecting this device now. Wait a few seconds, then close this page and open any website. If this page keeps coming back, contact your administrator.</p>
+                <p class="mt-4 text-sm font-medium text-amber-600">{{ __('Reconnecting') }}</p>
+                <h1 class="mt-2 text-2xl font-semibold">{{ __('This POS device is registered but not connected yet.') }}</h1>
+                <p class="mt-2 text-sm text-zinc-600">{{ __('We\'re connecting this device now. Wait a few seconds, then close this page and open any website. If this page keeps coming back, contact your administrator.') }}</p>
             @endif
 
             <dl class="mt-5 space-y-3 text-sm">
                 @if ($device)
                     <div>
-                        <dt class="text-zinc-500">Device</dt>
+                        <dt class="text-zinc-500">{{ __('Device') }}</dt>
                         <dd class="font-medium">{{ $device->device_name ?: 'Unnamed device' }}</dd>
                     </div>
                 @endif
                 <div>
-                    <dt class="text-zinc-500">MAC address</dt>
+                    <dt class="text-zinc-500">{{ __('MAC address') }}</dt>
                     <dd class="font-mono text-xs font-medium">{{ $macAddress }}</dd>
                 </div>
                 @if ($device?->package)
                     <div>
-                        <dt class="text-zinc-500">Package</dt>
+                        <dt class="text-zinc-500">{{ __('Package') }}</dt>
                         <dd class="font-medium">{{ $device->package->name }}</dd>
                     </div>
                 @endif
@@ -77,7 +77,7 @@
             </dl>
 
             <div class="mt-6 rounded-md bg-zinc-100 p-4 text-sm text-zinc-700">
-                This SSID/port is for registered POS terminals only. Renewals and new registrations are handled by your administrator, not through this page.
+                {{ __('This SSID/port is for registered POS terminals only. Renewals and new registrations are handled by your administrator, not through this page.') }}
             </div>
 
             <div class="mt-6">
@@ -87,7 +87,7 @@
                     target="_blank"
                     rel="noopener"
                 >
-                    Message support on WhatsApp
+                    {{ __('Message support on WhatsApp') }}
                 </a>
             </div>
         </section>

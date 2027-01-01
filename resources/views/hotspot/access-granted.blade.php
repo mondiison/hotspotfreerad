@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Access Granted</title>
+    <title>{{ __('Access Granted') }}</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -16,13 +16,13 @@
 
     $formatDuration = function (?int $seconds): string {
         if (! $seconds) {
-            return '0 minutes';
+            return __('0 minutes');
         }
 
         if ($seconds >= 86400) {
             $days = (int) round($seconds / 86400);
 
-            return $days.' '.\Illuminate\Support\Str::plural('day', $days);
+            return $days.' '.trans_choice(':count day|:count days', $days);
         }
 
         if ($seconds >= 3600) {
@@ -34,12 +34,12 @@
 
         $minutes = (int) max(1, round($seconds / 60));
 
-        return $minutes.' '.\Illuminate\Support\Str::plural('minute', $minutes);
+        return $minutes.' '.trans_choice(':count minute|:count minutes', $minutes);
     };
 
     $formatData = function (?int $bytes): string {
         if ($bytes === null) {
-            return 'Unlimited';
+            return __('Unlimited');
         }
 
         return number_format($bytes / 1073741824, $bytes % 1073741824 === 0 ? 0 : 1).' GB';
@@ -53,18 +53,18 @@
             @endif
 
             <div class="p-6">
-                <p class="text-sm font-medium" style="color: var(--brand)">Access provisioned</p>
-                <h1 class="mt-2 text-2xl font-semibold">{{ $package->name }} is ready for this device.</h1>
+                <p class="text-sm font-medium" style="color: var(--brand)">{{ __('Access provisioned') }}</p>
+                <h1 class="mt-2 text-2xl font-semibold">{{ __(':plan is ready for this device.', ['plan' => $package->name]) }}</h1>
                 @if ($tenant)
-                    <p class="mt-2 text-sm text-zinc-600">{{ $tenant->company_name }} hotspot access has been added for this device.</p>
+                    <p class="mt-2 text-sm text-zinc-600">{{ __(':name hotspot access has been added for this device.', ['name' => $tenant->company_name]) }}</p>
                 @endif
                 <dl class="mt-5 space-y-3 text-sm">
                     <div>
-                        <dt class="text-zinc-500">Device</dt>
+                        <dt class="text-zinc-500">{{ __('Device') }}</dt>
                         <dd class="font-mono font-medium">{{ $macAddress }}</dd>
                     </div>
                     <div>
-                        <dt class="text-zinc-500">Expires</dt>
+                        <dt class="text-zinc-500">{{ __('Expires') }}</dt>
                         <dd class="font-medium">{{ $subscription->expires_at->toDayDateTimeString() }}</dd>
                     </div>
                 </dl>
@@ -78,14 +78,14 @@
                 --}}
                 @if ($balance ?? null)
                     <div class="mt-5 rounded-lg border border-zinc-200 bg-zinc-50 p-4">
-                        <p class="text-sm font-medium text-zinc-900">Your balance</p>
+                        <p class="text-sm font-medium text-zinc-900">{{ __('Your balance') }}</p>
                         <dl class="mt-3 grid grid-cols-2 gap-3 text-sm">
                             <div class="rounded-md bg-white p-3">
-                                <dt class="text-xs text-zinc-500">Time left</dt>
+                                <dt class="text-xs text-zinc-500">{{ __('Time left') }}</dt>
                                 <dd class="mt-1 font-semibold text-zinc-950">{{ $formatDuration($balance['seconds_remaining']) }}</dd>
                             </div>
                             <div class="rounded-md bg-white p-3">
-                                <dt class="text-xs text-zinc-500">Data left</dt>
+                                <dt class="text-xs text-zinc-500">{{ __('Data left') }}</dt>
                                 <dd class="mt-1 font-semibold text-zinc-950">{{ $formatData($balance['data_remaining_bytes']) }}</dd>
                             </div>
                         </dl>
@@ -125,8 +125,8 @@
                             <div class="flex items-center gap-3">
                                 <span class="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-900"></span>
                                 <div>
-                                    <p class="font-medium text-zinc-950">Connecting this device...</p>
-                                    <p class="mt-1 text-xs text-zinc-500">You will be returned to the hotspot gateway automatically.</p>
+                                    <p class="font-medium text-zinc-950">{{ __('Connecting this device...') }}</p>
+                                    <p class="mt-1 text-xs text-zinc-500">{{ __('You will be returned to the hotspot gateway automatically.') }}</p>
                                 </div>
                             </div>
                         </div>
@@ -138,7 +138,7 @@
                                 <input type="hidden" name="dst" value="{{ $originalUrl }}">
                             @endif
                             <button class="w-full rounded-md px-4 py-2 text-sm font-medium text-white" style="background-color: var(--brand)">
-                                Connect now
+                                {{ __('Connect now') }}
                             </button>
                         </form>
 
@@ -150,8 +150,8 @@
                             <div class="flex items-center gap-3">
                                 <span class="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-900"></span>
                                 <div>
-                                    <p class="font-medium text-zinc-950">Connecting this device...</p>
-                                    <p class="mt-1 text-xs text-zinc-500">You will be returned to the hotspot gateway automatically.</p>
+                                    <p class="font-medium text-zinc-950">{{ __('Connecting this device...') }}</p>
+                                    <p class="mt-1 text-xs text-zinc-500">{{ __('You will be returned to the hotspot gateway automatically.') }}</p>
                                 </div>
                             </div>
                         </div>
@@ -175,7 +175,7 @@
                                 <input type="hidden" name="dst" value="{{ $originalUrl }}">
                             @endif
                             <button class="w-full rounded-md px-4 py-2 text-sm font-medium text-white" style="background-color: var(--brand)">
-                                Connect now
+                                {{ __('Connect now') }}
                             </button>
                         </form>
 
@@ -193,11 +193,11 @@
                         re-grant case.
                     --}}
                     <div class="mt-6 rounded-md bg-zinc-100 p-4 text-sm text-zinc-700">
-                        You're already connected on this plan -- your balance is above.
+                        {{ __('You\'re already connected on this plan -- your balance is above.') }}
                     </div>
                 @else
                     <div class="mt-6 rounded-md bg-zinc-100 p-4 text-sm text-zinc-700">
-                        Access has been added in RADIUS. Reopen a website from this phone to let MikroTik authenticate the device.
+                        {{ __('Access has been added in RADIUS. Reopen a website from this phone to let MikroTik authenticate the device.') }}
                     </div>
                 @endif
 
@@ -216,7 +216,7 @@
                 --}}
                 @if ($package->is_system && $originalUrl)
                     <a href="{{ $originalUrl }}" class="mt-4 block text-center text-sm font-medium underline decoration-zinc-300 underline-offset-4" style="color: var(--brand)">
-                        View packages
+                        {{ __('View packages') }}
                     </a>
                 @endif
 
@@ -232,8 +232,8 @@
                 --}}
                 @if (($connectUrl ?? null) && ($connectQrSvg ?? null))
                     <div class="mt-5 rounded-lg border border-zinc-200 bg-zinc-50 p-4 text-center">
-                        <p class="text-sm font-medium text-zinc-900">Save this for later</p>
-                        <p class="mt-1 text-xs leading-5 text-zinc-500">Scan with another device, or bookmark the link below, to view packages or buy a voucher anytime -- even after this trial ends.</p>
+                        <p class="text-sm font-medium text-zinc-900">{{ __('Save this for later') }}</p>
+                        <p class="mt-1 text-xs leading-5 text-zinc-500">{{ __('Scan with another device, or bookmark the link below, to view packages or buy a voucher anytime -- even after this trial ends.') }}</p>
                         <div class="mt-3 flex justify-center">
                             <div class="[&_svg]:h-32 [&_svg]:w-32 rounded-md border border-zinc-200 bg-white p-2">
                                 {!! $connectQrSvg !!}

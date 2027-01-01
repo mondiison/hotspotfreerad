@@ -59,10 +59,11 @@ use App\Http\Controllers\TenantPublicSiteController;
 use App\Http\Controllers\TestimonialSubmissionController;
 use App\Http\Middleware\AuthorizeClient;
 use App\Http\Middleware\AuthorizeTenantStaff;
+use App\Http\Middleware\SetPublicLocale;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', MarketingController::class)->name('home');
+Route::get('/', MarketingController::class)->middleware(SetPublicLocale::class)->name('home');
 
 // Public legal pages (2026-12-27); defined before the /{tenant:slug} catch-all.
 Route::view('/privacy', 'legal.privacy')->name('privacy');
@@ -95,26 +96,29 @@ Route::middleware('auth')->group(function () {
     Route::post('/look', LookController::class)->name('look.toggle');
 });
 
-Route::get('/hotspot/portal', [PortalController::class, 'show'])->name('hotspot.portal');
-Route::get('/hotspot/go/{token}', [PortalController::class, 'connect'])->name('hotspot.connect');
-Route::get('/hotspot/login-page', [PortalController::class, 'loginPage'])->name('hotspot.login-page');
-Route::post('/hotspot/pay', [PortalController::class, 'pay'])->name('hotspot.pay');
-Route::post('/hotspot/payment/bank-transfer/check', [PortalController::class, 'checkBankTransfer'])->name('hotspot.payment.bank-transfer.check');
-Route::post('/hotspot/payment/verify', [PortalController::class, 'verify'])->name('hotspot.payment.verify');
-Route::get('/hotspot/payment/callback', [PortalController::class, 'callback'])->name('hotspot.payment.callback');
-Route::post('/hotspot/payment/webhook', [PortalController::class, 'webhook'])
-    ->withoutMiddleware([ValidateCsrfToken::class])
-    ->name('hotspot.payment.webhook');
-Route::post('/hotspot/grant', [PortalController::class, 'grant'])->name('hotspot.grant');
-Route::post('/hotspot/trial/start', [PortalController::class, 'startTrial'])->name('hotspot.trial.start');
-Route::post('/hotspot/voucher/redeem', [PortalController::class, 'redeemVoucher'])->name('hotspot.voucher.redeem');
+// Public pages pick their language (international step 5): see SetPublicLocale.
+Route::middleware(SetPublicLocale::class)->group(function () {
+    Route::get('/hotspot/portal', [PortalController::class, 'show'])->name('hotspot.portal');
+    Route::get('/hotspot/go/{token}', [PortalController::class, 'connect'])->name('hotspot.connect');
+    Route::get('/hotspot/login-page', [PortalController::class, 'loginPage'])->name('hotspot.login-page');
+    Route::post('/hotspot/pay', [PortalController::class, 'pay'])->name('hotspot.pay');
+    Route::post('/hotspot/payment/bank-transfer/check', [PortalController::class, 'checkBankTransfer'])->name('hotspot.payment.bank-transfer.check');
+    Route::post('/hotspot/payment/verify', [PortalController::class, 'verify'])->name('hotspot.payment.verify');
+    Route::get('/hotspot/payment/callback', [PortalController::class, 'callback'])->name('hotspot.payment.callback');
+    Route::post('/hotspot/payment/webhook', [PortalController::class, 'webhook'])
+        ->withoutMiddleware([ValidateCsrfToken::class])
+        ->name('hotspot.payment.webhook');
+    Route::post('/hotspot/grant', [PortalController::class, 'grant'])->name('hotspot.grant');
+    Route::post('/hotspot/trial/start', [PortalController::class, 'startTrial'])->name('hotspot.trial.start');
+    Route::post('/hotspot/voucher/redeem', [PortalController::class, 'redeemVoucher'])->name('hotspot.voucher.redeem');
+});
 
 // "can we have preview of the template on mobile" (2026-12-12) --
 // reachable only via a Laravel signed URL (see
 // Api\HotspotTemplateController::previewUrl()), never the admin auth
 // guard -- the mobile app has no web session cookie to carry here.
 Route::get('/hotspot-template-preview/{shop}', [HotspotTemplatePreviewController::class, 'show'])
-    ->middleware('signed')
+    ->middleware(['signed', SetPublicLocale::class])
     ->name('hotspot-template-preview');
 
 // 2026-11-10: the "pay to renew" email link -- deliberately NOT nested
@@ -122,8 +126,10 @@ Route::get('/hotspot-template-preview/{shop}', [HotspotTemplatePreviewController
 // concept at all (see PppoeRenewalController's own docblock). Reuses the
 // existing /hotspot/payment/callback|verify|webhook routes for gateway
 // confirmation rather than duplicating them.
-Route::get('/pppoe/renew/{token}', [PppoeRenewalController::class, 'show'])->name('pppoe.renewal.show');
-Route::post('/pppoe/renew/{token}', [PppoeRenewalController::class, 'pay'])->name('pppoe.renewal.pay');
+Route::middleware(SetPublicLocale::class)->group(function () {
+    Route::get('/pppoe/renew/{token}', [PppoeRenewalController::class, 'show'])->name('pppoe.renewal.show');
+    Route::post('/pppoe/renew/{token}', [PppoeRenewalController::class, 'pay'])->name('pppoe.renewal.pay');
+});
 Route::post('/billing/payment/webhook', [BillingController::class, 'webhook'])
     ->withoutMiddleware([ValidateCsrfToken::class])
     ->name('billing.payment.webhook');

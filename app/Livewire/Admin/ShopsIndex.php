@@ -43,6 +43,8 @@ class ShopsIndex extends Component
 
     public string $contact_phone = '';
 
+    public string $portal_locale = '';
+
     public bool $is_active = true;
 
     public bool $allow_test_access = false;
@@ -106,6 +108,7 @@ class ShopsIndex extends Component
         $this->name = (string) $shop->name;
         $this->location_city = (string) $shop->location_city;
         $this->contact_phone = (string) $shop->contact_phone;
+        $this->portal_locale = (string) $shop->portal_locale;
         $this->is_active = (bool) $shop->is_active;
         $this->allow_test_access = (bool) $shop->allow_test_access;
         $this->auto_recover_mac_changes = (bool) $shop->auto_recover_mac_changes;
@@ -227,6 +230,7 @@ class ShopsIndex extends Component
             'name',
             'location_city',
             'contact_phone',
+            'portal_locale',
         ]);
         $this->is_active = true;
         $this->allow_test_access = false;

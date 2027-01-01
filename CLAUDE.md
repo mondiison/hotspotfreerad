@@ -2245,6 +2245,16 @@ Platform plans (tenants paying MMS Radius) can be priced per currency: `billing_
 - Tests set `EXCHANGE_RATES_URL` to empty in `phpunit.xml` so pages that render the plans manager never call the network; `RegionalPricingTest` sets it back and fakes the response.
 - No public self-signup exists (super admins create tenants), so there's no signup step to pre-fill from the detected country.
 
+### International, step 5: translations, phase 1, the customer Wi-Fi portal (2027-01-01)
+
+Seven languages: English, French, Portuguese, Swahili, Hausa, Yoruba, Igbo (`App\Support\Locales::SUPPORTED`). Laravel JSON translations with the English text as the key (`lang/{code}.json`; there is no `en.json`, and any missing string falls back to English).
+- **Which language**: `App\Http\Middleware\SetPublicLocale` (on the `/hotspot/*` routes, PPPoE renewal, the template preview and `/`): the visitor's `?lang=` choice (remembered a year in the `lang` cookie), then the shop's `shops.portal_locale` (looked up from `nasid`, or the router token on `/hotspot/go/{token}`), then the browser's Accept-Language, then English. `portal_locale` null means automatic; it is set on both shop edit forms. `ShopManagementService::normalize()` only touches it when the key is sent, so the app's shop edit leaves it alone.
+- **What is translated**: every page under `resources/views/hotspot/` and `resources/views/pppoe/`, the Alpine button labels (`@js(__(...))` inside `x-text`), durations (`trans_choice(':count day|:count days', ...)`), and the customer-facing PHP messages (voucher errors in `VoucherManagementService::redeem()`, trial/phone/payment status messages in `PortalController`). A language picker sits at the bottom of the portal and the "connect first" page (`<x-hotspot.language-switcher>`).
+- **Writing new portal text**: wrap it in `__()`, use named placeholders (`__('Device :mac', ['mac' => $mac])`), never split one sentence across several `__()` calls, and add the key to all six JSON files. Because `__()` output is escaped, a test asserting a sentence with an apostrophe must use `assertSee($text)` (escaped), not `assertSee($text, false)`.
+- **Tooling gotcha**: the Bash tool collapses backslashes inside heredocs, which silently broke several regexes while building this and blanked files when a failed `preg_replace` returned null. Write regex-heavy scripts with the Write tool, and never write a file from an unchecked `preg_replace` result.
+- **Quality**: translations were written by Claude, not professional translators. French and Portuguese should read well; Swahili, Hausa, Yoruba and Igbo need a native speaker's review before being promoted.
+- **Not yet translated**: the landing page, the web admin, both mobile apps and emails (later phases).
+
 ### Voucher PDF pages came out scattered or empty (2027-01-01)
 
 Reported: Standard and Compact PDFs from the app were "scattered or empty", while Cut strips worked. Reproduced by rendering the generated PDFs with poppler's `pdftoppm` (installed at `C:\Program Files\poppler`). Standard produced a page with only the header line, and Compact fitted 4 per row instead of 5.

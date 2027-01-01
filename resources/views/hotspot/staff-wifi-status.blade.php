@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Wi-Fi Access - {{ $shop->name }}</title>
+    <title>{{ __('Wi-Fi Access - :shop', ['shop' => $shop->name]) }}</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -38,32 +38,32 @@
             </div>
 
             @if (! $device)
-                <p class="mt-4 text-sm font-medium text-red-600">Not allowed on this network</p>
-                <h1 class="mt-2 text-2xl font-semibold">This device is not registered for {{ strtolower($networkLabel) }} Wi-Fi access.</h1>
-                <p class="mt-2 text-sm text-zinc-600">Ask your administrator to register this device's MAC address before connecting it here.</p>
+                <p class="mt-4 text-sm font-medium text-red-600">{{ __('Not allowed on this network') }}</p>
+                <h1 class="mt-2 text-2xl font-semibold">{{ __('This device is not registered for :network Wi-Fi access.', ['network' => __(strtolower($networkLabel))]) }}</h1>
+                <p class="mt-2 text-sm text-zinc-600">{{ __('Ask your administrator to register this device\'s MAC address before connecting it here.') }}</p>
             @elseif ($isExpired)
-                <p class="mt-4 text-sm font-medium text-red-600">{{ $networkLabel }} Wi-Fi access expired</p>
-                <h1 class="mt-2 text-2xl font-semibold">This device's {{ strtolower($networkLabel) }} Wi-Fi access has expired.</h1>
-                <p class="mt-2 text-sm text-zinc-600">Contact your administrator to extend access for this device.</p>
+                <p class="mt-4 text-sm font-medium text-red-600">{{ __(':network Wi-Fi access expired', ['network' => __($networkLabel)]) }}</p>
+                <h1 class="mt-2 text-2xl font-semibold">{{ __('This device\'s :network Wi-Fi access has expired.', ['network' => __(strtolower($networkLabel))]) }}</h1>
+                <p class="mt-2 text-sm text-zinc-600">{{ __('Contact your administrator to extend access for this device.') }}</p>
             @else
-                <p class="mt-4 text-sm font-medium text-amber-600">Reconnecting</p>
-                <h1 class="mt-2 text-2xl font-semibold">This device is trusted but not connected yet.</h1>
-                <p class="mt-2 text-sm text-zinc-600">We're connecting this device now. Wait a few seconds, then close this page and open any website. If this page keeps coming back, contact your administrator.</p>
+                <p class="mt-4 text-sm font-medium text-amber-600">{{ __('Reconnecting') }}</p>
+                <h1 class="mt-2 text-2xl font-semibold">{{ __('This device is trusted but not connected yet.') }}</h1>
+                <p class="mt-2 text-sm text-zinc-600">{{ __('We\'re connecting this device now. Wait a few seconds, then close this page and open any website. If this page keeps coming back, contact your administrator.') }}</p>
             @endif
 
             <dl class="mt-5 space-y-3 text-sm">
                 @if ($device)
                     <div>
-                        <dt class="text-zinc-500">Device</dt>
+                        <dt class="text-zinc-500">{{ __('Device') }}</dt>
                         <dd class="font-medium">{{ $device->device_name ?: 'Unnamed device' }}</dd>
                     </div>
                 @endif
                 <div>
-                    <dt class="text-zinc-500">MAC address</dt>
+                    <dt class="text-zinc-500">{{ __('MAC address') }}</dt>
                     <dd class="font-mono text-xs font-medium">{{ $macAddress }}</dd>
                 </div>
                 <div>
-                    <dt class="text-zinc-500">Network</dt>
+                    <dt class="text-zinc-500">{{ __('Network') }}</dt>
                     <dd class="font-medium">{{ $networkLabel }}</dd>
                 </div>
                 @if ($device?->expires_at)
@@ -75,7 +75,7 @@
             </dl>
 
             <div class="mt-6 rounded-md bg-zinc-100 p-4 text-sm text-zinc-700">
-                This network is for registered {{ strtolower($networkLabel) }} devices only. Extending access is handled by your administrator, not through this page.
+                {{ __('This network is for registered :network devices only. Extending access is handled by your administrator, not through this page.', ['network' => __(strtolower($networkLabel))]) }}
             </div>
 
             <div class="mt-6">
@@ -85,7 +85,7 @@
                     target="_blank"
                     rel="noopener"
                 >
-                    Message support on WhatsApp
+                    {{ __('Message support on WhatsApp') }}
                 </a>
             </div>
         </section>

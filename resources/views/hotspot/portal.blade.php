@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $shop->name }} Hotspot</title>
+    <title>{{ __(':shop Hotspot', ['shop' => $shop->name]) }}</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -115,29 +115,29 @@
 
         $formatDuration = function (?int $seconds): string {
             if (! $seconds) {
-                return 'Not set';
+                return __('Not set');
             }
 
             if ($seconds >= 86400) {
                 $days = (int) round($seconds / 86400);
 
-                return $days.' '.\Illuminate\Support\Str::plural('day', $days);
+                return $days.' '.trans_choice(':count day|:count days', $days);
             }
 
             if ($seconds >= 3600) {
                 $hours = (int) round($seconds / 3600);
 
-                return $hours.' '.\Illuminate\Support\Str::plural('hour', $hours);
+                return $hours.' '.trans_choice(':count hour|:count hours', $hours);
             }
 
             $minutes = (int) max(1, round($seconds / 60));
 
-            return $minutes.' '.\Illuminate\Support\Str::plural('minute', $minutes);
+            return $minutes.' '.trans_choice(':count minute|:count minutes', $minutes);
         };
 
         $formatData = function (?int $bytes): string {
             if (! $bytes) {
-                return 'Unlimited';
+                return __('Unlimited');
             }
 
             return number_format($bytes / 1073741824, $bytes % 1073741824 === 0 ? 0 : 1).' GB';
@@ -161,21 +161,21 @@
                  body color, light or dark, not just the one being
                  previewed right now. --}}
             <div class="mb-3 rounded-md bg-amber-600 px-3 py-2 text-center text-xs font-medium text-white">
-                Preview mode -- this is how the page will look. Buttons are disabled here.
+                {{ __('Preview mode -- this is how the page will look. Buttons are disabled here.') }}
             </div>
         @endif
         <header class="flex items-start justify-between gap-3 border-b {{ $theme['border'] }} pb-4 sm:gap-4 sm:pb-5">
             <div class="flex min-w-0 gap-3 sm:gap-4">
                 @if ($logoImageUrl)
-                    <img src="{{ $logoImageUrl }}" alt="{{ $tenant->company_name }} logo" class="h-11 w-11 shrink-0 rounded-lg border {{ $theme['border'] }} bg-white object-cover sm:h-14 sm:w-14">
+                    <img src="{{ $logoImageUrl }}" alt="{{ __(':name logo', ['name' => $tenant->company_name]) }}" class="h-11 w-11 shrink-0 rounded-lg border {{ $theme['border'] }} bg-white object-cover sm:h-14 sm:w-14">
                 @else
                     <span class="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-base font-semibold text-white sm:h-14 sm:w-14 sm:text-lg" style="background-color: var(--brand)">{{ str($tenant->company_name)->substr(0, 1)->upper() }}</span>
                 @endif
                 <div class="min-w-0">
                     <p class="truncate text-sm font-medium" style="color: var(--brand)">{{ $tenant->company_name }}</p>
                     <h1 class="mt-1 truncate text-xl font-semibold sm:text-3xl">{{ $shop->name }}</h1>
-                    <p class="mt-1 max-w-2xl text-xs {{ $theme['muted'] }} sm:mt-2 sm:text-sm">{{ $shop->portal_welcome_message ?: ($tenant->public_site_tagline ?: 'Choose an internet plan for this device.') }}</p>
-                    <p class="mt-1 text-xs {{ $theme['muted'] }} sm:mt-2 sm:text-sm">Device {{ $macAddress }}</p>
+                    <p class="mt-1 max-w-2xl text-xs {{ $theme['muted'] }} sm:mt-2 sm:text-sm">{{ $shop->portal_welcome_message ?: ($tenant->public_site_tagline ?: __('Choose an internet plan for this device.')) }}</p>
+                    <p class="mt-1 text-xs {{ $theme['muted'] }} sm:mt-2 sm:text-sm">{{ __('Device :mac', ['mac' => $macAddress]) }}</p>
                 </div>
             </div>
         </header>
@@ -186,7 +186,7 @@
                     <img src="{{ $heroImageUrl }}" alt="{{ $tenant->company_name }} hero" class="h-28 w-full rounded-lg border {{ $theme['border'] }} object-cover sm:h-64">
                 @else
                     <div class="rounded-lg border {{ $theme['border'] }} {{ $theme['surface'] }} p-4 sm:p-6">
-                        <p class="text-sm font-medium" style="color: var(--brand)">Welcome</p>
+                        <p class="text-sm font-medium" style="color: var(--brand)">{{ __('Welcome') }}</p>
                         <p class="mt-2 text-lg font-semibold sm:mt-3 sm:text-2xl">{{ $tenant->public_site_tagline ?: 'Internet access for this hotspot.' }}</p>
                     </div>
                 @endif
@@ -209,8 +209,8 @@
 
         @if ($activeTrialSubscription)
             <section class="mt-4 rounded-lg border {{ $theme['border'] }} {{ $theme['surface'] }} px-4 py-3 sm:mt-6">
-                <p class="text-sm font-medium" style="color: var(--brand)">Free trial active — ends {{ $activeTrialSubscription->expires_at->diffForHumans() }}</p>
-                <p class="mt-1 text-xs {{ $theme['muted'] }} sm:text-sm">Pick a package below any time to continue seamlessly once your trial ends — no need to disconnect or wait.</p>
+                <p class="text-sm font-medium" style="color: var(--brand)">{{ __('Free trial active — ends :when', ['when' => $activeTrialSubscription->expires_at->diffForHumans()]) }}</p>
+                <p class="mt-1 text-xs {{ $theme['muted'] }} sm:text-sm">{{ __('Pick a package below any time to continue seamlessly once your trial ends — no need to disconnect or wait.') }}</p>
             </section>
         @endif
 
@@ -229,21 +229,21 @@
 
                             <dl class="mt-3 grid grid-cols-3 gap-2 text-xs text-zinc-600 sm:block sm:space-y-2 sm:text-sm">
                                 <div class="rounded-md bg-zinc-50 p-2 sm:flex sm:justify-between sm:gap-4 sm:bg-transparent sm:p-0">
-                                    <dt>Speed</dt>
+                                    <dt>{{ __('Speed') }}</dt>
                                     <dd class="mt-1 font-medium text-zinc-950 sm:mt-0">{{ $package->speed_limit_profile }}</dd>
                                 </div>
                                 <div class="rounded-md bg-zinc-50 p-2 sm:flex sm:justify-between sm:gap-4 sm:bg-transparent sm:p-0">
-                                    <dt>Time</dt>
+                                    <dt>{{ __('Time') }}</dt>
                                     <dd class="mt-1 font-medium text-zinc-950 sm:mt-0">{{ $formatDuration($package->limit_uptime_seconds) }}</dd>
                                 </div>
                                 <div class="rounded-md bg-zinc-50 p-2 sm:flex sm:justify-between sm:gap-4 sm:bg-transparent sm:p-0">
-                                    <dt>Data</dt>
+                                    <dt>{{ __('Data') }}</dt>
                                     <dd class="mt-1 font-medium text-zinc-950 sm:mt-0">{{ $formatData($package->data_limit_bytes) }}</dd>
                                 </div>
                                 @if ($package->fup_data_threshold_bytes && $package->fup_speed_limit_profile)
                                     <div class="col-span-3 rounded-md bg-zinc-50 p-2 sm:flex sm:justify-between sm:gap-4 sm:bg-transparent sm:p-0">
-                                        <dt>Fair use</dt>
-                                        <dd class="mt-1 font-medium text-zinc-950 sm:mt-0 sm:text-right">After {{ $formatData($package->fup_data_threshold_bytes) }}: {{ $package->fup_speed_limit_profile }}</dd>
+                                        <dt>{{ __('Fair use') }}</dt>
+                                        <dd class="mt-1 font-medium text-zinc-950 sm:mt-0 sm:text-right">{{ __('After :data: :speed', ['data' => $formatData($package->fup_data_threshold_bytes), 'speed' => $package->fup_speed_limit_profile]) }}</dd>
                                     </div>
                                 @endif
                             </dl>
@@ -264,7 +264,7 @@
                                     <input type="hidden" name="mac" value="{{ $macAddress }}">
                                     <input type="hidden" name="nasid" value="{{ $router->nas_identifier }}">
                                     <fieldset>
-                                        <label for="payment_method" class="mb-2 block text-xs font-medium text-zinc-500">Pay with</label>
+                                        <label for="payment_method" class="mb-2 block text-xs font-medium text-zinc-500">{{ __('Pay with') }}</label>
                                         @if ($gatewayKey === \App\Support\PaymentGatewayCatalog::FLUTTERWAVE)
                                             <select name="payment_method" id="payment_method" class="w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-700">
                                                 @foreach ([['opay', 'OPay'], ['bank_transfer', 'Bank Transfer'], ['card', 'Card']] as [$methodValue, $methodLabel])
@@ -298,8 +298,8 @@
                                     --}}
                                     @if ($shop->collect_customer_phone)
                                         <div>
-                                            <label for="phone-{{ $package->id }}" class="mb-1 block text-xs font-medium text-zinc-500">Phone number{{ $shop->require_customer_phone ? '' : ' (optional)' }}</label>
-                                            <input type="tel" name="phone" id="phone-{{ $package->id }}" value="{{ old('phone') }}" placeholder="e.g. {{ \App\Support\PhoneNumbers::example($shop->tenant?->country) }}" maxlength="15" class="w-full rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-700" @if ($shop->require_customer_phone) required @endif>
+                                            <label for="phone-{{ $package->id }}" class="mb-1 block text-xs font-medium text-zinc-500">{{ $shop->require_customer_phone ? __('Phone number') : __('Phone number (optional)') }}</label>
+                                            <input type="tel" name="phone" id="phone-{{ $package->id }}" value="{{ old('phone') }}" placeholder="{{ __('e.g. :example', ['example' => \App\Support\PhoneNumbers::example($shop->tenant?->country)]) }}" maxlength="15" class="w-full rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-700" @if ($shop->require_customer_phone) required @endif>
                                             @error('phone')
                                                 <p class="mt-2 text-xs text-red-600">{{ $message }}</p>
                                             @enderror
@@ -307,8 +307,8 @@
                                     @endif
                                     @if ($shop->collect_customer_email)
                                         <div>
-                                            <label for="email-{{ $package->id }}" class="mb-1 block text-xs font-medium text-zinc-500">Email (optional)</label>
-                                            <input type="email" name="email" id="email-{{ $package->id }}" value="{{ old('email') }}" placeholder="In case we need to follow up" class="w-full rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-700">
+                                            <label for="email-{{ $package->id }}" class="mb-1 block text-xs font-medium text-zinc-500">{{ __('Email (optional)') }}</label>
+                                            <input type="email" name="email" id="email-{{ $package->id }}" value="{{ old('email') }}" placeholder="{{ __('In case we need to follow up') }}" class="w-full rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-700">
                                         </div>
                                     @endif
                                     @if ($loginUrl)
@@ -330,17 +330,17 @@
                                     --}}
                                     <label class="flex items-start gap-2 rounded-md bg-zinc-50 px-3 py-2">
                                         <input type="checkbox" name="as_voucher" value="1" x-model="asVoucher" class="mt-0.5 h-4 w-4 rounded border-zinc-300">
-                                        <span class="text-xs text-zinc-600">Buy as a voucher code instead — use it later, or give it to another device/person.</span>
+                                        <span class="text-xs text-zinc-600">{{ __('Buy as a voucher code instead — use it later, or give it to another device/person.') }}</span>
                                     </label>
 
                                     <button class="flex w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-white disabled:cursor-wait disabled:opacity-75" style="background-color: var(--brand)" :disabled="paying || {{ ($previewMode ?? false) ? 'true' : 'false' }}">
                                         <span x-show="paying" class="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>
-                                        <span x-text="paying ? (asVoucher ? 'Generating code...' : 'Opening payment...') : (asVoucher ? 'Buy voucher code' : 'Continue to payment')">Continue to payment</span>
+                                        <span x-text="paying ? (asVoucher ? @js(__('Generating code...')) : @js(__('Opening payment...'))) : (asVoucher ? @js(__('Buy voucher code')) : @js(__('Continue to payment')))">{{ __('Continue to payment') }}</span>
                                     </button>
                                 </form>
                             @else
                                 <div class="mt-3 rounded-md bg-zinc-50 p-3 sm:mt-5">
-                                    <p class="text-xs font-medium text-zinc-600">Contact us to get a code for this package:</p>
+                                    <p class="text-xs font-medium text-zinc-600">{{ __('Contact us to get a code for this package:') }}</p>
                                     <div class="mt-2">
                                         <x-hotspot.contact-icons :phone="$shop->contactPhone()" :region="$shop->tenant?->country" />
                                     </div>
@@ -364,14 +364,14 @@
                                     @endif
                                     <button class="flex w-full items-center justify-center gap-2 rounded-md border border-zinc-200 px-3 py-2 text-sm font-medium text-zinc-700 disabled:cursor-wait disabled:opacity-70" :disabled="testing || {{ ($previewMode ?? false) ? 'true' : 'false' }}">
                                         <span x-show="testing" class="h-4 w-4 animate-spin rounded-full border-2 border-zinc-300 border-t-zinc-700"></span>
-                                        <span x-text="testing ? 'Connecting...' : 'Start test access'">Start test access</span>
+                                        <span x-text="testing ? @js(__('Connecting...')) : @js(__('Start test access'))">{{ __('Start test access') }}</span>
                                     </button>
                                 </form>
                             @endif
                         </div>
                     </flux:accordion.item>
                 @empty
-                    <p class="py-5 text-sm text-zinc-500">No active packages are available for this hotspot yet.</p>
+                    <p class="py-5 text-sm text-zinc-500">{{ __('No active packages are available for this hotspot yet.') }}</p>
                 @endforelse
 
                 @if ($showVoucherBox && $design['voucher_position'] === 'bottom')
@@ -387,8 +387,8 @@
 
                             @if ($trialUsesRemaining > 0)
                                 <p class="text-sm text-zinc-500">
-                                    Try this hotspot free for {{ $formatDuration($shop->trial_duration_minutes * 60) }} at {{ $shop->trial_speed_limit_profile }}.
-                                    {{ $trialUsesRemaining }} {{ \Illuminate\Support\Str::plural('use', $trialUsesRemaining) }} left on this device today.
+                                    {{ __('Try this hotspot free for :duration at :speed.', ['duration' => $formatDuration($shop->trial_duration_minutes * 60), 'speed' => $shop->trial_speed_limit_profile]) }}
+                                    {{ trans_choice(':count use left on this device today.|:count uses left on this device today.', $trialUsesRemaining) }}
                                 </p>
                                 <form method="POST" action="{{ route('hotspot.trial.start') }}" class="mt-3" @submit="starting = true">
                                     @csrf
@@ -402,11 +402,11 @@
                                     @endif
                                     <button class="flex w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-white disabled:cursor-wait disabled:opacity-75" style="background-color: var(--brand)" :disabled="starting || {{ ($previewMode ?? false) ? 'true' : 'false' }}">
                                         <span x-show="starting" class="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>
-                                        <span x-text="starting ? 'Connecting...' : 'Start free trial'">Start free trial</span>
+                                        <span x-text="starting ? @js(__('Connecting...')) : @js(__('Start free trial'))">{{ __('Start free trial') }}</span>
                                     </button>
                                 </form>
                             @else
-                                <p class="text-sm text-zinc-500">This device has used today's free trial. Come back tomorrow, or choose a package above.</p>
+                                <p class="text-sm text-zinc-500">{{ __('This device has used today\'s free trial. Come back tomorrow, or choose a package above.') }}</p>
                             @endif
                         </div>
                     </flux:accordion.item>
@@ -414,9 +414,11 @@
             </flux:accordion>
         </section>
 
+        <x-hotspot.language-switcher class="mt-6 {{ $theme['muted'] }}" />
+
         @unless ($hidePoweredBy ?? false)
             <footer class="mt-auto border-t {{ $theme['border'] }} pt-5 text-xs {{ $theme['muted'] }}">
-                <p>Powered by <a href="{{ route('home') }}" target="_blank" rel="noopener" class="{{ $theme['footerLink'] }} underline">{{ $poweredByText }}</a>.</p>
+                <p>{{ __('Powered by') }} <a href="{{ route('home') }}" target="_blank" rel="noopener" class="{{ $theme['footerLink'] }} underline">{{ $poweredByText }}</a>.</p>
             </footer>
         @endunless
     </main>

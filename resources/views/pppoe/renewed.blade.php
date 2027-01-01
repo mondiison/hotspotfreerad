@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Renewed - {{ $subscriber->shop->name }}</title>
+    <title>{{ __('Renewed - :shop', ['shop' => $subscriber->shop->name]) }}</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=inter:400,500,600,700,800&display=swap" rel="stylesheet">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -24,21 +24,21 @@
                 <p class="text-sm font-medium" style="color: var(--brand)">{{ $tenant->company_name }}</p>
             </div>
 
-            <p class="mt-4 text-sm font-medium" style="color: var(--brand)">Payment received</p>
-            <h1 class="mt-2 text-2xl font-semibold">Your plan has been renewed.</h1>
-            <p class="mt-2 text-sm text-zinc-600">No further action is needed -- your connection is already active.</p>
+            <p class="mt-4 text-sm font-medium" style="color: var(--brand)">{{ __('Payment received') }}</p>
+            <h1 class="mt-2 text-2xl font-semibold">{{ __('Your plan has been renewed.') }}</h1>
+            <p class="mt-2 text-sm text-zinc-600">{{ __('No further action is needed -- your connection is already active.') }}</p>
 
             <dl class="mt-5 space-y-3 text-sm">
                 <div>
-                    <dt class="text-zinc-500">Account</dt>
+                    <dt class="text-zinc-500">{{ __('Account') }}</dt>
                     <dd class="font-mono font-medium">{{ $subscriber->username }}</dd>
                 </div>
                 <div>
-                    <dt class="text-zinc-500">Plan</dt>
+                    <dt class="text-zinc-500">{{ __('Plan') }}</dt>
                     <dd class="font-medium">{{ $subscriber->package?->name }}</dd>
                 </div>
                 <div>
-                    <dt class="text-zinc-500">New expiry</dt>
+                    <dt class="text-zinc-500">{{ __('New expiry') }}</dt>
                     <dd class="font-medium">{{ $subscriber->expires_at?->displayTz(\App\Support\DisplayTime::forTenant($subscriber->shop?->tenant))->format('M j, Y g:i A') }}</dd>
                 </div>
             </dl>

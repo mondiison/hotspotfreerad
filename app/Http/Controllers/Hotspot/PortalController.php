@@ -635,7 +635,7 @@ class PortalController extends Controller
 
         if ($shop->trialUsesRemainingToday($validated['mac']) <= 0) {
             throw ValidationException::withMessages([
-                'trial' => 'This device has used up its free trial for today. Please try again tomorrow, or choose a package above.',
+                'trial' => __('This device has used up its free trial for today. Please try again tomorrow, or choose a package above.'),
             ]);
         }
 
@@ -804,7 +804,7 @@ class PortalController extends Controller
         if (filled($validated['phone'] ?? null)) {
             $region = $router->shop?->tenant?->country;
             if (! PhoneNumbers::isValid($validated['phone'], $region)) {
-                throw ValidationException::withMessages(['phone' => 'Enter a valid phone number (e.g. '.PhoneNumbers::example($region).').']);
+                throw ValidationException::withMessages(['phone' => __('Enter a valid phone number (e.g. :example).', ['example' => PhoneNumbers::example($region)])]);
             }
             $validated['phone'] = PhoneNumbers::normalize($validated['phone'], $region);
         }
@@ -819,7 +819,7 @@ class PortalController extends Controller
         $shop = $router->shop;
         if ((bool) $shop?->collect_customer_phone && (bool) $shop?->require_customer_phone && blank($validated['phone'] ?? null)) {
             throw ValidationException::withMessages([
-                'phone' => 'Please enter a phone number to continue.',
+                'phone' => __('Please enter a phone number to continue.'),
             ]);
         }
 
@@ -1082,7 +1082,7 @@ class PortalController extends Controller
                 'macAddress' => $payment->payload['mac'],
                 'loginUrl' => $payment->payload['link_login'] ?? null,
                 'originalUrl' => $payment->payload['link_orig'] ?? null,
-                'statusMessage' => 'We have not confirmed your transfer yet. Keep this reference and wait for the hotspot operator to approve it.',
+                'statusMessage' => __('We have not confirmed your transfer yet. Keep this reference and wait for the hotspot operator to approve it.'),
             ]);
         }
 
@@ -1127,7 +1127,7 @@ class PortalController extends Controller
             'macAddress' => $payment->payload['mac'],
             'loginUrl' => $payment->payload['link_login'] ?? null,
             'originalUrl' => $payment->payload['link_orig'] ?? null,
-            'statusMessage' => 'We have not received the transfer yet. Please confirm the amount and try again after a moment.',
+            'statusMessage' => __('We have not received the transfer yet. Please confirm the amount and try again after a moment.'),
         ]);
     }
 
@@ -1146,7 +1146,7 @@ class PortalController extends Controller
         if (blank($providerReference)) {
             return view('hotspot.payment-failed', [
                 'payment' => $payment,
-                'statusMessage' => PaymentGatewayCatalog::gatewayName($payment->provider).' has not returned a provider reference for this payment yet. Please wait a moment and try again.',
+                'statusMessage' => __(':gateway has not returned a provider reference for this payment yet. Please wait a moment and try again.', ['gateway' => PaymentGatewayCatalog::gatewayName($payment->provider)]),
             ]);
         }
 
@@ -1166,14 +1166,14 @@ class PortalController extends Controller
 
             return view('hotspot.payment-failed', [
                 'payment' => $payment->fresh(['shop.tenant', 'package']),
-                'statusMessage' => 'We checked '.PaymentGatewayCatalog::gatewayName($payment->provider).' again, but this payment is still not confirmed.',
+                'statusMessage' => __('We checked :gateway again, but this payment is still not confirmed.', ['gateway' => PaymentGatewayCatalog::gatewayName($payment->provider)]),
             ]);
         }
 
         if (! $result) {
             return view('hotspot.payment-failed', [
                 'payment' => $payment->fresh(['shop.tenant', 'package']),
-                'statusMessage' => 'We checked '.PaymentGatewayCatalog::gatewayName($payment->provider).' again, but this payment is still not confirmed.',
+                'statusMessage' => __('We checked :gateway again, but this payment is still not confirmed.', ['gateway' => PaymentGatewayCatalog::gatewayName($payment->provider)]),
             ]);
         }
 

@@ -269,25 +269,25 @@ class VoucherManagementService
 
             if (! $voucher || (int) $voucher->shop_id !== (int) $router->shop_id) {
                 throw ValidationException::withMessages([
-                    'voucher_code' => 'Voucher code was not found for this hotspot.',
+                    'voucher_code' => __('Voucher code was not found for this hotspot.'),
                 ]);
             }
 
             if ($voucher->status === 'void') {
                 throw ValidationException::withMessages([
-                    'voucher_code' => 'This voucher has been voided. Please contact the hotspot operator.',
+                    'voucher_code' => __('This voucher has been voided. Please contact the hotspot operator.'),
                 ]);
             }
 
             if (! in_array($voucher->status, ['unused', 'sold'], true)) {
                 throw ValidationException::withMessages([
-                    'voucher_code' => 'This voucher has already been used.',
+                    'voucher_code' => __('This voucher has already been used.'),
                 ]);
             }
 
             if (! $voucher->package?->is_active || ! $voucher->package->supportsHotspot()) {
                 throw ValidationException::withMessages([
-                    'voucher_code' => 'This voucher package is no longer available.',
+                    'voucher_code' => __('This voucher package is no longer available.'),
                 ]);
             }
 
@@ -306,7 +306,7 @@ class VoucherManagementService
             // is still fine.
             if (! BillingPlanLimits::shopHasUsableBillingAccess($voucher->shop)) {
                 throw ValidationException::withMessages([
-                    'voucher_code' => 'This voucher cannot be activated right now. Please contact the hotspot operator.',
+                    'voucher_code' => __('This voucher cannot be activated right now. Please contact the hotspot operator.'),
                 ]);
             }
 
