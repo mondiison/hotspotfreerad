@@ -3450,6 +3450,30 @@ class HotspotPortalTest extends TestCase
         Queue::assertPushed(VerifyHotspotPaymentWebhook::class);
     }
 
+    public function test_checkout_stops_when_the_gateway_cannot_charge_in_the_tenants_currency(): void
+    {
+        Http::fake();
+        [$router, $package] = $this->routerWithPackage([
+            'currency' => 'USD',
+            'payment_gateway_settings' => [
+                'monnify' => ['public_key' => 'MK_TEST_DEMO', 'secret_key' => 'MSK_TEST_DEMO', 'contract_code' => '1234567890'],
+            ],
+        ]);
+        $router->shop->update(['payment_gateway' => 'monnify']);
+        $package->update(['currency' => 'USD']);
+
+        $this->post(route('hotspot.pay'), [
+            'mac' => 'AA:BB:CC:DD:EE:FF',
+            'nasid' => $router->nas_identifier,
+            'package_id' => $package->id,
+            'payment_method' => 'card',
+        ])
+            ->assertOk()
+            ->assertSee("Monnify can't take payments in USD", false);
+
+        Http::assertNothingSent();
+    }
+
     public function test_monnify_checkout_redirects_to_checkout_url(): void
     {
         config(['services.monnify.base_url' => 'https://sandbox.monnify.com']);

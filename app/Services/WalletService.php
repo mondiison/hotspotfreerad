@@ -9,7 +9,9 @@ use App\Models\Router;
 use App\Models\Tenant;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
+use App\Support\PaymentGatewayCatalog;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class WalletService
 {
@@ -28,6 +30,15 @@ class WalletService
      */
     public function enable(Tenant $tenant): Wallet
     {
+        // International step 3: wallet checkout runs on the platform's gateway,
+        // which must be able to charge in the tenant's currency.
+        $gateway = $tenant->subaccount_settlement_gateway ?: app(PlatformPaymentSettingsService::class)->walletGateway();
+        if (! PaymentGatewayCatalog::supportsCurrency($gateway, $tenant->currencyCode())) {
+            throw ValidationException::withMessages([
+                'wallet' => 'The platform wallet can\'t take payments in '.$tenant->currencyCode().' yet. Set up your own payment gateway under Payment Setup instead.',
+            ]);
+        }
+
         $plan = $tenant->currentBillingSubscription?->billingPlan;
 
         $tenant->forceFill([

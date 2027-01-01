@@ -32,13 +32,19 @@ class PaymentSettingsController extends Controller
             'wallet_enabled' => $walletEnabled,
             'wallet_gateway_name' => $walletEnabled ? PaymentGatewayCatalog::onlineGateways()[$gateway]['name'] ?? $gateway : null,
             'current_gateway' => $gateway,
-            'gateways' => collect(PaymentGatewayCatalog::onlineGateways())->map(fn (array $info, string $key): array => [
-                'key' => $key,
-                'name' => $info['name'],
-                'fields' => PaymentGatewayCatalog::credentialFields($key),
-                'secret_fields' => PaymentGatewayCatalog::secretFieldKeys($key),
-                'select_fields' => PaymentGatewayCatalog::selectFields($key),
-            ])->values(),
+            'currency' => $shop->tenant?->currencyCode() ?? 'NGN',
+            // Only gateways that can charge in the tenant's currency (plus the
+            // one already chosen, so it still shows) -- international step 3.
+            'gateways' => collect(PaymentGatewayCatalog::onlineGateways())
+                ->filter(fn (array $info, string $key): bool => $key === $gateway
+                    || PaymentGatewayCatalog::supportsCurrency($key, $shop->tenant?->currencyCode()))
+                ->map(fn (array $info, string $key): array => [
+                    'key' => $key,
+                    'name' => $info['name'],
+                    'fields' => PaymentGatewayCatalog::credentialFields($key),
+                    'secret_fields' => PaymentGatewayCatalog::secretFieldKeys($key),
+                    'select_fields' => PaymentGatewayCatalog::selectFields($key),
+                ])->values(),
             'readiness' => $walletEnabled ? [] : PaymentGatewayCatalog::tenantReadiness($shop),
         ]);
     }

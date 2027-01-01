@@ -85,6 +85,10 @@ class CheckoutController extends Controller
             return $this->unavailable($payment, 'gateway_not_live');
         }
 
+        if (! PaymentGatewayCatalog::supportsCurrency($payment->provider, $payment->currency)) {
+            return $this->unavailable($payment, 'currency_not_supported');
+        }
+
         if ($payment->provider === PaymentGatewayCatalog::MANUAL_BANK) {
             if (! $manualBank->isConfiguredFor($payment)) {
                 return $this->unavailable($payment, 'missing_manual_bank_details');

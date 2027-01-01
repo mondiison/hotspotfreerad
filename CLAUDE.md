@@ -2228,6 +2228,14 @@ The database still stores every timestamp in the app time zone (`config('app.tim
 - Also local: CSV export times, billing reminder dates, and notification quiet hours (`NotificationEvents::inQuietHours()`).
 
 Never query with, or save, a `displayTz()`'d Carbon: Laravel writes a Carbon's wall-clock time without converting it, so convert with `DisplayTime::toApp()` first. Expenses stay date-only. The mobile app already shows the phone's local time (the API sends ISO offsets). Tests: `tests/Feature/DisplayTimeTest.php`.
+### International, step 3: payment gateways by currency (2027-01-01)
+
+Customers are charged in the tenant's currency, so a shop can only use a gateway that can charge in it. `PaymentGatewayCatalog` gained `supportsCurrency()`, `gatewaysForCurrency()` and `currencyLabel()`; each gateway's `currencies` list is its published checkout currencies, and `'*'` means any (Stripe, and manual bank transfer since the customer pays by hand). Flutterwave now also lists RWF/ZMW/MWK/XAF/XOF/EGP and Paystack XOF. Lists are best-effort: a provider can still refuse a currency for a particular merchant account.
+- Payment Setup greys out gateways that can't charge in the tenant's currency ("Can't charge in USD") and hides them from the dropdown; `PaymentSettingsService::update()` rejects them. Re-saving the gateway a shop already uses is always allowed, so an existing shop never gets stuck.
+- Checkout (portal `pay()`, PPPoE renewal, customer app) stops with reason `currency_not_supported` before calling the gateway.
+- Wallet mode can't be enabled when the platform's wallet gateway can't charge in the tenant's currency; the Client checkout gateway is validated the same way; the Client app's payment-settings API only lists supported gateways (plus the current one).
+- Platform billing (tenants paying MMS Radius) is unchanged: still NGN.
+
 ### Voucher PDF pages came out scattered or empty (2027-01-01)
 
 Reported: Standard and Compact PDFs from the app were "scattered or empty", while Cut strips worked. Reproduced by rendering the generated PDFs with poppler's `pdftoppm` (installed at `C:\Program Files\poppler`). Standard produced a page with only the header line, and Compact fitted 4 per row instead of 5.

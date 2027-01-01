@@ -210,7 +210,11 @@ class PaymentSettingsCard extends Component
             $detectedEnvironment = PaymentGatewayCatalog::detectedEnvironment($savedSecretKey);
         }
 
+        $currency = $this->shop->tenant?->currencyCode() ?? 'NGN';
+
         return view('livewire.admin.payment-settings-card', [
+            'currency' => $currency,
+            'supportedGateways' => PaymentGatewayCatalog::gatewaysForCurrency($currency),
             'readiness' => PaymentGatewayCatalog::tenantReadiness($this->shop),
             'gatewayOptions' => PaymentGatewayCatalog::gatewayOptions(),
             'gatewayCards' => PaymentGatewayCatalog::gatewayCards(),

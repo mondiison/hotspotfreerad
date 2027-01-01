@@ -35,11 +35,12 @@
                             <flux:select.option value="">Not set yet</flux:select.option>
                             @foreach ($resellingGatewayOptions as $value => $label)
                                 <flux:select.option :value="$value" :selected="$resellingTenant->client_checkout_gateway === $value">
-                                    {{ $label }}{{ $resellingConfiguredGateways->contains($value) ? '' : ' (no credentials saved)' }}
+                                    {{ $label }}{{ \App\Support\PaymentGatewayCatalog::supportsCurrency($value, $resellingTenant->currencyCode()) ? '' : ' (no '.$resellingTenant->currencyCode().')' }}{{ $resellingConfiguredGateways->contains($value) ? '' : ' (no credentials saved)' }}
                                 </flux:select.option>
                             @endforeach
                         </flux:select>
                         <flux:description>Only Monnify, Paystack, Squad and Stripe are supported for Client checkout. Save credentials for a gateway under Payment Setup on any of your shops first.</flux:description>
+                        <flux:error name="client_checkout_gateway" />
                     </flux:field>
                     <flux:button type="submit" size="sm" variant="primary">Save</flux:button>
                 </form>

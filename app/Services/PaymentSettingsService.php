@@ -92,6 +92,7 @@ class PaymentSettingsService
         TenantAccess::assertShop($shop, $user);
         $shop->loadMissing('tenant');
         $this->assertOnlinePaymentsEnabled($shop);
+        $this->assertGatewaySupportsCurrency($shop, $data['payment_gateway'] ?? PaymentGatewayCatalog::FLUTTERWAVE);
 
         $previousGateway = $shop->payment_gateway;
         $updates = $this->updates($shop, $data);
@@ -131,6 +132,25 @@ class PaymentSettingsService
      * independently refuses it too" pattern (e.g.
      * RouterManagementService::assertFeaturesAllowedByPlan()).
      */
+    /**
+     * International step 3 (2027-01-01): customers are charged in the
+     * tenant's currency, so a gateway that can't charge in it would fail at
+     * checkout. Re-saving the gateway a shop already uses is still allowed,
+     * so an existing shop is never stuck unable to save its other settings.
+     */
+    private function assertGatewaySupportsCurrency(Shop $shop, string $gateway): void
+    {
+        $currency = $shop->tenant?->currencyCode() ?? 'NGN';
+
+        if ($gateway === $shop->payment_gateway || PaymentGatewayCatalog::supportsCurrency($gateway, $currency)) {
+            return;
+        }
+
+        throw ValidationException::withMessages([
+            'payment_gateway' => PaymentGatewayCatalog::gatewayName($gateway)." can't charge in {$currency}. Choose a gateway that supports {$currency}.",
+        ]);
+    }
+
     private function assertOnlinePaymentsEnabled(Shop $shop): void
     {
         if (! ($shop->tenant?->online_payments_enabled ?? true)) {

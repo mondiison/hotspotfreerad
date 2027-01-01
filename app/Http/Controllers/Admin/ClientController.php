@@ -13,6 +13,7 @@ use App\Support\PaymentGatewayCatalog;
 use App\Support\TenantAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -86,7 +87,12 @@ class ClientController extends Controller
                 PaymentGatewayCatalog::PAYSTACK,
                 PaymentGatewayCatalog::SQUAD,
                 PaymentGatewayCatalog::STRIPE,
-            ])],
+            ]), function (string $attribute, mixed $value, \Closure $fail) use ($request): void {
+                $currency = $request->user()->tenant?->currencyCode() ?? 'NGN';
+                if (filled($value) && ! PaymentGatewayCatalog::supportsCurrency((string) $value, $currency)) {
+                    $fail(PaymentGatewayCatalog::gatewayName((string) $value)." can't charge in {$currency}.");
+                }
+            }],
         ]);
 
         $request->user()->tenant->update(['client_checkout_gateway' => $data['client_checkout_gateway'] ?: null]);
@@ -151,7 +157,7 @@ class ClientController extends Controller
         return redirect()->route('admin.clients.index')->with('status', 'Client deleted. Its shops now belong directly to you again.');
     }
 
-    private function plansFor(Request $request): \Illuminate\Support\Collection
+    private function plansFor(Request $request): Collection
     {
         return ClientBillingPlan::where('tenant_id', $request->user()->tenant_id)
             ->where('is_active', true)
@@ -164,7 +170,7 @@ class ClientController extends Controller
      * (so unchecking nothing on save doesn't silently orphan it), on top
      * of every shop that's either unowned or owned by a DIFFERENT Client.
      */
-    private function unassignedShopsFor(Request $request, ?Client $client): \Illuminate\Support\Collection
+    private function unassignedShopsFor(Request $request, ?Client $client): Collection
     {
         return TenantAccess::scopeShops(Shop::query(), $request->user())
             ->where(function ($query) use ($client) {

@@ -52,7 +52,7 @@ class PaymentGatewayCatalog
                 'brand_color' => '#f5a623',
                 'logo_path' => 'images/payment-gateways/flutterwave.svg',
                 'region' => 'Africa and global',
-                'currencies' => ['NGN', 'GHS', 'KES', 'UGX', 'TZS', 'ZAR', 'USD', 'GBP', 'EUR'],
+                'currencies' => ['NGN', 'GHS', 'KES', 'UGX', 'TZS', 'RWF', 'ZMW', 'MWK', 'XAF', 'XOF', 'ZAR', 'EGP', 'USD', 'GBP', 'EUR'],
                 'status' => 'live',
                 'summary' => 'Live adapter for OPay, bank transfer, and card checkout. Use v4 Client ID/Secret for OPay/transfer and v3 Secret Key for card.',
                 'webhook_header' => 'verif-hash',
@@ -78,7 +78,7 @@ class PaymentGatewayCatalog
                 'brand_color' => '#09a5db',
                 'logo_path' => 'images/payment-gateways/paystack.svg',
                 'region' => 'Africa',
-                'currencies' => ['NGN', 'GHS', 'ZAR', 'KES', 'USD'],
+                'currencies' => ['NGN', 'GHS', 'ZAR', 'KES', 'XOF', 'USD'],
                 'status' => 'live',
                 'summary' => 'Live adapter for hosted card, transfer, USSD, and mobile-money checkout where Paystack is available.',
                 'webhook_header' => 'x-paystack-signature',
@@ -145,7 +145,8 @@ class PaymentGatewayCatalog
                 'brand_color' => '#635bff',
                 'logo_path' => 'images/payment-gateways/stripe.svg',
                 'region' => 'Global',
-                'currencies' => ['NGN', 'USD', 'GBP', 'EUR', 'CAD', 'AUD'],
+                // Stripe Checkout charges in 135+ currencies; '*' = any.
+                'currencies' => ['*'],
                 'status' => 'live',
                 'summary' => 'Live adapter for Stripe hosted Checkout with cards, wallets, and supported local methods.',
                 'webhook_header' => 'stripe-signature',
@@ -168,7 +169,8 @@ class PaymentGatewayCatalog
                 'brand_color' => '#18181b',
                 'logo_path' => null,
                 'region' => 'Offline',
-                'currencies' => ['NGN'],
+                // The customer pays by hand, so any currency works.
+                'currencies' => ['*'],
                 'status' => 'live',
                 'summary' => 'Live adapter for admin-confirmed offline transfer where online checkout is not required.',
                 'webhook_header' => null,
@@ -202,6 +204,42 @@ class PaymentGatewayCatalog
         return (array) (self::gateway($gatewayKey ?: self::FLUTTERWAVE)['walled_garden_hosts'] ?? []);
     }
 
+    /**
+     * International step 3 (2027-01-01): a tenant charges customers in its
+     * own currency (tenants.currency), so a shop can only use a gateway that
+     * can charge in it. Lists are each provider's published checkout
+     * currencies; '*' means any. Best-effort -- a provider can still refuse
+     * a currency for a particular merchant account.
+     */
+    public static function supportsCurrency(?string $gatewayKey, ?string $currency): bool
+    {
+        $gateway = self::onlineGateways()[$gatewayKey ?: self::FLUTTERWAVE] ?? null;
+        if (! $gateway) {
+            return false;
+        }
+
+        $currency = strtoupper((string) ($currency ?: 'NGN'));
+        $currencies = (array) ($gateway['currencies'] ?? []);
+
+        return in_array('*', $currencies, true) || in_array($currency, $currencies, true);
+    }
+
+    /** @return list<string> gateway keys that can charge in this currency */
+    public static function gatewaysForCurrency(?string $currency): array
+    {
+        return array_values(array_filter(
+            array_keys(self::onlineGateways()),
+            fn (string $key): bool => self::supportsCurrency($key, $currency),
+        ));
+    }
+
+    public static function currencyLabel(?string $gatewayKey): string
+    {
+        $currencies = (array) (self::onlineGateways()[$gatewayKey ?: self::FLUTTERWAVE]['currencies'] ?? []);
+
+        return in_array('*', $currencies, true) ? 'Most currencies' : implode(', ', $currencies);
+    }
+
     public static function gateway(string $key): array
     {
         return self::onlineGateways()[$key] ?? self::onlineGateways()[self::FLUTTERWAVE];
@@ -212,7 +250,7 @@ class PaymentGatewayCatalog
         return collect(self::onlineGateways())
             ->map(function (array $gateway): array {
                 $gateway['logo_url'] = self::gatewayLogoUrl($gateway['key']);
-                $gateway['currency_label'] = implode(', ', $gateway['currencies']);
+                $gateway['currency_label'] = self::currencyLabel($gateway['key']);
                 $gateway['status_label'] = $gateway['status'] === 'live' ? 'Live adapter' : 'Adapter pending';
 
                 return $gateway;

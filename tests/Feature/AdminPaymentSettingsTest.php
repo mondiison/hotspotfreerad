@@ -126,6 +126,48 @@ class AdminPaymentSettingsTest extends TestCase
         ], $user);
     }
 
+    public function test_catalog_knows_which_gateways_charge_in_a_currency(): void
+    {
+        $this->assertTrue(PaymentGatewayCatalog::supportsCurrency('flutterwave', 'KES'));
+        $this->assertTrue(PaymentGatewayCatalog::supportsCurrency('paystack', 'ghs'));
+        $this->assertFalse(PaymentGatewayCatalog::supportsCurrency('monnify', 'USD'));
+        $this->assertFalse(PaymentGatewayCatalog::supportsCurrency('squad', 'KES'));
+        $this->assertTrue(PaymentGatewayCatalog::supportsCurrency('stripe', 'JPY'));
+        $this->assertTrue(PaymentGatewayCatalog::supportsCurrency('manual_bank', 'INR'));
+        $this->assertSame(['stripe', 'manual_bank'], PaymentGatewayCatalog::gatewaysForCurrency('JPY'));
+    }
+
+    public function test_a_gateway_that_cannot_charge_in_the_tenants_currency_is_rejected(): void
+    {
+        [$tenant] = $this->tenants();
+        $tenant->update(['currency' => 'USD']);
+        $shop = $this->shop($tenant, 'Main Shop', false);
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+
+        try {
+            app(PaymentSettingsService::class)->update($shop, ['payment_gateway' => 'monnify'], $user);
+            $this->fail('Monnify should not be allowed for a USD tenant.');
+        } catch (ValidationException $exception) {
+            $this->assertStringContainsString("can't charge in USD", $exception->errors()['payment_gateway'][0]);
+        }
+
+        app(PaymentSettingsService::class)->update($shop, ['payment_gateway' => 'stripe'], $user);
+        $this->assertSame('stripe', $shop->fresh()->payment_gateway);
+    }
+
+    public function test_re_saving_the_gateway_a_shop_already_uses_is_still_allowed(): void
+    {
+        [$tenant] = $this->tenants();
+        $shop = $this->shop($tenant, 'Main Shop', false);
+        $shop->update(['payment_gateway' => 'monnify']);
+        $tenant->update(['currency' => 'USD']);
+        $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
+
+        app(PaymentSettingsService::class)->update($shop->fresh(), ['payment_gateway' => 'monnify'], $user);
+
+        $this->assertSame('monnify', $shop->fresh()->payment_gateway);
+    }
+
     public function test_tenant_admin_cannot_update_another_tenants_shop_payment_settings(): void
     {
         [$tenantOne, $tenantTwo] = $this->tenants();

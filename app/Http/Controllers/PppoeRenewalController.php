@@ -89,6 +89,9 @@ class PppoeRenewalController extends Controller
 
         if (! in_array($payment->provider, PaymentGatewayCatalog::implementedGatewayKeys(), true)) {
             $checkoutUnavailableReason = 'gateway_not_live';
+        } elseif (! PaymentGatewayCatalog::supportsCurrency($payment->provider, $payment->currency)) {
+            // International step 3: the gateway can't charge in the tenant's currency.
+            $checkoutUnavailableReason = 'currency_not_supported';
         } elseif ($payment->provider === PaymentGatewayCatalog::MANUAL_BANK) {
             if (! $manualBank->isConfiguredFor($payment)) {
                 $checkoutUnavailableReason = 'missing_manual_bank_details';

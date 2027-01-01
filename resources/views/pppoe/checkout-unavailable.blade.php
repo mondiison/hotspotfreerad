@@ -46,6 +46,8 @@
                     Manual bank transfer is selected for this shop, but bank name, account name, or account number is missing. Contact the operator.
                 @elseif (($checkoutUnavailableReason ?? null) === 'missing_gateway_secret_key')
                     {{ $shop->paymentGatewayName() }} checkout needs the gateway secret key. Contact the operator.
+                @elseif (($checkoutUnavailableReason ?? null) === 'currency_not_supported')
+                    {{ $shop->paymentGatewayName() }} can't take payments in this currency. Contact the operator.
                 @elseif (($checkoutUnavailableReason ?? null) === 'gateway_not_live')
                     {{ $shop->paymentGatewayName() }} has been selected for this shop, but its checkout adapter is not live yet. Contact the operator.
                 @elseif (($checkoutUnavailableReason ?? null) === 'missing_checkout_url')

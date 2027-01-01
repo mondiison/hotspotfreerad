@@ -79,9 +79,10 @@
 
     <div class="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         @foreach ($gatewayCards as $key => $gateway)
-            <div class="min-w-0 rounded-lg border p-3 transition {{ $payment_gateway === $key ? 'border-zinc-950 dark:border-zinc-100 bg-zinc-50 dark:bg-zinc-800 ring-2 ring-zinc-950/10 dark:ring-zinc-100/10' : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-zinc-400 dark:hover:border-zinc-500 hover:bg-zinc-50 dark:hover:bg-zinc-800' }}">
+            @php $supportsCurrency = in_array($key, $supportedGateways, true); @endphp
+            <div class="min-w-0 rounded-lg border p-3 transition {{ $supportsCurrency ? '' : 'opacity-50' }} {{ $payment_gateway === $key ? 'border-zinc-950 dark:border-zinc-100 bg-zinc-50 dark:bg-zinc-800 ring-2 ring-zinc-950/10 dark:ring-zinc-100/10' : 'border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-zinc-400 dark:hover:border-zinc-500 hover:bg-zinc-50 dark:hover:bg-zinc-800' }}">
                 <div class="flex items-center justify-between gap-2">
-                    <button type="button" wire:click="$set('payment_gateway', '{{ $key }}')" class="flex min-w-0 flex-1 items-center gap-2 text-left">
+                    <button type="button" @if ($supportsCurrency) wire:click="$set('payment_gateway', '{{ $key }}')" @else disabled title="{{ $gateway['name'] }} can't charge in {{ $currency }}" @endif class="flex min-w-0 flex-1 items-center gap-2 text-left disabled:cursor-not-allowed">
                         <span class="flex h-8 w-20 shrink-0 items-center justify-start">
                             @if ($gateway['logo_url'])
                                 <img src="{{ $gateway['logo_url'] }}" alt="{{ $gateway['name'] }} logo" class="max-h-7 max-w-20 object-contain">
@@ -103,6 +104,9 @@
                     </flux:dropdown>
                 </div>
 
+                @unless ($supportsCurrency)
+                    <p class="mt-2 text-xs text-zinc-500 dark:text-zinc-400">Can't charge in {{ $currency }}</p>
+                @endunless
                 @if ($payment_gateway === $key)
                     <flux:badge color="{{ $gateway['status'] === 'live' ? 'green' : 'amber' }}" size="sm" class="mt-2">{{ $gateway['status_label'] }}</flux:badge>
                 @endif
@@ -115,10 +119,12 @@
             <flux:label>Default tenant gateway</flux:label>
             <flux:select wire:model.live="payment_gateway">
                 @foreach ($gatewayOptions as $key => $label)
-                    <flux:select.option value="{{ $key }}">{{ $label }}</flux:select.option>
+                    @if (in_array($key, $supportedGateways, true) || $payment_gateway === $key)
+                        <flux:select.option value="{{ $key }}">{{ $label }}{{ in_array($key, $supportedGateways, true) ? '' : ' (no '.$currency.')' }}</flux:select.option>
+                    @endif
                 @endforeach
             </flux:select>
-            <flux:description>Customer hotspot payments for this shop use this gateway. Only live adapters can process online checkout.</flux:description>
+            <flux:description>Customer hotspot payments for this shop use this gateway, charged in {{ $currency }}. Only gateways that support {{ $currency }} are listed.</flux:description>
             <flux:error name="payment_gateway" />
         </flux:field>
 

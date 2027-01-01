@@ -71,6 +71,8 @@
                     Manual bank transfer is selected for this shop, but bank name, account name, or account number is missing. Ask the hotspot operator to complete Payment Setup for {{ $shop->name }}.
                 @elseif (($checkoutUnavailableReason ?? null) === 'missing_gateway_secret_key')
                     {{ $shop->paymentGatewayName() }} checkout needs the tenant gateway secret key. Ask the hotspot operator to add it under Payment Setup for {{ $shop->name }}.
+                @elseif (($checkoutUnavailableReason ?? null) === 'currency_not_supported')
+                    {{ $shop->paymentGatewayName() }} can't take payments in {{ $package->currency }}. Ask the hotspot operator to choose a payment gateway that supports {{ $package->currency }} under Payment Setup for {{ $shop->name }}.
                 @elseif (($checkoutUnavailableReason ?? null) === 'gateway_not_live')
                     {{ $shop->paymentGatewayName() }} has been selected for this shop, but its checkout adapter is not live yet. Ask the hotspot operator to switch this shop to a live gateway.
                 @elseif (($checkoutUnavailableReason ?? null) === 'missing_checkout_url')

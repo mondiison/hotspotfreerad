@@ -9,6 +9,7 @@
                     <span wire:loading.remove wire:target="enableWallet">Enable Wallet</span>
                     <span wire:loading wire:target="enableWallet">Enabling...</span>
                 </flux:button>
+                <flux:error name="wallet" />
             @else
                 <div class="mt-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
                     {{ $canEnableError ?? 'This feature is not available on your current platform plan.' }}
