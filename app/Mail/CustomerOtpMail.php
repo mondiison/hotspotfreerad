@@ -25,7 +25,7 @@ class CustomerOtpMail extends Mailable
     public function build(): self
     {
         return $this
-            ->subject('Your verification code')
+            ->subject(__('Your verification code'))
             ->view('mail.customer-otp');
     }
 }

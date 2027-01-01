@@ -68,11 +68,11 @@ class RouterAlertNotification extends Notification implements ShouldQueue
         $this->router->loadMissing('shop.tenant');
 
         return (new MailMessage)
-            ->subject('MMS Radius alert: '.$this->label().' -- '.$this->router->name)
+            ->subject(__(':app alert: :label -- :router', ['app' => config('app.name'), 'label' => $this->label(), 'router' => $this->router->name]))
             ->greeting($this->label())
             ->line($this->messageFor($notifiable))
-            ->line('Router: '.$this->router->name.' ('.$this->router->shop?->name.')')
-            ->action('View router', $this->routerUrl($notifiable));
+            ->line(__('Router: :router (:shop)', ['router' => $this->router->name, 'shop' => $this->router->shop?->name]))
+            ->action(__('View router'), $this->routerUrl($notifiable));
     }
 
     /**
@@ -114,7 +114,7 @@ class RouterAlertNotification extends Notification implements ShouldQueue
 
     private function label(): string
     {
-        return self::LABELS[$this->type] ?? 'Router alert';
+        return __(self::LABELS[$this->type] ?? 'Router alert');
     }
 
     /**
@@ -125,9 +125,9 @@ class RouterAlertNotification extends Notification implements ShouldQueue
     {
         $name = $this->router->name;
         $plain = match ($this->type) {
-            self::TYPE_OFFLINE => "{$name} has gone offline. Customers on it may not be able to connect.",
-            self::TYPE_ONLINE => "{$name} is back online.",
-            default => "{$name} is very busy right now, so customers may notice slower internet.",
+            self::TYPE_OFFLINE => __(':router has gone offline. Customers on it may not be able to connect.', ['router' => $name]),
+            self::TYPE_ONLINE => __(':router is back online.', ['router' => $name]),
+            default => __(':router is very busy right now, so customers may notice slower internet.', ['router' => $name]),
         };
 
         return AudienceMessage::for($notifiable, $this->message, $plain) ?? $plain;

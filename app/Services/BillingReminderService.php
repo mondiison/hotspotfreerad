@@ -74,20 +74,21 @@ class BillingReminderService
         $stage = SubscriptionTimeline::dueStage($subscription);
 
         if ($stage) {
-            [$title, $body] = $this->message($stage, $endsAt->displayTz(DisplayTime::forTenant($tenant))->format('M j'), 'Your platform subscription', $trial);
+            [$title, $body, $replace] = $this->message($stage, $endsAt->displayTz(DisplayTime::forTenant($tenant))->format('M j'), 'Your platform subscription', $trial);
         } elseif (! $subscription) {
-            [$title, $body] = ['Choose a plan', 'Choose a plan to keep selling on MMS Radius.'];
+            [$title, $body, $replace] = ['Choose a plan', 'Choose a plan to keep selling on MMS Radius.', []];
         } elseif (SubscriptionTimeline::isLapsed($subscription)) {
-            [$title, $body] = ['Subscription expired', ($trial ? 'Your free trial' : 'Your platform subscription').' has ended. Some features are paused until you renew.'];
+            [$title, $body, $replace] = ['Subscription expired', ':thing has ended. Some features are paused until you renew.', ['thing' => ['__' => $trial ? 'Your free trial' : 'Your platform subscription']]];
         } else {
-            [$title, $body] = ['Renewal reminder', ($trial ? 'Your free trial ends on ' : 'Your platform subscription renews on ').$endsAt?->displayTz(DisplayTime::forTenant($tenant))->format('M j').'. Renew early so nothing stops.'];
+            [$title, $body, $replace] = ['Renewal reminder', $trial ? 'Your free trial ends on :date. Renew early so nothing stops.' : 'Your platform subscription renews on :date. Renew early so nothing stops.', ['date' => $endsAt?->displayTz(DisplayTime::forTenant($tenant))->format('M j')]];
         }
 
         if ($offer) {
-            $body .= " Use code {$offer['code']} for {$offer['summary']}.";
+            $body .= "\nUse code :code for :offer.";
+            $replace += ['code' => $offer['code'], 'offer' => $offer['summary']];
         }
 
-        Notification::send($recipients, new EventNotification(NotificationEvents::BILLING_EXPIRING, $title, $body, $url));
+        Notification::send($recipients, new EventNotification(NotificationEvents::BILLING_EXPIRING, $title, $body, $url, [], $replace));
 
         app(SecurityActivityService::class)->log($actor, 'tenant_renewal_reminder_sent', 'Renewal reminder sent to a tenant.', ['tenant_id' => $tenant->id, 'coupon' => $offer['code'] ?? null]);
 
@@ -115,13 +116,14 @@ class BillingReminderService
             return false;
         }
 
-        [$title, $body] = $this->message($stage, $endsAt->displayTz(DisplayTime::forUser($recipients->first()))->format('M j'), $what, SubscriptionTimeline::isTrial($subscription));
+        [$title, $body, $replace] = $this->message($stage, $endsAt->displayTz(DisplayTime::forUser($recipients->first()))->format('M j'), $what, SubscriptionTimeline::isTrial($subscription));
         if ($offer) {
-            $body .= " Use code {$offer['code']} for {$offer['summary']}.";
+            $body .= "\nUse code :code for :offer.";
+            $replace += ['code' => $offer['code'], 'offer' => $offer['summary']];
         }
 
         try {
-            Notification::send($recipients, new EventNotification(NotificationEvents::BILLING_EXPIRING, $title, $body, $url));
+            Notification::send($recipients, new EventNotification(NotificationEvents::BILLING_EXPIRING, $title, $body, $url, [], $replace));
         } catch (Throwable $e) {
             Log::warning('Billing reminder failed', ['error' => $e->getMessage()]);
 
@@ -134,16 +136,17 @@ class BillingReminderService
         return true;
     }
 
-    /** @return array{0: string, 1: string} */
+    /** @return array{0: string, 1: string, 2: array<string, mixed>} */
     private function message(string $stage, string $date, string $what, bool $trial): array
     {
-        $thing = $trial ? 'Your free trial' : $what;
+        // English templates; EventNotification translates them (and :thing) per recipient.
+        $replace = ['thing' => ['__' => $trial ? 'Your free trial' : $what], 'date' => $date];
 
         return match ($stage) {
-            SubscriptionTimeline::STAGE_THREE_DAYS => ['Subscription ending soon', "{$thing} ends on {$date}. Renew to keep selling without interruption."],
-            SubscriptionTimeline::STAGE_ONE_DAY => ['Subscription ends tomorrow', "{$thing} ends tomorrow ({$date}). Renew today so nothing stops."],
-            SubscriptionTimeline::STAGE_TODAY => ['Subscription ends today', "{$thing} ends today. Renew now to avoid an interruption."],
-            default => ['Subscription expired', "{$thing} ended on {$date}. Some features are paused until you renew."],
+            SubscriptionTimeline::STAGE_THREE_DAYS => ['Subscription ending soon', ':thing ends on :date. Renew to keep selling without interruption.', $replace],
+            SubscriptionTimeline::STAGE_ONE_DAY => ['Subscription ends tomorrow', ':thing ends tomorrow (:date). Renew today so nothing stops.', $replace],
+            SubscriptionTimeline::STAGE_TODAY => ['Subscription ends today', ':thing ends today. Renew now to avoid an interruption.', $replace],
+            default => ['Subscription expired', ':thing ended on :date. Some features are paused until you renew.', $replace],
         };
     }
 }

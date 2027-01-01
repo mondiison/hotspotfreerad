@@ -52,8 +52,10 @@ class TestimonialRequestService
                 $admin->notify(new EventNotification(
                     self::EVENT,
                     'Share your experience',
-                    'Would you write a short testimonial about '.config('app.name').'? It takes a minute.',
+                    'Would you write a short testimonial about :app? It takes a minute.',
                     $request->url(),
+                    [],
+                    ['app' => config('app.name')],
                 ));
             }
         }

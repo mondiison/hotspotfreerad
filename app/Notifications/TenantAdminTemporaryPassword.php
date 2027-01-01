@@ -29,12 +29,12 @@ class TenantAdminTemporaryPassword extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
-            ->subject('Your '.config('app.name').' tenant admin access')
-            ->greeting('Hello '.$this->tenant->company_name.' Admin,')
-            ->line('Your tenant admin account has been created.')
-            ->line('Email: '.$notifiable->email)
-            ->line('Temporary password: '.$this->temporaryPassword)
-            ->action('Sign in', route('login'))
-            ->line('You will be required to change this temporary password before using the workspace.');
+            ->subject(__('Your :app admin access', ['app' => config('app.name')]))
+            ->greeting(__('Hello :company admin,', ['company' => $this->tenant->company_name]))
+            ->line(__('Your admin account has been created.'))
+            ->line(__('Email: :email', ['email' => $notifiable->email]))
+            ->line(__('Temporary password: :password', ['password' => $this->temporaryPassword]))
+            ->action(__('Sign in'), route('login'))
+            ->line(__('You will be asked to change this temporary password the first time you sign in.'));
     }
 }

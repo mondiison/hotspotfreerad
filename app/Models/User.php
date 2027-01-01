@@ -5,6 +5,7 @@ namespace App\Models;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Support\StaffPermissions;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -15,7 +16,7 @@ use Laravel\Passkeys\Contracts\PasskeyUser;
 use Laravel\Passkeys\PasskeyAuthenticatable;
 use Laravel\Sanctum\HasApiTokens;
 
-class User extends Authenticatable implements PasskeyUser
+class User extends Authenticatable implements HasLocalePreference, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable, PasskeyAuthenticatable;
@@ -223,5 +224,14 @@ class User extends Authenticatable implements PasskeyUser
             ->take(2)
             ->map(fn (string $part) => str($part)->substr(0, 1)->upper()->toString())
             ->implode('') ?: 'U';
+    }
+
+    /**
+     * Emails and notifications go out in the user's own language (their
+     * profile setting). Null means automatic: the current language.
+     */
+    public function preferredLocale(): ?string
+    {
+        return $this->locale;
     }
 }

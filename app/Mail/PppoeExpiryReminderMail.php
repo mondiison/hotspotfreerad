@@ -36,12 +36,17 @@ class PppoeExpiryReminderMail extends Mailable implements ShouldQueue
         public readonly PppoeSubscriber $subscriber,
         public readonly string $stage,
         public readonly string $renewalUrl,
-    ) {}
+    ) {
+        // Sent from a scheduled command, so follow the shop's portal language.
+        if ($locale = $subscriber->shop?->portal_locale) {
+            $this->locale($locale);
+        }
+    }
 
     public function build(): self
     {
         return $this
-            ->subject(self::SUBJECTS[$this->stage].' -- '.$this->subscriber->shop->name)
+            ->subject(__(self::SUBJECTS[$this->stage]).' -- '.$this->subscriber->shop->name)
             ->view('mail.pppoe-expiry-reminder');
     }
 }

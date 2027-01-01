@@ -10,7 +10,7 @@
     Inline styles only, since many email apps strip <style> blocks.
 --}}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -40,10 +40,10 @@
                     <tr>
                         <td align="center" style="padding:18px 8px 0; font-size:12px; line-height:18px; color:#a1a1aa;">
                             @if ($brandName)
-                                Sent by {{ $brandName }} &middot; powered by <a href="{{ config('app.url') }}" style="color:#a1a1aa;">{{ config('app.name') }}</a>
+                                {{ __('Sent by :brand', ['brand' => $brandName]) }} &middot; {{ __('powered by') }} <a href="{{ config('app.url') }}" style="color:#a1a1aa;">{{ config('app.name') }}</a>
                             @else
-                                &copy; {{ date('Y') }} {{ config('app.name') }}. All rights reserved.<br>
-                                Wi-Fi billing for MikroTik, run from your phone &middot; <a href="{{ config('app.url') }}" style="color:#a1a1aa;">{{ parse_url(config('app.url'), PHP_URL_HOST) ?: config('app.url') }}</a>
+                                &copy; {{ date('Y') }} {{ config('app.name') }}. {{ __('All rights reserved.') }}<br>
+                                {{ __('Wi-Fi billing for MikroTik, run from your phone') }} &middot; <a href="{{ config('app.url') }}" style="color:#a1a1aa;">{{ parse_url(config('app.url'), PHP_URL_HOST) ?: config('app.url') }}</a>
                             @endif
                         </td>
                     </tr>

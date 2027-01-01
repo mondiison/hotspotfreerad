@@ -31,7 +31,33 @@ class EventNotification extends Notification implements ShouldQueue
         public readonly string $body,
         public readonly ?string $url = null,
         public readonly array $context = [],
+        // Values for :placeholders in title/body. Both are English templates,
+        // translated per recipient when sent (Laravel switches to each
+        // recipient's language via User::preferredLocale()).
+        public readonly array $replace = [],
     ) {}
+
+    public function titleText(): string
+    {
+        return __($this->title, $this->replacements());
+    }
+
+    public function bodyText(): string
+    {
+        // Each line is its own sentence (e.g. a coupon line added to a reminder).
+        $replace = $this->replacements();
+
+        return implode(' ', array_map(fn (string $line) => __($line, $replace), explode("\n", $this->body)));
+    }
+
+    /** A value written as ['__' => 'English text'] is translated too. */
+    private function replacements(): array
+    {
+        return array_map(
+            fn ($value) => is_array($value) && isset($value['__']) ? __($value['__']) : $value,
+            $this->replace,
+        );
+    }
 
     /** @return array<int, string> */
     public function via(object $notifiable): array
@@ -54,9 +80,9 @@ class EventNotification extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $mail = (new MailMessage)->subject($this->title)->line($this->body);
+        $mail = (new MailMessage)->subject($this->titleText())->line($this->bodyText());
 
-        return $this->url ? $mail->action('Renew now', $this->url) : $mail;
+        return $this->url ? $mail->action(__('Renew now'), $this->url) : $mail;
     }
 
     /** @return array<string, mixed> */
@@ -64,8 +90,8 @@ class EventNotification extends Notification implements ShouldQueue
     {
         return [
             'event' => $this->event,
-            'label' => $this->title,
-            'message' => $this->body,
+            'label' => $this->titleText(),
+            'message' => $this->bodyText(),
             'url' => $this->url,
             ...$this->context,
         ];
@@ -75,8 +101,8 @@ class EventNotification extends Notification implements ShouldQueue
     public function toFcm(object $notifiable): array
     {
         return [
-            'title' => $this->title,
-            'body' => $this->body,
+            'title' => $this->titleText(),
+            'body' => $this->bodyText(),
             'data' => ['event' => $this->event],
         ];
     }

@@ -37,10 +37,15 @@ class ActivityNotifier
 
             Notification::send(NotificationRecipients::forShop($payment->shop), new EventNotification(
                 NotificationEvents::PAYMENT_RECEIVED,
-                'Payment received: '.$payment->currency.' '.number_format((float) $payment->amount, 0),
-                ($payment->package?->name ?? 'A plan').' at '.$payment->shop->name,
+                'Payment received: :amount',
+                ':plan at :shop',
                 route('admin.payments.index'),
                 ['payment_id' => $payment->id],
+                [
+                    'amount' => $payment->currency.' '.number_format((float) $payment->amount, 0),
+                    'plan' => $payment->package?->name ?? 'A plan',
+                    'shop' => $payment->shop->name,
+                ],
             ));
         });
     }
@@ -56,8 +61,10 @@ class ActivityNotifier
             Notification::send(NotificationRecipients::forShop($voucher->shop), new EventNotification(
                 NotificationEvents::VOUCHER_REDEEMED,
                 'Voucher used',
-                ($voucher->package?->name ?? 'A voucher').' activated at '.$voucher->shop->name,
+                ':plan activated at :shop',
                 route('admin.vouchers.index'),
+                [],
+                ['plan' => $voucher->package?->name ?? 'A voucher', 'shop' => $voucher->shop->name],
             ));
         });
     }
@@ -73,9 +80,10 @@ class ActivityNotifier
             Notification::send(NotificationRecipients::forShop($payment->shop), new EventNotification(
                 NotificationEvents::PAYMENT_ATTENTION,
                 'Payment needs attention',
-                'An online payment of '.$payment->currency.' '.number_format((float) $payment->amount, 0).' at '.$payment->shop->name.' still isn\'t confirmed. Check it in Transactions.',
+                'An online payment of :amount at :shop still isn\'t confirmed. Check it in Transactions.',
                 route('admin.payments.index', ['status' => 'pending']),
                 ['payment_id' => $payment->id],
+                ['amount' => $payment->currency.' '.number_format((float) $payment->amount, 0), 'shop' => $payment->shop->name],
             ));
         });
     }
@@ -90,14 +98,14 @@ class ActivityNotifier
 
             $amount = 'NGN '.number_format((float) $withdrawal->amount, 0);
             [$title, $body] = match ($withdrawal->status) {
-                'approved' => ['Withdrawal approved', "Your withdrawal of {$amount} was approved and will be paid soon."],
-                'paid' => ['Withdrawal paid', "Your withdrawal of {$amount} has been paid to your bank account."],
-                'rejected' => ['Withdrawal rejected', "Your withdrawal of {$amount} was rejected and the money is back in your wallet."],
-                default => ['Withdrawal updated', "Your withdrawal of {$amount} was updated."],
+                'approved' => ['Withdrawal approved', 'Your withdrawal of :amount was approved and will be paid soon.'],
+                'paid' => ['Withdrawal paid', 'Your withdrawal of :amount has been paid to your bank account.'],
+                'rejected' => ['Withdrawal rejected', 'Your withdrawal of :amount was rejected and the money is back in your wallet.'],
+                default => ['Withdrawal updated', 'Your withdrawal of :amount was updated.'],
             };
 
             Notification::send(NotificationRecipients::tenantAdmins($tenantId), new EventNotification(
-                NotificationEvents::WITHDRAWAL_UPDATE, $title, $body, route('admin.wallet.index'),
+                NotificationEvents::WITHDRAWAL_UPDATE, $title, $body, route('admin.wallet.index'), [], ['amount' => $amount],
             ));
         });
     }

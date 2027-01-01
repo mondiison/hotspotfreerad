@@ -48,8 +48,10 @@ class TestimonialSubmissionController extends Controller
                 ->each(fn (User $admin) => $admin->notify(new EventNotification(
                     TestimonialRequestService::EVENT,
                     'New testimonial to review',
-                    $data['author_name'].' sent a testimonial. Review it before it goes on the website.',
+                    ':name sent a testimonial. Review it before it goes on the website.',
                     route('admin.testimonials.index'),
+                    [],
+                    ['name' => $data['author_name']],
                 )));
         } catch (\Throwable $e) {
             Log::warning('Could not notify super admins about a new testimonial.', ['error' => $e->getMessage()]);

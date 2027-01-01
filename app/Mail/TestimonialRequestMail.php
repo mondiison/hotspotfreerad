@@ -18,7 +18,7 @@ class TestimonialRequestMail extends Mailable implements ShouldQueue
     public function build(): self
     {
         return $this
-            ->subject('Would you share a few words about '.config('app.name').'?')
+            ->subject(__('Would you share a few words about :app?', ['app' => config('app.name')]))
             ->markdown('mail.testimonial-request', [
                 'name' => $this->testimonialRequest->recipient_name,
                 'url' => $this->testimonialRequest->url(),
