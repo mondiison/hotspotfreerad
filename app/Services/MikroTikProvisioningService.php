@@ -194,7 +194,7 @@ SCRIPT;
         $nasIdentifier = $router->nas_identifier;
         $tunnelLines = implode("\n", array_merge($this->wireguardProvisioningLines($router), $this->zeroTierLines($router)));
         $apiUserLines = implode("\n", $this->apiUserProvisioningLines($router));
-        $radiusLines = implode("\n", $this->radiusClientLines($router, 'hotspot,ppp'));
+        $radiusLines = implode("\n", $this->radiusClientLines($router));
         $portalUrl = $this->portalUrl();
         $portalHost = parse_url($portalUrl, PHP_URL_HOST) ?: config('services.mikrotik.hotspot_dns_name');
         $hotspotDnsName = config('services.mikrotik.hotspot_dns_name');
@@ -634,7 +634,7 @@ SCRIPT;
         $nasIdentifier = $router->nas_identifier;
         $tunnelLines = implode("\n", array_merge($this->wireguardProvisioningLines($router), $this->zeroTierLines($router)));
         $apiUserLines = implode("\n", $this->apiUserProvisioningLines($router));
-        $radiusLines = implode("\n", $this->radiusClientLines($router, 'ppp'));
+        $radiusLines = implode("\n", $this->radiusClientLines($router));
         $settings = $this->provisioningSettings($router, $profile);
         $lanBridgeName = 'bridge-lan';
         // array_filter (2026-12-13, skip_vlan_trunk) stops a blank
@@ -1235,7 +1235,7 @@ SCRIPT;
             ] : []),
             ...$this->zeroTierLines($router),
             ...$this->apiUserProvisioningLines($router),
-            ...$this->radiusClientLines($router, 'hotspot,ppp'),
+            ...$this->radiusClientLines($router),
             '',
             // Guarded for the same confirmed-live reason as the per-network
             // blocks above -- provisionHotspot()'s own ensureMgmtInfrastructure()/
@@ -2473,19 +2473,26 @@ HTML;
      *
      * @return list<string>
      */
-    private function radiusClientLines(Router $router, string $service): array
+    private function radiusClientLines(Router $router): array
     {
+        // One entry per tunnel address, always hotspot+ppp, and only added when
+        // missing (2027-01-01): a Fresh Infrastructure push that failed partway
+        // and was retried every minute kept appending duplicates. The service
+        // is the same for every script so whichever runs first serves both.
+        $service = 'hotspot,ppp';
         $secret = $this->quote($router->shared_secret);
         $authPort = config('services.radius.auth_port');
         $acctPort = config('services.radius.acct_port');
         $lines = [];
 
         if ($this->includesWireguard($router)) {
-            $lines[] = '/radius add address='.config('services.radius.server_ip').' secret="'.$secret.'" service='.$service.' authentication-port='.$authPort.' accounting-port='.$acctPort.' timeout=1000ms';
+            $address = config('services.radius.server_ip');
+            $lines[] = $this->guardedAdd('/radius find address='.$address, '/radius add address='.$address.' secret="'.$secret.'" service='.$service.' authentication-port='.$authPort.' accounting-port='.$acctPort.' timeout=1000ms');
         }
 
         if ($this->includesZeroTier($router)) {
-            $lines[] = '/radius add address='.config('services.zerotier.pi_ip').' secret="'.$secret.'" service='.$service.' authentication-port='.$authPort.' accounting-port='.$acctPort.' timeout=1000ms';
+            $address = config('services.zerotier.pi_ip');
+            $lines[] = $this->guardedAdd('/radius find address='.$address, '/radius add address='.$address.' secret="'.$secret.'" service='.$service.' authentication-port='.$authPort.' accounting-port='.$acctPort.' timeout=1000ms');
         }
 
         return $lines;

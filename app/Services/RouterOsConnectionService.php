@@ -3511,7 +3511,7 @@ class RouterOsConnectionService
         $infraResult = $this->ensurePppoeInfrastructure($router, $pppoeInterface);
         $apiRestrictionResult = $this->syncApiServiceRestriction($router);
         $managementRestrictionResult = $this->syncManagementServiceRestriction($router);
-        $radiusResult = $this->syncRadiusClients($router, 'ppp');
+        $radiusResult = $this->syncRadiusClients($router, 'hotspot,ppp');
         $zeroTierResult = $this->syncZeroTierNetworkMembership($router);
 
         $aaaResult = $this->runSteps($router, [

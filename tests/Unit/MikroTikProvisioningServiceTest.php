@@ -43,6 +43,7 @@ class MikroTikProvisioningServiceTest extends TestCase
         $this->assertStringContainsString('endpoint-address=vpn.example.com', $script);
         $this->assertStringContainsString('/ip address add address=10.8.0.10/24 interface=wg-saas', $script);
         $this->assertStringContainsString('/radius add address=10.8.0.1 secret="radius-secret" service=hotspot,ppp', $script);
+        $this->assertStringContainsString(':if ([:len [/radius find address=10.8.0.1]] = 0) do={ /radius add address=10.8.0.1', $script);
         $this->assertStringContainsString('authentication-port=1812 accounting-port=1813', $script);
         $this->assertStringContainsString('/ip hotspot walled-garden add dst-host=portal.example.com action=allow', $script);
         $this->assertStringContainsString('/ip hotspot walled-garden add dst-host=wa.me action=allow', $script);
@@ -361,7 +362,7 @@ class MikroTikProvisioningServiceTest extends TestCase
         $script = app(MikroTikProvisioningService::class)->generatePppoeScript($router);
 
         $this->assertStringContainsString('/interface wireguard add name=wg-saas listen-port=13231 mtu=1420 private-key="client-private-key"', $script);
-        $this->assertStringContainsString('/radius add address=10.8.0.1 secret="radius-secret" service=ppp', $script);
+        $this->assertStringContainsString('/radius add address=10.8.0.1 secret="radius-secret" service=hotspot,ppp', $script);
         $this->assertStringContainsString('/ppp aaa set use-radius=yes accounting=yes interim-update=5m', $script);
         $this->assertStringContainsString('Mikrotik-Rate-Limit', $script);
         $this->assertStringNotContainsString('rate-limit=', $script);
