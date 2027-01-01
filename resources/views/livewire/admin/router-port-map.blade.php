@@ -1,8 +1,8 @@
 <div>
     <section class="min-w-0 overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-sm">
         <div>
-            <h2 class="text-base font-semibold">Port Map</h2>
-            <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">What's configured on each physical port, based on this router's saved settings -- not live link status. Hover a port for detail.</p>
+            <h2 class="text-base font-semibold">{{ __('Port Map') }}</h2>
+            <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{{ __('What\'s configured on each physical port, based on this router\'s saved settings -- not live link status. Hover a port for detail.') }}</p>
         </div>
 
         <div class="mt-5 flex flex-wrap gap-3">

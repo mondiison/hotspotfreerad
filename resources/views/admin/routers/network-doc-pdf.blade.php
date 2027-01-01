@@ -2,7 +2,7 @@
 <html>
 <head>
     <meta charset="utf-8">
-    <title>Network documentation - {{ $doc['router']['name'] }}</title>
+    <title>{{ __('Network documentation - :router', ['router' => $doc['router']['name']]) }}</title>
     <style>
         @page { margin: 16mm 14mm; }
         body { font-family: DejaVu Sans, sans-serif; font-size: 9pt; color: #18181b; }
@@ -25,19 +25,19 @@
 </head>
 <body>
     <h1>{{ $doc['router']['name'] }}</h1>
-    <div class="muted">Network documentation, generated {{ \Illuminate\Support\Carbon::parse($doc['router']['generated_at'])->displayTz()->format('d M Y H:i') }} from saved settings.</div>
+    <div class="muted">{{ __('Network documentation, generated :date from saved settings.', ['date' => \Illuminate\Support\Carbon::parse($doc['router']['generated_at'])->displayTz()->format('d M Y H:i')]) }}</div>
 
     <table class="meta" style="margin-top: 4mm;">
         <tr>
-            <td><span class="muted">Shop</span><br>{{ $doc['router']['shop'] ?? '-' }}</td>
-            <td><span class="muted">Model</span><br>{{ $doc['router']['model'] ?? 'Not detected yet' }}</td>
-            <td><span class="muted">NAS identifier</span><br><span class="mono">{{ $doc['router']['nas_identifier'] }}</span></td>
-            <td><span class="muted">Tunnel</span><br><span class="mono">{{ collect([$doc['router']['wireguard_ip'] ? 'WG '.$doc['router']['wireguard_ip'] : null, $doc['router']['zerotier_ip'] ? 'ZT '.$doc['router']['zerotier_ip'] : null])->filter()->implode(' / ') ?: '-' }}</span></td>
-            <td><span class="muted">Bridge</span><br><span class="mono">{{ $doc['router']['bridge'] }}</span></td>
+            <td><span class="muted">{{ __('Shop') }}</span><br>{{ $doc['router']['shop'] ?? '-' }}</td>
+            <td><span class="muted">{{ __('Model') }}</span><br>{{ $doc['router']['model'] ?? 'Not detected yet' }}</td>
+            <td><span class="muted">{{ __('NAS identifier') }}</span><br><span class="mono">{{ $doc['router']['nas_identifier'] }}</span></td>
+            <td><span class="muted">{{ __('Tunnel') }}</span><br><span class="mono">{{ collect([$doc['router']['wireguard_ip'] ? 'WG '.$doc['router']['wireguard_ip'] : null, $doc['router']['zerotier_ip'] ? 'ZT '.$doc['router']['zerotier_ip'] : null])->filter()->implode(' / ') ?: '-' }}</span></td>
+            <td><span class="muted">{{ __('Bridge') }}</span><br><span class="mono">{{ $doc['router']['bridge'] }}</span></td>
         </tr>
     </table>
 
-    <h2>Port layout</h2>
+    <h2>{{ __('Port layout') }}</h2>
     <table class="face">
         <tr>
             @foreach ($doc['ports'] as $port)
@@ -53,9 +53,9 @@
         </tr>
     </table>
 
-    <h2>Networks (VLANs)</h2>
+    <h2>{{ __('Networks (VLANs)') }}</h2>
     <table>
-        <tr><th>Network</th><th>VLAN</th><th>Gateway</th><th>Addresses</th><th>Access ports</th><th>Tagged on</th><th>Wi-Fi</th><th>Who can join</th></tr>
+        <tr><th>{{ __('Network') }}</th><th>{{ __('VLAN') }}</th><th>{{ __('Gateway') }}</th><th>{{ __('Addresses') }}</th><th>{{ __('Access ports') }}</th><th>{{ __('Tagged on') }}</th><th>{{ __('Wi-Fi') }}</th><th>{{ __('Who can join') }}</th></tr>
         @foreach ($doc['networks'] as $network)
             <tr>
                 <td><span class="tag c-{{ $network['color'] }}">{{ $network['name'] }}</span></td>
@@ -70,9 +70,9 @@
         @endforeach
     </table>
 
-    <h2>Ports</h2>
+    <h2>{{ __('Ports') }}</h2>
     <table>
-        <tr><th>Port</th><th>Role</th><th>Mode</th><th>Untagged (PVID)</th><th>Tagged VLANs</th><th>Notes</th></tr>
+        <tr><th>{{ __('Port') }}</th><th>{{ __('Role') }}</th><th>{{ __('Mode') }}</th><th>{{ __('Untagged (PVID)') }}</th><th>{{ __('Tagged VLANs') }}</th><th>{{ __('Notes') }}</th></tr>
         @foreach ($doc['ports'] as $port)
             <tr>
                 <td class="mono">{{ $port['interface'] }}</td>
@@ -86,9 +86,9 @@
     </table>
 
     @if ($doc['wifi'] !== [])
-        <h2>Wi-Fi networks</h2>
+        <h2>{{ __('Wi-Fi networks') }}</h2>
         <table>
-            <tr><th>Name (SSID)</th><th>Interface</th><th>Radio</th><th>Network</th><th>VLAN</th><th>Security</th></tr>
+            <tr><th>{{ __('Name (SSID)') }}</th><th>{{ __('Interface') }}</th><th>{{ __('Radio') }}</th><th>{{ __('Network') }}</th><th>{{ __('VLAN') }}</th><th>{{ __('Security') }}</th></tr>
             @foreach ($doc['wifi'] as $wifi)
                 <tr>
                     <td>{{ $wifi['ssid'] }}</td>
@@ -103,13 +103,13 @@
     @endif
 
     @if ($liveCheck)
-        <h2>Live check ({{ \Illuminate\Support\Carbon::parse($liveCheck['checked_at'])->displayTz()->format('d M Y H:i') }})</h2>
+        <h2>{{ __('Live check (:date)', ['date' => \Illuminate\Support\Carbon::parse($liveCheck['checked_at'])->displayTz()->format('d M Y H:i')]) }}</h2>
         @if (! $liveCheck['success'])
-            <p class="bad">Could not read the router: {{ $liveCheck['error'] }}</p>
+            <p class="bad">{{ __('Could not read the router: :error', ['error' => $liveCheck['error']]) }}</p>
         @else
             <p>{{ $liveCheck['summary']['ok'] }} match, {{ $liveCheck['summary']['warning'] }} warning, {{ $liveCheck['summary']['problems'] }} different or missing.</p>
             <table>
-                <tr><th>Item</th><th>Check</th><th>Expected</th><th>On router</th><th>Result</th></tr>
+                <tr><th>{{ __('Item') }}</th><th>{{ __('Check') }}</th><th>{{ __('Expected') }}</th><th>{{ __('On router') }}</th><th>{{ __('Result') }}</th></tr>
                 @foreach ($liveCheck['checks'] as $check)
                     <tr>
                         <td>{{ $check['area'] }}</td>
@@ -123,6 +123,6 @@
         @endif
     @endif
 
-    <p class="muted" style="margin-top: 6mm;">Passwords, RADIUS secrets and API credentials are deliberately left out of this document.</p>
+    <p class="muted" style="margin-top: 6mm;">{{ __('Passwords, RADIUS secrets and API credentials are deliberately left out of this document.') }}</p>
 </body>
 </html>

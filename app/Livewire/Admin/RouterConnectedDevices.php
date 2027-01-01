@@ -97,7 +97,7 @@ class RouterConnectedDevices extends Component
         ], auth()->user());
 
         $this->markRegistered($macAddress);
-        $this->statusMessage = 'Device registered as trusted. Re-run the router script (or reapply Wi-Fi access control) to actually enforce it -- registering alone does not block or allow traffic yet.';
+        $this->statusMessage = __('Device registered as trusted. Re-run the router script (or reapply Wi-Fi access control) to actually enforce it -- registering alone does not block or allow traffic yet.');
     }
 
     public function openPosRegister(string $macAddress, string $hostname): void
@@ -137,7 +137,7 @@ class RouterConnectedDevices extends Component
 
         $this->markRegistered($this->posMac);
         $this->showPosModal = false;
-        $this->statusMessage = 'POS device registered. It gets internet access the next time it reconnects.';
+        $this->statusMessage = __('POS device registered. It gets internet access the next time it reconnects.');
     }
 
     private function markRegistered(string $macAddress): void

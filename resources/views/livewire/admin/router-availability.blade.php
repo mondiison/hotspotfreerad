@@ -1,15 +1,15 @@
 <div>
     <div class="flex items-center justify-between gap-3">
-        <h2 class="text-base font-semibold">Availability</h2>
+        <h2 class="text-base font-semibold">{{ __('Availability') }}</h2>
         <div class="flex gap-2">
-            <flux:button type="button" size="xs" :variant="$range === 'today' ? 'primary' : 'outline'" wire:click="setRange('today')">Today</flux:button>
-            <flux:button type="button" size="xs" :variant="$range === '7d' ? 'primary' : 'outline'" wire:click="setRange('7d')">7 days</flux:button>
-            <flux:button type="button" size="xs" :variant="$range === '30d' ? 'primary' : 'outline'" wire:click="setRange('30d')">30 days</flux:button>
+            <flux:button type="button" size="xs" :variant="$range === 'today' ? 'primary' : 'outline'" wire:click="setRange('today')">{{ __('Today') }}</flux:button>
+            <flux:button type="button" size="xs" :variant="$range === '7d' ? 'primary' : 'outline'" wire:click="setRange('7d')">{{ __('7 days') }}</flux:button>
+            <flux:button type="button" size="xs" :variant="$range === '30d' ? 'primary' : 'outline'" wire:click="setRange('30d')">{{ __('30 days') }}</flux:button>
         </div>
     </div>
 
     @if (! ($summary['has_samples'] ?? false))
-        <p class="mt-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">No heartbeat samples yet for this range. Samples are recorded every 5 minutes once the scheduler is running.</p>
+        <p class="mt-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">{{ __('No heartbeat samples yet for this range. Samples are recorded every 5 minutes once the scheduler is running.') }}</p>
     @else
         @php
             $uptimePercent = $summary['uptime_percent'];
@@ -31,15 +31,15 @@
              comment. --}}
         <div class="mt-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
             <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 p-4">
-                <p class="text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase">Uptime</p>
+                <p class="text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase">{{ __('Uptime') }}</p>
                 <p class="mt-2 text-2xl font-semibold {{ $uptimeColor }}">{{ $uptimePercent !== null ? number_format($uptimePercent, 2).'%' : '—' }}</p>
             </div>
             <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 p-4">
-                <p class="text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase">Outages</p>
+                <p class="text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase">{{ __('Outages') }}</p>
                 <p class="mt-2 text-2xl font-semibold">{{ count($summary['downtime_incidents']) }}</p>
             </div>
             <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 p-4">
-                <p class="text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase">Total downtime</p>
+                <p class="text-xs font-medium text-zinc-500 dark:text-zinc-400 uppercase">{{ __('Total downtime') }}</p>
                 <p class="mt-2 text-2xl font-semibold">{{ $humanize($summary['downtime_seconds']) }}</p>
             </div>
         </div>
@@ -95,28 +95,28 @@
 
         <div class="mt-3 flex gap-4">
             <div class="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
-                <span class="h-3 w-3 rounded-sm bg-emerald-500"></span> Online
+                <span class="h-3 w-3 rounded-sm bg-emerald-500"></span> {{ __('Online') }}
             </div>
             <div class="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
-                <span class="h-3 w-3 rounded-sm bg-rose-500"></span> Offline
+                <span class="h-3 w-3 rounded-sm bg-rose-500"></span> {{ __('Offline') }}
             </div>
             <div class="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
-                <span class="h-3 w-3 rounded-sm bg-zinc-300 dark:bg-zinc-600"></span> No data
+                <span class="h-3 w-3 rounded-sm bg-zinc-300 dark:bg-zinc-600"></span> {{ __('No data') }}
             </div>
         </div>
 
         <div class="mt-8">
-            <h3 class="text-sm font-semibold">Downtime incidents</h3>
+            <h3 class="text-sm font-semibold">{{ __('Downtime incidents') }}</h3>
             @if (count($summary['downtime_incidents']) === 0)
-                <p class="mt-2 text-sm text-zinc-500 dark:text-zinc-400">No offline periods recorded in this range.</p>
+                <p class="mt-2 text-sm text-zinc-500 dark:text-zinc-400">{{ __('No offline periods recorded in this range.') }}</p>
             @else
                 <div class="mt-2 overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-700">
                     <table class="min-w-[420px] w-full text-left text-sm">
                         <thead class="border-b border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
                             <tr>
-                                <th class="px-4 py-2 font-medium">Went offline</th>
-                                <th class="px-4 py-2 font-medium">Back online</th>
-                                <th class="px-4 py-2 font-medium">Duration</th>
+                                <th class="px-4 py-2 font-medium">{{ __('Went offline') }}</th>
+                                <th class="px-4 py-2 font-medium">{{ __('Back online') }}</th>
+                                <th class="px-4 py-2 font-medium">{{ __('Duration') }}</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -134,5 +134,5 @@
         </div>
     @endif
 
-    <p class="mt-4 text-xs text-zinc-500 dark:text-zinc-400">Availability is derived from the same 5-minute heartbeat samples used elsewhere (ICMP ping over WireGuard/ZeroTier &mdash; no RouterOS API credentials needed). A gap longer than 15 minutes between samples is shown as "No data" rather than assumed offline.</p>
+    <p class="mt-4 text-xs text-zinc-500 dark:text-zinc-400">{{ __('Availability is derived from the same 5-minute heartbeat samples used elsewhere (ICMP ping over WireGuard/ZeroTier — no RouterOS API credentials needed). A gap longer than 15 minutes between samples is shown as "No data" rather than assumed offline.') }}</p>
 </div>

@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Livewire\Admin\ProfileCard;
+use App\Models\Router;
+use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\Locales;
@@ -73,6 +75,26 @@ class AdminLanguageTest extends TestCase
             ->assertSee('Ventes brutes')
             ->assertSee('KES 0.00')
             ->assertDontSee('NGN 0.00');
+    }
+
+    public function test_the_router_page_is_translated(): void
+    {
+        $tenant = Tenant::create(['company_name' => 'Demo ISP', 'owner_email' => 'owner'.uniqid().'@example.com']);
+        $shop = Shop::create(['tenant_id' => $tenant->id, 'name' => 'Demo Shop']);
+        $router = Router::create([
+            'shop_id' => $shop->id,
+            'name' => 'Lang Router',
+            'nas_identifier' => 'lang-router',
+            'wireguard_internal_ip' => '10.8.0.61',
+            'shared_secret' => 'radius-secret',
+        ]);
+        $admin = User::factory()->create(['role' => 'super_admin', 'is_active' => true, 'locale' => 'fr']);
+
+        $this->actingAs($admin)
+            ->get(route('admin.routers.show', $router))
+            ->assertOk()
+            ->assertSee("Vue d'ensemble")
+            ->assertSee('Aucune donnée de comptabilité pour ce routeur ces 30 derniers jours.');
     }
 
     public function test_the_profile_page_sets_the_language(): void

@@ -16,16 +16,16 @@
         default => 'unknown',
     };
     $toneClasses = [
-        'online' => ['text' => 'text-emerald-500 dark:text-emerald-400', 'dot' => 'bg-emerald-500', 'badge' => 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'],
-        'idle' => ['text' => 'text-amber-500 dark:text-amber-400', 'dot' => 'bg-amber-500', 'badge' => 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'],
-        'offline' => ['text' => 'text-red-500 dark:text-red-400', 'dot' => 'bg-red-500', 'badge' => 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400'],
-        'unknown' => ['text' => 'text-zinc-400 dark:text-zinc-500', 'dot' => 'bg-zinc-400', 'badge' => 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'],
+        'online' => ['text' => __('text-emerald-500 dark:text-emerald-400'), 'dot' => 'bg-emerald-500', 'badge' => __('bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400')],
+        'idle' => ['text' => __('text-amber-500 dark:text-amber-400'), 'dot' => 'bg-amber-500', 'badge' => __('bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400')],
+        'offline' => ['text' => __('text-red-500 dark:text-red-400'), 'dot' => 'bg-red-500', 'badge' => __('bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-400')],
+        'unknown' => ['text' => __('text-zinc-400 dark:text-zinc-500'), 'dot' => 'bg-zinc-400', 'badge' => __('bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400')],
     ][$tone];
 @endphp
 
 <section class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-sm">
     <div class="flex items-center justify-between gap-3">
-        <h2 class="text-base font-semibold">Router Health</h2>
+        <h2 class="text-base font-semibold">{{ __('Router Health') }}</h2>
         <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium {{ $toneClasses['badge'] }}">
             <span class="relative flex size-2">
                 <span @class(["absolute inline-flex h-full w-full rounded-full {$toneClasses['dot']}", 'animate-ping' => $tone === 'online'])></span>
@@ -83,11 +83,11 @@
 
     <dl class="mt-3 grid grid-cols-2 gap-3 text-xs text-zinc-500 dark:text-zinc-400">
         <div>
-            <dt>Last seen</dt>
+            <dt>{{ __('Last seen') }}</dt>
             <dd class="mt-0.5 font-medium text-zinc-900 dark:text-zinc-100">{{ $router->last_seen_at?->diffForHumans() ?? 'Never' }}</dd>
         </div>
         <div>
-            <dt>Heartbeat latency</dt>
+            <dt>{{ __('Heartbeat latency') }}</dt>
             <dd class="mt-0.5 font-medium text-zinc-900 dark:text-zinc-100">
                 {{ $router->heartbeat_latency_ms !== null ? $router->heartbeat_latency_ms.' ms' : 'N/A' }}
             </dd>

@@ -81,7 +81,7 @@ class RouterHotspotLoginPage extends Component
         $directory = trim($this->useCustomDirectory ? $this->customDirectory : $this->selectedDirectory);
 
         if ($directory === '') {
-            $this->pushError = 'Choose or enter a directory first.';
+            $this->pushError = __('Choose or enter a directory first.');
             $this->statusMessage = null;
 
             return;
@@ -106,7 +106,7 @@ class RouterHotspotLoginPage extends Component
         $this->savedDirectory = $directory;
 
         $this->pushError = null;
-        $this->statusMessage = "Login page pushed to {$directory}/login.html and saved as this router's directory -- future \"Provision via API\" pushes will use it too.";
+        $this->statusMessage = __('Login page pushed to :path and saved as this router\'s directory -- future "Provision via API" pushes will use it too.', ['path' => $directory.'/login.html']);
     }
 
     public function resetToDefault(): void
@@ -121,7 +121,7 @@ class RouterHotspotLoginPage extends Component
         $this->savedDirectory = null;
         $this->selectedDirectory = $this->defaultDirectory;
         $this->pushError = null;
-        $this->statusMessage = "Reset to the default directory ({$this->defaultDirectory}). Push again to apply it live.";
+        $this->statusMessage = __('Reset to the default directory (:directory). Push again to apply it live.', ['directory' => $this->defaultDirectory]);
     }
 
     public function render()
