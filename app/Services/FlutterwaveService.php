@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Payment;
+use App\Support\FlutterwaveCustomer;
 use App\Support\GuestCustomerEmail;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Cache;
@@ -457,7 +458,7 @@ class FlutterwaveService
     private function customerPayload(Payment $payment, array $customer): array
     {
         [$firstName, $lastName] = $this->splitName((string) ($customer['name'] ?? 'Hotspot Customer'));
-        [$countryCode, $phoneNumber] = $this->phoneParts((string) ($customer['phone'] ?? ''));
+        $country = $payment->shop?->tenant?->country;
 
         return [
             'email' => GuestCustomerEmail::resolve($payment, $customer['email'] ?? null),
@@ -465,17 +466,8 @@ class FlutterwaveService
                 'first' => $firstName,
                 'last' => $lastName,
             ],
-            'phone' => [
-                'country_code' => $countryCode,
-                'number' => $phoneNumber,
-            ],
-            'address' => [
-                'country' => 'NG',
-                'city' => $payment->shop->location_city ?: 'Lagos',
-                'state' => $payment->shop->location_city ?: 'Lagos',
-                'postal_code' => '100001',
-                'line1' => $payment->shop->name,
-            ],
+            'phone' => FlutterwaveCustomer::phone((string) ($customer['phone'] ?? ''), $country),
+            'address' => FlutterwaveCustomer::address($country, $payment->shop->location_city, $payment->shop->location_city, $payment->shop->name),
         ];
     }
 
@@ -487,20 +479,5 @@ class FlutterwaveService
             (string) ($parts->first() ?: 'Hotspot'),
             (string) ($parts->skip(1)->implode(' ') ?: 'Customer'),
         ];
-    }
-
-    private function phoneParts(string $phone): array
-    {
-        $digits = preg_replace('/\D+/', '', $phone) ?: '8000000000';
-
-        if (Str::startsWith($digits, '234') && strlen($digits) > 10) {
-            return ['234', substr($digits, 3)];
-        }
-
-        if (Str::startsWith($digits, '0') && strlen($digits) > 1) {
-            return ['234', substr($digits, 1)];
-        }
-
-        return ['234', $digits];
     }
 }

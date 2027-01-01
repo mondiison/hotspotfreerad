@@ -36,6 +36,7 @@ final class ChargeRequest
         public readonly string $addressCity = '',
         public readonly string $addressState = '',
         public readonly string $addressLine1 = '',
+        public readonly string $customerCountry = '',
         public readonly string $cancelUrl = '',
         public readonly string $productName = '',
     ) {}

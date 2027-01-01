@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\PlatformBillingPayment;
+use App\Support\FlutterwaveCustomer;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -37,17 +38,8 @@ class PlatformFlutterwaveService
                         'first' => str($payment->tenant->company_name)->squish()->before(' ')->toString() ?: 'Tenant',
                         'last' => str($payment->tenant->company_name)->squish()->after(' ')->toString() ?: 'Admin',
                     ],
-                    'phone' => [
-                        'country_code' => '234',
-                        'number' => preg_replace('/\D+/', '', (string) $payment->tenant->contact_phone) ?: '8000000000',
-                    ],
-                    'address' => [
-                        'country' => 'NG',
-                        'city' => 'Lagos',
-                        'state' => 'Lagos',
-                        'postal_code' => '100001',
-                        'line1' => $payment->tenant->company_name,
-                    ],
+                    'phone' => FlutterwaveCustomer::phone($payment->tenant->contact_phone, $payment->tenant->country),
+                    'address' => FlutterwaveCustomer::address($payment->tenant->country, null, null, $payment->tenant->company_name),
                 ],
                 'meta' => [
                     'payment_type' => 'platform_subscription',

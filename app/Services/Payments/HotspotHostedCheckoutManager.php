@@ -284,9 +284,10 @@ class HotspotHostedCheckoutManager
                 'phone' => (string) ($customer['phone'] ?? ''),
             ], $extraMeta),
             customerPhone: (string) ($customer['phone'] ?? ''),
-            addressCity: $payment->shop->location_city ?: 'Lagos',
-            addressState: $payment->shop->location_city ?: 'Lagos',
+            addressCity: (string) $payment->shop->location_city,
+            addressState: (string) $payment->shop->location_city,
             addressLine1: $payment->shop->name,
+            customerCountry: (string) $payment->shop->tenant?->country,
             cancelUrl: route('hotspot.payment.callback', ['tx_ref' => $payment->tx_ref, 'status' => 'cancelled']),
             productName: $payment->package->name,
         );

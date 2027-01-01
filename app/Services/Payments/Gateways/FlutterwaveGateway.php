@@ -6,6 +6,7 @@ use App\Services\Payments\ChargeRequest;
 use App\Services\Payments\ChargeResult;
 use App\Services\Payments\Contracts\HostedGateway;
 use App\Services\Payments\GatewayCredentials;
+use App\Support\FlutterwaveCustomer;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -138,7 +139,6 @@ class FlutterwaveGateway implements HostedGateway
     private function customerPayload(ChargeRequest $request): array
     {
         [$firstName, $lastName] = $this->splitName($request->customerName);
-        [$countryCode, $phoneNumber] = $this->phoneParts($request->customerPhone);
 
         return [
             'email' => $request->customerEmail,
@@ -146,17 +146,8 @@ class FlutterwaveGateway implements HostedGateway
                 'first' => $firstName,
                 'last' => $lastName,
             ],
-            'phone' => [
-                'country_code' => $countryCode,
-                'number' => $phoneNumber,
-            ],
-            'address' => [
-                'country' => 'NG',
-                'city' => $request->addressCity ?: 'Lagos',
-                'state' => $request->addressState ?: 'Lagos',
-                'postal_code' => '100001',
-                'line1' => $request->addressLine1,
-            ],
+            'phone' => FlutterwaveCustomer::phone($request->customerPhone, $request->customerCountry),
+            'address' => FlutterwaveCustomer::address($request->customerCountry, $request->addressCity, $request->addressState, $request->addressLine1),
         ];
     }
 
@@ -168,21 +159,6 @@ class FlutterwaveGateway implements HostedGateway
             (string) ($parts->first() ?: 'Hotspot'),
             (string) ($parts->skip(1)->implode(' ') ?: 'Customer'),
         ];
-    }
-
-    private function phoneParts(string $phone): array
-    {
-        $digits = preg_replace('/\D+/', '', $phone) ?: '8000000000';
-
-        if (Str::startsWith($digits, '234') && strlen($digits) > 10) {
-            return ['234', substr($digits, 3)];
-        }
-
-        if (Str::startsWith($digits, '0') && strlen($digits) > 1) {
-            return ['234', substr($digits, 1)];
-        }
-
-        return ['234', $digits];
     }
 
     private function accessToken(GatewayCredentials $credentials): string

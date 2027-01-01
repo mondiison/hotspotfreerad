@@ -212,9 +212,8 @@ class PlatformHostedCheckoutManager
                     'billing_plan_name' => $payment->billingPlan->name,
                 ],
                 customerPhone: (string) ($payment->tenant->contact_phone ?? ''),
-                addressCity: 'Lagos',
-                addressState: 'Lagos',
                 addressLine1: $payment->tenant->company_name,
+                customerCountry: (string) $payment->tenant->country,
                 cancelUrl: route('admin.billing.index'),
                 productName: $payment->billingPlan->name,
             );

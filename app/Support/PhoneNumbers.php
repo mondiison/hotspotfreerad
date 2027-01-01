@@ -86,6 +86,32 @@ class PhoneNumbers
         return $e164 ? 'tel:'.$e164 : null;
     }
 
+    /**
+     * [country calling code, national number] for gateways that want them
+     * separately (Flutterwave: "234", "8012345678"). A blank or unparseable
+     * number falls back to the region's own code plus its example mobile
+     * number, since some checkouts refuse a missing phone.
+     *
+     * @return array{0: string, 1: string}
+     */
+    public static function parts(?string $input, ?string $region = null): array
+    {
+        $util = PhoneNumberUtil::getInstance();
+        $number = self::parse($input, $region);
+
+        if ($number) {
+            return [(string) $number->getCountryCode(), $util->getNationalSignificantNumber($number)];
+        }
+
+        $region = self::region($region);
+        $example = $util->getExampleNumberForType($region, PhoneNumberType::MOBILE);
+
+        return [
+            (string) $util->getCountryCodeForRegion($region),
+            $example ? $util->getNationalSignificantNumber($example) : '8000000000',
+        ];
+    }
+
     /** A local-looking example for placeholders ("0802 123 4567" for NG). */
     public static function example(?string $region = null): string
     {
