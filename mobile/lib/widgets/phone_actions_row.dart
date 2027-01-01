@@ -20,12 +20,12 @@ class PhoneActionsRow extends StatelessWidget {
   final String? message;
   final bool compact;
 
-  /// wa.me requires full international format with no leading 0 -- mirrors
-  /// this codebase's own established "234 + the 10 digits after the
-  /// leading 0" convention (see CLAUDE.md's Customer Contacts / Downtime
-  /// Compensation entries) rather than a naive digit-strip.
+  /// wa.me needs the international digits. Numbers are stored in
+  /// international format ("+254712345678", any country) since 2027-01-01;
+  /// an older local "080..." value is still read as Nigerian.
   String _whatsAppNumber(String raw) {
     final digits = raw.replaceAll(RegExp(r'\D'), '');
+    if (raw.trim().startsWith('+')) return digits;
     if (digits.startsWith('234')) return digits;
     if (digits.startsWith('0')) return '234${digits.substring(1)}';
     return digits;

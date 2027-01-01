@@ -211,7 +211,7 @@ class _CreatePppoeSubscriberScreenState
                     keyboardType: TextInputType.phone,
                     decoration: const InputDecoration(
                       labelText: 'Phone (optional)',
-                      helperText: 'E.g. 08012345678',
+                      helperText: 'Local number, or + and the country code',
                     ),
                   ),
                   const SizedBox(height: 16),

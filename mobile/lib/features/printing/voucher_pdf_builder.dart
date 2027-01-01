@@ -107,24 +107,55 @@ class VoucherPdfBuilder {
                   ],
                 ),
               ),
-              pw.Wrap(
-                spacing: layout.gapMm * mm,
-                runSpacing: layout.gapMm * mm,
-                children: [
-                  for (final voucher in pageVouchers)
-                    _cell(
-                      layout,
-                      batch,
-                      voucher,
-                      price,
-                      duration,
-                      // Phase 5: no room for a QR on cut strips.
-                      withQr && layout != VoucherPrintLayout.strips
-                          ? batch.qrUrlFor(voucher.code)
-                          : null,
-                    ),
-                ],
-              ),
+              // Explicit rows, each card an equal share of the row (2027-01-01).
+              // A Wrap with cells sized to exactly fill the page width let
+              // mm-to-point rounding push the last card of a row onto the
+              // next line, so pages overflowed and came out scattered or
+              // empty (Standard and Compact; Cut strips happened to round
+              // the right way).
+              for (
+                var row = 0;
+                row * layout.columns < pageVouchers.length;
+                row++
+              ) ...[
+                if (row > 0) pw.SizedBox(height: layout.gapMm * mm),
+                pw.SizedBox(
+                  height: layout.heightMm * mm,
+                  child: pw.Row(
+                    crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                    children: [
+                      for (
+                        var column = 0;
+                        column < layout.columns;
+                        column++
+                      ) ...[
+                        if (column > 0) pw.SizedBox(width: layout.gapMm * mm),
+                        pw.Expanded(
+                          child:
+                              row * layout.columns + column <
+                                  pageVouchers.length
+                              ? _cell(
+                                  layout,
+                                  batch,
+                                  pageVouchers[row * layout.columns + column],
+                                  price,
+                                  duration,
+                                  // Phase 5: no room for a QR on cut strips.
+                                  withQr && layout != VoucherPrintLayout.strips
+                                      ? batch.qrUrlFor(
+                                          pageVouchers[row * layout.columns +
+                                                  column]
+                                              .code,
+                                        )
+                                      : null,
+                                )
+                              : pw.SizedBox(),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -184,15 +215,19 @@ class VoucherPdfBuilder {
       VoucherPrintLayout.standard => <pw.Widget>[
         pw.Text(
           batch.package.name,
+          maxLines: 1,
+          overflow: pw.TextOverflow.clip,
           style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold),
         ),
         code(13, 4),
         pw.Text(
           '$price - $duration$statusTag',
+          maxLines: 1,
           style: const pw.TextStyle(fontSize: 8),
         ),
         pw.Text(
           'Connect to Wi-Fi, open the portal, choose voucher and enter this code.',
+          maxLines: 2,
           style: const pw.TextStyle(fontSize: 6.5, color: PdfColors.grey700),
         ),
       ],
@@ -223,8 +258,6 @@ class VoucherPdfBuilder {
     };
 
     return pw.Container(
-      width: layout.cellWidthMm * mm,
-      height: layout.heightMm * mm,
       padding: pw.EdgeInsets.all(
         layout == VoucherPrintLayout.strips ? 1.2 * mm : 1.8 * mm,
       ),
