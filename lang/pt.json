@@ -388,6 +388,7 @@
     "Fetch over WireGuard": "Buscar via WireGuard",
     "Fewer \"my phone changed\" calls": "Menos chamadas \"o meu telemóvel mudou\"",
     "Find a customer's payment and send them a fresh code in seconds.": "Encontre o pagamento de um cliente e envie-lhe um código novo em segundos.",
+    "Footer": "Rodapé",
     "For a router on the same LAN as the server, click": "Para um roteador na mesma LAN do servidor, clique em",
     "For payment :ref. Give this code to the customer -- they (or whoever they're buying it for) can redeem it anytime from the portal's \"Have a voucher?\" box, on any device.": "Para o pagamento :ref. Entregue este código ao cliente -- ele (ou quem ele estiver presenteando) pode usá-lo a qualquer momento na caixa \"Tem um código?\" do portal, em qualquer dispositivo.",
     "For payment :ref. Read this code out to the customer -- they enter it in the \"Have a voucher?\" box on the hotspot portal to get access under their current device, with nothing charged again.": "Para o pagamento :ref. Leia este código ao cliente -- ele digita na caixa \"Tem um código?\" do portal para liberar o acesso no aparelho atual, sem nova cobrança.",
