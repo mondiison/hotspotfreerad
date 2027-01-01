@@ -309,7 +309,7 @@
                     </div>
                     <p class="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">{{ $schedulerHealth['description'] }}</p>
                     <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                        {{ $schedulerHealth['last_run_at'] ? 'Last heartbeat '.$schedulerHealth['last_run_at']->diffForHumans().' at '.$schedulerHealth['last_run_at']->format('M j, Y g:i A') : 'Run php artisan schedule:run or wait for cron to check in.' }}
+                        {{ $schedulerHealth['last_run_at'] ? 'Last heartbeat '.$schedulerHealth['last_run_at']->diffForHumans().' at '.$schedulerHealth['last_run_at']->displayTz()->format('M j, Y g:i A') : 'Run php artisan schedule:run or wait for cron to check in.' }}
                     </p>
                 </div>
 
@@ -377,7 +377,7 @@
                                     <p>{{ $device->shop?->name ?? 'Deleted shop' }}</p>
                                     <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ $device->shop?->tenant?->company_name }}</p>
                                 </td>
-                                <td class="px-4 py-3 text-zinc-600 dark:text-zinc-400">{{ $device->expires_at?->format('M j, Y g:i A') }}</td>
+                                <td class="px-4 py-3 text-zinc-600 dark:text-zinc-400">{{ $device->expires_at?->displayTz()->format('M j, Y g:i A') }}</td>
                             </tr>
                         @empty
                             <tr>
@@ -447,7 +447,7 @@
                                     <p>{{ $subscriber->shop?->name ?? 'Deleted shop' }}</p>
                                     <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ $subscriber->shop?->tenant?->company_name }}</p>
                                 </td>
-                                <td class="px-4 py-3 text-zinc-600 dark:text-zinc-400">{{ $subscriber->expires_at?->format('M j, Y g:i A') }}</td>
+                                <td class="px-4 py-3 text-zinc-600 dark:text-zinc-400">{{ $subscriber->expires_at?->displayTz()->format('M j, Y g:i A') }}</td>
                             </tr>
                         @empty
                             <tr>

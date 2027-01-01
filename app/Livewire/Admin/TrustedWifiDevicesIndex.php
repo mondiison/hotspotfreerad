@@ -6,6 +6,7 @@ use App\Livewire\Concerns\SortsTable;
 use App\Models\Shop;
 use App\Models\TrustedWifiDevice;
 use App\Services\TrustedWifiDeviceManagementService;
+use App\Support\DisplayTime;
 use App\Support\TenantAccess;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
@@ -90,7 +91,7 @@ class TrustedWifiDevicesIndex extends Component
         $this->mac_address = (string) $device->mac_address;
         $this->owner_name = (string) $device->owner_name;
         $this->notes = (string) $device->notes;
-        $this->expires_at = $device->expires_at?->format('Y-m-d\TH:i') ?? '';
+        $this->expires_at = DisplayTime::toInput($device->expires_at);
         $this->is_active = (bool) $device->is_active;
         $this->showFormModal = true;
     }
@@ -99,7 +100,7 @@ class TrustedWifiDevicesIndex extends Component
     {
         $device = $this->editingDeviceId ? TrustedWifiDevice::findOrFail($this->editingDeviceId) : null;
 
-        $data = $this->validate($devices->rules(auth()->user(), $device));
+        $data = DisplayTime::formTimesToApp($this->validate($devices->rules(auth()->user(), $device)), ['expires_at']);
 
         if ($device) {
             $devices->update($device, $data, auth()->user());

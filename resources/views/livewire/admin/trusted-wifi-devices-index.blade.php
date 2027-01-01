@@ -80,7 +80,7 @@
                             @if (! $device->last_provisioned_at)
                                 <flux:badge color="zinc" class="ml-1">Unsynced</flux:badge>
                             @endif
-                            <p class="mt-2 text-xs text-zinc-500 dark:text-zinc-400">{{ $device->expires_at ? 'Expires '.$device->expires_at->format('M j, Y g:i A') : 'No expiry set' }}</p>
+                            <p class="mt-2 text-xs text-zinc-500 dark:text-zinc-400">{{ $device->expires_at ? 'Expires '.$device->expires_at->displayTz()->format('M j, Y g:i A') : 'No expiry set' }}</p>
                         </td>
                         <td class="px-4 py-3">
                             <div class="flex justify-end gap-2">

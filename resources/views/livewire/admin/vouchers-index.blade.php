@@ -425,7 +425,7 @@
                     </div>
                     <div>
                         <p class="text-xs font-medium uppercase text-zinc-500 dark:text-zinc-400">Created</p>
-                        <p class="mt-1 font-medium">{{ $selectedBatch->created_at?->format('M j, Y g:i A') }}</p>
+                        <p class="mt-1 font-medium">{{ $selectedBatch->created_at?->displayTz()->format('M j, Y g:i A') }}</p>
                     </div>
                     @if ($selectedBatch->notes)
                         <div class="md:col-span-2">
@@ -462,7 +462,7 @@
                                     <td class="px-4 py-3">
                                         @if ($voucher->sold_at)
                                             <p class="font-medium">{{ $voucher->package?->currency ?? 'NGN' }} {{ number_format((float) $voucher->sale_amount, 2) }}</p>
-                                            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ $voucher->sold_at->format('M j, Y g:i A') }}</p>
+                                            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ $voucher->sold_at->displayTz()->format('M j, Y g:i A') }}</p>
                                             @if ($voucher->sale_reference)
                                                 <p class="mt-1 font-mono text-xs text-zinc-500 dark:text-zinc-400">{{ $voucher->sale_reference }}</p>
                                             @endif
@@ -474,10 +474,10 @@
                                         <p class="font-mono text-xs">{{ $voucher->used_mac_address ?: '-' }}</p>
                                     </td>
                                     <td class="px-4 py-3">
-                                        {{ $voucher->used_at?->format('M j, Y g:i A') ?? '-' }}
+                                        {{ $voucher->used_at?->displayTz()->format('M j, Y g:i A') ?? '-' }}
                                     </td>
                                     <td class="px-4 py-3 text-right">
-                                        {{ $voucher->subscription?->expires_at?->format('M j, Y g:i A') ?? '-' }}
+                                        {{ $voucher->subscription?->expires_at?->displayTz()->format('M j, Y g:i A') ?? '-' }}
                                     </td>
                                     <td class="px-4 py-3 text-right">
                                         @if ($voucher->status === 'unused')

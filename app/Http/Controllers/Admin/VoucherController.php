@@ -208,12 +208,12 @@ class VoucherController extends Controller
             $voucher->package?->data_limit_bytes,
             $voucher->sale_amount,
             $voucher->sale_reference,
-            $voucher->sold_at?->toDateTimeString(),
+            $voucher->sold_at?->displayTz()->toDateTimeString(),
             $voucher->soldBy?->name,
             $voucher->used_mac_address,
-            $voucher->used_at?->toDateTimeString(),
-            $voucher->subscription?->expires_at?->toDateTimeString(),
-            $voucher->created_at?->toDateTimeString(),
+            $voucher->used_at?->displayTz()->toDateTimeString(),
+            $voucher->subscription?->expires_at?->displayTz()->toDateTimeString(),
+            $voucher->created_at?->displayTz()->toDateTimeString(),
         ];
     }
 

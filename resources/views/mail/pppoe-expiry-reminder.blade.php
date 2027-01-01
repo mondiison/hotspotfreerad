@@ -35,7 +35,7 @@
         </tr>
         <tr>
             <td style="padding:6px 16px; font-size:13px; color:#71717a;">{{ $isExpired ? 'Expired' : 'Expires' }}</td>
-            <td style="padding:6px 16px; font-size:13px; color:#18181b; text-align:right;">{{ $subscriber->expires_at?->format('M j, Y g:i A') }}</td>
+            <td style="padding:6px 16px; font-size:13px; color:#18181b; text-align:right;">{{ $subscriber->expires_at?->displayTz(\App\Support\DisplayTime::forTenant($subscriber->shop?->tenant))->format('M j, Y g:i A') }}</td>
         </tr>
         <tr>
             <td style="padding:6px 16px 14px; font-size:13px; color:#71717a;">Amount due</td>

@@ -36,7 +36,7 @@
                             @endif
                         </div>
                         <div class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                            Added {{ $passkey->created_at?->format('M j, Y H:i') ?? '-' }} - Last used {{ $passkey->last_used_at?->format('M j, Y H:i') ?? 'never' }}
+                            Added {{ $passkey->created_at?->displayTz()->format('M j, Y H:i') ?? '-' }} - Last used {{ $passkey->last_used_at?->displayTz()->format('M j, Y H:i') ?? 'never' }}
                         </div>
                     </div>
                     <flux:button size="sm" variant="danger" wire:click="deletePasskey({{ $passkey->id }})" wire:confirm="Remove this passkey from your account?">

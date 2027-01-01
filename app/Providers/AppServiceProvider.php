@@ -5,6 +5,10 @@ namespace App\Providers;
 use App\Http\Responses\PasskeyLoginResponse;
 use App\Models\User;
 use App\Services\SecurityActivityService;
+use App\Support\DisplayTime;
+use Carbon\Carbon;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -36,6 +40,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->registerRateLimiters();
         $this->warnIfDebugModeIsOnInProduction();
+        $this->registerDisplayTimeMacro();
 
         Passkeys::authorizeLoginUsing(function ($request, User $user, Passkey $passkey): bool {
             if (! $user->is_active) {
@@ -80,6 +85,22 @@ class AppServiceProvider extends ServiceProvider
                 ]
             );
         });
+    }
+
+    /**
+     * `$date->displayTz()` -- a copy in the viewer's time zone, for display
+     * only (App\Support\DisplayTime, international step 2c). Named
+     * displayTz because Carbon already has local() and tz().
+     */
+    private function registerDisplayTimeMacro(): void
+    {
+        $macro = function (?string $zone = null) {
+            /** @var CarbonInterface $this */
+            return $this->copy()->setTimezone($zone ?: DisplayTime::zone());
+        };
+
+        Carbon::macro('displayTz', $macro);
+        CarbonImmutable::macro('displayTz', $macro);
     }
 
     /**

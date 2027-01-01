@@ -156,7 +156,7 @@
                             @if ($subscription->device_hostname)
                                 <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ $subscription->device_hostname }}</p>
                             @endif
-                            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Created {{ $subscription->created_at->diffForHumans() }} ({{ $subscription->created_at->format('M j, Y g:i A') }})</p>
+                            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Created {{ $subscription->created_at->diffForHumans() }} ({{ $subscription->created_at->displayTz()->format('M j, Y g:i A') }})</p>
                         </td>
                         <td class="px-4 py-3">
                             <p class="font-medium">{{ $subscription->package?->name ?? 'Deleted package' }}</p>
@@ -194,8 +194,8 @@
                             @endif
                         </td>
                         <td class="px-4 py-3 text-right">
-                            <p class="font-medium">{{ $subscription->expires_at->format('M j, Y g:i A') }}</p>
-                            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Started {{ $subscription->starts_at->format('M j, Y g:i A') }}</p>
+                            <p class="font-medium">{{ $subscription->expires_at->displayTz()->format('M j, Y g:i A') }}</p>
+                            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Started {{ $subscription->starts_at->displayTz()->format('M j, Y g:i A') }}</p>
                         </td>
                         <td class="px-4 py-3 text-right">
                             <flux:button type="button" wire:click="inspect({{ $subscription->id }})" wire:loading.attr="disabled" wire:target="inspect({{ $subscription->id }})" variant="outline" size="sm" icon="magnifying-glass">
@@ -256,7 +256,7 @@
                             --}}
                             @if ($selectedSubscription->mac_auto_recovered_at)
                                 <p class="mt-1 text-xs text-amber-700 dark:text-amber-500">
-                                    Auto-recovered from {{ $selectedSubscription->mac_recovered_from }} {{ $selectedSubscription->mac_auto_recovered_at->diffForHumans() }} ({{ $selectedSubscription->mac_auto_recovered_at->format('M j, Y g:i A') }})
+                                    Auto-recovered from {{ $selectedSubscription->mac_recovered_from }} {{ $selectedSubscription->mac_auto_recovered_at->diffForHumans() }} ({{ $selectedSubscription->mac_auto_recovered_at->displayTz()->format('M j, Y g:i A') }})
                                 </p>
                             @endif
                         @else
@@ -312,7 +312,7 @@
                     </div>
                     <div>
                         <p class="text-xs font-medium uppercase text-zinc-500 dark:text-zinc-400">Access window</p>
-                        <p class="mt-1 font-medium">{{ $selectedSubscription->starts_at->format('M j, Y g:i A') }} - {{ $selectedSubscription->expires_at->format('M j, Y g:i A') }}</p>
+                        <p class="mt-1 font-medium">{{ $selectedSubscription->starts_at->displayTz()->format('M j, Y g:i A') }} - {{ $selectedSubscription->expires_at->displayTz()->format('M j, Y g:i A') }}</p>
                     </div>
                     <div>
                         <p class="text-xs font-medium uppercase text-zinc-500 dark:text-zinc-400">Source</p>
@@ -357,11 +357,11 @@
                                             <p class="mt-1 font-mono text-xs text-zinc-500 dark:text-zinc-400">{{ $session->framedipaddress ?: 'No framed IP' }}</p>
                                         </td>
                                         <td class="px-4 py-3 text-zinc-600 dark:text-zinc-400">
-                                            {{ $session->acctstarttime ? \Illuminate\Support\Carbon::parse($session->acctstarttime)->format('M j, Y g:i A') : 'Unknown' }}
+                                            {{ $session->acctstarttime ? \Illuminate\Support\Carbon::parse($session->acctstarttime)->displayTz()->format('M j, Y g:i A') : 'Unknown' }}
                                         </td>
                                         <td class="px-4 py-3 text-zinc-600 dark:text-zinc-400">
-                                            <p>{{ $session->acctupdatetime ? \Illuminate\Support\Carbon::parse($session->acctupdatetime)->format('M j, Y g:i A') : 'No update' }}</p>
-                                            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ $session->acctstoptime ? 'Stopped '.\Illuminate\Support\Carbon::parse($session->acctstoptime)->format('M j, Y g:i A') : 'Still open / no stop' }}</p>
+                                            <p>{{ $session->acctupdatetime ? \Illuminate\Support\Carbon::parse($session->acctupdatetime)->displayTz()->format('M j, Y g:i A') : 'No update' }}</p>
+                                            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ $session->acctstoptime ? 'Stopped '.\Illuminate\Support\Carbon::parse($session->acctstoptime)->displayTz()->format('M j, Y g:i A') : 'Still open / no stop' }}</p>
                                         </td>
                                         <td class="px-4 py-3 text-right">
                                             <p class="font-medium">{{ $formatBytes($session->total_bytes) }}</p>

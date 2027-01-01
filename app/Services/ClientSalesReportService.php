@@ -5,7 +5,7 @@ namespace App\Services;
 use App\Models\Payment;
 use App\Models\User;
 use App\Support\ClientAccess;
-use Illuminate\Support\Carbon;
+use App\Support\DisplayTime;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -68,8 +68,8 @@ class ClientSalesReportService
         return [
             'filters' => [
                 'preset' => $filters['preset'],
-                'from' => $from->toDateString(),
-                'to' => $to->toDateString(),
+                'from' => DisplayTime::toDisplay($from)->toDateString(),
+                'to' => DisplayTime::toDisplay($to)->toDateString(),
             ],
             'presets' => $this->presets(),
             'summary' => [
@@ -92,8 +92,8 @@ class ClientSalesReportService
 
         return [
             'preset' => $data['preset'] ?? 'this_month',
-            'from_date' => $from,
-            'to_date' => $to,
+            'from_date' => DisplayTime::toApp($from),
+            'to_date' => DisplayTime::toApp($to),
         ];
     }
 
@@ -130,7 +130,7 @@ class ClientSalesReportService
 
     private function presetRange(string $preset): array
     {
-        $today = now();
+        $today = DisplayTime::now();
 
         return match ($preset) {
             'today' => [$today->copy()->startOfDay(), $today->copy()->endOfDay()],

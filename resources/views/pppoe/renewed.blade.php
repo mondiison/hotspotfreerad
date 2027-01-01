@@ -39,7 +39,7 @@
                 </div>
                 <div>
                     <dt class="text-zinc-500">New expiry</dt>
-                    <dd class="font-medium">{{ $subscriber->expires_at?->format('M j, Y g:i A') }}</dd>
+                    <dd class="font-medium">{{ $subscriber->expires_at?->displayTz(\App\Support\DisplayTime::forTenant($subscriber->shop?->tenant))->format('M j, Y g:i A') }}</dd>
                 </div>
             </dl>
         </section>

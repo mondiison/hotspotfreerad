@@ -71,15 +71,15 @@ class SubscriptionController extends Controller
                             $subscription->payment ? 'Paid' : 'Test',
                             $subscription->payment?->tx_ref,
                             $isActive ? 'Active' : 'Expired',
-                            $subscription->starts_at?->toDateTimeString(),
-                            $subscription->expires_at?->toDateTimeString(),
+                            $subscription->starts_at?->displayTz()->toDateTimeString(),
+                            $subscription->expires_at?->displayTz()->toDateTimeString(),
                             $subscription->is_throttled ? 'Yes' : 'No',
                             $subscription->package?->speed_limit_profile,
                             $usage['upload_bytes'],
                             $usage['download_bytes'],
                             $usage['total_bytes'],
                             $usage['session_count'],
-                            $subscription->created_at?->toDateTimeString(),
+                            $subscription->created_at?->displayTz()->toDateTimeString(),
                         ]);
                     }
                 });

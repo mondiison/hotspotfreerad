@@ -156,7 +156,7 @@
                                 <flux:badge color="zinc" class="ml-1">Unsynced</flux:badge>
                             @endif
                             <p class="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
-                                {{ $subscriber->expires_at ? 'Expires '.$subscriber->expires_at->format('M j, Y g:i A') : 'No expiry set' }}
+                                {{ $subscriber->expires_at ? 'Expires '.$subscriber->expires_at->displayTz()->format('M j, Y g:i A') : 'No expiry set' }}
                             </p>
                             <p class="mt-1 text-xs text-zinc-400 dark:text-zinc-500">
                                 {{ $subscriber->last_provisioned_at ? 'Synced '.$subscriber->last_provisioned_at->diffForHumans() : 'Not synced yet' }}
@@ -349,14 +349,14 @@
                     <div>
                         <p class="text-xs font-medium uppercase text-zinc-500 dark:text-zinc-400">Access window</p>
                         <p class="mt-1 font-medium">
-                            {{ $selectedSubscriber->starts_at ? $selectedSubscriber->starts_at->format('M j, Y g:i A') : 'No start' }}
+                            {{ $selectedSubscriber->starts_at ? $selectedSubscriber->starts_at->displayTz()->format('M j, Y g:i A') : 'No start' }}
                             -
-                            {{ $selectedSubscriber->expires_at ? $selectedSubscriber->expires_at->format('M j, Y g:i A') : 'No expiry' }}
+                            {{ $selectedSubscriber->expires_at ? $selectedSubscriber->expires_at->displayTz()->format('M j, Y g:i A') : 'No expiry' }}
                         </p>
                     </div>
                     <div>
                         <p class="text-xs font-medium uppercase text-zinc-500 dark:text-zinc-400">Last seen</p>
-                        <p class="mt-1 font-medium">{{ $usage['last_seen_at'] ? $usage['last_seen_at']->format('M j, Y g:i A') : 'No accounting yet' }}</p>
+                        <p class="mt-1 font-medium">{{ $usage['last_seen_at'] ? $usage['last_seen_at']->displayTz()->format('M j, Y g:i A') : 'No accounting yet' }}</p>
                     </div>
                     <div>
                         <p class="text-xs font-medium uppercase text-zinc-500 dark:text-zinc-400">Tenant</p>
@@ -394,11 +394,11 @@
                                             <p class="mt-1 font-mono text-xs text-zinc-500 dark:text-zinc-400">{{ $session->framedipaddress ?: 'No framed IP' }}</p>
                                         </td>
                                         <td class="px-4 py-3 text-zinc-600 dark:text-zinc-400">
-                                            {{ $session->acctstarttime ? \Illuminate\Support\Carbon::parse($session->acctstarttime)->format('M j, Y g:i A') : 'Unknown' }}
+                                            {{ $session->acctstarttime ? \Illuminate\Support\Carbon::parse($session->acctstarttime)->displayTz()->format('M j, Y g:i A') : 'Unknown' }}
                                         </td>
                                         <td class="px-4 py-3 text-zinc-600 dark:text-zinc-400">
-                                            <p>{{ $session->acctupdatetime ? \Illuminate\Support\Carbon::parse($session->acctupdatetime)->format('M j, Y g:i A') : 'No update' }}</p>
-                                            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ $session->acctstoptime ? 'Stopped '.\Illuminate\Support\Carbon::parse($session->acctstoptime)->format('M j, Y g:i A') : 'Still online / no stop' }}</p>
+                                            <p>{{ $session->acctupdatetime ? \Illuminate\Support\Carbon::parse($session->acctupdatetime)->displayTz()->format('M j, Y g:i A') : 'No update' }}</p>
+                                            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ $session->acctstoptime ? 'Stopped '.\Illuminate\Support\Carbon::parse($session->acctstoptime)->displayTz()->format('M j, Y g:i A') : 'Still online / no stop' }}</p>
                                         </td>
                                         <td class="px-4 py-3 text-right">
                                             <p class="font-medium">{{ $formatBytes($session->total_bytes) }}</p>
@@ -452,7 +452,7 @@
                                 @forelse ($selectedSubscriber->payments as $payment)
                                     <tr>
                                         <td class="px-4 py-3 font-mono text-xs">{{ $payment->tx_ref }}</td>
-                                        <td class="px-4 py-3 text-zinc-600 dark:text-zinc-400">{{ $payment->paid_at?->format('M j, Y g:i A') ?? 'Not paid yet' }}</td>
+                                        <td class="px-4 py-3 text-zinc-600 dark:text-zinc-400">{{ $payment->paid_at?->displayTz()->format('M j, Y g:i A') ?? 'Not paid yet' }}</td>
                                         <td class="px-4 py-3 text-right font-medium">{{ $payment->currency }} {{ number_format($payment->gross_amount ?: $payment->amount, 2) }}</td>
                                         <td class="px-4 py-3">
                                             <flux:badge :color="$payment->status === 'successful' ? 'green' : 'amber'" size="sm">{{ str_replace('_', ' ', $payment->status) }}</flux:badge>
@@ -495,7 +495,7 @@
                     'Password: '.$setupNoteSubscriber->password,
                     'Service name: leave blank unless the installer configured a specific service name',
                     'DNS/IP: automatic from the provider router',
-                    'Expires: '.($setupNoteSubscriber->expires_at ? $setupNoteSubscriber->expires_at->format('M j, Y g:i A') : 'No expiry set'),
+                    'Expires: '.($setupNoteSubscriber->expires_at ? $setupNoteSubscriber->expires_at->displayTz()->format('M j, Y g:i A') : 'No expiry set'),
                     'After saving the CPE/ONT, confirm it appears online in MMS Radius accounting.',
                 ];
                 $setupText = implode("\n", $setupLines);

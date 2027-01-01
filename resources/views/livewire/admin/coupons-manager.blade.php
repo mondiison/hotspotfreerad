@@ -68,7 +68,7 @@
                     </div>
                     <div>
                         <dt>Expires</dt>
-                        <dd class="mt-1 font-medium text-zinc-950 dark:text-zinc-100">{{ $coupon->expires_at?->format('M j, Y') ?? 'Never' }}</dd>
+                        <dd class="mt-1 font-medium text-zinc-950 dark:text-zinc-100">{{ $coupon->expires_at?->displayTz()->format('M j, Y') ?? 'Never' }}</dd>
                     </div>
                 </dl>
 

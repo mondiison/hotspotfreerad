@@ -42,7 +42,7 @@ class SecurityActivityController extends Controller
                 ->chunk(200, function ($activities) use ($handle, $reports): void {
                     foreach ($activities as $activity) {
                         fputcsv($handle, [
-                            $activity->created_at?->toDateTimeString(),
+                            $activity->created_at?->displayTz()->toDateTimeString(),
                             $activity->label,
                             $activity->action,
                             $reports->priorityLabel($activity->action),

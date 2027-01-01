@@ -2184,7 +2184,7 @@ Direct decision: support any country, with time zone settings, and the currency 
 
 **Not done yet.**
 - 2b: phone numbers for any country. `NigerianPhoneNumber` is still used, and WhatsApp links still prefix 234.
-- 2c: showing times in the tenant time zone across the web admin, portal and reports. The column exists but display is still in the app timezone. The app already shows the phone's local time.
+- 2c: done the same day, see "International, step 2c" below.
 - Offering only gateways that support the tenant's currency (`PaymentGatewayCatalog` already lists `currencies` per gateway).
 
 ### International, step 2b: phone numbers for any country (2027-01-01)
@@ -2217,6 +2217,17 @@ Direct decision: support any country, with time zone settings, and the currency 
 
 Payment-gateway payloads (e.g. Flutterwave's `phoneParts()` assuming 234) are untouched. They're gateway-specific and Flutterwave is Nigeria-first.
 
+### International, step 2c: times shown in the tenant time zone (2027-01-01)
+
+The database still stores every timestamp in the app time zone (`config('app.timezone')`, Africa/Lagos). Only what people see, and the calendar days they pick, follow the viewer's tenant time zone. `App\Support\DisplayTime` holds the rules:
+- `zone()`: an explicit `use()`/`run()` wins; otherwise the signed-in user's tenant; super admins, guests and console get the app zone. Stored in the container, so tests and queue jobs don't leak it.
+- Carbon macro `displayTz(?zone)` (registered in `AppServiceProvider`; named so because Carbon already has `local()` and `tz()`). Every date `->format(` in Blade now goes through it (about 70 sites), except date-only values (`$day['date']`, the sales chart's `previous_from/to`), which must never be shifted.
+- `fromInput()`/`toInput()`/`formTimesToApp()`: datetime-local fields on POS, PPPoE, Staff Wi-Fi and Downtime Compensation are shown and typed in local time and converted to app time before the service saves them. Super-admin-only forms (billing, tenants, coupons) are unchanged since their zone is the app zone.
+- `now()`/`toApp()`: report presets ("today", "this month", picked dates) in `SalesReportService`, `PaymentReportService`, `SubscriptionReportService`, `ClientSalesReportService` and the dashboard (month figures, 7-day sparkline, 6-month trend) are built on the local calendar. `from_date`/`to_date` come back as app-zone instants for queries; the `from`/`to` strings stay local. Sales "by day" grouping uses the local date.
+- Public pages pass the shop's tenant zone explicitly: POS/Staff status pages, PPPoE renew/renewed and the PPPoE expiry email.
+- Also local: CSV export times, billing reminder dates, and notification quiet hours (`NotificationEvents::inQuietHours()`).
+
+Never query with, or save, a `displayTz()`'d Carbon: Laravel writes a Carbon's wall-clock time without converting it, so convert with `DisplayTime::toApp()` first. Expenses stay date-only. The mobile app already shows the phone's local time (the API sends ISO offsets). Tests: `tests/Feature/DisplayTimeTest.php`.
 ### Voucher PDF pages came out scattered or empty (2027-01-01)
 
 Reported: Standard and Compact PDFs from the app were "scattered or empty", while Cut strips worked. Reproduced by rendering the generated PDFs with poppler's `pdftoppm` (installed at `C:\Program Files\poppler`). Standard produced a page with only the header line, and Compact fitted 4 per row instead of 5.

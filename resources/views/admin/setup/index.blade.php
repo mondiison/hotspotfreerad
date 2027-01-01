@@ -72,7 +72,7 @@
             <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 p-4">
                 <p class="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">Last heartbeat</p>
                 <p class="mt-2 text-lg font-semibold">
-                    {{ $schedulerHealth['last_run_at'] ? $schedulerHealth['last_run_at']->format('M j, Y g:i A') : 'No heartbeat yet' }}
+                    {{ $schedulerHealth['last_run_at'] ? $schedulerHealth['last_run_at']->displayTz()->format('M j, Y g:i A') : 'No heartbeat yet' }}
                 </p>
                 <p class="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-400">
                     {{ $schedulerHealth['last_seen'] ? 'Seen '.$schedulerHealth['last_seen'].'.' : 'Run the scheduler command or wait for cron after adding it.' }}

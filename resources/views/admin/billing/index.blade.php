@@ -181,9 +181,9 @@
                             <td class="px-4 py-3">{{ str_replace('_', ' ', ucfirst($subscription->status)) }}</td>
                             <td class="px-4 py-3">{{ $subscription->currency }} {{ number_format($subscription->amount, 2) }}</td>
                             <td class="px-4 py-3 text-zinc-500 dark:text-zinc-400">
-                                {{ optional($subscription->current_period_starts_at)->format('M j, Y') ?? 'Not started' }}
+                                {{ $subscription->current_period_starts_at?->displayTz()->format('M j, Y') ?? 'Not started' }}
                                 -
-                                {{ optional($subscription->current_period_ends_at)->format('M j, Y') ?? 'Open' }}
+                                {{ $subscription->current_period_ends_at?->displayTz()->format('M j, Y') ?? 'Open' }}
                             </td>
                             <td class="px-4 py-3 text-right">
                                 @php($editBag = $errors->getBag('editSubscription'.$subscription->id))
@@ -216,7 +216,7 @@
                                             <flux:field>
                                                 <flux:label>{{ $label }}</flux:label>
                                                 <flux:input type="datetime-local" name="{{ $field }}"
-                                                    value="{{ $editBag->any() ? old($field) : optional($subscription->{$field})->format('Y-m-d\TH:i') }}" />
+                                                    value="{{ $editBag->any() ? old($field) : $subscription->{$field}?->displayTz()->format('Y-m-d\TH:i') }}" />
                                                 @if ($editBag->has($field))<p class="text-sm text-red-600">{{ $editBag->first($field) }}</p>@endif
                                             </flux:field>
                                         @endforeach
@@ -274,7 +274,7 @@
                                     </flux:badge>
                                 </td>
                                 <td class="px-4 py-3 text-right font-medium">{{ $payment->currency }} {{ number_format($payment->amount, 2) }}</td>
-                                <td class="px-4 py-3 text-right text-zinc-500 dark:text-zinc-400">{{ $payment->paid_at?->format('M j, Y g:i A') ?? '-' }}</td>
+                                <td class="px-4 py-3 text-right text-zinc-500 dark:text-zinc-400">{{ $payment->paid_at?->displayTz()->format('M j, Y g:i A') ?? '-' }}</td>
                                 <td class="px-4 py-3 text-right">
                                     @if ($payment->status !== 'successful')
                                         <form method="POST" action="{{ route('admin.billing.payments.verify', $payment) }}" x-data="{ verifying: false }" @submit="verifying = true">
@@ -319,7 +319,7 @@
                 </div>
                 <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 p-4">
                     <dt class="text-sm text-zinc-500 dark:text-zinc-400">Renews</dt>
-                    <dd class="mt-1 font-semibold">{{ optional($currentSubscription?->current_period_ends_at)->format('M j, Y') ?? 'Not set' }}</dd>
+                    <dd class="mt-1 font-semibold">{{ $currentSubscription?->current_period_ends_at?->displayTz()->format('M j, Y') ?? 'Not set' }}</dd>
                 </div>
             </dl>
         </section>
@@ -408,7 +408,7 @@
                             <td class="px-4 py-3">{{ $subscription->billingPlan->name }}</td>
                             <td class="px-4 py-3">{{ str_replace('_', ' ', ucfirst($subscription->status)) }}</td>
                             <td class="px-4 py-3">{{ $subscription->currency }} {{ number_format($subscription->amount, 2) }}</td>
-                            <td class="px-4 py-3 text-zinc-500 dark:text-zinc-400">{{ optional($subscription->current_period_starts_at)->format('M j, Y') ?? 'Not started' }} - {{ optional($subscription->current_period_ends_at)->format('M j, Y') ?? 'Open' }}</td>
+                            <td class="px-4 py-3 text-zinc-500 dark:text-zinc-400">{{ $subscription->current_period_starts_at?->displayTz()->format('M j, Y') ?? 'Not started' }} - {{ $subscription->current_period_ends_at?->displayTz()->format('M j, Y') ?? 'Open' }}</td>
                         </tr>
                     @empty
                         <tr><td colspan="4" class="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">No billing history yet.</td></tr>
@@ -451,7 +451,7 @@
                                     </flux:badge>
                                 </td>
                                 <td class="px-4 py-3 text-right font-medium">{{ $payment->currency }} {{ number_format($payment->amount, 2) }}</td>
-                                <td class="px-4 py-3 text-right text-zinc-500 dark:text-zinc-400">{{ $payment->paid_at?->format('M j, Y g:i A') ?? '-' }}</td>
+                                <td class="px-4 py-3 text-right text-zinc-500 dark:text-zinc-400">{{ $payment->paid_at?->displayTz()->format('M j, Y g:i A') ?? '-' }}</td>
                                 <td class="px-4 py-3 text-right">
                                     @if ($payment->status !== 'successful')
                                         <form method="POST" action="{{ route('admin.billing.payments.verify', $payment) }}" x-data="{ verifying: false }" @submit="verifying = true">

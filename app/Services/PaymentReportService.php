@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Payment;
 use App\Models\Shop;
 use App\Models\User;
+use App\Support\DisplayTime;
 use App\Support\PaymentGatewayCatalog;
 use App\Support\TenantAccess;
 use Illuminate\Support\Carbon;
@@ -43,19 +44,19 @@ class PaymentReportService
             [$from, $to] = $this->presetRange($preset);
         } else {
             $from = filled($data['from'] ?? null)
-                ? Carbon::parse($data['from'])->startOfDay()
-                : now()->startOfMonth();
+                ? Carbon::parse($data['from'], DisplayTime::zone())->startOfDay()
+                : DisplayTime::now()->startOfMonth();
             $to = filled($data['to'] ?? null)
-                ? Carbon::parse($data['to'])->endOfDay()
-                : now()->endOfDay();
+                ? Carbon::parse($data['to'], DisplayTime::zone())->endOfDay()
+                : DisplayTime::now()->endOfDay();
         }
 
         return [
             'preset' => $preset,
             'from' => $from->toDateString(),
             'to' => $to->toDateString(),
-            'from_date' => $from,
-            'to_date' => $to,
+            'from_date' => DisplayTime::toApp($from),
+            'to_date' => DisplayTime::toApp($to),
             'search' => $data['search'] ?? null,
             'status' => $data['status'] ?? null,
             'provider' => $data['provider'] ?? null,
@@ -168,7 +169,7 @@ class PaymentReportService
 
     private function presetRange(string $preset): array
     {
-        $today = now();
+        $today = DisplayTime::now();
 
         return match ($preset) {
             'today' => [

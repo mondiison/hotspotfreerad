@@ -49,7 +49,7 @@
                 </div>
                 <div>
                     <dt class="text-zinc-500">{{ $isExpired ? 'Expired' : 'Expires' }}</dt>
-                    <dd class="font-medium">{{ $subscriber->expires_at?->format('M j, Y g:i A') ?? 'Unknown' }}</dd>
+                    <dd class="font-medium">{{ $subscriber->expires_at?->displayTz(\App\Support\DisplayTime::forTenant($subscriber->shop?->tenant))->format('M j, Y g:i A') ?? 'Unknown' }}</dd>
                 </div>
                 <div>
                     <dt class="text-zinc-500">Amount due</dt>

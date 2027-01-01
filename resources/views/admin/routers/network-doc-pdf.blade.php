@@ -25,7 +25,7 @@
 </head>
 <body>
     <h1>{{ $doc['router']['name'] }}</h1>
-    <div class="muted">Network documentation, generated {{ \Illuminate\Support\Carbon::parse($doc['router']['generated_at'])->format('d M Y H:i') }} from saved settings.</div>
+    <div class="muted">Network documentation, generated {{ \Illuminate\Support\Carbon::parse($doc['router']['generated_at'])->displayTz()->format('d M Y H:i') }} from saved settings.</div>
 
     <table class="meta" style="margin-top: 4mm;">
         <tr>
@@ -103,7 +103,7 @@
     @endif
 
     @if ($liveCheck)
-        <h2>Live check ({{ \Illuminate\Support\Carbon::parse($liveCheck['checked_at'])->format('d M Y H:i') }})</h2>
+        <h2>Live check ({{ \Illuminate\Support\Carbon::parse($liveCheck['checked_at'])->displayTz()->format('d M Y H:i') }})</h2>
         @if (! $liveCheck['success'])
             <p class="bad">Could not read the router: {{ $liveCheck['error'] }}</p>
         @else

@@ -7,6 +7,7 @@ use App\Models\Package;
 use App\Models\PosDevice;
 use App\Models\Shop;
 use App\Services\PosDeviceManagementService;
+use App\Support\DisplayTime;
 use App\Support\PosConnectionStatus;
 use App\Support\TenantAccess;
 use Illuminate\Support\Carbon;
@@ -116,7 +117,7 @@ class PosDevicesIndex extends Component
             return;
         }
 
-        $startsAt = filled($this->starts_at) ? Carbon::parse($this->starts_at) : now();
+        $startsAt = filled($this->starts_at) ? Carbon::parse($this->starts_at) : DisplayTime::now();
 
         $this->expires_at = $startsAt->copy()->addSeconds((int) $package->limit_uptime_seconds)->format('Y-m-d\TH:i');
     }
@@ -126,7 +127,7 @@ class PosDevicesIndex extends Component
         $this->resetForm();
         $firstShop = $this->shops()->first();
         $this->shop_id = $firstShop ? (string) $firstShop->id : '';
-        $this->starts_at = now()->format('Y-m-d\TH:i');
+        $this->starts_at = DisplayTime::toInput(now());
         $this->showFormModal = true;
     }
 
@@ -143,8 +144,8 @@ class PosDevicesIndex extends Component
         $this->owner_name = (string) $device->owner_name;
         $this->phone = (string) $device->phone;
         $this->email = (string) $device->email;
-        $this->starts_at = $device->starts_at?->format('Y-m-d\TH:i') ?? '';
-        $this->expires_at = $device->expires_at?->format('Y-m-d\TH:i') ?? '';
+        $this->starts_at = DisplayTime::toInput($device->starts_at);
+        $this->expires_at = DisplayTime::toInput($device->expires_at);
         $this->is_active = (bool) $device->is_active;
         $this->showFormModal = true;
     }
@@ -152,7 +153,7 @@ class PosDevicesIndex extends Component
     public function save(PosDeviceManagementService $devices): void
     {
         $device = $this->editingDeviceId ? PosDevice::findOrFail($this->editingDeviceId) : null;
-        $data = $this->validate($devices->rules(auth()->user(), $device));
+        $data = DisplayTime::formTimesToApp($this->validate($devices->rules(auth()->user(), $device)), ['starts_at', 'expires_at']);
 
         if ($device) {
             $devices->update($device, $data, auth()->user());

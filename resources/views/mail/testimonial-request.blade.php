@@ -7,7 +7,7 @@ Thank you for running your hotspot with {{ config('app.name') }}. Would you shar
 Write a testimonial
 </x-mail::button>
 
-You choose whether we may show it on our website. The link works once@if ($expiresAt) and expires on {{ $expiresAt->format('d M Y') }}@endif.
+You choose whether we may show it on our website. The link works once@if ($expiresAt) and expires on {{ $expiresAt->displayTz()->format('d M Y') }}@endif.
 
 Thank you,<br>
 {{ config('app.name') }}

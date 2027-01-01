@@ -79,8 +79,8 @@ class PaymentController extends Controller
                 ->chunkByIdDesc(200, function ($payments) use ($handle): void {
                     foreach ($payments as $payment) {
                         fputcsv($handle, [
-                            $payment->created_at?->toDateTimeString(),
-                            $payment->paid_at?->toDateTimeString(),
+                            $payment->created_at?->displayTz()->toDateTimeString(),
+                            $payment->paid_at?->displayTz()->toDateTimeString(),
                             $payment->tx_ref,
                             $payment->provider_reference,
                             $payment->provider,

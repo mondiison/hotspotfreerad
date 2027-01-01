@@ -64,7 +64,7 @@ class NotificationEvents
     }
 
     /**
-     * Whether "now" falls inside the user's quiet hours (local app time).
+     * Whether "now" falls inside the user's quiet hours (in their tenant's time zone).
      * Quiet hours only hold back phone push alerts; the in-app list still
      * records everything. A window may cross midnight (22:00-07:00).
      */
@@ -74,7 +74,7 @@ class NotificationEvents
             return false;
         }
 
-        $time = ($now ? Carbon::instance($now) : now())->format('H:i');
+        $time = ($now ? Carbon::instance($now) : now())->setTimezone(DisplayTime::forUser($user))->format('H:i');
         $start = $user->quiet_hours_start;
         $end = $user->quiet_hours_end;
 

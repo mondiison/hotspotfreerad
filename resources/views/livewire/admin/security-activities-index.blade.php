@@ -149,7 +149,7 @@
                             <td class="px-4 py-3 text-zinc-600 dark:text-zinc-400">{{ $activity->tenant?->company_name ?? 'Platform' }}</td>
                             <td class="px-4 py-3 font-mono text-xs text-zinc-600 dark:text-zinc-400">{{ $activity->ip_address ?: '-' }}</td>
                             <td class="px-4 py-3 text-zinc-600 dark:text-zinc-400">
-                                <p>{{ $activity->created_at->format('M j, Y H:i') }}</p>
+                                <p>{{ $activity->created_at->displayTz()->format('M j, Y H:i') }}</p>
                                 <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ $activity->created_at->diffForHumans() }}</p>
                             </td>
                             <td class="px-4 py-3 text-right">
@@ -190,7 +190,7 @@
                     </span>
                     <div class="min-w-0">
                         <flux:heading size="lg">{{ $selectedActivity->label }}</flux:heading>
-                        <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{{ str($selectedActivity->action)->replace('_', ' ')->title() }} / {{ $selectedActivity->created_at->format('M j, Y H:i:s') }}</p>
+                        <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{{ str($selectedActivity->action)->replace('_', ' ')->title() }} / {{ $selectedActivity->created_at->displayTz()->format('M j, Y H:i:s') }}</p>
                         <div class="mt-3">
                             @if ($reports->priorityForAction($selectedActivity->action) === 'attention')
                                 <span class="inline-flex items-center rounded-md bg-rose-50 px-2 py-1 text-xs font-medium text-rose-700 ring-1 ring-rose-200">Needs attention</span>

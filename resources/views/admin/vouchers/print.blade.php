@@ -134,10 +134,10 @@
                                     <span>{{ $price }} &middot; {{ $duration }}</span>
                                     <span>Speed: {{ $package->speed_limit_profile }}</span>
                                     @if ($voucher->sold_at)
-                                        <span>Sold: {{ $voucher->sold_at?->format('M j, Y H:i') }} / {{ $package->currency }} {{ number_format((float) $voucher->sale_amount, 2) }}</span>
+                                        <span>Sold: {{ $voucher->sold_at?->displayTz()->format('M j, Y H:i') }} / {{ $package->currency }} {{ number_format((float) $voucher->sale_amount, 2) }}</span>
                                     @endif
                                     @if ($voucher->status === 'used')
-                                        <span>Used: {{ $voucher->used_at?->format('M j, Y H:i') ?? 'Yes' }}</span>
+                                        <span>Used: {{ $voucher->used_at?->displayTz()->format('M j, Y H:i') ?? 'Yes' }}</span>
                                     @endif
                                 </div>
                             </div>

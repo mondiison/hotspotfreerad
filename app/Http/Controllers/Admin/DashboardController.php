@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Models\Voucher;
 use App\Services\DashboardAttentionService;
 use App\Services\SecurityActivityReportService;
+use App\Support\DisplayTime;
 use App\Support\RadiusAccountingStats;
 use App\Support\SchedulerHealth;
 use App\Support\TenantAccess;
@@ -76,8 +77,11 @@ class DashboardController extends Controller
             ->where('status', 'successful')
             ->sum(DB::raw('coalesce(nullif(tenant_net_amount, 0), coalesce(nullif(gross_amount, 0), amount) - platform_fee_amount)'));
         $totalExpenses = TenantAccess::scopeExpenses(Expense::query(), $user)->sum('amount');
-        $monthStart = now()->startOfMonth();
-        $monthEnd = now()->endOfDay();
+        // Local calendar month for labels/expense dates; app-zone instants for queries (step 2c).
+        $localMonthStart = DisplayTime::now()->startOfMonth();
+        $localMonthEnd = DisplayTime::now()->endOfDay();
+        $monthStart = DisplayTime::toApp($localMonthStart);
+        $monthEnd = DisplayTime::toApp($localMonthEnd);
         $currentMonthPaymentQuery = Payment::query()
             ->whereIn('shop_id', $shopIds)
             ->where('status', 'successful')
@@ -95,8 +99,8 @@ class DashboardController extends Controller
         $currentMonthTenantNet = (float) (clone $currentMonthPaymentQuery)
             ->sum(DB::raw('coalesce(nullif(tenant_net_amount, 0), coalesce(nullif(gross_amount, 0), amount) - platform_fee_amount)'));
         $currentMonthExpenses = (float) TenantAccess::scopeExpenses(Expense::query(), $user)
-            ->whereDate('incurred_on', '>=', $monthStart->toDateString())
-            ->whereDate('incurred_on', '<=', $monthEnd->toDateString())
+            ->whereDate('incurred_on', '>=', $localMonthStart->toDateString())
+            ->whereDate('incurred_on', '<=', $localMonthEnd->toDateString())
             ->sum('amount');
         $currentMonthProfit = $currentMonthTenantNet - $currentMonthExpenses;
         $budgetCategoryCount = TenantAccess::scopeExpenseCategories(ExpenseCategory::query(), $user)
@@ -107,8 +111,8 @@ class DashboardController extends Controller
             Expense::query()->with(['category', 'tenant']),
             $user
         )
-            ->whereDate('incurred_on', '>=', $monthStart->toDateString())
-            ->whereDate('incurred_on', '<=', $monthEnd->toDateString())
+            ->whereDate('incurred_on', '>=', $localMonthStart->toDateString())
+            ->whereDate('incurred_on', '<=', $localMonthEnd->toDateString())
             ->get()
             ->filter(fn (Expense $expense) => (float) ($expense->category?->monthly_budget ?? 0) > 0)
             ->groupBy(fn (Expense $expense) => $expense->expense_category_id)
@@ -208,9 +212,9 @@ class DashboardController extends Controller
             'totalExpenses' => $totalExpenses,
             'estimatedProfit' => $tenantNetRevenue - $totalExpenses,
             'monthFinanceSummary' => [
-                'period' => $monthStart->format('M Y'),
-                'from' => $monthStart->toDateString(),
-                'to' => $monthEnd->toDateString(),
+                'period' => $localMonthStart->format('M Y'),
+                'from' => $localMonthStart->toDateString(),
+                'to' => $localMonthEnd->toDateString(),
                 'gross_sales' => $currentMonthGrossSales,
                 'platform_commission' => $currentMonthPlatformCommission,
                 'tenant_net' => $currentMonthTenantNet,
@@ -442,7 +446,7 @@ class DashboardController extends Controller
         $totalAttempts = $payments->count();
 
         return [
-            'period' => $monthStart->format('M Y'),
+            'period' => $monthStart->displayTz()->format('M Y'),
             'total_attempts' => $totalAttempts,
             'successful_count' => $successful->count(),
             'pending_count' => $pending->count(),
@@ -512,8 +516,8 @@ class DashboardController extends Controller
      */
     private function dailySalesTrend($shopIds): array
     {
-        $from = now()->subDays(6)->startOfDay();
-        $to = now()->endOfDay();
+        $from = DisplayTime::toApp(DisplayTime::now()->subDays(6)->startOfDay());
+        $to = DisplayTime::toApp(DisplayTime::now()->endOfDay());
 
         $dailyTotals = Payment::query()
             ->whereIn('shop_id', $shopIds)
@@ -526,12 +530,12 @@ class DashboardController extends Controller
                     });
             })
             ->get()
-            ->groupBy(fn (Payment $payment) => ($payment->paid_at ?? $payment->created_at)->toDateString())
+            ->groupBy(fn (Payment $payment) => ($payment->paid_at ?? $payment->created_at)->displayTz()->toDateString())
             ->map(fn ($payments) => $payments->sum(fn (Payment $payment) => (float) ($payment->gross_amount ?: $payment->amount)));
 
         return collect(range(6, 0))
             ->map(function (int $daysAgo) use ($dailyTotals): array {
-                $date = now()->subDays($daysAgo)->toDateString();
+                $date = DisplayTime::now()->subDays($daysAgo)->toDateString();
 
                 return [
                     'date' => $date,
@@ -607,19 +611,19 @@ class DashboardController extends Controller
     {
         return collect(range(5, 0))
             ->map(function (int $monthsAgo) use ($user, $shopIds): array {
-                $start = now()->subMonthsNoOverflow($monthsAgo)->startOfMonth();
+                $start = DisplayTime::now()->subMonthsNoOverflow($monthsAgo)->startOfMonth();
                 $end = $monthsAgo === 0
-                    ? now()->endOfDay()
+                    ? DisplayTime::now()->endOfDay()
                     : $start->copy()->endOfMonth();
 
                 $paymentQuery = Payment::query()
                     ->whereIn('shop_id', $shopIds)
                     ->where('status', 'successful')
                     ->where(function ($query) use ($start, $end): void {
-                        $query->whereBetween('paid_at', [$start, $end])
+                        $query->whereBetween('paid_at', [DisplayTime::toApp($start), DisplayTime::toApp($end)])
                             ->orWhere(function ($query) use ($start, $end): void {
                                 $query->whereNull('paid_at')
-                                    ->whereBetween('created_at', [$start, $end]);
+                                    ->whereBetween('created_at', [DisplayTime::toApp($start), DisplayTime::toApp($end)]);
                             });
                     });
 

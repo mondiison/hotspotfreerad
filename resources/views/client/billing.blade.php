@@ -18,9 +18,9 @@
         <p class="font-medium">
             {{ str($subscription?->status ?? 'none')->replace('_', ' ')->title() }}
             @if ($subscription?->status === 'trialing' && $subscription->trial_ends_at)
-                &middot; trial ends {{ $subscription->trial_ends_at->format('M j, Y') }}
+                &middot; trial ends {{ $subscription->trial_ends_at->displayTz()->format('M j, Y') }}
             @elseif ($subscription?->status === 'active' && $subscription->current_period_ends_at)
-                &middot; renews {{ $subscription->current_period_ends_at->format('M j, Y') }}
+                &middot; renews {{ $subscription->current_period_ends_at->displayTz()->format('M j, Y') }}
             @endif
         </p>
 

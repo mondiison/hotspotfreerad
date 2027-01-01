@@ -8,6 +8,7 @@ use App\Models\PppoeSubscriber;
 use App\Models\Shop;
 use App\Services\PppoeSubscriberManagementService;
 use App\Services\PppoeSubscriberReportService;
+use App\Support\DisplayTime;
 use App\Support\TenantAccess;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
@@ -96,7 +97,7 @@ class PppoeSubscribersIndex extends Component
         $this->shop_id = $firstShop ? (string) $firstShop->id : '';
         $this->username = $firstShop ? $subscribers->generateUsername($firstShop->name) : '';
         $this->password = $subscribers->generatePassword();
-        $this->starts_at = now()->format('Y-m-d\TH:i');
+        $this->starts_at = DisplayTime::toInput(now());
         $this->showFormModal = true;
     }
 
@@ -113,8 +114,8 @@ class PppoeSubscribersIndex extends Component
         $this->full_name = (string) $subscriber->full_name;
         $this->phone = (string) $subscriber->phone;
         $this->email = (string) $subscriber->email;
-        $this->starts_at = $subscriber->starts_at?->format('Y-m-d\TH:i') ?? '';
-        $this->expires_at = $subscriber->expires_at?->format('Y-m-d\TH:i') ?? '';
+        $this->starts_at = DisplayTime::toInput($subscriber->starts_at);
+        $this->expires_at = DisplayTime::toInput($subscriber->expires_at);
         $this->is_active = (bool) $subscriber->is_active;
         $this->showFormModal = true;
     }
@@ -122,7 +123,7 @@ class PppoeSubscribersIndex extends Component
     public function save(PppoeSubscriberManagementService $subscribers): void
     {
         $subscriber = $this->editingSubscriberId ? PppoeSubscriber::findOrFail($this->editingSubscriberId) : null;
-        $data = $this->validate($subscribers->rules(auth()->user(), $subscriber));
+        $data = DisplayTime::formTimesToApp($this->validate($subscribers->rules(auth()->user(), $subscriber)), ['starts_at', 'expires_at']);
 
         if ($subscriber) {
             $subscribers->update($subscriber, $data, auth()->user());

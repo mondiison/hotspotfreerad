@@ -8,7 +8,7 @@
         $user = auth()->user();
         $can = fn (string $route): bool => $user->canAccessRoute($route);
         $money = fn ($value): string => '₦'.number_format((float) $value, 0);
-        $hour = (int) now()->format('G');
+        $hour = (int) now()->displayTz()->format('G');
         $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
         $firstName = \Illuminate\Support\Str::before($user->name, ' ');
 
@@ -26,7 +26,7 @@
             'ending_soon' => 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200',
             default => 'border-zinc-200 bg-white text-zinc-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100',
         };
-        $subEnds = !empty($subCard['ends_at']) ? \Illuminate\Support\Carbon::parse($subCard['ends_at'])->format('j M Y') : null;
+        $subEnds = !empty($subCard['ends_at']) ? \Illuminate\Support\Carbon::parse($subCard['ends_at'])->displayTz()->format('j M Y') : null;
         $subDays = $subCard['days_left'] ?? null;
         $subLine = match ($subCard['state'] ?? 'none') {
             'none' => 'No active subscription. Choose a plan to keep selling.',
@@ -77,7 +77,7 @@
     <div class="space-y-6">
 
         <section class="rounded-3xl p-5 text-white sm:p-6" style="background: linear-gradient(135deg, var(--brand), color-mix(in oklab, var(--brand) 65%, #000));">
-            <p class="text-sm opacity-80">{{ now()->format('l, j F') }}</p>
+            <p class="text-sm opacity-80">{{ now()->displayTz()->format('l, j F') }}</p>
             <h2 class="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{{ $greeting }}, {{ $firstName }}</h2>
             <p class="mt-1 text-sm opacity-80">{{ $user->tenant?->company_name ?? config('app.name') }}</p>
             @if ($launchSteps->isNotEmpty() && $launchDone < $launchSteps->count())

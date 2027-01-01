@@ -8,6 +8,7 @@ use App\Models\Payment;
 use App\Models\Shop;
 use App\Models\User;
 use App\Models\Voucher;
+use App\Support\DisplayTime;
 use App\Support\PaymentGatewayCatalog;
 use App\Support\TenantAccess;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,8 +20,9 @@ class SalesReportService
     public function build(User $user, array $input): array
     {
         $filters = $this->filters($input);
-        $from = $filters['from_date'];
-        $to = $filters['to_date'];
+        // Calendar math below is in the viewer's zone; queries convert back (step 2c).
+        $from = DisplayTime::toDisplay($filters['from_date']);
+        $to = DisplayTime::toDisplay($filters['to_date']);
         $group = $filters['group'];
 
         // 2026-12-11, direct request ("report section with statistic of
@@ -46,11 +48,11 @@ class SalesReportService
         $paymentsBetween = fn (Carbon $start, Carbon $end) => $this->filteredPayments($user, $shopId, $packageId, $operator)
             ->where(function ($query) use ($start, $end): void {
                 $query
-                    ->whereBetween('paid_at', [$start, $end])
+                    ->whereBetween('paid_at', [DisplayTime::toApp($start), DisplayTime::toApp($end)])
                     ->orWhere(function ($query) use ($start, $end): void {
                         $query
                             ->whereNull('paid_at')
-                            ->whereBetween('created_at', [$start, $end]);
+                            ->whereBetween('created_at', [DisplayTime::toApp($start), DisplayTime::toApp($end)]);
                     });
             });
 
@@ -122,7 +124,7 @@ class SalesReportService
             ->groupBy(fn (Expense $expense) => $this->periodKey($expense->incurred_on, $group))
             ->map(fn ($groupedExpenses) => $groupedExpenses->sum(fn (Expense $expense) => (float) $expense->amount));
         $rows = $payments
-            ->groupBy(fn (Payment $payment) => $this->periodKey($payment->paid_at ?? $payment->created_at, $group))
+            ->groupBy(fn (Payment $payment) => $this->periodKey(($payment->paid_at ?? $payment->created_at)->displayTz(), $group))
             ->map(function ($groupedPayments, string $period) use ($expensePeriods): array {
                 $tenantNet = $groupedPayments->sum(fn (Payment $payment) => $this->tenantNet($payment));
                 $expenses = (float) ($expensePeriods->get($period) ?? 0);
@@ -250,19 +252,19 @@ class SalesReportService
         } else {
             $group = $data['group'] ?? 'day';
             $from = filled($data['from'] ?? null)
-                ? Carbon::parse($data['from'])->startOfDay()
-                : now()->startOfMonth();
+                ? Carbon::parse($data['from'], DisplayTime::zone())->startOfDay()
+                : DisplayTime::now()->startOfMonth();
             $to = filled($data['to'] ?? null)
-                ? Carbon::parse($data['to'])->endOfDay()
-                : now()->endOfDay();
+                ? Carbon::parse($data['to'], DisplayTime::zone())->endOfDay()
+                : DisplayTime::now()->endOfDay();
         }
 
         return [
             'preset' => $preset,
             'from' => $from->toDateString(),
             'to' => $to->toDateString(),
-            'from_date' => $from,
-            'to_date' => $to,
+            'from_date' => DisplayTime::toApp($from),
+            'to_date' => DisplayTime::toApp($to),
             'group' => $group,
             'shop_id' => filled($data['shop_id'] ?? null) ? (int) $data['shop_id'] : null,
             'package_id' => filled($data['package_id'] ?? null) ? (int) $data['package_id'] : null,
@@ -379,7 +381,7 @@ class SalesReportService
 
     private function presetRange(string $preset): array
     {
-        $today = now();
+        $today = DisplayTime::now();
 
         return match ($preset) {
             'today' => [

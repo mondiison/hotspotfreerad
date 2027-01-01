@@ -272,7 +272,7 @@
                                             <span class="text-zinc-400">Not sold</span>
                                         @endif
                                     </td>
-                                    <td class="px-4 py-3">{{ $voucher->used_at?->format('M j, Y g:i A') ?? '-' }}</td>
+                                    <td class="px-4 py-3">{{ $voucher->used_at?->displayTz()->format('M j, Y g:i A') ?? '-' }}</td>
                                     <td class="px-4 py-3 text-right">
                                         @if ($voucher->status === 'unused')
                                             <flux:button type="button" size="sm" variant="outline" icon="banknotes" wire:click="confirmSale({{ $voucher->id }})">Mark sold</flux:button>

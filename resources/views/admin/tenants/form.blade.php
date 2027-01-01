@@ -52,7 +52,7 @@
 
                     <flux:field>
                         <flux:label>Trial ends at</flux:label>
-                        <flux:input type="datetime-local" name="trial_ends_at" value="{{ old('trial_ends_at', optional($tenant->trial_ends_at)->format('Y-m-d\TH:i')) }}" />
+                        <flux:input type="datetime-local" name="trial_ends_at" value="{{ old('trial_ends_at', $tenant->trial_ends_at?->displayTz()->format('Y-m-d\TH:i')) }}" />
                         <flux:error name="trial_ends_at" />
                     </flux:field>
 

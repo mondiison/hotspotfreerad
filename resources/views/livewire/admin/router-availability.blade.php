@@ -81,7 +81,7 @@
                         class="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 w-56 -translate-x-1/2 rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-3 text-xs shadow-lg"
                     >
                         <p class="font-semibold {{ $labelColor }}">{{ $statusLabel }}</p>
-                        <p class="mt-1 text-zinc-600 dark:text-zinc-400">{{ $segment['start']->format('M j, H:i') }} &rarr; {{ $segment['end']->format('M j, H:i') }}</p>
+                        <p class="mt-1 text-zinc-600 dark:text-zinc-400">{{ $segment['start']->displayTz()->format('M j, H:i') }} &rarr; {{ $segment['end']->displayTz()->format('M j, H:i') }}</p>
                         <p class="mt-1 text-zinc-500 dark:text-zinc-500">Duration: {{ $humanize($segment['duration_seconds']) }}</p>
                     </div>
                 </div>
@@ -89,8 +89,8 @@
         </div>
 
         <div class="mt-2 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
-            <span>{{ $summary['range_start']->format('M j, H:i') }}</span>
-            <span>{{ $summary['range_end']->format('M j, H:i') }}</span>
+            <span>{{ $summary['range_start']->displayTz()->format('M j, H:i') }}</span>
+            <span>{{ $summary['range_end']->displayTz()->format('M j, H:i') }}</span>
         </div>
 
         <div class="mt-3 flex gap-4">
@@ -122,8 +122,8 @@
                         <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
                             @foreach (array_reverse($summary['downtime_incidents']) as $incident)
                                 <tr>
-                                    <td class="px-4 py-2">{{ $incident['start']->format('M j, Y H:i') }}</td>
-                                    <td class="px-4 py-2">{{ $incident['end']->format('M j, Y H:i') }}</td>
+                                    <td class="px-4 py-2">{{ $incident['start']->displayTz()->format('M j, Y H:i') }}</td>
+                                    <td class="px-4 py-2">{{ $incident['end']->displayTz()->format('M j, Y H:i') }}</td>
                                     <td class="px-4 py-2">{{ $humanize($incident['duration_seconds']) }}</td>
                                 </tr>
                             @endforeach

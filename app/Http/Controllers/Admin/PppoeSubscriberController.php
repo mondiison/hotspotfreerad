@@ -71,9 +71,9 @@ class PppoeSubscriberController extends Controller
                             $subscriber->shop?->name ?? 'Deleted shop',
                             $subscriber->shop?->tenant?->company_name,
                             $this->statusLabel($subscriber),
-                            $subscriber->starts_at?->toDateTimeString(),
-                            $subscriber->expires_at?->toDateTimeString(),
-                            $subscriber->last_provisioned_at?->toDateTimeString(),
+                            $subscriber->starts_at?->displayTz()->toDateTimeString(),
+                            $subscriber->expires_at?->displayTz()->toDateTimeString(),
+                            $subscriber->last_provisioned_at?->displayTz()->toDateTimeString(),
                             $subscriber->package?->speed_limit_profile,
                             $usage['upload_bytes'],
                             $usage['download_bytes'],
@@ -81,7 +81,7 @@ class PppoeSubscriberController extends Controller
                             $usage['open_session_count'],
                             $usage['session_count'],
                             $usage['last_seen_at']?->toDateTimeString(),
-                            $subscriber->created_at?->toDateTimeString(),
+                            $subscriber->created_at?->displayTz()->toDateTimeString(),
                         ]);
                     }
                 });

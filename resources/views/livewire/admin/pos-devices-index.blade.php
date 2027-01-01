@@ -124,14 +124,14 @@
                             @endif
                             @if ($connectedSince = $onlineSince->get(strtoupper($device->mac_address)))
                                 <flux:badge color="sky" icon="signal" class="ml-1">Online</flux:badge>
-                                <p class="mt-2 text-xs text-sky-700 dark:text-sky-300">Connected since {{ \Illuminate\Support\Carbon::parse($connectedSince)->format('M j, g:i A') }}</p>
+                                <p class="mt-2 text-xs text-sky-700 dark:text-sky-300">Connected since {{ \Illuminate\Support\Carbon::parse($connectedSince)->displayTz()->format('M j, g:i A') }}</p>
                             @endif
                             @if ($device->expires_at && $device->expires_at->isPast())
-                                <p class="mt-2 text-xs font-medium text-amber-700 dark:text-amber-300">Expired {{ $device->expires_at->format('M j, Y g:i A') }} ({{ $device->expires_at->diffForHumans() }})</p>
+                                <p class="mt-2 text-xs font-medium text-amber-700 dark:text-amber-300">Expired {{ $device->expires_at->displayTz()->format('M j, Y g:i A') }} ({{ $device->expires_at->diffForHumans() }})</p>
                             @else
-                                <p class="mt-2 text-xs text-zinc-500 dark:text-zinc-400">{{ $device->expires_at ? 'Expires '.$device->expires_at->format('M j, Y g:i A') : 'No expiry set' }}</p>
+                                <p class="mt-2 text-xs text-zinc-500 dark:text-zinc-400">{{ $device->expires_at ? 'Expires '.$device->expires_at->displayTz()->format('M j, Y g:i A') : 'No expiry set' }}</p>
                             @endif
-                            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ $device->latestPayment?->paid_at ? 'Last renewed '.$device->latestPayment->paid_at->format('M j, Y') : 'Never renewed' }}{{ $device->payments_count > 1 ? ' - '.$device->payments_count.' payments' : '' }}</p>
+                            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ $device->latestPayment?->paid_at ? 'Last renewed '.$device->latestPayment->paid_at->displayTz()->format('M j, Y') : 'Never renewed' }}{{ $device->payments_count > 1 ? ' - '.$device->payments_count.' payments' : '' }}</p>
                             <p class="mt-1 text-xs text-zinc-400 dark:text-zinc-500">{{ $device->last_provisioned_at ? 'Synced '.$device->last_provisioned_at->diffForHumans() : 'Not synced yet' }}</p>
                         </td>
                         <td class="px-4 py-3">
@@ -263,12 +263,12 @@
                     </div>
                     <flux:button type="button" variant="ghost" size="sm" icon="x-mark" wire:click="closeHistory" aria-label="Close" />
                 </div>
-                <p class="mt-3 text-sm">{{ $historyDevice->expires_at ? ($historyDevice->expires_at->isPast() ? 'Expired ' : 'Expires ').$historyDevice->expires_at->format('M j, Y g:i A') : 'No expiry set' }}</p>
+                <p class="mt-3 text-sm">{{ $historyDevice->expires_at ? ($historyDevice->expires_at->isPast() ? 'Expired ' : 'Expires ').$historyDevice->expires_at->displayTz()->format('M j, Y g:i A') : 'No expiry set' }}</p>
                 <div class="mt-4 max-h-80 overflow-y-auto divide-y divide-zinc-100 dark:divide-zinc-800">
                     @forelse ($historyDevice->payments as $payment)
                         <div class="flex items-center justify-between gap-3 py-2 text-sm">
                             <div class="min-w-0">
-                                <p class="font-medium">{{ $payment->paid_at?->format('M j, Y g:i A') ?? 'Not paid' }}</p>
+                                <p class="font-medium">{{ $payment->paid_at?->displayTz()->format('M j, Y g:i A') ?? 'Not paid' }}</p>
                                 <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">{{ $payment->package?->name ?? 'Deleted plan' }}{{ $loop->last ? ' - first registration' : ' - renewal' }}</p>
                             </div>
                             <p class="shrink-0 font-medium">{{ $payment->currency ?? 'NGN' }} {{ number_format((float) $payment->amount, 2) }}</p>

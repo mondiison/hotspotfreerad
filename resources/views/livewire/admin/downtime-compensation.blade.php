@@ -102,8 +102,8 @@
                                         @endif
                                     </td>
                                     <td class="px-6 py-3">{{ $row['subscription']->package?->name ?? '-' }}</td>
-                                    <td class="px-6 py-3">{{ $row['subscription']->starts_at->format('Y-m-d H:i') }}</td>
-                                    <td class="px-6 py-3">{{ $row['subscription']->expires_at->format('Y-m-d H:i') }}</td>
+                                    <td class="px-6 py-3">{{ $row['subscription']->starts_at->displayTz()->format('Y-m-d H:i') }}</td>
+                                    <td class="px-6 py-3">{{ $row['subscription']->expires_at->displayTz()->format('Y-m-d H:i') }}</td>
                                     <td class="px-6 py-3">{{ gmdate('H\h i\m', $row['lost_seconds']) }}</td>
                                     <td class="px-6 py-3">
                                         @if ($row['already_expired'])

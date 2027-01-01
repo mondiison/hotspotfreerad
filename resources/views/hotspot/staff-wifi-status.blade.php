@@ -18,7 +18,7 @@
         "Shop: {$shop->name}\n".
         "Device: ".($device?->device_name ?: 'Unnamed device')."\n".
         "MAC address: {$macAddress}\n".
-        ($device?->expires_at ? "Expires: {$device->expires_at->format('M j, Y g:i A')}\n" : '').
+        ($device?->expires_at ? "Expires: {$device->expires_at->displayTz(\App\Support\DisplayTime::forTenant($shop->tenant))->format('M j, Y g:i A')}\n" : '').
         'Status: '.($device ? ($isExpired ? 'Expired/inactive' : 'Active') : 'Not registered')
     );
 @endphp
@@ -69,7 +69,7 @@
                 @if ($device?->expires_at)
                     <div>
                         <dt class="text-zinc-500">{{ $isExpired ? 'Expired' : 'Expires' }}</dt>
-                        <dd class="font-medium">{{ $device->expires_at->format('M j, Y g:i A') }}</dd>
+                        <dd class="font-medium">{{ $device->expires_at->displayTz(\App\Support\DisplayTime::forTenant($shop->tenant))->format('M j, Y g:i A') }}</dd>
                     </div>
                 @endif
             </dl>

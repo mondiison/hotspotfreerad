@@ -3,7 +3,7 @@
 namespace App\Livewire\Admin;
 
 use App\Services\DowntimeCompensationService;
-use Carbon\Carbon;
+use App\Support\DisplayTime;
 use Flux\Flux;
 use Illuminate\Support\Collection;
 use Livewire\Component;
@@ -45,8 +45,8 @@ class DowntimeCompensation extends Component
 
         $this->previewRows = app(DowntimeCompensationService::class)->preview(
             auth()->user(),
-            Carbon::parse($this->downtimeStart),
-            Carbon::parse($this->downtimeEnd),
+            DisplayTime::fromInput($this->downtimeStart),
+            DisplayTime::fromInput($this->downtimeEnd),
             $this->shopId,
         );
 
@@ -65,8 +65,8 @@ class DowntimeCompensation extends Component
 
         $this->result = app(DowntimeCompensationService::class)->compensate(
             auth()->user(),
-            Carbon::parse($this->downtimeStart),
-            Carbon::parse($this->downtimeEnd),
+            DisplayTime::fromInput($this->downtimeStart),
+            DisplayTime::fromInput($this->downtimeEnd),
             $this->shopId,
         );
 

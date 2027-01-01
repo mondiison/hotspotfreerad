@@ -6,6 +6,7 @@ use App\Models\Client;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Notifications\EventNotification;
+use App\Support\DisplayTime;
 use App\Support\NotificationEvents;
 use App\Support\NotificationRecipients;
 use App\Support\SubscriptionTimeline;
@@ -73,13 +74,13 @@ class BillingReminderService
         $stage = SubscriptionTimeline::dueStage($subscription);
 
         if ($stage) {
-            [$title, $body] = $this->message($stage, $endsAt->format('M j'), 'Your platform subscription', $trial);
+            [$title, $body] = $this->message($stage, $endsAt->displayTz(DisplayTime::forTenant($tenant))->format('M j'), 'Your platform subscription', $trial);
         } elseif (! $subscription) {
             [$title, $body] = ['Choose a plan', 'Choose a plan to keep selling on MMS Radius.'];
         } elseif (SubscriptionTimeline::isLapsed($subscription)) {
             [$title, $body] = ['Subscription expired', ($trial ? 'Your free trial' : 'Your platform subscription').' has ended. Some features are paused until you renew.'];
         } else {
-            [$title, $body] = ['Renewal reminder', ($trial ? 'Your free trial ends on ' : 'Your platform subscription renews on ').$endsAt?->format('M j').'. Renew early so nothing stops.'];
+            [$title, $body] = ['Renewal reminder', ($trial ? 'Your free trial ends on ' : 'Your platform subscription renews on ').$endsAt?->displayTz(DisplayTime::forTenant($tenant))->format('M j').'. Renew early so nothing stops.'];
         }
 
         if ($offer) {
@@ -114,7 +115,7 @@ class BillingReminderService
             return false;
         }
 
-        [$title, $body] = $this->message($stage, $endsAt->format('M j'), $what, SubscriptionTimeline::isTrial($subscription));
+        [$title, $body] = $this->message($stage, $endsAt->displayTz(DisplayTime::forUser($recipients->first()))->format('M j'), $what, SubscriptionTimeline::isTrial($subscription));
         if ($offer) {
             $body .= " Use code {$offer['code']} for {$offer['summary']}.";
         }
