@@ -61,6 +61,20 @@ class AdminLanguageTest extends TestCase
         $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk()->assertSee('Quick actions');
     }
 
+    public function test_the_classic_dashboard_is_translated_and_uses_the_tenants_currency(): void
+    {
+        $admin = $this->tenantAdmin('fr', newUi: false);
+        $admin->tenant->update(['country' => 'KE', 'currency' => 'KES', 'timezone' => 'Africa/Nairobi']);
+
+        $this->actingAs($admin->fresh())
+            ->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Routeurs en ligne')
+            ->assertSee('Ventes brutes')
+            ->assertSee('KES 0.00')
+            ->assertDontSee('NGN 0.00');
+    }
+
     public function test_the_profile_page_sets_the_language(): void
     {
         $admin = $this->tenantAdmin();

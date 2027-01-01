@@ -130,7 +130,7 @@ class DashboardController extends Controller
                     'spent' => $spent,
                     'variance' => $budget - $spent,
                     'usage' => $usage,
-                    'status' => $usage > 100 ? 'Over budget' : 'Near budget',
+                    'status' => $usage > 100 ? __('Over budget') : __('Near budget'),
                 ];
             })
             ->filter(fn (array $row) => $row['usage'] >= 80)
@@ -247,22 +247,22 @@ class DashboardController extends Controller
             'awaitingRedemptionSummary' => $this->awaitingRedemptionSummary($shopIds),
             'setupSteps' => [
                 [
-                    'label' => 'Create tenant profile',
+                    'label' => __('Create tenant profile'),
                     'complete' => $user->isSuperAdmin() ? Tenant::exists() : true,
                     'route' => $user->isSuperAdmin() ? 'admin.tenants.create' : null,
                 ],
                 [
-                    'label' => 'Add first shop',
+                    'label' => __('Add first shop'),
                     'complete' => $shopIds->isNotEmpty(),
                     'route' => 'admin.shops.create',
                 ],
                 [
-                    'label' => 'Register MikroTik router',
+                    'label' => __('Register MikroTik router'),
                     'complete' => (clone $routerQuery)->exists(),
                     'route' => 'admin.routers.create',
                 ],
                 [
-                    'label' => 'Publish data packages',
+                    'label' => __('Publish data packages'),
                     'complete' => (clone $packageQuery)->where('is_active', true)->exists(),
                     'route' => 'admin.packages.create',
                 ],
@@ -667,7 +667,7 @@ class DashboardController extends Controller
         return [
             'plan_name' => $plan?->name ?? 'No platform plan',
             'price' => $plan ? $plan->chargeFor($tenant)['currency'].' '.number_format($plan->chargeFor($tenant)['amount'], 2).'/month' : 'Choose a plan to unlock tenant growth',
-            'status' => $subscription ? str($subscription->status)->replace('_', ' ')->title()->toString() : 'Not subscribed',
+            'status' => $subscription ? str($subscription->status)->replace('_', ' ')->title()->toString() : __('Not subscribed'),
             'period_label' => $this->billingPeriodLabel($subscription),
             'usage' => [
                 $this->limitUsage('Locations', $shopCount, $plan?->shop_limit),
@@ -710,7 +710,7 @@ class DashboardController extends Controller
                 'description' => $twoFactorEnabled
                     ? 'Tenant policy is active and your owner login has confirmed two-factor protection.'
                     : 'Tenant policy requires two-factor protection before dashboard access continues.',
-                'action' => $twoFactorEnabled ? 'Review security' : 'Enable 2FA',
+                'action' => $twoFactorEnabled ? __('Review security') : __('Enable 2FA'),
             ];
         }
 
@@ -720,7 +720,7 @@ class DashboardController extends Controller
             'description' => $twoFactorEnabled
                 ? 'Your login is protected with two-factor authentication.'
                 : 'Two-factor authentication is optional for this tenant, but enabling it protects owner access.',
-            'action' => $twoFactorEnabled ? 'Review security' : 'Set up 2FA',
+            'action' => $twoFactorEnabled ? __('Review security') : __('Set up 2FA'),
         ];
     }
 
@@ -740,46 +740,46 @@ class DashboardController extends Controller
 
         return [
             [
-                'label' => 'Customize tenant brand',
-                'detail' => 'Logo, hero images, public copy, and brand color.',
+                'label' => __('Customize tenant brand'),
+                'detail' => __('Logo, hero images, public copy, and brand color.'),
                 'complete' => filled($tenant->brand_color) && ($tenant->logo_image_path || $tenant->hero_image_path || filled($tenant->public_site_tagline)),
                 'route' => 'admin.brand.edit',
-                'action' => 'Brand',
-                'status' => 'Brand assets and public copy make the tenant page credible.',
+                'action' => __('Brand'),
+                'status' => __('Brand assets and public copy make the tenant page credible.'),
             ],
             [
-                'label' => 'Add hotspot location',
-                'detail' => 'Create the shop or coverage area customers will buy from.',
+                'label' => __('Add hotspot location'),
+                'detail' => __('Create the shop or coverage area customers will buy from.'),
                 'complete' => $shops->isNotEmpty(),
                 'route' => $shops->isNotEmpty() ? 'admin.shops.index' : 'admin.shops.create',
-                'action' => $shops->isNotEmpty() ? 'Review shops' : 'Add shop',
-                'status' => $shops->isNotEmpty() ? $shops->count().' location added.' : 'A shop is required before routers, packages, and payments are useful.',
+                'action' => $shops->isNotEmpty() ? __('Review shops') : __('Add shop'),
+                'status' => $shops->isNotEmpty() ? trans_choice(':count location added.|:count locations added.', $shops->count()) : __('A shop is required before routers, packages, and payments are useful.'),
             ],
             [
-                'label' => 'Register MikroTik router',
-                'detail' => 'Add NAS details and sync it to FreeRADIUS.',
+                'label' => __('Register MikroTik router'),
+                'detail' => __('Add NAS details and sync it to FreeRADIUS.'),
                 'complete' => $routerCount > 0,
                 'route' => $routerCount > 0 ? 'admin.routers.index' : 'admin.routers.create',
-                'action' => $routerCount > 0 ? 'Review routers' : 'Add router',
-                'status' => $routerCount > 0 ? $routerCount.' router registered.' : 'Router setup connects MikroTik to FreeRADIUS.',
+                'action' => $routerCount > 0 ? __('Review routers') : __('Add router'),
+                'status' => $routerCount > 0 ? trans_choice(':count router registered.|:count routers registered.', $routerCount) : __('Router setup connects MikroTik to FreeRADIUS.'),
             ],
             [
-                'label' => 'Publish customer package',
-                'detail' => 'Set data, speed, uptime, and pricing for the captive portal.',
+                'label' => __('Publish customer package'),
+                'detail' => __('Set data, speed, uptime, and pricing for the captive portal.'),
                 'complete' => $activePackageCount > 0,
                 'route' => $activePackageCount > 0 ? 'admin.packages.index' : 'admin.packages.create',
-                'action' => $activePackageCount > 0 ? 'Review plans' : 'Add package',
-                'status' => $activePackageCount > 0 ? $activePackageCount.' active package published.' : 'Customers need an active package before they can buy access.',
+                'action' => $activePackageCount > 0 ? __('Review plans') : __('Add package'),
+                'status' => $activePackageCount > 0 ? trans_choice(':count active package published.|:count active packages published.', $activePackageCount) : __('Customers need an active package before they can buy access.'),
             ],
             [
-                'label' => 'Connect payment account',
+                'label' => __('Connect payment account'),
                 'detail' => $shops->isEmpty()
-                    ? 'Create a shop first, then add gateway credentials.'
-                    : 'At least one shop should have complete default gateway credentials.',
+                    ? __('Create a shop first, then add gateway credentials.')
+                    : __('At least one shop should have complete default gateway credentials.'),
                 'complete' => $paymentReadyShopCount > 0,
                 'route' => $shops->isEmpty() ? 'admin.shops.create' : 'admin.payment-settings.index',
-                'action' => $shops->isEmpty() ? 'Add shop' : 'Payment setup',
-                'status' => $paymentReadyShopCount > 0 ? $paymentReadyShopCount.' shop ready for customer payments.' : 'Payments can use tenant-owned credentials when configured.',
+                'action' => $shops->isEmpty() ? __('Add shop') : __('Payment setup'),
+                'status' => $paymentReadyShopCount > 0 ? trans_choice(':count shop ready for customer payments.|:count shops ready for customer payments.', $paymentReadyShopCount) : __('Payments can use tenant-owned credentials when configured.'),
             ],
         ];
     }
