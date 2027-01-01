@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../auth/auth_controller.dart';
+import '../../utils/money.dart';
+
 import '../../api/api_client.dart';
 import '../../widgets/phone_actions_row.dart';
 import 'voucher_providers.dart';
@@ -30,7 +33,7 @@ class AwaitingRedemptionScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final vouchersAsync = ref.watch(voucherAwaitingRedemptionProvider);
     final dateFormat = DateFormat.yMMMd();
-    final amountFormat = NumberFormat('#,##0.00');
+    final currency = ref.watch(authControllerProvider).user?.tenant?.currency;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Awaiting redemption')),
@@ -97,7 +100,7 @@ class AwaitingRedemptionScreen extends ConsumerWidget {
                             if (voucher.amount != null) ...[
                               const SizedBox(height: 4),
                               Text(
-                                '₦${amountFormat.format(voucher.amount)}'
+                                '${formatMoney(voucher.amount, currency, decimals: 2)}'
                                 '${voucher.providerLabel != null ? ' via ${voucher.providerLabel}' : ''}',
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   fontWeight: FontWeight.w600,

@@ -639,7 +639,8 @@ class AdminExpenseTest extends TestCase
         $expense->refresh();
 
         $this->assertSame('Updated expense', $expense->title);
-        $this->assertSame('USD', $expense->currency);
+        // 2027-01-01: expenses always use the tenant's currency, whatever is typed.
+        $this->assertSame('NGN', $expense->currency);
         $this->assertTrue($expense->is_recurring);
         $this->assertSame('monthly', $expense->recurring_frequency);
     }

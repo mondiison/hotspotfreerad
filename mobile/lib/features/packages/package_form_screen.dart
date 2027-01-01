@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../api/api_client.dart';
+import '../../auth/auth_controller.dart';
 import '../../models/client_package.dart';
 import '../../models/shop.dart';
 import 'package_providers.dart';
@@ -68,7 +69,10 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
       text: existing != null ? existing.price.toStringAsFixed(0) : '',
     );
     _currencyController = TextEditingController(
-      text: existing?.currency ?? 'NGN',
+      text:
+          existing?.currency ??
+          ref.read(authControllerProvider).user?.tenant?.currency ??
+          'NGN',
     );
 
     // Speed: split a simple "5M/10M" back into fields; anything fancier
@@ -380,6 +384,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
                     Expanded(
                       child: TextFormField(
                         controller: _currencyController,
+                        readOnly: true,
                         textCapitalization: TextCapitalization.characters,
                         decoration: const InputDecoration(
                           labelText: 'Currency',

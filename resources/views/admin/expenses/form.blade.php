@@ -49,7 +49,7 @@
 
             <flux:field>
                 <flux:label>Currency</flux:label>
-                <flux:input name="currency" value="{{ old('currency', $expense->currency ?? 'NGN') }}" maxlength="3" required />
+                <flux:input name="currency" value="{{ old('currency', $expense->currency ?? auth()->user()?->tenant?->currencyCode() ?? 'NGN') }}" maxlength="3" readonly />
                 <flux:error name="currency" />
             </flux:field>
 

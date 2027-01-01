@@ -217,6 +217,8 @@
                             <flux:error name="owner_email" />
                         </flux:field>
 
+                        <x-admin.tenant-locale-fields :country="$country" :currency-locked="$currencyLocked" :locked-currency="$currency" />
+
                         <flux:field>
                             <flux:label>Public site plan label</flux:label>
                             <flux:input wire:model.blur="subscription_plan" icon="credit-card" required />

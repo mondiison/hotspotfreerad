@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Package as InternetPackage;
+use App\Models\Shop;
 use App\Models\User;
 use App\Support\BillingPlanLimits;
 use App\Support\TenantAccess;
@@ -21,7 +22,7 @@ class PackageManagementService
             'service_type' => ['required', Rule::in(['hotspot', 'pppoe', 'both'])],
             'radius_group_name' => ['nullable', 'string', 'max:64', Rule::unique('packages')->ignore($package)],
             'price' => ['required', 'numeric', 'min:1', 'max:99999999.99'],
-            'currency' => ['required', 'string', 'size:3'],
+            'currency' => ['nullable', 'string', 'size:3'],
             'limit_uptime_seconds' => ['required', 'integer', 'min:60'],
             'data_limit_bytes' => ['nullable', 'integer', 'min:1'],
             'speed_limit_profile' => ['required', 'string', 'max:255'],
@@ -70,7 +71,9 @@ class PackageManagementService
             }
         }
 
-        $data['currency'] = strtoupper($data['currency'] ?? 'NGN');
+        // A plan is always priced in its tenant's currency (2027-01-01).
+        $tenantCurrency = filled($data['shop_id'] ?? null) ? Shop::query()->with('tenant')->find($data['shop_id'])?->tenant?->currencyCode() : null;
+        $data['currency'] = $tenantCurrency ?? strtoupper($data['currency'] ?? 'NGN');
         $data['service_type'] = $data['service_type'] ?? 'hotspot';
         $data['is_active'] = (bool) ($data['is_active'] ?? false);
 

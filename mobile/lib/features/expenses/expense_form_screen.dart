@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../auth/auth_controller.dart';
 import '../../api/api_client.dart';
 import '../../models/expense_category.dart';
 import 'expense_providers.dart';
@@ -32,7 +33,10 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
   final _amountController = TextEditingController();
-  final _currencyController = TextEditingController(text: 'NGN');
+  // The tenant's own currency (2027-01-01); the server sets it anyway.
+  late final _currencyController = TextEditingController(
+    text: ref.read(authControllerProvider).user?.tenant?.currency ?? 'NGN',
+  );
   final _vendorController = TextEditingController();
   final _notesController = TextEditingController();
   final _dateFormat = DateFormat('yyyy-MM-dd');
@@ -144,6 +148,7 @@ class _ExpenseFormScreenState extends ConsumerState<ExpenseFormScreen> {
                     Expanded(
                       child: TextFormField(
                         controller: _currencyController,
+                        readOnly: true,
                         textCapitalization: TextCapitalization.characters,
                         decoration: const InputDecoration(
                           labelText: 'Currency',

@@ -22,6 +22,7 @@ import '../remote_access/remote_access_providers.dart';
 import '../billing/platform_subscription_card.dart';
 import '../profile/profile_screen.dart';
 import '../../widgets/user_avatar.dart';
+import '../../utils/money.dart';
 import '../../models/operator_sales_report.dart';
 import '../reports/operator_reports_screen.dart';
 import '../reports/reports_repository.dart';
@@ -958,7 +959,8 @@ class _OperatorFinanceCard extends ConsumerWidget {
     final month = ref.watch(_monthSalesProvider).value;
     if (today == null && month == null) return const SizedBox.shrink();
 
-    final money = NumberFormat.currency(symbol: '₦', decimalDigits: 0);
+    final currency = ref.watch(authControllerProvider).user?.tenant?.currency;
+    String money(num? amount) => formatMoney(amount, currency);
     final theme = Theme.of(context);
     final change = month?.summary.revenueChange;
 
@@ -1001,7 +1003,7 @@ class _OperatorFinanceCard extends ConsumerWidget {
                       child: _FinanceFigure(
                         label: 'Today',
                         value: today != null
-                            ? money.format(today.summary.revenue)
+                            ? money(today.summary.revenue)
                             : '--',
                         note: today != null
                             ? '${today.summary.salesCount} sale${today.summary.salesCount == 1 ? '' : 's'}'
@@ -1012,7 +1014,7 @@ class _OperatorFinanceCard extends ConsumerWidget {
                       child: _FinanceFigure(
                         label: 'This month',
                         value: month != null
-                            ? money.format(month.summary.revenue)
+                            ? money(month.summary.revenue)
                             : '--',
                         note: change != null
                             ? '${change >= 0 ? '▲' : '▼'} ${change.abs().toStringAsFixed(0)}% vs last month'
@@ -1034,12 +1036,12 @@ class _OperatorFinanceCard extends ConsumerWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          'Expenses ${money.format(month.summary.expenses)}',
+                          'Expenses ${money(month.summary.expenses)}',
                           style: theme.textTheme.bodySmall,
                         ),
                       ),
                       Text(
-                        'Est. profit ${money.format(month.summary.estimatedProfit)}',
+                        'Est. profit ${money(month.summary.estimatedProfit)}',
                         style: theme.textTheme.bodySmall?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),

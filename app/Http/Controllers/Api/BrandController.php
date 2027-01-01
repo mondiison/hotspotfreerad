@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Services\TenantBrandService;
+use App\Support\Countries;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -61,6 +62,22 @@ class BrandController extends Controller
             'hero_url' => $url($tenant->hero_image_path),
             'flyer_url' => $url($tenant->flyer_image_path),
             'public_site_url' => $tenant->slug ? route('tenant.public-site', $tenant) : null,
+            // Country, currency and time zone (2027-01-01), plus the lists
+            // the app needs to offer them.
+            'country' => $tenant->country,
+            'currency' => $tenant->currencyCode(),
+            'timezone' => $tenant->timezoneName(),
+            'currency_locked' => $tenant->hasSales(),
+            'countries' => collect(Countries::options())
+                ->map(fn (string $name, string $code): array => [
+                    'code' => $code,
+                    'name' => $name,
+                    'currency' => Countries::currency($code),
+                    'timezone' => Countries::defaultTimezone($code),
+                ])->values(),
+            'currencies' => collect(Countries::currencyOptions())
+                ->map(fn (string $usedIn, string $code): array => ['code' => $code, 'used_in' => $usedIn])->values(),
+            'timezones' => \DateTimeZone::listIdentifiers(),
         ];
     }
 }

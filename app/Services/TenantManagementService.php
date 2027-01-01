@@ -65,6 +65,7 @@ class TenantManagementService
             'contact_phone' => ['nullable', 'string', 'max:255'],
             'contact_email' => ['nullable', 'email', 'max:255'],
             'contact_address' => ['nullable', 'string', 'max:1000'],
+            ...app(TenantLocaleService::class)->rules(),
         ];
     }
 
@@ -95,7 +96,7 @@ class TenantManagementService
         $password = Str::random(16);
 
         $tenantAdmin = DB::transaction(function () use ($data, $password): User {
-            $tenant = Tenant::create($this->normalize($data));
+            $tenant = Tenant::create(array_merge($this->normalize($data), app(TenantLocaleService::class)->attributes($data)));
 
             return User::create([
                 'tenant_id' => $tenant->id,
@@ -116,15 +117,17 @@ class TenantManagementService
     public function update(Tenant $tenant, array $data, User $actor): Tenant
     {
         $this->assertSuperAdmin($actor);
-        $normalized = $this->normalize($data);
+        $normalized = array_merge($this->normalize($data), app(TenantLocaleService::class)->attributes($data, $tenant));
+        $previousCurrency = $tenant->currencyCode();
         $previousRequireTwoFactor = (bool) $tenant->require_two_factor;
 
         $previousTrialEnd = $tenant->trial_ends_at?->toIso8601String();
 
-        DB::transaction(function () use ($tenant, $normalized): void {
+        DB::transaction(function () use ($tenant, $normalized, $previousCurrency): void {
             $ownerUser = $this->ownerUserFor($tenant);
 
             $tenant->update($normalized);
+            app(TenantLocaleService::class)->syncCurrency($tenant, $previousCurrency);
 
             if ($ownerUser) {
                 $ownerUser->update([

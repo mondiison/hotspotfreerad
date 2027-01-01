@@ -158,7 +158,7 @@ class ExpensesIndex extends Component
         $this->resetForm();
         $this->tenant_id = (string) (auth()->user()->isSuperAdmin() ? '' : auth()->user()->tenant_id);
         $this->incurred_on = now()->toDateString();
-        $this->currency = 'NGN';
+        $this->currency = auth()->user()?->tenant?->currencyCode() ?? 'NGN';
         $this->showFormModal = true;
     }
 
@@ -454,7 +454,7 @@ class ExpensesIndex extends Component
             'remove_receipt',
             'notes',
         ]);
-        $this->currency = 'NGN';
+        $this->currency = auth()->user()?->tenant?->currencyCode() ?? 'NGN';
         $this->incurred_on = now()->toDateString();
         $this->is_recurring = false;
         $this->resetValidation();

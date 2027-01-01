@@ -64,7 +64,7 @@ class HotspotTemplatePreviewController extends Controller
                 new Package([
                     'name' => 'Daily 5GB',
                     'price' => 500,
-                    'currency' => 'NGN',
+                    'currency' => $shop->tenant?->currencyCode() ?? 'NGN',
                     'limit_uptime_seconds' => 86400,
                     'data_limit_bytes' => 5368709120,
                     'speed_limit_profile' => '10M/10M',
@@ -72,7 +72,7 @@ class HotspotTemplatePreviewController extends Controller
                 new Package([
                     'name' => 'Weekly 20GB',
                     'price' => 2000,
-                    'currency' => 'NGN',
+                    'currency' => $shop->tenant?->currencyCode() ?? 'NGN',
                     'limit_uptime_seconds' => 604800,
                     'data_limit_bytes' => 21474836480,
                     'speed_limit_profile' => '10M/10M',
@@ -80,7 +80,7 @@ class HotspotTemplatePreviewController extends Controller
                 new Package([
                     'name' => 'Monthly Unlimited',
                     'price' => 8000,
-                    'currency' => 'NGN',
+                    'currency' => $shop->tenant?->currencyCode() ?? 'NGN',
                     'limit_uptime_seconds' => 2592000,
                     'data_limit_bytes' => null,
                     'speed_limit_profile' => '20M/20M',

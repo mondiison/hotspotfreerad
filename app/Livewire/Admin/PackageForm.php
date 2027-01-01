@@ -54,7 +54,7 @@ class PackageForm extends Component
         $this->service_type = (string) ($package->service_type ?: 'hotspot');
         $this->radius_group_name = (string) $package->radius_group_name;
         $this->price = (string) $package->price;
-        $this->currency = (string) $package->currency;
+        $this->currency = (string) ($package->currency ?: (auth()->user()?->tenant?->currencyCode() ?? 'NGN'));
         $this->limit_uptime_seconds = (string) $package->limit_uptime_seconds;
         $this->data_limit_bytes = (string) $package->data_limit_bytes;
         $this->speed_limit_profile = (string) $package->speed_limit_profile;

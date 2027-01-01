@@ -56,7 +56,8 @@
 
                     <flux:field>
                         <flux:label>Currency</flux:label>
-                        <flux:input wire:model.blur="currency" maxlength="3" class="uppercase" icon="currency-dollar" required />
+                        <flux:input wire:model="currency" readonly maxlength="3" class="uppercase" icon="currency-dollar" />
+                        <flux:description>Your account currency. Change it in Brand settings before your first sale.</flux:description>
                         <flux:description>Three-letter code. Example: NGN.</flux:description>
                         <flux:error name="currency" />
                     </flux:field>

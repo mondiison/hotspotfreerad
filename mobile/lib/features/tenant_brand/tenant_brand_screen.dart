@@ -38,6 +38,12 @@ class _TenantBrandScreenState extends ConsumerState<TenantBrandScreen> {
   final Map<String, String> _newImages = {};
   final Set<String> _removeImages = {};
 
+  // Country, currency and time zone (2027-01-01).
+  String _country = 'NG';
+  String _currency = 'NGN';
+  String _timezone = 'Africa/Lagos';
+  bool _currencyLocked = false;
+
   final _tagline = TextEditingController();
   final _about = TextEditingController();
   final _phone = TextEditingController();
@@ -78,6 +84,10 @@ class _TenantBrandScreenState extends ConsumerState<TenantBrandScreen> {
     _address.text = b['contact_address'] as String? ?? '';
     _prefix.text = b['buy_voucher_prefix'] as String? ?? 'BUY';
     _length.text = '${b['buy_voucher_code_length'] ?? 6}';
+    _country = b['country'] as String? ?? 'NG';
+    _currency = b['currency'] as String? ?? 'NGN';
+    _timezone = b['timezone'] as String? ?? 'Africa/Lagos';
+    _currencyLocked = b['currency_locked'] == true;
     _newImages.clear();
     _removeImages.clear();
   }
@@ -124,6 +134,9 @@ class _TenantBrandScreenState extends ConsumerState<TenantBrandScreen> {
               'contact_address': _address.text.trim(),
               'buy_voucher_prefix': _prefix.text.trim(),
               'buy_voucher_code_length': int.tryParse(_length.text) ?? 6,
+              'country': _country,
+              'currency': _currency,
+              'timezone': _timezone,
             },
             images: _newImages,
             remove: _removeImages,
@@ -139,6 +152,63 @@ class _TenantBrandScreenState extends ConsumerState<TenantBrandScreen> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  List<Map<String, dynamic>> _list(String key) =>
+      ((_brand?[key] as List?) ?? [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+
+  String _countryName(String code) =>
+      _list('countries').firstWhere(
+            (c) => c['code'] == code,
+            orElse: () => {'name': code},
+          )['name']
+          as String;
+
+  /// A searchable list in a bottom sheet; returns the chosen value.
+  Future<String?> _pickFrom(
+    String title,
+    List<({String value, String label})> options,
+  ) {
+    return showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => _SearchPicker(title: title, options: options),
+    );
+  }
+
+  Future<void> _chooseCountry() async {
+    final countries = _list('countries');
+    final picked = await _pickFrom('Country', [
+      for (final c in countries)
+        (value: c['code'] as String, label: c['name'] as String),
+    ]);
+    if (picked == null || !mounted) return;
+    final country = countries.firstWhere((c) => c['code'] == picked);
+    setState(() {
+      _country = picked;
+      if (!_currencyLocked) _currency = country['currency'] as String;
+      _timezone = country['timezone'] as String;
+    });
+  }
+
+  Future<void> _chooseCurrency() async {
+    final picked = await _pickFrom('Currency', [
+      for (final c in _list('currencies'))
+        (value: c['code'] as String, label: '${c['code']} (${c['used_in']})'),
+    ]);
+    if (picked != null && mounted) setState(() => _currency = picked);
+  }
+
+  Future<void> _chooseTimezone() async {
+    final zones = ((_brand?['timezones'] as List?) ?? []).cast<String>();
+    final picked = await _pickFrom('Time zone', [
+      for (final z in zones) (value: z, label: z.replaceAll('_', ' ')),
+    ]);
+    if (picked != null && mounted) setState(() => _timezone = picked);
   }
 
   Color _parse(String hex) =>
@@ -296,6 +366,35 @@ class _TenantBrandScreenState extends ConsumerState<TenantBrandScreen> {
                   _image('hero', 'Hero image', 'Large banner at the top'),
                   _image('flyer', 'Flyer', 'A promo image customers can see'),
                 ]),
+                _section('Country & currency', [
+                  ListTile(
+                    leading: const Icon(Icons.public),
+                    title: const Text('Country'),
+                    subtitle: Text(_countryName(_country)),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: _chooseCountry,
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.payments_outlined),
+                    title: const Text('Currency'),
+                    subtitle: Text(
+                      _currencyLocked
+                          ? '$_currency, fixed because you already have sales'
+                          : "$_currency, can't be changed after your first sale",
+                    ),
+                    trailing: _currencyLocked
+                        ? const Icon(Icons.lock_outline)
+                        : const Icon(Icons.chevron_right),
+                    onTap: _currencyLocked ? null : _chooseCurrency,
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.schedule),
+                    title: const Text('Time zone'),
+                    subtitle: Text(_timezone.replaceAll('_', ' ')),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: _chooseTimezone,
+                  ),
+                ]),
                 _section('Contact', [
                   _field(_phone, 'Phone', keyboard: TextInputType.phone),
                   _field(_email, 'Email', keyboard: TextInputType.emailAddress),
@@ -338,6 +437,66 @@ class _TenantBrandScreenState extends ConsumerState<TenantBrandScreen> {
                 ),
               ],
             ),
+    );
+  }
+}
+
+/// Bottom-sheet list with a search box, for long lists (countries,
+/// currencies, time zones).
+class _SearchPicker extends StatefulWidget {
+  const _SearchPicker({required this.title, required this.options});
+
+  final String title;
+  final List<({String value, String label})> options;
+
+  @override
+  State<_SearchPicker> createState() => _SearchPickerState();
+}
+
+class _SearchPickerState extends State<_SearchPicker> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final query = _query.toLowerCase();
+    final shown = widget.options
+        .where(
+          (o) =>
+              query.isEmpty ||
+              o.label.toLowerCase().contains(query) ||
+              o.value.toLowerCase().contains(query),
+        )
+        .toList();
+
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.8,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: TextField(
+              autofocus: true,
+              decoration: InputDecoration(
+                hintText: 'Search ${widget.title.toLowerCase()}',
+                prefixIcon: const Icon(Icons.search),
+              ),
+              onChanged: (value) => setState(() => _query = value),
+            ),
+          ),
+          Expanded(
+            child: ListView.builder(
+              itemCount: shown.length,
+              itemBuilder: (context, index) {
+                final option = shown[index];
+                return ListTile(
+                  title: Text(option.label),
+                  onTap: () => Navigator.of(context).pop(option.value),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

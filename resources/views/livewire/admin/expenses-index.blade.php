@@ -273,7 +273,8 @@
 
                     <flux:field>
                         <flux:label>Currency</flux:label>
-                        <flux:input wire:model.blur="currency" maxlength="3" required />
+                        <flux:input wire:model="currency" readonly maxlength="3" />
+                        <flux:description>Your account currency. Change it in Brand settings before your first sale.</flux:description>
                         <flux:error name="currency" />
                     </flux:field>
 

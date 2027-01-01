@@ -30,7 +30,7 @@ class TenantPublicSiteController extends Controller
                 'locations' => $tenant->shops->count(),
                 'plans' => $packages->count(),
                 'starting_price' => $packages->first()?->price,
-                'currency' => $packages->first()?->currency ?? 'NGN',
+                'currency' => $packages->first()?->currency ?? $tenant->currencyCode(),
             ],
         ]);
     }

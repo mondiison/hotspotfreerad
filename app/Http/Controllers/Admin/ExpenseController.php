@@ -109,7 +109,7 @@ class ExpenseController extends Controller
         return view('admin.expenses.form', [
             'expense' => new Expense([
                 'incurred_on' => now()->toDateString(),
-                'currency' => 'NGN',
+                'currency' => $request->user()->tenant?->currencyCode() ?? 'NGN',
             ]),
             'categories' => $this->categoriesFor($request),
             'tenants' => $this->tenantsFor($request),

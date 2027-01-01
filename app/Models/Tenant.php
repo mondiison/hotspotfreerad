@@ -62,6 +62,29 @@ class Tenant extends Model
         return $this->hasMany(Shop::class);
     }
 
+    /**
+     * The tenant's currency is fixed once money has come in (2027-01-01):
+     * any successful payment on one of its shops (online, voucher, POS or
+     * PPPoE entry) locks it, so reports never mix two currencies.
+     */
+    public function hasSales(): bool
+    {
+        return Payment::query()
+            ->where('status', 'successful')
+            ->whereHas('shop', fn ($query) => $query->where('tenant_id', $this->id))
+            ->exists();
+    }
+
+    public function currencyCode(): string
+    {
+        return strtoupper((string) ($this->currency ?: 'NGN'));
+    }
+
+    public function timezoneName(): string
+    {
+        return (string) ($this->timezone ?: config('app.timezone'));
+    }
+
     public function clients(): HasMany
     {
         return $this->hasMany(Client::class);

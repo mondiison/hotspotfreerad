@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\BillingReminderService;
 use App\Services\RenewalCouponService;
 use App\Services\TenantManagementService;
+use App\Support\Countries;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -73,6 +74,15 @@ class TenantsIndex extends Component
     public bool $require_two_factor = false;
 
     public bool $online_payments_enabled = true;
+
+    /** Country, currency and time zone (2027-01-01). */
+    public string $country = 'NG';
+
+    public string $currency = 'NGN';
+
+    public string $timezone = 'Africa/Lagos';
+
+    public bool $currencyLocked = false;
 
     public bool $public_site_enabled = true;
 
@@ -198,6 +208,10 @@ class TenantsIndex extends Component
         $this->is_active = (bool) $tenant->is_active;
         $this->require_two_factor = (bool) $tenant->require_two_factor;
         $this->online_payments_enabled = (bool) $tenant->online_payments_enabled;
+        $this->country = (string) $tenant->country;
+        $this->currency = $tenant->currencyCode();
+        $this->timezone = $tenant->timezoneName();
+        $this->currencyLocked = $tenant->hasSales();
         $this->public_site_enabled = (bool) $tenant->public_site_enabled;
         $this->brand_color = (string) ($tenant->brand_color ?: '#0f766e');
         $this->public_site_tagline = (string) $tenant->public_site_tagline;
@@ -409,6 +423,16 @@ class TenantsIndex extends Component
         }
     }
 
+    /** Picking a country suggests its currency (unless locked) and time zone. */
+    public function updatedCountry(): void
+    {
+        if (! $this->currencyLocked) {
+            $this->currency = Countries::currency($this->country);
+        }
+
+        $this->timezone = Countries::defaultTimezone($this->country);
+    }
+
     public function save(TenantManagementService $tenants): void
     {
         $tenant = $this->editingTenantId ? Tenant::findOrFail($this->editingTenantId) : null;
@@ -548,6 +572,9 @@ class TenantsIndex extends Component
             'is_active' => $this->is_active,
             'require_two_factor' => $this->require_two_factor,
             'online_payments_enabled' => $this->online_payments_enabled,
+            'country' => $this->country,
+            'currency' => $this->currency,
+            'timezone' => $this->timezone,
             'public_site_enabled' => $this->public_site_enabled,
             'brand_color' => $this->brand_color,
             'public_site_tagline' => $this->public_site_tagline,
@@ -583,6 +610,10 @@ class TenantsIndex extends Component
         $this->is_active = true;
         $this->require_two_factor = false;
         $this->online_payments_enabled = true;
+        $this->country = Countries::DEFAULT_COUNTRY;
+        $this->currency = Countries::currency(Countries::DEFAULT_COUNTRY);
+        $this->timezone = Countries::defaultTimezone(Countries::DEFAULT_COUNTRY);
+        $this->currencyLocked = false;
         $this->public_site_enabled = true;
         $this->brand_color = '#0f766e';
         $this->subaccount_settlement_gateway = '';

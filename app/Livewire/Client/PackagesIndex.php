@@ -193,7 +193,7 @@ class PackagesIndex extends Component
             'speed_limit_profile',
         ]);
         $this->service_type = 'hotspot';
-        $this->currency = 'NGN';
+        $this->currency = auth()->user()?->tenant?->currencyCode() ?? 'NGN';
         $this->limit_uptime_seconds = '86400';
         $this->is_active = true;
         $this->resetValidation();

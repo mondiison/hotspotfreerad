@@ -122,7 +122,8 @@
 
                     <flux:field>
                         <flux:label>Currency</flux:label>
-                        <flux:input wire:model.blur="currency" maxlength="3" class="uppercase" required />
+                        <flux:input wire:model="currency" readonly maxlength="3" class="uppercase" />
+                        <flux:description>Set by your provider.</flux:description>
                         <flux:error name="currency" />
                     </flux:field>
 

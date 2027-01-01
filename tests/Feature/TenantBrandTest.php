@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Livewire\Admin\TenantBrandEditor;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\TenantBrandService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -221,7 +222,8 @@ class TenantBrandTest extends TestCase
 
         $tenant->refresh();
         $this->assertSame('BUY', $tenant->buy_voucher_prefix);
-        $this->assertSame(10, $tenant->buy_voucher_code_length);
+        // The default was lowered from 10 to 6 on 2026-12-11.
+        $this->assertSame(TenantBrandService::MIN_VOUCHER_CODE_LENGTH, $tenant->buy_voucher_code_length);
     }
 
     public function test_super_admin_cannot_use_scoped_brand_page(): void

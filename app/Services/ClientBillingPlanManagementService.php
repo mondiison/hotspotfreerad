@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\ClientBillingPlan;
+use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -23,7 +24,7 @@ class ClientBillingPlanManagementService
             'name' => ['required', 'string', 'max:255'],
             'price' => ['required', 'numeric', 'min:0', 'max:99999999.99'],
             'annual_price' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],
-            'currency' => ['required', 'string', 'size:3'],
+            'currency' => ['nullable', 'string', 'size:3'],
             'shop_limit' => ['nullable', 'integer', 'min:1'],
             'features' => ['nullable', 'string', 'max:5000'],
             'is_active' => ['nullable', 'boolean'],
@@ -66,7 +67,9 @@ class ClientBillingPlanManagementService
 
     public function normalize(array $data): array
     {
-        $data['currency'] = strtoupper($data['currency']);
+        // Priced in the owning tenant's currency (2027-01-01).
+        $tenantCurrency = filled($data['tenant_id'] ?? null) ? Tenant::find($data['tenant_id'])?->currencyCode() : null;
+        $data['currency'] = $tenantCurrency ?? strtoupper((string) ($data['currency'] ?? 'NGN'));
         $data['is_active'] = (bool) ($data['is_active'] ?? false);
         $data['shop_limit'] = filled($data['shop_limit'] ?? null) ? (int) $data['shop_limit'] : null;
         $data['annual_price'] = filled($data['annual_price'] ?? null) ? (float) $data['annual_price'] : null;

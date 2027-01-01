@@ -113,7 +113,7 @@
                 <div class="mt-5 grid gap-5 md:grid-cols-2">
                     <flux:field>
                         <flux:label>Contact phone</flux:label>
-                        <flux:input wire:model.blur="contact_phone" icon="phone" placeholder="+234 800 000 0000" />
+                        <flux:input wire:model.blur="contact_phone" icon="phone" placeholder="Phone number with country code" />
                         <flux:error name="contact_phone" />
                     </flux:field>
 
@@ -128,6 +128,15 @@
                         <flux:textarea wire:model.blur="contact_address" rows="3" placeholder="Shop address or coverage area customers should recognize." />
                         <flux:error name="contact_address" />
                     </flux:field>
+                </div>
+            </section>
+
+            <section class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-6">
+                <h2 class="text-base font-semibold">Country &amp; Currency</h2>
+                <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Your prices, reports and receipts use this currency. Times are shown in your time zone.</p>
+
+                <div class="mt-5 grid gap-5 md:grid-cols-3">
+                    <x-admin.tenant-locale-fields :country="$country" :currency-locked="$currencyLocked" :locked-currency="$currency" />
                 </div>
             </section>
 

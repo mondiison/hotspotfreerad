@@ -41,12 +41,17 @@ class TenantBrandService
             'remove_hero_image' => ['nullable', 'boolean'],
             'remove_flyer_image' => ['nullable', 'boolean'],
             'clear_slider_images' => ['nullable', 'boolean'],
+            ...app(TenantLocaleService::class)->rules(),
         ];
     }
 
     public function update(Tenant $tenant, array $data): Tenant
     {
         $updates = $this->contentData($data);
+        $previousCurrency = $tenant->currencyCode();
+        // Country, currency and time zone (2027-01-01); throws if the
+        // currency would change after the first sale.
+        $updates = array_merge($updates, app(TenantLocaleService::class)->attributes($data, $tenant));
 
         if ($data['remove_logo_image'] ?? false) {
             $this->deletePath($tenant->logo_image_path);
@@ -92,6 +97,7 @@ class TenantBrandService
         }
 
         $tenant->update($updates);
+        app(TenantLocaleService::class)->syncCurrency($tenant, $previousCurrency);
 
         return $tenant->refresh();
     }

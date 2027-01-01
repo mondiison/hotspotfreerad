@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Expense;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Support\TenantAccess;
 use Illuminate\Http\Request;
@@ -24,7 +25,7 @@ class ExpenseManagementService
             })],
             'title' => ['required', 'string', 'max:255'],
             'amount' => ['required', 'numeric', 'min:0.01', 'max:99999999.99'],
-            'currency' => ['required', 'string', 'size:3'],
+            'currency' => ['nullable', 'string', 'size:3'],
             'incurred_on' => ['required', 'date'],
             'vendor' => ['nullable', 'string', 'max:255'],
             'is_recurring' => ['nullable', 'boolean'],
@@ -145,7 +146,8 @@ class ExpenseManagementService
     public function normalize(array $data, User $user, ?int $tenantId = null): array
     {
         $data['tenant_id'] = $this->tenantId($user, $tenantId);
-        $data['currency'] = strtoupper((string) ($data['currency'] ?? 'NGN'));
+        // Expenses are recorded in the tenant's own currency (2027-01-01).
+        $data['currency'] = Tenant::find($data['tenant_id'])?->currencyCode() ?? strtoupper((string) ($data['currency'] ?? 'NGN'));
         $data['is_recurring'] = (bool) ($data['is_recurring'] ?? false);
 
         foreach (['expense_category_id', 'vendor', 'recurring_frequency', 'next_due_on', 'notes'] as $field) {

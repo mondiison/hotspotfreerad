@@ -37,6 +37,9 @@ class UserResource extends JsonResource
                 'company_name' => $tenant->company_name,
                 'brand_color' => $tenant->brand_color,
                 'voucher_character_set' => VoucherManagementService::rememberedCharacterSet($tenant),
+                // 2027-01-01: the app formats money in this currency.
+                'currency' => $tenant->currencyCode(),
+                'timezone' => $tenant->timezoneName(),
                 'logo_url' => $tenant->logo_image_path
                     ? Storage::disk('public')->url($tenant->logo_image_path)
                     : null,

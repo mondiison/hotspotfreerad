@@ -17,7 +17,7 @@
 
         <div class="grid grid-cols-2 gap-4">
             <flux:input type="number" step="0.01" name="price" label="Monthly price" :value="old('price', $plan->price)" required />
-            <flux:input name="currency" label="Currency" :value="old('currency', $plan->currency ?: 'NGN')" maxlength="3" required />
+            <flux:input name="currency" label="Currency" :value="old('currency', $plan->currency ?: (auth()->user()?->tenant?->currencyCode() ?? 'NGN'))" maxlength="3" readonly />
         </div>
 
         <flux:input

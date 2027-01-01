@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use App\Models\Tenant;
 use App\Services\TenantBrandService;
+use App\Support\Countries;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
@@ -52,10 +53,29 @@ class TenantBrandEditor extends Component
 
     public ?string $savedMessage = null;
 
+    /** Country, currency and time zone (2027-01-01). */
+    public string $country = 'NG';
+
+    public string $currency = 'NGN';
+
+    public string $timezone = 'Africa/Lagos';
+
+    public bool $currencyLocked = false;
+
     public function mount(Tenant $tenant): void
     {
         $this->tenant = $tenant;
         $this->fillFromTenant($tenant);
+    }
+
+    /** Picking a country suggests its currency (unless locked) and time zone. */
+    public function updatedCountry(): void
+    {
+        if (! $this->currencyLocked) {
+            $this->currency = Countries::currency($this->country);
+        }
+
+        $this->timezone = Countries::defaultTimezone($this->country);
     }
 
     public function save(TenantBrandService $brands): void
@@ -94,5 +114,9 @@ class TenantBrandEditor extends Component
         $this->contact_address = (string) $tenant->contact_address;
         $this->buy_voucher_prefix = (string) ($tenant->buy_voucher_prefix ?: 'BUY');
         $this->buy_voucher_code_length = (string) ($tenant->buy_voucher_code_length ?: TenantBrandService::MIN_VOUCHER_CODE_LENGTH);
+        $this->country = (string) $tenant->country;
+        $this->currency = $tenant->currencyCode();
+        $this->timezone = $tenant->timezoneName();
+        $this->currencyLocked = $tenant->hasSales();
     }
 }

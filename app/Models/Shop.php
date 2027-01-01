@@ -185,7 +185,7 @@ class Shop extends Model
             'name' => 'Free Trial',
             'service_type' => 'hotspot',
             'price' => 0,
-            'currency' => 'NGN',
+            'currency' => $this->tenant?->currencyCode() ?? 'NGN',
             'is_active' => false,
             'is_system' => true,
         ]);

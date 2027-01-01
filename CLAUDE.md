@@ -2151,3 +2151,38 @@ The phone mock-ups' made-up amounts use `config('marketing.sample_currency')` (`
 - Mostly African gateways.
 
 Planned next steps: (2) a per-tenant country/currency/timezone/phone format, chosen during setup (the user suggested currency settings in setup), (3) gateways for the target countries, (4) translations.
+
+### International, step 2a: tenant country, currency and time zone (2027-01-01)
+
+Direct decision: support any country, with time zone settings, and the currency is fixed once there is a sale.
+
+**Storage and data.**
+- `tenants.country` (ISO2), `currency` (ISO 4217) and `timezone`. Existing rows default to NG / NGN / Africa/Lagos, so nothing changes for them.
+- `App\Support\Countries` is a built-in table: every country to its main currency, plus a default time zone from PHP's own tz database (`DateTimeZone::listIdentifiers(PER_COUNTRY)`, with a small override map for multi-zone countries like US/AU/BR).
+- It's built in because ext-intl isn't installed locally (and may not be on the VPS), so don't switch to `Locale`/`NumberFormatter`.
+
+**`App\Services\TenantLocaleService`** is the one place for the rules:
+- `rules()` validates the three fields.
+- `attributes($data, ?$tenant)` fills a blank currency/time zone from the country, and throws a `currency` validation error if it would change after `Tenant::hasSales()` (any successful payment on the tenant's shops).
+- `syncCurrency()` moves the tenant's packages, expenses and client billing plans to the new currency after an allowed (pre-sale) change.
+- It's wired into `TenantManagementService` create/update (the super-admin form) and `TenantBrandService::update()` (tenant Brand page and `POST /api/brand`).
+
+**UI.**
+- The shared `<x-admin.tenant-locale-fields>` (searchable listbox selects) is on the TenantsIndex form and on the tenant Brand editor ("Country & Currency"). Picking a country fills the currency (unless locked) and the time zone.
+
+**New records always use the tenant currency.**
+- `PackageManagementService`, `ExpenseManagementService` and `ClientBillingPlanManagementService::normalize()` override any submitted currency with the tenant's (their `currency` rules are now nullable).
+- The currency inputs on the package/expense forms (web and app) are read-only, and Livewire defaults read `auth()->user()->tenant->currencyCode()`.
+- `Shop::ensureTrialPackage()`, the template preview's sample packages and the public site fallback also use the tenant currency.
+- Platform billing plans/coupons/platform Flutterwave deliberately stay NGN: that's the platform's own pricing, not a tenant's.
+
+**API and app.**
+- `/api/me` `tenant.currency`/`timezone`. `/api/brand` returns `country`, `currency`, `timezone`, `currency_locked`, plus `countries` (code/name/currency/default timezone), `currencies` and all `timezones` for the app's pickers.
+- The app's `formatMoney()` (`lib/utils/money.dart`) replaces the hard-coded ₦ on Home and Awaiting redemption.
+- Its expense/package forms default to the tenant currency, read-only.
+- The Brand screen has a "Country & currency" section with searchable bottom-sheet pickers.
+
+**Not done yet.**
+- 2b: phone numbers for any country. `NigerianPhoneNumber` is still used, and WhatsApp links still prefix 234.
+- 2c: showing times in the tenant time zone across the web admin, portal and reports. The column exists but display is still in the app timezone. The app already shows the phone's local time.
+- Offering only gateways that support the tenant's currency (`PaymentGatewayCatalog` already lists `currencies` per gateway).
