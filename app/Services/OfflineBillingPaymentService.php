@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\BillingPlan;
 use App\Models\PlatformSetting;
 use App\Models\Tenant;
 use App\Models\User;
@@ -58,7 +59,7 @@ class OfflineBillingPaymentService
      *
      * @return array<string, string|null>|null
      */
-    public function detailsFor(?Tenant $tenant, ?string $planName = null, ?float $amount = null): ?array
+    public function detailsFor(?Tenant $tenant, ?BillingPlan $plan = null): ?array
     {
         $settings = $this->settings();
         if (! $settings['enabled']) {
@@ -85,8 +86,12 @@ class OfflineBillingPaymentService
         // A renewal coupon (2026-12-28) is mentioned so the super admin applies it when recording.
         $offer = $tenant ? app(RenewalCouponService::class)->offerFor($tenant) : null;
 
+        // The tenant's own price (regional pricing), not the plan's NGN base price.
+        $price = $plan?->chargeFor($tenant);
+        $planName = $plan?->name;
+
         $message = 'Hi, I have paid'
-            .($amount ? ' NGN '.number_format($amount) : '')
+            .($price && $price['amount'] > 0 ? ' '.$price['currency'].' '.number_format($price['amount'], 2) : '')
             .' for '.($tenant?->company_name ?? 'my account')
             .($planName ? " ({$planName} plan)" : '')
             .' by bank transfer'

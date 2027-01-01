@@ -21,7 +21,7 @@
             : null;
         // 2026-12-28: pay-by-transfer details, only once payment is due.
         $offlinePayment = ($subCard && in_array($subCard['state'], ['lapsed', 'ending_soon', 'none'], true))
-            ? app(\App\Services\OfflineBillingPaymentService::class)->detailsFor($user->tenant, $platformSub?->billingPlan?->name, $platformSub?->billingPlan ? (float) $platformSub->billingPlan->monthly_price : null)
+            ? app(\App\Services\OfflineBillingPaymentService::class)->detailsFor($user->tenant, $platformSub?->billingPlan)
             : null;
         $subTone = match ($subCard['state'] ?? null) {
             'lapsed' => 'border-red-200 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200',

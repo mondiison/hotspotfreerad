@@ -31,7 +31,7 @@ class PlatformBillingController extends Controller
             // A coupon the super admin is offering on renewal (2026-12-28).
             'renewal_coupon' => $tenant ? app(RenewalCouponService::class)->offerFor($tenant) : null,
             // Pay by bank transfer (2026-12-28); null when not set up.
-            'offline_payment' => $tenant ? app(OfflineBillingPaymentService::class)->detailsFor($tenant, $subscription?->billingPlan?->name, $subscription?->billingPlan ? (float) $subscription->billingPlan->monthly_price : null) : null,
+            'offline_payment' => $tenant ? app(OfflineBillingPaymentService::class)->detailsFor($tenant, $subscription?->billingPlan) : null,
         ]);
     }
 }

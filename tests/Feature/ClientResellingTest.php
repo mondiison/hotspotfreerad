@@ -281,7 +281,7 @@ class ClientResellingTest extends TestCase
             'status' => 'active',
             'trial_ends_at' => null,
             'current_period_starts_at' => now()->subWeek(),
-            'current_period_ends_at' => now()->addMonth(),
+            'current_period_ends_at' => now()->addMonths(3),
         ])->save();
 
         [$unused] = $this->voucherPair($shop);

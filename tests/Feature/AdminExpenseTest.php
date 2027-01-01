@@ -583,7 +583,7 @@ class AdminExpenseTest extends TestCase
             ->set('title', 'Livewire router repair')
             ->set('amount', '4500')
             ->set('currency', 'ngn')
-            ->set('incurred_on', '2026-07-18')
+            ->set('incurred_on', now()->toDateString())
             ->set('vendor', 'Technician')
             ->call('save')
             ->assertHasNoErrors()

@@ -334,7 +334,7 @@ class ExpensesIndex extends Component
                             fn ($query) => $query->whereDate('next_due_on', '<', now()->toDateString())
                         );
                 },
-                fn ($query) => $query->whereBetween('incurred_on', [$from->toDateString(), $to->toDateString()])
+                fn ($query) => $query->whereDate('incurred_on', '>=', $from->toDateString())->whereDate('incurred_on', '<=', $to->toDateString())
             )
             ->when(filled($this->category), fn ($query) => $query->where('expense_category_id', (int) $this->category))
             ->when(filled($this->search), function ($query): void {

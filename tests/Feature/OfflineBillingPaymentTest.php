@@ -56,6 +56,18 @@ class OfflineBillingPaymentTest extends TestCase
         $this->assertStringContainsString(rawurlencode('Late Payer ISP'), $url);
     }
 
+    public function test_the_message_quotes_the_tenants_own_price(): void
+    {
+        $this->saveDetails();
+        $tenant = Tenant::create(['company_name' => 'Nairobi ISP', 'owner_email' => 'ke@example.com', 'country' => 'KE', 'currency' => 'KES', 'timezone' => 'Africa/Nairobi']);
+        $plan = BillingPlan::create(['name' => 'Starter', 'slug' => 'starter-ke', 'monthly_price' => 15000, 'currency' => 'NGN', 'regional_prices' => ['KES' => 1500], 'is_active' => true]);
+
+        $url = app(OfflineBillingPaymentService::class)->detailsFor($tenant, $plan)['whatsapp_url'];
+
+        $this->assertStringContainsString(rawurlencode('KES 1,500.00'), $url);
+        $this->assertStringNotContainsString('NGN', rawurldecode($url));
+    }
+
     public function test_it_falls_back_to_the_platform_settlement_account(): void
     {
         PlatformSetting::create(['key' => 'payments.platform.settlement_account', 'value' => [

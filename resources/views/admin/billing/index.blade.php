@@ -325,7 +325,7 @@
         </section>
 
         <div class="mt-6">
-            @include('admin.partials.offline-billing-payment', ['offlinePayment' => app(\App\Services\OfflineBillingPaymentService::class)->detailsFor($tenant, $currentSubscription?->billingPlan?->name, $currentSubscription?->billingPlan ? (float) $currentSubscription->billingPlan->monthly_price : null)])
+            @include('admin.partials.offline-billing-payment', ['offlinePayment' => app(\App\Services\OfflineBillingPaymentService::class)->detailsFor($tenant, $currentSubscription?->billingPlan)])
         </div>
 
         <?php $renewalOffer = app(\App\Services\RenewalCouponService::class)->offerFor($tenant); ?>
