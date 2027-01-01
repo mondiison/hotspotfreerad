@@ -19,20 +19,20 @@
                 <p class="text-xs text-zinc-500">{{ auth()->user()->client?->tenant?->company_name }}</p>
             </div>
             <nav class="flex flex-wrap items-center gap-4 text-sm">
-                <a href="{{ route('client.dashboard') }}" class="hover:underline">Dashboard</a>
-                <a href="{{ route('client.packages.index') }}" class="hover:underline">Packages</a>
-                <a href="{{ route('client.vouchers.index') }}" class="hover:underline">Vouchers</a>
-                <a href="{{ route('client.reports.index') }}" class="hover:underline">Reports</a>
-                <a href="{{ route('client.branding.index') }}" class="hover:underline">Branding</a>
-                <a href="{{ route('client.billing.index') }}" class="hover:underline">Billing</a>
-                <a href="{{ route('client.support.index') }}" class="hover:underline">Support</a>
+                <a href="{{ route('client.dashboard') }}" class="hover:underline">{{ __('Dashboard') }}</a>
+                <a href="{{ route('client.packages.index') }}" class="hover:underline">{{ __('Packages') }}</a>
+                <a href="{{ route('client.vouchers.index') }}" class="hover:underline">{{ __('Vouchers') }}</a>
+                <a href="{{ route('client.reports.index') }}" class="hover:underline">{{ __('Reports') }}</a>
+                <a href="{{ route('client.branding.index') }}" class="hover:underline">{{ __('Branding') }}</a>
+                <a href="{{ route('client.billing.index') }}" class="hover:underline">{{ __('Billing') }}</a>
+                <a href="{{ route('client.support.index') }}" class="hover:underline">{{ __('Support') }}</a>
                 <form method="POST" action="{{ route('look.toggle') }}">
                     @csrf
-                    <button type="submit" class="hover:underline">Try the new look</button>
+                    <button type="submit" class="hover:underline">{{ __('Try the new look') }}</button>
                 </form>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
-                    <button type="submit" class="text-zinc-500 hover:underline">Sign out</button>
+                    <button type="submit" class="text-zinc-500 hover:underline">{{ __('Sign out') }}</button>
                 </form>
             </nav>
         </div>

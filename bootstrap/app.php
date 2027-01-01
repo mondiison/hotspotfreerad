@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use App\Http\Middleware\EnsurePlatformTwoFactorIsEnabled;
 use App\Http\Middleware\EnsureTenantTwoFactorIsEnabled;
+use App\Http\Middleware\SetUserLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -50,6 +51,7 @@ return Application::configure(basePath: dirname(__DIR__))
             | Request::HEADER_X_FORWARDED_PROTO);
 
         $middleware->web(append: [
+            SetUserLocale::class,
             EnsurePasswordIsChanged::class,
             EnsurePlatformTwoFactorIsEnabled::class,
             EnsureTenantTwoFactorIsEnabled::class,

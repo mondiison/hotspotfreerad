@@ -7,6 +7,7 @@ use App\Services\ProfileService;
 use App\Services\SecurityActivityService;
 use App\Services\SessionSecurityService;
 use App\Services\TwoFactorService;
+use App\Support\Locales;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -72,6 +73,20 @@ class ProfileCard extends Component
             $passwordChanged ? 'password_updated' : 'profile_updated',
             $passwordChanged ? 'Password changed from profile.' : 'Profile details updated.'
         );
+    }
+
+    /**
+     * The user's own language for the web admin (international step 5).
+     * Reloads the page so everything, including the menu, switches at once.
+     */
+    public function setLocale(string $code)
+    {
+        $code = strtolower($code);
+        abort_unless($code === 'auto' || Locales::isSupported($code), 422);
+        $this->user->forceFill(['locale' => $code === 'auto' ? null : $code])->save();
+
+        // Reload the page this card is on (admin or Client profile) in the new language.
+        return $this->redirect(request()->header('Referer') ?: route('admin.profile.edit'));
     }
 
     public function toggleEmailNotifications(): void

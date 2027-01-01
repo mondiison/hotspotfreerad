@@ -30,7 +30,7 @@
         <a href="{{ $tabs[0]['route'] ? route($tabs[0]['route']) : '#' }}" wire:navigate class="ui-v2-mark mb-6 grid size-11 place-items-center rounded-2xl text-sm font-bold text-white" title="{{ config('app.name') }}">
             <x-brand.symbol variant="white" class="size-7" />
         </a>
-        <nav class="flex w-full flex-1 flex-col items-center gap-1 px-2" aria-label="Main">
+        <nav class="flex w-full flex-1 flex-col items-center gap-1 px-2" aria-label="{{ __('Main') }}">
             @foreach ($tabs as $tab)
                 <a href="{{ route($tab['route']) }}" wire:navigate
                     class="ui-v2-tab group flex w-full flex-col items-center gap-1 rounded-2xl py-2 text-[11px] font-medium {{ $tab['active'] ? 'is-active' : 'text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100' }}"
@@ -38,7 +38,7 @@
                     <span class="ui-v2-pill grid h-8 w-14 place-items-center rounded-full">
                         <x-dynamic-component :component="'flux::icon.'.$tab['icon']" class="size-5" />
                     </span>
-                    {{ $tab['label'] }}
+                    {{ __($tab['label']) }}
                 </a>
             @endforeach
         </nav>
@@ -59,15 +59,15 @@
                 @endisset
 
                 <flux:dropdown x-data align="end">
-                    <flux:button variant="subtle" square aria-label="Colour scheme">
+                    <flux:button variant="subtle" square aria-label="{{ __('Colour scheme') }}">
                         <flux:icon.sun x-show="$flux.appearance === 'light'" variant="mini" />
                         <flux:icon.moon x-show="$flux.appearance === 'dark'" variant="mini" />
                         <flux:icon.computer-desktop x-show="$flux.appearance === 'system'" variant="mini" />
                     </flux:button>
                     <flux:menu>
-                        <flux:menu.item icon="sun" x-on:click="$flux.appearance = 'light'">Light</flux:menu.item>
-                        <flux:menu.item icon="moon" x-on:click="$flux.appearance = 'dark'">Dark</flux:menu.item>
-                        <flux:menu.item icon="computer-desktop" x-on:click="$flux.appearance = 'system'">System</flux:menu.item>
+                        <flux:menu.item icon="sun" x-on:click="$flux.appearance = 'light'">{{ __('Light') }}</flux:menu.item>
+                        <flux:menu.item icon="moon" x-on:click="$flux.appearance = 'dark'">{{ __('Dark') }}</flux:menu.item>
+                        <flux:menu.item icon="computer-desktop" x-on:click="$flux.appearance = 'system'">{{ __('System') }}</flux:menu.item>
                     </flux:menu>
                 </flux:dropdown>
 
@@ -76,7 +76,7 @@
                 @endunless
 
                 <div class="relative" @keydown.escape.window="menu = false">
-                    <button type="button" @click="menu = ! menu" class="grid size-10 place-items-center overflow-hidden rounded-full bg-zinc-200 text-xs font-semibold dark:bg-zinc-800" aria-label="Account menu" title="{{ $user->name }}">
+                    <button type="button" @click="menu = ! menu" class="grid size-10 place-items-center overflow-hidden rounded-full bg-zinc-200 text-xs font-semibold dark:bg-zinc-800" aria-label="{{ __('Account menu') }}" title="{{ $user->name }}">
                         @if (method_exists($user, 'avatarUrl') && $user->avatarUrl())
                             <img src="{{ $user->avatarUrl() }}" alt="" class="size-full object-cover">
                         @else
@@ -91,19 +91,19 @@
                             <p class="mt-1 text-xs text-zinc-500">{{ $roleLabel }}</p>
                         </div>
                         @unless ($user->isClient())
-                            <a href="{{ route('admin.profile.edit') }}" wire:navigate class="flex items-center gap-3 rounded-xl px-3 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800"><flux:icon.user-circle class="size-4" /> Profile</a>
-                            <a href="{{ route('admin.passkeys.index') }}" wire:navigate class="flex items-center gap-3 rounded-xl px-3 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800"><flux:icon.key class="size-4" /> Passkeys</a>
+                            <a href="{{ route('admin.profile.edit') }}" wire:navigate class="flex items-center gap-3 rounded-xl px-3 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800"><flux:icon.user-circle class="size-4" /> {{ __('Profile') }}</a>
+                            <a href="{{ route('admin.passkeys.index') }}" wire:navigate class="flex items-center gap-3 rounded-xl px-3 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800"><flux:icon.key class="size-4" /> {{ __('Passkeys') }}</a>
                             @if ($user->isTenantAdmin() && $user->tenant)
-                                <a href="{{ $user->tenant->publicUrl() }}" target="_blank" class="flex items-center gap-3 rounded-xl px-3 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800"><flux:icon.arrow-top-right-on-square class="size-4" /> Public page</a>
+                                <a href="{{ $user->tenant->publicUrl() }}" target="_blank" class="flex items-center gap-3 rounded-xl px-3 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800"><flux:icon.arrow-top-right-on-square class="size-4" /> {{ __('Public page') }}</a>
                             @endif
                         @endunless
                         <form method="POST" action="{{ route('look.toggle') }}" class="mt-1 border-t border-zinc-100 pt-1 dark:border-zinc-800">
                             @csrf
-                            <button class="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"><flux:icon.sparkles class="size-4" /> Back to the classic look</button>
+                            <button class="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800"><flux:icon.sparkles class="size-4" /> {{ __('Back to the classic look') }}</button>
                         </form>
                         <form method="POST" action="{{ route('logout') }}">
                             @csrf
-                            <button class="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"><flux:icon.arrow-left-start-on-rectangle class="size-4" /> Sign out</button>
+                            <button class="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"><flux:icon.arrow-left-start-on-rectangle class="size-4" /> {{ __('Sign out') }}</button>
                         </form>
                     </div>
                 </div>
@@ -127,7 +127,7 @@
                     @if ($user->isClient())
                         @foreach ($errors->all() as $error)<p>{{ $error }}</p>@endforeach
                     @else
-                        <p class="font-medium">Please fix the highlighted fields.</p>
+                        <p class="font-medium">{{ __('Please fix the highlighted fields.') }}</p>
                     @endif
                 </div>
             @endif
@@ -139,7 +139,7 @@
     </div>
 
     {{-- Bottom tab bar (phone) --}}
-    <nav class="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden dark:border-zinc-800 dark:bg-zinc-900/95" aria-label="Main">
+    <nav class="fixed inset-x-0 bottom-0 z-40 border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden dark:border-zinc-800 dark:bg-zinc-900/95" aria-label="{{ __('Main') }}">
         <div class="mx-auto grid max-w-lg" style="grid-template-columns: repeat({{ count($tabs) }}, minmax(0, 1fr));">
             @foreach ($tabs as $tab)
                 <a href="{{ route($tab['route']) }}" wire:navigate
@@ -148,7 +148,7 @@
                     <span class="ui-v2-pill grid h-8 w-14 place-items-center rounded-full">
                         <x-dynamic-component :component="'flux::icon.'.$tab['icon']" class="size-5" />
                     </span>
-                    {{ $tab['label'] }}
+                    {{ __($tab['label']) }}
                 </a>
             @endforeach
         </div>

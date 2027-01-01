@@ -47,12 +47,12 @@
                     <x-brand.symbol class="h-10 w-10 shrink-0" />
                     <span class="min-w-0" :class="{ 'lg:hidden': sidebarCollapsed }">
                         <span class="block truncate text-lg font-semibold">{{ config('app.name') }}</span>
-                        <span class="mt-1 block truncate text-sm text-zinc-500 dark:text-zinc-400">Wi-Fi billing</span>
+                        <span class="mt-1 block truncate text-sm text-zinc-500 dark:text-zinc-400">{{ __('Wi-Fi billing') }}</span>
                     </span>
                 </a>
 
-                <button type="button" @click="mobileSidebarOpen = false" class="rounded-md border border-zinc-200 p-2 text-zinc-600 hover:bg-zinc-100 lg:hidden dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800" aria-label="Close navigation">
-                    <span aria-hidden="true">&times;</span>
+                <button type="button" @click="mobileSidebarOpen = false" class="rounded-md border border-zinc-200 p-2 text-zinc-600 hover:bg-zinc-100 lg:hidden dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800" aria-label="{{ __('Close navigation') }}">
+                    <span aria-hidden="true">{{ __('×') }}</span>
                 </button>
 
                 <button
@@ -60,7 +60,7 @@
                     @click="setSidebarCollapsed(! sidebarCollapsed)"
                     class="hidden rounded-md border border-zinc-200 p-2 text-zinc-600 hover:bg-zinc-100 lg:block dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800"
                     :class="{ 'lg:mx-auto': sidebarCollapsed }"
-                    aria-label="Collapse navigation"
+                    aria-label="{{ __('Collapse navigation') }}"
                 >
                     <flux:icon.chevron-left x-show="! sidebarCollapsed" class="size-4" />
                     <flux:icon.chevron-right x-show="sidebarCollapsed" class="size-4" />
@@ -102,12 +102,12 @@
                     $isSettingsArea = request()->routeIs($settingsRoutePatterns);
 
                     $primaryLinks = [
-                        ['label' => 'Dashboard', 'route' => 'admin.dashboard', 'icon' => 'squares-2x2'],
-                        ['label' => 'Transactions', 'route' => \App\Support\NavGroups::firstReachableRouteFor(auth()->user(), 'transactions') ?? 'admin.payments.index', 'icon' => 'banknotes', 'active_pattern' => ['admin.payments.*', 'admin.reports.*']],
-                        ['label' => 'Vouchers', 'route' => 'admin.vouchers.index', 'icon' => 'ticket'],
-                        ['label' => 'Access', 'route' => \App\Support\NavGroups::firstReachableRouteFor(auth()->user(), 'access') ?? 'admin.subscriptions.index', 'icon' => 'key', 'active_pattern' => ['admin.subscriptions.*', 'admin.pppoe-subscribers.*', 'admin.pos-devices.*', 'admin.trusted-wifi-devices.*']],
-                        ['label' => 'Wallet', 'route' => 'admin.wallet.index', 'icon' => 'wallet', 'tenant_admin' => true],
-                        ['label' => 'Settings', 'route' => 'admin.settings.index', 'icon' => 'cog-6-tooth', 'active_pattern' => $settingsRoutePatterns],
+                        ['label' => __('Dashboard'), 'route' => 'admin.dashboard', 'icon' => 'squares-2x2'],
+                        ['label' => __('Transactions'), 'route' => \App\Support\NavGroups::firstReachableRouteFor(auth()->user(), 'transactions') ?? 'admin.payments.index', 'icon' => 'banknotes', 'active_pattern' => ['admin.payments.*', 'admin.reports.*']],
+                        ['label' => __('Vouchers'), 'route' => 'admin.vouchers.index', 'icon' => 'ticket'],
+                        ['label' => __('Access'), 'route' => \App\Support\NavGroups::firstReachableRouteFor(auth()->user(), 'access') ?? 'admin.subscriptions.index', 'icon' => 'key', 'active_pattern' => ['admin.subscriptions.*', 'admin.pppoe-subscribers.*', 'admin.pos-devices.*', 'admin.trusted-wifi-devices.*']],
+                        ['label' => __('Wallet'), 'route' => 'admin.wallet.index', 'icon' => 'wallet', 'tenant_admin' => true],
+                        ['label' => __('Settings'), 'route' => 'admin.settings.index', 'icon' => 'cog-6-tooth', 'active_pattern' => $settingsRoutePatterns],
                     ];
 
                     $visibleFor = fn (array $link): bool => \App\Support\NavGroups::linkVisibleFor(auth()->user(), $link);
@@ -125,7 +125,7 @@
                         :class="{ 'lg:justify-center': sidebarCollapsed }"
                     >
                         <flux:icon.arrow-left class="size-4 shrink-0" />
-                        <span :class="{ 'lg:hidden': sidebarCollapsed }">Back to Settings</span>
+                        <span :class="{ 'lg:hidden': sidebarCollapsed }">{{ __('Back to Settings') }}</span>
                     </a>
 
                     @foreach (\App\Support\NavGroups::visibleSettingsGroups(auth()->user()) as $group)
@@ -139,8 +139,8 @@
                                 class="flex w-full items-center justify-between rounded-md px-3 py-1.5 text-xs font-semibold tracking-wide text-zinc-400 uppercase hover:text-zinc-600 dark:text-zinc-500 dark:hover:text-zinc-300"
                                 :class="{ 'lg:justify-center lg:px-0': sidebarCollapsed }"
                             >
-                                <span :class="{ 'lg:hidden': sidebarCollapsed }">{{ $group['label'] }}</span>
-                                <span class="hidden text-zinc-300 dark:text-zinc-600" :class="{ 'lg:block': sidebarCollapsed }">&middot;&middot;&middot;</span>
+                                <span :class="{ 'lg:hidden': sidebarCollapsed }">{{ __($group['label']) }}</span>
+                                <span class="hidden text-zinc-300 dark:text-zinc-600" :class="{ 'lg:block': sidebarCollapsed }">{{ __('···') }}</span>
                                 <flux:icon.chevron-down class="size-3.5 shrink-0 transition-transform" x-bind:class="{ '-rotate-90': ! groupOpen, 'lg:hidden': sidebarCollapsed }" />
                             </button>
 
@@ -150,14 +150,14 @@
                                     <a
                                         href="{{ route($link['route']) }}"
                                         wire:navigate
-                                        title="{{ $link['label'] }}"
+                                        title="{{ __($link['label']) }}"
                                         class="flex items-center gap-3 rounded-md px-3 py-2 {{ $active ? 'bg-zinc-950 text-white dark:bg-zinc-800' : 'text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800' }}"
                                         :class="{ 'lg:justify-center': sidebarCollapsed }"
                                     >
                                         <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md {{ $active ? 'bg-white/10' : 'bg-zinc-100 dark:bg-zinc-800' }}">
                                             <x-dynamic-component :component="'flux::icon.'.$link['icon']" class="size-4" />
                                         </span>
-                                        <span :class="{ 'lg:hidden': sidebarCollapsed }">{{ $link['label'] }}</span>
+                                        <span :class="{ 'lg:hidden': sidebarCollapsed }">{{ __($link['label']) }}</span>
                                     </a>
                                 @endforeach
                             </div>
@@ -170,14 +170,14 @@
                         <a
                             href="{{ route($link['route']) }}"
                             wire:navigate
-                            title="{{ $link['label'] }}"
+                            title="{{ __($link['label']) }}"
                             class="flex items-center gap-3 rounded-md px-3 py-2 {{ $active ? 'bg-zinc-950 text-white dark:bg-zinc-800' : 'text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800' }}"
                             :class="{ 'lg:justify-center': sidebarCollapsed }"
                         >
                             <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md {{ $active ? 'bg-white/10' : 'bg-zinc-100 dark:bg-zinc-800' }}">
                                 <x-dynamic-component :component="'flux::icon.'.$link['icon']" class="size-4" />
                             </span>
-                            <span :class="{ 'lg:hidden': sidebarCollapsed }">{{ $link['label'] }}</span>
+                            <span :class="{ 'lg:hidden': sidebarCollapsed }">{{ __($link['label']) }}</span>
                         </a>
                     @endforeach
                 @endif
@@ -188,7 +188,7 @@
             <header class="border-b border-zinc-200 bg-white px-5 py-5 lg:px-8 dark:border-zinc-800 dark:bg-zinc-900">
                 <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
                     <div class="flex min-w-0 items-center gap-3">
-                        <button type="button" @click="mobileSidebarOpen = true" class="rounded-md border border-zinc-200 p-2 text-zinc-600 hover:bg-zinc-100 lg:hidden dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800" aria-label="Open navigation">
+                        <button type="button" @click="mobileSidebarOpen = true" class="rounded-md border border-zinc-200 p-2 text-zinc-600 hover:bg-zinc-100 lg:hidden dark:border-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800" aria-label="{{ __('Open navigation') }}">
                             <span aria-hidden="true">&#9776;</span>
                         </button>
 
@@ -211,15 +211,15 @@
 
                     <div class="ml-auto flex shrink-0 items-center gap-2">
                         <flux:dropdown x-data align="end">
-                            <flux:button variant="subtle" square aria-label="Preferred color scheme">
+                            <flux:button variant="subtle" square aria-label="{{ __('Preferred color scheme') }}">
                                 <flux:icon.sun x-show="$flux.appearance === 'light'" variant="mini" />
                                 <flux:icon.moon x-show="$flux.appearance === 'dark'" variant="mini" />
                                 <flux:icon.computer-desktop x-show="$flux.appearance === 'system'" variant="mini" />
                             </flux:button>
                             <flux:menu>
-                                <flux:menu.item icon="sun" x-on:click="$flux.appearance = 'light'">Light</flux:menu.item>
-                                <flux:menu.item icon="moon" x-on:click="$flux.appearance = 'dark'">Dark</flux:menu.item>
-                                <flux:menu.item icon="computer-desktop" x-on:click="$flux.appearance = 'system'">System</flux:menu.item>
+                                <flux:menu.item icon="sun" x-on:click="$flux.appearance = 'light'">{{ __('Light') }}</flux:menu.item>
+                                <flux:menu.item icon="moon" x-on:click="$flux.appearance = 'dark'">{{ __('Dark') }}</flux:menu.item>
+                                <flux:menu.item icon="computer-desktop" x-on:click="$flux.appearance = 'system'">{{ __('System') }}</flux:menu.item>
                             </flux:menu>
                         </flux:dropdown>
 
@@ -258,18 +258,18 @@
 
                                     <a href="{{ route('admin.profile.edit') }}" wire:navigate class="flex items-center gap-3 rounded-md px-3 py-2 text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800">
                                         <flux:icon.user-circle class="size-4" />
-                                        <span>Profile</span>
+                                        <span>{{ __('Profile') }}</span>
                                     </a>
 
                                     <a href="{{ route('admin.passkeys.index') }}" wire:navigate class="flex items-center gap-3 rounded-md px-3 py-2 text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800">
                                         <flux:icon.key class="size-4" />
-                                        <span>Passkeys</span>
+                                        <span>{{ __('Passkeys') }}</span>
                                     </a>
 
                                     @if (auth()->user()->isTenantAdmin() && auth()->user()->tenant)
                                         <a href="{{ auth()->user()->tenant->publicUrl() }}" target="_blank" class="flex items-center gap-3 rounded-md px-3 py-2 text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800">
                                             <flux:icon.arrow-top-right-on-square class="size-4" />
-                                            <span>Public page</span>
+                                            <span>{{ __('Public page') }}</span>
                                         </a>
                                     @endif
 
@@ -277,7 +277,7 @@
                                         @csrf
                                         <button class="flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800">
                                             <flux:icon.sparkles class="size-4" />
-                                            <span>Try the new look</span>
+                                            <span>{{ __('Try the new look') }}</span>
                                         </button>
                                     </form>
 
@@ -285,7 +285,7 @@
                                         @csrf
                                         <button class="flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40">
                                             <flux:icon.arrow-left-start-on-rectangle class="size-4" />
-                                            <span>Sign out</span>
+                                            <span>{{ __('Sign out') }}</span>
                                         </button>
                                     </form>
                                 </div>
@@ -328,7 +328,7 @@
 
                 @if ($errors->any())
                     <div class="mb-5 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
-                        <p class="font-medium">Please fix the highlighted fields.</p>
+                        <p class="font-medium">{{ __('Please fix the highlighted fields.') }}</p>
                     </div>
                 @endif
 

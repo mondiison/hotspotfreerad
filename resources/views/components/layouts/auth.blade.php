@@ -58,22 +58,22 @@
                 </a>
 
                 <div class="relative">
-                    <p class="text-mint text-xs font-semibold uppercase tracking-wider">Wi-Fi billing for MikroTik</p>
-                    <h1 class="font-display mt-4 text-3xl font-bold leading-tight xl:text-4xl">Sell Wi-Fi. Get paid.<br><span class="text-mint">Run it from your phone.</span></h1>
+                    <p class="text-mint text-xs font-semibold uppercase tracking-wider">{{ __('Wi-Fi billing for MikroTik') }}</p>
+                    <h1 class="font-display mt-4 text-3xl font-bold leading-tight xl:text-4xl">{{ __('Sell Wi-Fi. Get paid.') }}<br><span class="text-mint">{{ __('Run it from your phone.') }}</span></h1>
 
                     <ul class="mt-10 space-y-4">
                         @foreach ([
-                            ['icon' => 'ticket', 'title' => 'Vouchers in seconds', 'body' => 'Generate, print or share codes from anywhere.'],
-                            ['icon' => 'bell-alert', 'title' => 'Know when a router drops', 'body' => 'Get an alert on your phone the moment a site goes offline.'],
-                            ['icon' => 'banknotes', 'title' => 'Payments straight to you', 'body' => 'Customers pay on the sign-in page and get online instantly.'],
+                            ['icon' => 'ticket', 'title' => __('Vouchers in seconds'), 'body' => __('Generate, print or share codes from anywhere.')],
+                            ['icon' => 'bell-alert', 'title' => __('Know when a router drops'), 'body' => __('Get an alert on your phone the moment a site goes offline.')],
+                            ['icon' => 'banknotes', 'title' => __('Payments straight to you'), 'body' => __('Customers pay on the sign-in page and get online instantly.')],
                         ] as $point)
                             <li class="flex gap-3.5">
                                 <span class="grid size-10 shrink-0 place-items-center rounded-xl" style="background-color: color-mix(in oklab, var(--mint), transparent 86%)">
                                     <flux:icon :name="$point['icon']" class="text-mint size-5" />
                                 </span>
                                 <span>
-                                    <span class="block text-sm font-semibold">{{ $point['title'] }}</span>
-                                    <span class="mt-0.5 block text-sm text-zinc-400">{{ $point['body'] }}</span>
+                                    <span class="block text-sm font-semibold">{{ __($point['title']) }}</span>
+                                    <span class="mt-0.5 block text-sm text-zinc-400">{{ __($point['body']) }}</span>
                                 </span>
                             </li>
                         @endforeach
@@ -92,7 +92,7 @@
                     </a>
                     <a href="{{ route('home') }}" class="inline-flex items-center gap-1 text-sm text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white">
                         <flux:icon name="arrow-left" class="size-4" />
-                        <span>Home</span>
+                        <span>{{ __('Home') }}</span>
                     </a>
                 </div>
 
@@ -126,6 +126,8 @@
                     <div class="mt-7">
                         {{ $slot }}
                     </div>
+
+                    <x-hotspot.language-switcher class="mt-8 justify-center text-zinc-500 dark:text-zinc-400" />
                 </div>
             </div>
         </section>

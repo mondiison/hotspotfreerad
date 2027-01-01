@@ -12,7 +12,7 @@
                     icon="{{ $navGroupLink['icon'] }}"
                     :selected="request()->routeIs(\Illuminate\Support\Str::beforeLast($navGroupLink['route'], '.').'.*')"
                 >
-                    {{ $navGroupLink['label'] }}
+                    {{ __($navGroupLink['label']) }}
                 </flux:tab>
             @endforeach
         </flux:tabs>

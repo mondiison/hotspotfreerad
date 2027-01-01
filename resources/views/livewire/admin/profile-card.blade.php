@@ -215,6 +215,21 @@
         <section class="border-t border-zinc-200 dark:border-zinc-700 pt-6">
             <div class="flex flex-col justify-between gap-3 md:flex-row md:items-center">
                 <div>
+                    <h2 class="text-base font-semibold">{{ __('Language') }}</h2>
+                    <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{{ __('The language the dashboard is shown in for you. Automatic follows your browser.') }}</p>
+                </div>
+                <flux:select class="md:w-64" wire:change="setLocale($event.target.value)">
+                    <flux:select.option value="auto" :selected="$user->locale === null">{{ __('Automatic') }}</flux:select.option>
+                    @foreach (\App\Support\Locales::SUPPORTED as $code => $languageName)
+                        <flux:select.option value="{{ $code }}" :selected="$user->locale === $code">{{ $languageName }}</flux:select.option>
+                    @endforeach
+                </flux:select>
+            </div>
+        </section>
+
+        <section class="border-t border-zinc-200 dark:border-zinc-700 pt-6">
+            <div class="flex flex-col justify-between gap-3 md:flex-row md:items-center">
+                <div>
                     <h2 class="text-base font-semibold">Notifications</h2>
                     <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Router alerts (offline, back online, high CPU/RAM) always show in the notification bell. Email is optional.</p>
                 </div>

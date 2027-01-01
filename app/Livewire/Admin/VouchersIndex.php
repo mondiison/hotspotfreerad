@@ -164,7 +164,7 @@ class VouchersIndex extends Component
         $data = $this->validate($vouchers->rules(auth()->user()));
         $batch = $vouchers->createBatch($data, auth()->user());
 
-        $this->savedMessage = $batch->quantity.' vouchers generated for '.$batch->name.'.';
+        $this->savedMessage = trans_choice(':count voucher generated for :batch.|:count vouchers generated for :batch.', (int) $batch->quantity, ['batch' => $batch->name]);
         $this->showGenerateModal = false;
         $this->resetForm();
         $this->resetPage();
@@ -230,7 +230,7 @@ class VouchersIndex extends Component
         $batch = VoucherBatch::findOrFail($this->voidBatchId);
         $voided = $vouchers->voidUnusedBatchVouchers($batch, auth()->user());
 
-        $this->savedMessage = "{$voided} unused voucher(s) voided from {$batch->name}.";
+        $this->savedMessage = trans_choice(':count unused voucher voided from :batch.|:count unused vouchers voided from :batch.', (int) $voided, ['batch' => $batch->name]);
         $this->showVoidModal = false;
         $this->voidBatchId = null;
         $this->selectedBatchId = $batch->id;
@@ -242,7 +242,7 @@ class VouchersIndex extends Component
         TenantAccess::assertVoucher($voucher, auth()->user());
 
         if ($voucher->status !== 'unused') {
-            $this->addError('sale_voucher_id', 'Only unused vouchers can be marked as sold.');
+            $this->addError('sale_voucher_id', __('Only unused vouchers can be marked as sold.'));
 
             return;
         }
@@ -270,7 +270,7 @@ class VouchersIndex extends Component
         $voucher = Voucher::findOrFail($this->saleVoucherId);
         $vouchers->markSold($voucher, $validated, auth()->user());
 
-        $this->savedMessage = "{$voucher->code} marked as sold.";
+        $this->savedMessage = __(':code marked as sold.', ['code' => $voucher->code]);
         $this->selectedBatchId = $voucher->voucher_batch_id;
         $this->showSaleModal = false;
         $this->saleVoucherId = null;
@@ -283,7 +283,7 @@ class VouchersIndex extends Component
         TenantAccess::assertVoucher($voucher, auth()->user());
 
         if ($voucher->status !== 'sold') {
-            $this->addError('reverse_sale_voucher_id', 'Only sold and unredeemed vouchers can have their sale reversed.');
+            $this->addError('reverse_sale_voucher_id', __('Only sold and unredeemed vouchers can have their sale reversed.'));
 
             return;
         }
@@ -302,7 +302,7 @@ class VouchersIndex extends Component
         $voucher = Voucher::findOrFail($this->reverseSaleVoucherId);
         $vouchers->reverseSale($voucher, auth()->user());
 
-        $this->savedMessage = "{$voucher->code} sale reversed and returned to unused.";
+        $this->savedMessage = __(':code sale reversed and returned to unused.', ['code' => $voucher->code]);
         $this->selectedBatchId = $voucher->voucher_batch_id;
         $this->showReverseSaleModal = false;
         $this->reverseSaleVoucherId = null;
@@ -321,7 +321,7 @@ class VouchersIndex extends Component
         TenantAccess::assertVoucherBatch($batch, auth()->user());
 
         if (! $batch->isExhausted()) {
-            $this->addError('archive', 'Only a fully-exhausted batch (every voucher used or void) can be archived.');
+            $this->addError('archive', __('Only a fully-exhausted batch (every voucher used or void) can be archived.'));
 
             return;
         }
@@ -345,7 +345,7 @@ class VouchersIndex extends Component
         $batch = VoucherBatch::findOrFail($this->archiveBatchId);
         $vouchers->archiveBatch($batch, auth()->user(), $this->archiveConfirmationCode, $this->archiveChallengeToken);
 
-        $this->savedMessage = "\"{$batch->name}\" archived. It will be permanently deleted after the retention window unless restored.";
+        $this->savedMessage = __('":batch" archived. It will be permanently deleted after the retention window unless restored.', ['batch' => $batch->name]);
         $this->showArchiveModal = false;
         $this->archiveBatchId = null;
         $this->archiveConfirmationCode = '';
@@ -374,7 +374,7 @@ class VouchersIndex extends Component
         $batch = VoucherBatch::findOrFail($this->restoreBatchId);
         $vouchers->restoreBatch($batch, auth()->user());
 
-        $this->savedMessage = "\"{$batch->name}\" restored.";
+        $this->savedMessage = __('":batch" restored.', ['batch' => $batch->name]);
         $this->showRestoreModal = false;
         $this->restoreBatchId = null;
     }
@@ -406,7 +406,7 @@ class VouchersIndex extends Component
 
         $archiveSettings->update((int) $validated['archive_retention_days'], auth()->user());
 
-        $this->savedMessage = 'Archive retention period updated.';
+        $this->savedMessage = __('Archive retention period updated.');
         $this->showArchiveSettingsModal = false;
     }
 

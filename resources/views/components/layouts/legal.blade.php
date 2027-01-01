@@ -31,15 +31,15 @@
                 <x-brand.wordmark class="whitespace-nowrap text-base tracking-[0.06em]" style="font-family: 'Sora', 'Inter', sans-serif" />
             </a>
             <a href="{{ route('home') }}" class="inline-flex items-center gap-1 text-sm text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white">
-                <flux:icon name="arrow-left" class="size-4" /> Home
+                <flux:icon name="arrow-left" class="size-4" /> {{ __('Home') }}
             </a>
         </div>
     </header>
 
     <main class="mx-auto max-w-3xl px-5 py-12 sm:px-8 sm:py-16">
-        <p class="text-sm font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-300">Legal</p>
+        <p class="text-sm font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-300">{{ __('Legal') }}</p>
         <h1 class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl" style="font-family: 'Sora', 'Inter', sans-serif">{{ $title }}</h1>
-        <p class="mt-3 text-sm text-zinc-500 dark:text-zinc-400">Last updated {{ $updated }}</p>
+        <p class="mt-3 text-sm text-zinc-500 dark:text-zinc-400">{{ __('Last updated :date', ['date' => $updated]) }}</p>
 
         <div class="legal mt-8">
             {{ $slot }}

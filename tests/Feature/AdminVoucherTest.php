@@ -720,7 +720,7 @@ class AdminVoucherTest extends TestCase
             ->assertSet('showVoidModal', true)
             ->call('voidUnused')
             ->assertSet('showVoidModal', false)
-            ->assertSee('1 unused voucher(s) voided from Lost Sheet.');
+            ->assertSee('1 unused voucher voided from Lost Sheet.');
 
         $this->assertSame('void', $unused->refresh()->status);
         $this->assertSame('used', $used->refresh()->status);
@@ -947,7 +947,7 @@ class AdminVoucherTest extends TestCase
         Livewire::test(VouchersIndex::class)
             ->call('confirmVoid', $batch->id)
             ->call('voidUnused')
-            ->assertSee('1 unused voucher(s) voided from Mixed Sale Batch.');
+            ->assertSee('1 unused voucher voided from Mixed Sale Batch.');
 
         $this->assertSame('void', $unused->refresh()->status);
         $this->assertSame('sold', $sold->refresh()->status);
