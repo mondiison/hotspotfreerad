@@ -1,18 +1,18 @@
-<x-layouts.client title="Dashboard">
+<x-layouts.client title="{{ __('Dashboard') }}">
     @php $subscription = $client->currentBillingSubscription; @endphp
 
     <div class="mb-6 rounded-lg border border-zinc-200 bg-white p-5">
-        <p class="text-sm text-zinc-500">Subscription status</p>
+        <p class="text-sm text-zinc-500">{{ __('Subscription status') }}</p>
         <p class="mt-1 text-lg font-semibold">
             {{ str($subscription?->status ?? 'none')->replace('_', ' ')->title() }}
             @if ($subscription?->status === 'trialing' && $subscription->trial_ends_at)
-                &middot; trial ends {{ $subscription->trial_ends_at->diffForHumans() }}
+                &middot; {{ __('trial ends :date', ['date' => $subscription->trial_ends_at->diffForHumans()]) }}
             @endif
         </p>
-        <a href="{{ route('client.billing.index') }}" class="mt-2 inline-block text-sm text-emerald-700 hover:underline">Manage billing &rarr;</a>
+        <a href="{{ route('client.billing.index') }}" class="mt-2 inline-block text-sm text-emerald-700 hover:underline">{{ __('Manage billing →') }}</a>
     </div>
 
-    <h2 class="mb-3 text-sm font-semibold tracking-wide text-zinc-500 uppercase">Your shops</h2>
+    <h2 class="mb-3 text-sm font-semibold tracking-wide text-zinc-500 uppercase">{{ __('Your shops') }}</h2>
     <div class="grid gap-4 sm:grid-cols-2">
         @forelse ($client->shops as $shop)
             <div class="rounded-lg border border-zinc-200 bg-white p-5">
@@ -26,12 +26,12 @@
                             <span class="float-right text-xs text-zinc-400">{{ $router->detected_status }}</span>
                         </a>
                     @empty
-                        <p class="text-sm text-zinc-400">No router set up yet.</p>
+                        <p class="text-sm text-zinc-400">{{ __('No router set up yet.') }}</p>
                     @endforelse
                 </div>
             </div>
         @empty
-            <p class="text-sm text-zinc-500">No shops assigned yet.</p>
+            <p class="text-sm text-zinc-500">{{ __('No shops assigned yet.') }}</p>
         @endforelse
     </div>
 </x-layouts.client>

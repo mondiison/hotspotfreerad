@@ -101,7 +101,7 @@ class TestimonialsManager extends Component
 
         // Publishing without consent is refused rather than silently saved.
         if ($data['is_published'] && ! $data['has_consent']) {
-            $this->addError('has_consent', 'Confirm this person agreed to be quoted before publishing.');
+            $this->addError('has_consent', __('Confirm this person agreed to be quoted before publishing.'));
 
             return;
         }
@@ -140,7 +140,7 @@ class TestimonialsManager extends Component
             Storage::disk('public')->delete($testimonial->photo_path);
         }
         $testimonial->delete();
-        $this->savedMessage = 'Testimonial removed.';
+        $this->savedMessage = __('Testimonial removed.');
     }
 
     public function openRequest(): void
@@ -179,7 +179,7 @@ class TestimonialsManager extends Component
     public function revokeRequest(int $id, TestimonialRequestService $service): void
     {
         $service->revoke(auth()->user(), TestimonialRequest::findOrFail($id));
-        $this->savedMessage = 'Link cancelled.';
+        $this->savedMessage = __('Link cancelled.');
     }
 
     private function resetForm(): void

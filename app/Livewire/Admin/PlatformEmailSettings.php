@@ -23,7 +23,7 @@ class PlatformEmailSettings extends Component
     {
         $settings->update($this->emails, auth()->user());
         $this->emails = $settings->settings();
-        $this->savedMessage = 'Saved.';
+        $this->savedMessage = __('Saved.');
     }
 
     public function render()

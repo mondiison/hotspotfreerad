@@ -44,10 +44,10 @@ class PlatformPaymentSettingsCard extends Component
         $this->active_gateway = $settings->activeGateway();
         $this->default_payment_method = $settings->defaultPaymentMethod();
         $this->gateway_settings = $this->defaultGatewaySettings($settings);
-        $this->savedMessage = 'Platform payment settings updated.';
+        $this->savedMessage = __('Platform payment settings updated.');
         session()->flash('status', $this->savedMessage);
 
-        $activity->log(auth()->user(), 'platform_payment_settings_updated', 'Platform payment settings updated.', [
+        $activity->log(auth()->user(), 'platform_payment_settings_updated', __('Platform payment settings updated.'), [
             'active_gateway' => $this->active_gateway,
             'default_payment_method' => $this->default_payment_method,
             'credentials_cleared' => (bool) ($data['clear_gateway_credentials'] ?? false),

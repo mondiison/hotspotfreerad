@@ -253,7 +253,7 @@ class TenantsIndex extends Component
                 $this->billing_plan_id !== '' ? (int) $this->billing_plan_id : null,
                 auth()->user()
             );
-            $this->savedMessage = 'Platform billing plan updated.';
+            $this->savedMessage = __('Platform billing plan updated.');
         } catch (ValidationException $exception) {
             $this->billingPlanError = $exception->errors()['billing'][0] ?? 'Unable to update the billing plan.';
         }
@@ -269,14 +269,14 @@ class TenantsIndex extends Component
         $this->subscriptionEndError = null;
 
         if ($this->subscription_ends_at === '') {
-            $this->subscriptionEndError = 'Pick a date.';
+            $this->subscriptionEndError = __('Pick a date.');
 
             return;
         }
 
         try {
             $tenants->setSubscriptionEndDate(Tenant::findOrFail($this->editingTenantId), $this->subscription_ends_at, auth()->user());
-            $this->savedMessage = 'Subscription end date updated.';
+            $this->savedMessage = __('Subscription end date updated.');
         } catch (ValidationException $exception) {
             $this->subscriptionEndError = $exception->errors()['subscription_ends_at'][0] ?? 'Unable to update the end date.';
         }
@@ -310,7 +310,7 @@ class TenantsIndex extends Component
         $payment = $tenants->recordOfflinePayment(Tenant::findOrFail($this->editingTenantId), $data, auth()->user());
         $ends = $payment->tenantBillingSubscription?->current_period_ends_at?->format('j M Y');
 
-        $this->savedMessage = 'Payment recorded.'.($ends ? " Subscription now runs to {$ends}." : '');
+        $this->savedMessage = $ends ? __('Payment recorded. Subscription now runs to :date.', ['date' => $ends]) : __('Payment recorded.');
         $this->subscription_ends_at = $payment->tenantBillingSubscription?->current_period_ends_at?->format('Y-m-d') ?? $this->subscription_ends_at;
         $this->billing_plan_id = (string) $payment->billing_plan_id;
         $this->resetPaymentForm($this->billing_plan_id);
@@ -323,7 +323,7 @@ class TenantsIndex extends Component
         }
 
         $count = $reminders->sendNow(Tenant::findOrFail($this->editingTenantId), auth()->user());
-        $this->savedMessage = 'Renewal reminder sent to '.$count.' '.($count === 1 ? 'admin' : 'admins').'.';
+        $this->savedMessage = trans_choice('Renewal reminder sent to :count admin.|Renewal reminder sent to :count admins.', $count);
     }
 
     public function saveRenewalCoupon(RenewalCouponService $renewal): void
@@ -359,11 +359,11 @@ class TenantsIndex extends Component
 
         try {
             $tenants->createCommissionSubaccount(Tenant::findOrFail($this->editingTenantId), auth()->user());
-            $this->savedMessage = 'Commission subaccount created.';
+            $this->savedMessage = __('Commission subaccount created.');
         } catch (ValidationException $exception) {
             $this->commissionSubaccountError = $exception->errors()['commission_subaccount_gateway'][0] ?? 'Unable to create commission subaccount.';
         } catch (\Throwable $exception) {
-            $this->commissionSubaccountError = 'Paystack request failed: '.$exception->getMessage();
+            $this->commissionSubaccountError = __('Paystack request failed: :error', ['error' => $exception->getMessage()]);
         }
     }
 
@@ -377,11 +377,11 @@ class TenantsIndex extends Component
 
         try {
             $tenants->createClientCommissionSubaccount(Tenant::findOrFail($this->editingTenantId), auth()->user());
-            $this->savedMessage = 'Client commission subaccount created.';
+            $this->savedMessage = __('Client commission subaccount created.');
         } catch (ValidationException $exception) {
             $this->clientCommissionSubaccountError = $exception->errors()['client_commission_subaccount_gateway'][0] ?? 'Unable to create commission subaccount.';
         } catch (\Throwable $exception) {
-            $this->clientCommissionSubaccountError = 'Paystack request failed: '.$exception->getMessage();
+            $this->clientCommissionSubaccountError = __('Paystack request failed: :error', ['error' => $exception->getMessage()]);
         }
     }
 
@@ -399,7 +399,7 @@ class TenantsIndex extends Component
                 $this->subaccount_settlement_gateway ?: null,
                 auth()->user()
             );
-            $this->savedMessage = 'Subaccount settlement gateway updated.';
+            $this->savedMessage = __('Subaccount settlement gateway updated.');
         } catch (ValidationException $exception) {
             $this->subaccountError = $exception->errors()['subaccount_settlement_gateway'][0] ?? 'Unable to update.';
         }
@@ -415,11 +415,11 @@ class TenantsIndex extends Component
 
         try {
             $tenants->createSubaccount(Tenant::findOrFail($this->editingTenantId), auth()->user());
-            $this->savedMessage = 'Subaccount created.';
+            $this->savedMessage = __('Subaccount created.');
         } catch (ValidationException $exception) {
             $this->subaccountError = $exception->errors()['subaccount_settlement_gateway'][0] ?? 'Unable to create subaccount.';
         } catch (\Throwable $exception) {
-            $this->subaccountError = 'Paystack request failed: '.$exception->getMessage();
+            $this->subaccountError = __('Paystack request failed: :error', ['error' => $exception->getMessage()]);
         }
     }
 
@@ -440,10 +440,10 @@ class TenantsIndex extends Component
 
         if ($tenant) {
             $tenants->update($tenant, $data, auth()->user());
-            $this->savedMessage = 'Tenant updated.';
+            $this->savedMessage = __('Tenant updated.');
         } else {
             $tenants->create($data, auth()->user());
-            $this->savedMessage = 'Tenant created and temporary password sent to owner email.';
+            $this->savedMessage = __('Tenant created and temporary password sent to owner email.');
         }
 
         $this->showFormModal = false;
@@ -478,7 +478,7 @@ class TenantsIndex extends Component
 
         $this->showDeleteModal = false;
         $this->deletingTenantId = null;
-        $this->savedMessage = 'Tenant deleted.';
+        $this->savedMessage = __('Tenant deleted.');
         $this->resetPage();
     }
 

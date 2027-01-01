@@ -97,6 +97,17 @@ class AdminLanguageTest extends TestCase
             ->assertSee('Aucune donnée de comptabilité pour ce routeur ces 30 derniers jours.');
     }
 
+    public function test_super_admin_pages_are_translated(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin', 'is_active' => true, 'locale' => 'fr']);
+
+        $this->actingAs($admin)
+            ->get(route('admin.tenants.index'))
+            ->assertOk()
+            ->assertSee('Ajouter un locataire')
+            ->assertSee('Clients SaaS qui possèdent une ou plusieurs boutiques hotspot.');
+    }
+
     public function test_the_profile_page_sets_the_language(): void
     {
         $admin = $this->tenantAdmin();

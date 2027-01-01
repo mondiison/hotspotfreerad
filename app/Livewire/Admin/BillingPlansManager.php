@@ -167,10 +167,10 @@ class BillingPlansManager extends Component
 
         if ($plan) {
             $plans->update($plan, $data, auth()->user());
-            $this->savedMessage = 'Billing plan updated.';
+            $this->savedMessage = __('Billing plan updated.');
         } else {
             $plans->create($data, auth()->user());
-            $this->savedMessage = 'Billing plan created.';
+            $this->savedMessage = __('Billing plan created.');
         }
 
         $this->showFormModal = false;
@@ -202,7 +202,7 @@ class BillingPlansManager extends Component
 
         $this->showDeleteModal = false;
         $this->deletingPlanId = null;
-        $this->savedMessage = 'Billing plan deleted.';
+        $this->savedMessage = __('Billing plan deleted.');
     }
 
     /** Fill a currency's price with today's converted USD price, rounded. */

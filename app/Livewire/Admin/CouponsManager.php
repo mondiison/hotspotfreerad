@@ -107,10 +107,10 @@ class CouponsManager extends Component
         try {
             if ($coupon) {
                 $coupons->update($coupon, $data, auth()->user());
-                $this->savedMessage = 'Coupon updated.';
+                $this->savedMessage = __('Coupon updated.');
             } else {
                 $coupons->create($data, auth()->user());
-                $this->savedMessage = 'Coupon created.';
+                $this->savedMessage = __('Coupon created.');
             }
         } catch (ValidationException $exception) {
             $this->addError('discount_value', $exception->errors()['discount_value'][0] ?? 'Unable to save this coupon.');
@@ -147,7 +147,7 @@ class CouponsManager extends Component
 
         $this->showDeleteModal = false;
         $this->deletingCouponId = null;
-        $this->savedMessage = 'Coupon deleted.';
+        $this->savedMessage = __('Coupon deleted.');
     }
 
     public function render()

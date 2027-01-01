@@ -151,7 +151,7 @@ class VouchersIndex extends Component
         ClientAccess::assertVoucherBatch($batch, auth()->user());
         $voided = $vouchers->voidUnusedBatchVouchers($batch, auth()->user());
 
-        $this->savedMessage = "{$voided} unused voucher(s) voided from {$batch->name}.";
+        $this->savedMessage = trans_choice(':count unused voucher voided from :batch.|:count unused vouchers voided from :batch.', $voided, ['batch' => $batch->name]);
         $this->showVoidModal = false;
         $this->voidBatchId = null;
         $this->selectedBatchId = $batch->id;
@@ -163,7 +163,7 @@ class VouchersIndex extends Component
         ClientAccess::assertVoucher($voucher, auth()->user());
 
         if ($voucher->status !== 'unused') {
-            $this->addError('sale_voucher_id', 'Only unused vouchers can be marked as sold.');
+            $this->addError('sale_voucher_id', __('Only unused vouchers can be marked as sold.'));
 
             return;
         }
@@ -192,7 +192,7 @@ class VouchersIndex extends Component
         ClientAccess::assertVoucher($voucher, auth()->user());
         $vouchers->markSold($voucher, $validated, auth()->user());
 
-        $this->savedMessage = "{$voucher->code} marked as sold.";
+        $this->savedMessage = __(':code marked as sold.', ['code' => $voucher->code]);
         $this->selectedBatchId = $voucher->voucher_batch_id;
         $this->showSaleModal = false;
         $this->saleVoucherId = null;
@@ -205,7 +205,7 @@ class VouchersIndex extends Component
         ClientAccess::assertVoucher($voucher, auth()->user());
 
         if ($voucher->status !== 'sold') {
-            $this->addError('reverse_sale_voucher_id', 'Only sold and unredeemed vouchers can have their sale reversed.');
+            $this->addError('reverse_sale_voucher_id', __('Only sold and unredeemed vouchers can have their sale reversed.'));
 
             return;
         }
@@ -225,7 +225,7 @@ class VouchersIndex extends Component
         ClientAccess::assertVoucher($voucher, auth()->user());
         $vouchers->reverseSale($voucher, auth()->user());
 
-        $this->savedMessage = "{$voucher->code} sale reversed and returned to unused.";
+        $this->savedMessage = __(':code sale reversed and returned to unused.', ['code' => $voucher->code]);
         $this->selectedBatchId = $voucher->voucher_batch_id;
         $this->showReverseSaleModal = false;
         $this->reverseSaleVoucherId = null;

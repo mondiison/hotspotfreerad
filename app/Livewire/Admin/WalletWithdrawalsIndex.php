@@ -51,7 +51,7 @@ class WalletWithdrawalsIndex extends Component
             'value' => $validated['feeValue'],
         ], auth()->user());
 
-        $this->statusMessage = 'Withdrawal fee settings saved.';
+        $this->statusMessage = __('Withdrawal fee settings saved.');
         $this->errorMessage = null;
     }
 
@@ -82,7 +82,7 @@ class WalletWithdrawalsIndex extends Component
 
         try {
             $action($withdrawal);
-            $this->statusMessage = 'Withdrawal request updated.';
+            $this->statusMessage = __('Withdrawal request updated.');
             $this->errorMessage = null;
         } catch (ValidationException $exception) {
             $this->errorMessage = $exception->getMessage();

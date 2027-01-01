@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $batch->name }} Vouchers</title>
+    <title>{{ __(':name Vouchers', ['name' => $batch->name]) }}</title>
     @php
         $layout = \App\Support\VoucherPrintLayout::resolve($layout ?? null);
         $layouts = \App\Support\VoucherPrintLayout::all();
@@ -71,12 +71,12 @@
     <div class="toolbar">
         <div>
             <strong>{{ $batch->name }}</strong>
-            <span>{{ $batch->vouchers->count() }} vouchers / {{ $batch->shop->name }} / {{ $statusLabel }}</span>
-            <span class="estimate">&middot; {{ $geometry['per_page'] }} per A4 page &middot; {{ max(1, $pages->count()) }} {{ \Illuminate\Support\Str::plural('page', max(1, $pages->count())) }}</span>
+            <span>{{ trans_choice(':count voucher|:count vouchers', $batch->vouchers->count()) }} / {{ $batch->shop->name }} / {{ __($statusLabel) }}</span>
+            <span class="estimate">&middot; {{ __(':count per A4 page', ['count' => $geometry['per_page']]) }} &middot; {{ trans_choice(':count page|:count pages', max(1, $pages->count())) }}</span>
         </div>
         <form method="GET">
             <label>
-                Layout
+                {{ __('Layout') }}
                 <select name="layout" onchange="this.form.submit()">
                     @foreach ($layouts as $key => $option)
                         <option value="{{ $key }}" @selected($layout === $key)>{{ $option['label'] }}</option>
@@ -85,7 +85,7 @@
             </label>
             @if ($isStandard)
                 <label>
-                    Columns
+                    {{ __('Columns') }}
                     <select name="columns" onchange="this.form.submit()">
                         @foreach ([2, 3, 4, 5] as $columnOption)
                             <option value="{{ $columnOption }}" @selected($columns === $columnOption)>{{ $columnOption }}</option>
@@ -96,19 +96,19 @@
                 <input type="hidden" name="columns" value="{{ $columns }}">
             @endif
             <label>
-                Codes
+                {{ __('Codes') }}
                 <select name="status" onchange="this.form.submit()">
-                    <option value="all" @selected($printStatus === 'all')>All</option>
-                    <option value="unused" @selected($printStatus === 'unused')>Unused</option>
-                    <option value="sold" @selected($printStatus === 'sold')>Sold</option>
-                    <option value="used" @selected($printStatus === 'used')>Used</option>
-                    <option value="void" @selected($printStatus === 'void')>Voided</option>
+                    <option value="all" @selected($printStatus === 'all')>{{ __('All') }}</option>
+                    <option value="unused" @selected($printStatus === 'unused')>{{ __('Unused') }}</option>
+                    <option value="sold" @selected($printStatus === 'sold')>{{ __('Sold') }}</option>
+                    <option value="used" @selected($printStatus === 'used')>{{ __('Used') }}</option>
+                    <option value="void" @selected($printStatus === 'void')>{{ __('Voided') }}</option>
                 </select>
             </label>
             @unless ($layout === 'strips')
-                <label><input type="checkbox" name="qr" value="1" onchange="this.form.submit()" @checked($withQr)> QR codes</label>
+                <label><input type="checkbox" name="qr" value="1" onchange="this.form.submit()" @checked($withQr)> {{ __('QR codes') }}</label>
             @endunless
-            <button type="button" onclick="window.print()">Print / Save PDF</button>
+            <button type="button" onclick="window.print()">{{ __('Print / Save PDF') }}</button>
         </form>
     </div>
 
@@ -132,16 +132,16 @@
                                 @endif
                                 <div class="meta">
                                     <span>{{ $price }} &middot; {{ $duration }}</span>
-                                    <span>Speed: {{ $package->speed_limit_profile }}</span>
+                                    <span>{{ __('Speed') }}: {{ $package->speed_limit_profile }}</span>
                                     @if ($voucher->sold_at)
-                                        <span>Sold: {{ $voucher->sold_at?->displayTz()->format('M j, Y H:i') }} / {{ $package->currency }} {{ number_format((float) $voucher->sale_amount, 2) }}</span>
+                                        <span>{{ __('Sold') }}: {{ $voucher->sold_at?->displayTz()->format('M j, Y H:i') }} / {{ $package->currency }} {{ number_format((float) $voucher->sale_amount, 2) }}</span>
                                     @endif
                                     @if ($voucher->status === 'used')
-                                        <span>Used: {{ $voucher->used_at?->displayTz()->format('M j, Y H:i') ?? 'Yes' }}</span>
+                                        <span>{{ __('Used') }}: {{ $voucher->used_at?->displayTz()->format('M j, Y H:i') ?? __('Yes') }}</span>
                                     @endif
                                 </div>
                             </div>
-                            <div class="foot">Connect to Wi-Fi, open the portal, choose voucher, and enter this code. One device only.</div>
+                            <div class="foot">{{ __('Connect to Wi-Fi, open the portal, choose voucher, and enter this code. One device only.') }}</div>
                         @elseif ($layout === 'compact')
                             <div class="plan">{{ $package->name }}@if ($voucher->status !== 'unused') <span class="tag">&middot; {{ $voucher->status }}</span>@endif</div>
                             @if ($withQr)
@@ -159,7 +159,7 @@
             </main>
         </section>
     @empty
-        <p>No vouchers match this print filter.</p>
+        <p>{{ __('No vouchers match this print filter.') }}</p>
     @endforelse
 </body>
 </html>

@@ -1,7 +1,7 @@
 <div>
     <div class="mb-4 flex items-center justify-between gap-3">
-        <p class="text-sm text-zinc-500 dark:text-zinc-400">Published models appear on the landing page and give early warnings during zero-touch setup. "Board name" must match what RouterOS reports (e.g. <code>hAP ax^2</code>); punctuation and case are ignored.</p>
-        <flux:button variant="primary" icon="plus" wire:click="create">Add model</flux:button>
+        <p class="text-sm text-zinc-500 dark:text-zinc-400">{!! __('Published models appear on the landing page and give early warnings during zero-touch setup. "Board name" must match what RouterOS reports (e.g. :example); punctuation and case are ignored.', ['example' => '<code>hAP ax^2</code>']) !!}</p>
+        <flux:button variant="primary" icon="plus" wire:click="create">{{ __('Add model') }}</flux:button>
     </div>
 
     @if ($savedMessage)
@@ -32,12 +32,12 @@
                     @if ($model->needs_device_mode_unlock)<flux:badge size="sm" color="amber">Device-mode unlock</flux:badge>@endif
                 </div>
                 <div class="mt-auto flex gap-2 pt-4">
-                    <flux:button size="sm" variant="outline" icon="pencil-square" wire:click="edit({{ $model->id }})">Edit</flux:button>
-                    <flux:button size="sm" variant="ghost" icon="trash" wire:click="delete({{ $model->id }})" wire:confirm="Remove {{ $model->name }} from the catalog?">Remove</flux:button>
+                    <flux:button size="sm" variant="outline" icon="pencil-square" wire:click="edit({{ $model->id }})">{{ __('Edit') }}</flux:button>
+                    <flux:button size="sm" variant="ghost" icon="trash" wire:click="delete({{ $model->id }})" wire:confirm="Remove {{ $model->name }} from the catalog?">{{ __('Remove') }}</flux:button>
                 </div>
             </div>
         @empty
-            <p class="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">No router models yet.</p>
+            <p class="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">{{ __('No router models yet.') }}</p>
         @endforelse
     </div>
 
@@ -45,27 +45,27 @@
         <form wire:submit.prevent="save" class="space-y-4">
             <flux:heading size="lg">{{ $editingId ? 'Edit router model' : 'Add router model' }}</flux:heading>
             <div class="grid gap-4 sm:grid-cols-2">
-                <flux:input wire:model="name" label="Display name" placeholder="hAP ax²" />
-                <flux:input wire:model="board_name" label="RouterOS board name" placeholder="hAP ax^2" />
-                <flux:input wire:model="tier" label="Tier" placeholder="Home, Business, Enterprise" />
-                <flux:input wire:model="ethernet_ports" type="number" label="Ethernet ports" />
-                <flux:input wire:model="wifi" label="Wi-Fi" placeholder="2.4 + 5 GHz, or None" />
-                <flux:input wire:model="min_routeros" label="Minimum RouterOS" placeholder="7.12" />
-                <flux:input wire:model="sort_order" type="number" label="Sort order" />
+                <flux:input wire:model="name" label="{{ __('Display name') }}" placeholder="{{ __('hAP ax²') }}" />
+                <flux:input wire:model="board_name" label="{{ __('RouterOS board name') }}" placeholder="{{ __('hAP ax^2') }}" />
+                <flux:input wire:model="tier" label="{{ __('Tier') }}" placeholder="{{ __('Home, Business, Enterprise') }}" />
+                <flux:input wire:model="ethernet_ports" type="number" label="{{ __('Ethernet ports') }}" />
+                <flux:input wire:model="wifi" label="{{ __('Wi-Fi') }}" placeholder="{{ __('2.4 + 5 GHz, or None') }}" />
+                <flux:input wire:model="min_routeros" label="{{ __('Minimum RouterOS') }}" placeholder="7.12" />
+                <flux:input wire:model="sort_order" type="number" label="{{ __('Sort order') }}" />
             </div>
-            <flux:checkbox wire:model="supports_zerotier" label="Supports ZeroTier (ARM/ARM64)" />
-            <flux:checkbox wire:model="needs_device_mode_unlock" label="Ships with hotspot locked (device-mode)" />
-            <flux:checkbox wire:model="is_published" label="Show on the landing page" />
-            <flux:textarea wire:model="notes" label="Notes" rows="3" />
+            <flux:checkbox wire:model="supports_zerotier" label="{{ __('Supports ZeroTier (ARM/ARM64)') }}" />
+            <flux:checkbox wire:model="needs_device_mode_unlock" label="{{ __('Ships with hotspot locked (device-mode)') }}" />
+            <flux:checkbox wire:model="is_published" label="{{ __('Show on the landing page') }}" />
+            <flux:textarea wire:model="notes" label="{{ __('Notes') }}" rows="3" />
             <div>
-                <flux:input type="file" wire:model="image" accept="image/png,image/jpeg,image/webp" label="Photo (PNG, JPG or WebP, max 2 MB)" />
+                <flux:input type="file" wire:model="image" accept="image/png,image/jpeg,image/webp" label="{{ __('Photo (PNG, JPG or WebP, max 2 MB)') }}" />
                 @if ($editingId)
-                    <div class="mt-2"><flux:checkbox wire:model="remove_image" label="Remove current photo" /></div>
+                    <div class="mt-2"><flux:checkbox wire:model="remove_image" label="{{ __('Remove current photo') }}" /></div>
                 @endif
             </div>
             <div class="flex justify-end gap-2">
-                <flux:button type="button" variant="ghost" wire:click="$set('showFormModal', false)">Cancel</flux:button>
-                <flux:button type="submit" variant="primary">Save</flux:button>
+                <flux:button type="button" variant="ghost" wire:click="$set('showFormModal', false)">{{ __('Cancel') }}</flux:button>
+                <flux:button type="submit" variant="primary">{{ __('Save') }}</flux:button>
             </div>
         </form>
     </flux:modal>

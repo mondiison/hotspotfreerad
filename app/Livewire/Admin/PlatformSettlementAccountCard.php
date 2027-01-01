@@ -76,7 +76,7 @@ class PlatformSettlementAccountCard extends Component
     public function saveSettlementAccount(BankAccountResolutionService $resolver, PlatformPaymentSettingsService $settings): void
     {
         if (blank($this->resolvedAccountName)) {
-            $this->verifyError = 'Verify the account before saving it.';
+            $this->verifyError = __('Verify the account before saving it.');
 
             return;
         }

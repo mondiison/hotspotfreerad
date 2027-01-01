@@ -1,14 +1,14 @@
 <form wire:submit="save" class="relative rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-sm">
     <div wire:loading.flex wire:target="save" class="absolute inset-0 z-10 hidden items-center justify-center rounded-lg bg-white/70 backdrop-blur-[1px]">
         <div class="rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-4 py-3 text-sm font-medium text-zinc-700 dark:text-zinc-300 shadow-sm">
-            Saving platform payment settings...
+            {{ __('Saving platform payment settings...') }}
         </div>
     </div>
 
     <div class="flex flex-col justify-between gap-3 md:flex-row md:items-start">
         <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
-                <h2 class="text-base font-semibold">Default Platform Gateway</h2>
+                <h2 class="text-base font-semibold">{{ __('Default Platform Gateway') }}</h2>
                 <flux:badge color="{{ $snapshot['source'] === 'database' ? 'blue' : 'zinc' }}" size="sm">
                     {{ $snapshot['source'] === 'database' ? 'Managed in app' : '.env fallback' }}
                 </flux:badge>
@@ -17,7 +17,7 @@
                 </flux:badge>
             </div>
             <p class="mt-1 max-w-2xl text-sm leading-6 text-zinc-500 dark:text-zinc-400">
-                Used only for tenant subscription payments. Tenant customer collections still use each shop's selected tenant gateway.
+                {{ __('Used only for tenant subscription payments. Tenant customer collections still use each shop\'s selected tenant gateway.') }}
             </p>
         </div>
 
@@ -70,13 +70,13 @@
 
     <div class="mt-5 grid gap-4 md:grid-cols-2">
         <flux:field>
-            <flux:label>Active platform gateway</flux:label>
+            <flux:label>{{ __('Active platform gateway') }}</flux:label>
             <flux:select wire:model.live="active_gateway">
                 @foreach ($snapshot['gateway_options'] as $key => $label)
                     <flux:select.option value="{{ $key }}">{{ $label }}</flux:select.option>
                 @endforeach
             </flux:select>
-            <flux:description>Only gateways with a platform billing adapter (Flutterwave, Stripe, Monnify) can process checkout. Others can be selected for planning, but checkout stays disabled until an adapter is added.</flux:description>
+            <flux:description>{{ __('Only gateways with a platform billing adapter (Flutterwave, Stripe, Monnify) can process checkout. Others can be selected for planning, but checkout stays disabled until an adapter is added.') }}</flux:description>
             <flux:error name="active_gateway" />
         </flux:field>
 
@@ -121,13 +121,13 @@
 
         @if ($active_gateway === 'flutterwave')
             <flux:field>
-                <flux:label>Default billing method</flux:label>
+                <flux:label>{{ __('Default billing method') }}</flux:label>
                 <flux:select wire:model.live="default_payment_method">
-                    <flux:select.option value="opay">OPay</flux:select.option>
-                    <flux:select.option value="bank_transfer">Bank transfer</flux:select.option>
-                    <flux:select.option value="card">Card</flux:select.option>
+                    <flux:select.option value="opay">{{ __('OPay') }}</flux:select.option>
+                    <flux:select.option value="bank_transfer">{{ __('Bank transfer') }}</flux:select.option>
+                    <flux:select.option value="card">{{ __('Card') }}</flux:select.option>
                 </flux:select>
-                <flux:description>Used for platform subscription checkout initialization. Only applies to Flutterwave's v4 orchestration API -- every other gateway's hosted checkout already offers its own method choice.</flux:description>
+                <flux:description>{{ __('Used for platform subscription checkout initialization. Only applies to Flutterwave\'s v4 orchestration API -- every other gateway\'s hosted checkout already offers its own method choice.') }}</flux:description>
                 <flux:error name="default_payment_method" />
             </flux:field>
         @endif
@@ -141,8 +141,8 @@
 
     <div class="mt-5 flex justify-end">
         <flux:button type="submit" variant="primary" icon="check" wire:loading.attr="disabled" wire:target="save">
-            <span wire:loading.remove wire:target="save">Save platform settings</span>
-            <span wire:loading wire:target="save">Saving...</span>
+            <span wire:loading.remove wire:target="save">{{ __('Save platform settings') }}</span>
+            <span wire:loading wire:target="save">{{ __('Saving...') }}</span>
         </flux:button>
     </div>
 </form>

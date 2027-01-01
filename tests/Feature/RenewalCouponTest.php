@@ -48,7 +48,7 @@ class RenewalCouponTest extends TestCase
         app(BillingReminderService::class)->run();
 
         Notification::assertSentTo($owner, EventNotification::class, function (EventNotification $n) use ($owner): bool {
-            return str_contains($n->body, 'Use code RENEW20 for 20% off')
+            return str_contains($n->bodyText(), 'Use code RENEW20 for 20% off')
                 && str_contains((string) $n->url, 'coupon=RENEW20')
                 && in_array('mail', $n->via($owner), true);
         });
@@ -169,7 +169,7 @@ class RenewalCouponTest extends TestCase
             ->assertOk()
             ->assertJsonPath('message', 'Reminder sent to 1 admin.');
 
-        Notification::assertSentTo($owner, EventNotification::class, fn (EventNotification $n): bool => str_contains($n->body, 'Use code NOW10 for 10% off'));
+        Notification::assertSentTo($owner, EventNotification::class, fn (EventNotification $n): bool => str_contains($n->bodyText(), 'Use code NOW10 for 10% off'));
         $this->assertDatabaseHas('security_activities', ['action' => 'tenant_renewal_reminder_sent']);
         $this->app['auth']->forgetGuards();
 

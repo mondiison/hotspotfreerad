@@ -1,3 +1,3 @@
-<x-layouts.admin title="Testimonials" heading="Testimonials" subheading="Real customer quotes for the landing page.">
+<x-layouts.admin title="{{ __('Testimonials') }}" heading="{{ __('Testimonials') }}" subheading="{{ __('Real customer quotes for the landing page.') }}">
     <livewire:admin.testimonials-manager />
 </x-layouts.admin>

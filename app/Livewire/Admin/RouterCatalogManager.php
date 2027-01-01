@@ -129,7 +129,7 @@ class RouterCatalogManager extends Component
             Storage::disk('public')->delete($model->image_path);
         }
         $model->delete();
-        $this->savedMessage = 'Router model removed.';
+        $this->savedMessage = __('Router model removed.');
     }
 
     private function resetForm(): void
