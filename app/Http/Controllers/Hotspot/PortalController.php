@@ -400,7 +400,11 @@ class PortalController extends Controller
             // call/SMS/WhatsApp icons to request a code, keeping the
             // package list (informational) and the voucher-redeem box
             // (explicitly asked to stay).
-            'onlinePaymentsEnabled' => (bool) ($router->shop->tenant->online_payments_enabled ?? true),
+            // Pay button: switched on (account + shop) AND something to charge
+            // through (wallet or the shop's own gateway). Free trial/test
+            // access follow only the switches (freeAccessAllowed).
+            'onlinePaymentsEnabled' => $router->shop->onlinePaymentsAvailable(),
+            'freeAccessAllowed' => $router->shop->onlinePaymentsSwitchedOn(),
             // 2026-11-09, direct request: a display-only fallback shown under
             // "Don't have a code?" -- paymentGatewaySettings() reads straight
             // off the TENANT, independent of this shop's own active gateway
@@ -534,7 +538,7 @@ class PortalController extends Controller
         // access is a free, admin-mediation-free path that would
         // undercut forcing customers through a call/WhatsApp request
         // once online payments are off for the tenant.
-        abort_unless((bool) ($router->shop?->tenant?->online_payments_enabled ?? true), 403);
+        abort_unless((bool) $router->shop?->onlinePaymentsSwitchedOn(), 403);
 
         // Guards the route itself, not just the portal button -- a shop with test
         // access off must reject a direct POST here too, since the button being
@@ -626,7 +630,7 @@ class PortalController extends Controller
         // undercut forcing customers through a call/WhatsApp request) --
         // guards the route itself, not just the button, for the same
         // reason the allow_test_access guard below exists.
-        abort_unless((bool) ($shop?->tenant?->online_payments_enabled ?? true), 403);
+        abort_unless((bool) $shop?->onlinePaymentsSwitchedOn(), 403);
 
         // Guards the route itself, not just the portal button -- a shop with
         // the free trial off must reject a direct POST here too, matching
@@ -790,7 +794,7 @@ class PortalController extends Controller
         // form when off, this guards the route itself against a direct
         // POST bypassing that, matching grant()/startTrial()'s own
         // identical guard for the same reason.
-        abort_unless((bool) ($router->shop?->tenant?->online_payments_enabled ?? true), 403);
+        abort_unless((bool) $router->shop?->onlinePaymentsSwitchedOn(), 403);
 
         $package = Package::query()
             ->where('shop_id', $router->shop_id)

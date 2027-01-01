@@ -60,6 +60,13 @@ class PppoeRenewalController extends Controller
 
         $shop = $subscriber->shop;
         $package = $subscriber->package;
+
+        // Switched off, or no gateway/wallet to charge through: send them back to the
+        // renewal page, which shows how to contact the shop instead.
+        if (! $shop->onlinePaymentsAvailable()) {
+            return redirect()->route('pppoe.renewal.show', $token);
+        }
+
         $commission = PaymentCommission::forShop($shop, (float) $package->price);
 
         $payment = Payment::create([

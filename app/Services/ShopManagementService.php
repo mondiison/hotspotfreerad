@@ -21,6 +21,7 @@ class ShopManagementService
             'contact_phone' => ['nullable', 'string', 'max:255'],
             'portal_locale' => ['nullable', Rule::in(array_keys(Locales::SUPPORTED))],
             'is_active' => ['nullable', 'boolean'],
+            'online_payments_enabled' => ['nullable', 'boolean'],
             'allow_test_access' => ['nullable', 'boolean'],
             'auto_recover_mac_changes' => ['nullable', 'boolean'],
             'collect_customer_phone' => ['nullable', 'boolean'],
@@ -78,6 +79,11 @@ class ShopManagementService
             $data['portal_locale'] = filled($data['portal_locale']) ? strtolower((string) $data['portal_locale']) : null;
         }
         $data['is_active'] = (bool) ($data['is_active'] ?? false);
+        // Only touched when sent, like portal_locale, so the app (which never sends
+        // it) can't switch a shop's online payments off by saving other fields.
+        if (array_key_exists('online_payments_enabled', $data)) {
+            $data['online_payments_enabled'] = (bool) $data['online_payments_enabled'];
+        }
         $data['allow_test_access'] = (bool) ($data['allow_test_access'] ?? false);
         $data['auto_recover_mac_changes'] = (bool) ($data['auto_recover_mac_changes'] ?? false);
         $data['collect_customer_phone'] = (bool) ($data['collect_customer_phone'] ?? false);

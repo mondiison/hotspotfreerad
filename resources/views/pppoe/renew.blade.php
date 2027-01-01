@@ -57,6 +57,7 @@
                 </div>
             </dl>
 
+            @if ($subscriber->shop->onlinePaymentsAvailable())
             <form method="POST" action="{{ route('pppoe.renewal.pay', $subscriber->public_token) }}" class="mt-6" @submit="paying = true">
                 @csrf
                 <button class="flex w-full items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium text-white disabled:cursor-wait disabled:opacity-75" style="background-color: var(--brand)" :disabled="paying">
@@ -64,6 +65,12 @@
                     <span x-text="paying ? @js(__('Opening payment...')) : @js(__('Pay and renew now'))">{{ __('Pay and renew now') }}</span>
                 </button>
             </form>
+            @else
+                <div class="mt-6 rounded-md bg-zinc-50 p-4 text-center text-sm text-zinc-700">
+                    <p>{{ __('Online payment isn\x27t available for this shop. Contact us to renew.') }}</p>
+                    <x-hotspot.contact-icons :phone="$subscriber->shop->contactPhone()" :region="$subscriber->shop->tenant?->country" class="mt-3 justify-center" />
+                </div>
+            @endif
 
             @if ($subscriber->shop->contactPhone())
                 <p class="mt-4 text-center text-xs text-zinc-500">

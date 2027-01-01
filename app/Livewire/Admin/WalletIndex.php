@@ -205,7 +205,7 @@ class WalletIndex extends Component
         $tenant = Tenant::findOrFail($this->tenantId);
 
         if (! $tenant->hasVerifiedSettlementAccount()) {
-            $this->addError('withdrawAmount', 'Save and verify a settlement account before requesting a withdrawal.');
+            $this->addError('withdrawAmount', __('Save and verify a settlement account before requesting a withdrawal.'));
 
             return;
         }

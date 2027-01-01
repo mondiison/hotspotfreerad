@@ -101,10 +101,10 @@ class ExpenseCategoriesIndex extends Component
 
         if ($category) {
             $categories->update($category, $data, auth()->user());
-            $this->savedMessage = 'Expense category updated.';
+            $this->savedMessage = __('Expense category updated.');
         } else {
             $categories->create($data, auth()->user());
-            $this->savedMessage = 'Expense category created.';
+            $this->savedMessage = __('Expense category created.');
         }
 
         $this->showFormModal = false;
@@ -139,7 +139,7 @@ class ExpenseCategoriesIndex extends Component
         $this->showDeleteModal = false;
         $this->deletingCategoryId = null;
         $this->deleteError = null;
-        $this->savedMessage = 'Expense category deleted.';
+        $this->savedMessage = __('Expense category deleted.');
         $this->resetPage();
     }
 

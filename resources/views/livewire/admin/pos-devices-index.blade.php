@@ -1,12 +1,12 @@
 <div>
     <div class="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <p class="text-sm text-zinc-500 dark:text-zinc-400">POS devices use the POS SSID/VLAN and are renewed from here without sharing customer hotspot passwords.</p>
+        <p class="text-sm text-zinc-500 dark:text-zinc-400">{{ __('POS devices use the POS SSID/VLAN and are renewed from here without sharing customer hotspot passwords.') }}</p>
         <div class="flex flex-wrap gap-2">
             <flux:button href="{{ route('admin.packages.index', ['service' => 'hotspot_capable']) }}" wire:navigate variant="outline" icon="radio">
-                POS Plans
+                {{ __('POS Plans') }}
             </flux:button>
             <flux:button type="button" wire:click="create" variant="primary" icon="plus" wire:loading.attr="disabled" wire:target="create">
-                Add POS Device
+                {{ __('Add POS Device') }}
             </flux:button>
         </div>
     </div>
@@ -21,13 +21,13 @@
          hand-tuned breakpoints -- see payments-index.blade.php's comment. --}}
     <section class="mb-4 grid gap-3 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
         @foreach ([
-            ['key' => '', 'label' => 'Devices', 'value' => $summary['total'], 'hint' => 'All matching POS terminals'],
-            ['key' => 'online', 'label' => 'Connected now', 'value' => $summary['online'], 'hint' => 'Online on the POS network'],
-            ['key' => 'active', 'label' => 'Active', 'value' => $summary['active'], 'hint' => 'Can authenticate now'],
-            ['key' => 'expiring_soon', 'label' => 'Due soon', 'value' => $summary['expiring_soon'], 'hint' => 'Expires within 7 days'],
-            ['key' => 'expired', 'label' => 'Expired', 'value' => $summary['expired'], 'hint' => 'Needs renewal'],
-            ['key' => 'disabled', 'label' => 'Disabled', 'value' => $summary['disabled'], 'hint' => 'Blocked from RADIUS'],
-            ['key' => 'unsynced', 'label' => 'Unsynced', 'value' => $summary['unsynced'], 'hint' => 'Not pushed to RADIUS'],
+            ['key' => '', 'label' => __('Devices'), 'value' => $summary['total'], 'hint' => __('All matching POS terminals')],
+            ['key' => 'online', 'label' => __('Connected now'), 'value' => $summary['online'], 'hint' => __('Online on the POS network')],
+            ['key' => 'active', 'label' => __('Active'), 'value' => $summary['active'], 'hint' => __('Can authenticate now')],
+            ['key' => 'expiring_soon', 'label' => __('Due soon'), 'value' => $summary['expiring_soon'], 'hint' => __('Expires within 7 days')],
+            ['key' => 'expired', 'label' => __('Expired'), 'value' => $summary['expired'], 'hint' => __('Needs renewal')],
+            ['key' => 'disabled', 'label' => __('Disabled'), 'value' => $summary['disabled'], 'hint' => __('Blocked from RADIUS')],
+            ['key' => 'unsynced', 'label' => __('Unsynced'), 'value' => $summary['unsynced'], 'hint' => __('Not pushed to RADIUS')],
         ] as $stat)
             <button
                 type="button"
@@ -63,36 +63,36 @@
 
     <x-admin.filter-bar modal-name="filters-pos-devices" :active="$posActiveFilters">
         <div class="sm:col-span-2">
-            <flux:input wire:model.live.debounce.350ms="search" icon="magnifying-glass" placeholder="Search device, MAC, owner, phone, shop" />
+            <flux:input wire:model.live.debounce.350ms="search" icon="magnifying-glass" placeholder="{{ __('Search device, MAC, owner, phone, shop') }}" />
         </div>
         <flux:select wire:model.live="status">
-            <flux:select.option value="">All statuses</flux:select.option>
-            <flux:select.option value="online">Connected now</flux:select.option>
-            <flux:select.option value="active">Active</flux:select.option>
-            <flux:select.option value="expiring_soon">Expiring within 7 days</flux:select.option>
-            <flux:select.option value="expired">Expired</flux:select.option>
-            <flux:select.option value="disabled">Disabled</flux:select.option>
-            <flux:select.option value="unsynced">Unsynced to RADIUS</flux:select.option>
+            <flux:select.option value="">{{ __('All statuses') }}</flux:select.option>
+            <flux:select.option value="online">{{ __('Connected now') }}</flux:select.option>
+            <flux:select.option value="active">{{ __('Active') }}</flux:select.option>
+            <flux:select.option value="expiring_soon">{{ __('Expiring within 7 days') }}</flux:select.option>
+            <flux:select.option value="expired">{{ __('Expired') }}</flux:select.option>
+            <flux:select.option value="disabled">{{ __('Disabled') }}</flux:select.option>
+            <flux:select.option value="unsynced">{{ __('Unsynced to RADIUS') }}</flux:select.option>
         </flux:select>
         <flux:button type="button" variant="outline" icon="x-mark" class="w-full sm:col-span-2" wire:click="clearFilters" x-on:click="$flux.modal('filters-pos-devices').close()" wire:loading.attr="disabled" wire:target="clearFilters,search,status">
-            Reset
+            {{ __('Reset') }}
         </flux:button>
     </x-admin.filter-bar>
 
     <div wire:loading.flex wire:target="search,status,clearFilters,save,delete,renew,sync" class="mt-4 hidden rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
-        Updating POS devices...
+        {{ __('Updating POS devices...') }}
     </div>
 
     <div class="mt-6 overflow-x-auto overflow-y-hidden rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900">
         <table class="min-w-[980px] w-full text-left text-sm">
             <thead class="border-b border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
                 <tr>
-                    <x-admin.sortable-th column="created_at" :sort-by="$sortBy" :sort-direction="$sortDirection">Device</x-admin.sortable-th>
-                    <th class="px-4 py-3 font-medium">Owner</th>
-                    <th class="px-4 py-3 font-medium">Package</th>
-                    <th class="px-4 py-3 font-medium">Shop</th>
-                    <x-admin.sortable-th column="expires_at" :sort-by="$sortBy" :sort-direction="$sortDirection">Status</x-admin.sortable-th>
-                    <th class="px-4 py-3 text-right font-medium">Actions</th>
+                    <x-admin.sortable-th column="created_at" :sort-by="$sortBy" :sort-direction="$sortDirection">{{ __('Device') }}</x-admin.sortable-th>
+                    <th class="px-4 py-3 font-medium">{{ __('Owner') }}</th>
+                    <th class="px-4 py-3 font-medium">{{ __('Package') }}</th>
+                    <th class="px-4 py-3 font-medium">{{ __('Shop') }}</th>
+                    <x-admin.sortable-th column="expires_at" :sort-by="$sortBy" :sort-direction="$sortDirection">{{ __('Status') }}</x-admin.sortable-th>
+                    <th class="px-4 py-3 text-right font-medium">{{ __('Actions') }}</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -120,11 +120,11 @@
                                 {{ $isActive ? 'Active' : ($device->is_active ? 'Expired' : 'Disabled') }}
                             </flux:badge>
                             @if (! $device->last_provisioned_at)
-                                <flux:badge color="zinc" class="ml-1">Unsynced</flux:badge>
+                                <flux:badge color="zinc" class="ml-1">{{ __('Unsynced') }}</flux:badge>
                             @endif
                             @if ($connectedSince = $onlineSince->get(strtoupper($device->mac_address)))
-                                <flux:badge color="sky" icon="signal" class="ml-1">Online</flux:badge>
-                                <p class="mt-2 text-xs text-sky-700 dark:text-sky-300">Connected since {{ \Illuminate\Support\Carbon::parse($connectedSince)->displayTz()->format('M j, g:i A') }}</p>
+                                <flux:badge color="sky" icon="signal" class="ml-1">{{ __('Online') }}</flux:badge>
+                                <p class="mt-2 text-xs text-sky-700 dark:text-sky-300">{{ __('Connected since :time', ['time' => \Illuminate\Support\Carbon::parse($connectedSince)->displayTz()->format('M j, g:i A')]) }}</p>
                             @endif
                             @if ($device->expires_at && $device->expires_at->isPast())
                                 <p class="mt-2 text-xs font-medium text-amber-700 dark:text-amber-300">Expired {{ $device->expires_at->displayTz()->format('M j, Y g:i A') }} ({{ $device->expires_at->diffForHumans() }})</p>
@@ -136,15 +136,15 @@
                         </td>
                         <td class="px-4 py-3">
                             <div class="flex justify-end gap-2">
-                                <flux:button type="button" wire:click="edit({{ $device->id }})" wire:loading.attr="disabled" wire:target="edit({{ $device->id }})" variant="outline" size="sm" icon="pencil-square">Edit</flux:button>
+                                <flux:button type="button" wire:click="edit({{ $device->id }})" wire:loading.attr="disabled" wire:target="edit({{ $device->id }})" variant="outline" size="sm" icon="pencil-square">{{ __('Edit') }}</flux:button>
                                 <flux:dropdown>
-                                    <flux:button type="button" variant="outline" size="sm" icon="ellipsis-vertical" aria-label="More actions" />
+                                    <flux:button type="button" variant="outline" size="sm" icon="ellipsis-vertical" aria-label="{{ __('More actions') }}" />
                                     <flux:menu>
-                                        <flux:menu.item wire:click="renew({{ $device->id }})" icon="arrow-path">Renew</flux:menu.item>
-                                        <flux:menu.item wire:click="openHistory({{ $device->id }})" icon="clock">Renewal history</flux:menu.item>
-                                        <flux:menu.item wire:click="sync({{ $device->id }})" icon="cloud-arrow-up">Sync</flux:menu.item>
+                                        <flux:menu.item wire:click="renew({{ $device->id }})" icon="arrow-path">{{ __('Renew') }}</flux:menu.item>
+                                        <flux:menu.item wire:click="openHistory({{ $device->id }})" icon="clock">{{ __('Renewal history') }}</flux:menu.item>
+                                        <flux:menu.item wire:click="sync({{ $device->id }})" icon="cloud-arrow-up">{{ __('Sync') }}</flux:menu.item>
                                         <flux:menu.separator />
-                                        <flux:menu.item wire:click="confirmDelete({{ $device->id }})" icon="trash" variant="danger">Delete</flux:menu.item>
+                                        <flux:menu.item wire:click="confirmDelete({{ $device->id }})" icon="trash" variant="danger">{{ __('Delete') }}</flux:menu.item>
                                     </flux:menu>
                                 </flux:dropdown>
                             </div>
@@ -152,7 +152,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">No POS devices found.</td>
+                        <td colspan="6" class="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">{{ __('No POS devices found.') }}</td>
                     </tr>
                 @endforelse
             </tbody>
@@ -165,14 +165,14 @@
         <form wire:submit="save" class="space-y-6">
             <div>
                 <flux:heading size="lg">{{ $editingDeviceId ? 'Edit POS Device' : 'Add POS Device' }}</flux:heading>
-                <flux:text class="mt-2">Active POS devices are allowed onto the POS Wi-Fi by their device (MAC) address.</flux:text>
+                <flux:text class="mt-2">{{ __('Active POS devices are allowed onto the POS Wi-Fi by their device (MAC) address.') }}</flux:text>
             </div>
 
             <div class="grid gap-5 md:grid-cols-2">
                 <flux:field>
-                    <flux:label>Shop</flux:label>
+                    <flux:label>{{ __('Shop') }}</flux:label>
                     <flux:select wire:model.live="shop_id" required>
-                        <option value="">Select shop</option>
+                        <option value="">{{ __('Select shop') }}</option>
                         @foreach ($shops as $shop)
                             <option value="{{ $shop->id }}">{{ $shop->name }} / {{ $shop->tenant->company_name }}</option>
                         @endforeach
@@ -181,73 +181,73 @@
                 </flux:field>
 
                 <flux:field>
-                    <flux:label>POS package</flux:label>
+                    <flux:label>{{ __('POS package') }}</flux:label>
                     <flux:select wire:model.live="package_id" required>
-                        <option value="">Select hotspot-capable package</option>
+                        <option value="">{{ __('Select hotspot-capable package') }}</option>
                         @foreach ($packages as $package)
                             <option value="{{ $package->id }}">{{ $package->name }} / {{ $package->speed_limit_profile }}</option>
                         @endforeach
                     </flux:select>
-                    <flux:description>Use a low-bandwidth monthly package for POS terminals.</flux:description>
+                    <flux:description>{{ __('Use a low-bandwidth monthly package for POS terminals.') }}</flux:description>
                     <flux:error name="package_id" />
                 </flux:field>
 
                 <flux:field>
-                    <flux:label>Device name</flux:label>
-                    <flux:input wire:model.blur="device_name" icon="device-phone-mobile" placeholder="Shop 12 POS Terminal" required />
+                    <flux:label>{{ __('Device name') }}</flux:label>
+                    <flux:input wire:model.blur="device_name" icon="device-phone-mobile" placeholder="{{ __('Shop 12 POS Terminal') }}" required />
                     <flux:error name="device_name" />
                 </flux:field>
 
                 <flux:field>
-                    <flux:label>MAC address</flux:label>
-                    <flux:input wire:model.blur="mac_address" icon="finger-print" placeholder="AA:BB:CC:DD:EE:FF" required autocomplete="off" x-on:input="if (! $event.inputType?.startsWith('delete')) { const hex = $event.target.value.toUpperCase().replace(/[^0-9A-F]/g, '').slice(0, 12); $event.target.value = (hex.match(/.{1,2}/g) || []).join(':'); }" />
-                    <flux:description>Find this in the POS network settings or MikroTik DHCP lease list.</flux:description>
+                    <flux:label>{{ __('MAC address') }}</flux:label>
+                    <flux:input wire:model.blur="mac_address" icon="finger-print" placeholder="{{ __('AA:BB:CC:DD:EE:FF') }}" required autocomplete="off" x-on:input="if (! $event.inputType?.startsWith('delete')) { const hex = $event.target.value.toUpperCase().replace(/[^0-9A-F]/g, '').slice(0, 12); $event.target.value = (hex.match(/.{1,2}/g) || []).join(':'); }" />
+                    <flux:description>{{ __('Find this in the POS network settings or MikroTik DHCP lease list.') }}</flux:description>
                     <flux:error name="mac_address" />
                 </flux:field>
 
                 <flux:field>
-                    <flux:label>Owner name</flux:label>
-                    <flux:input wire:model.blur="owner_name" icon="user" placeholder="MMS Shop" />
+                    <flux:label>{{ __('Owner name') }}</flux:label>
+                    <flux:input wire:model.blur="owner_name" icon="user" placeholder="{{ __('MMS Shop') }}" />
                     <flux:error name="owner_name" />
                 </flux:field>
 
                 <flux:field>
-                    <flux:label>Phone</flux:label>
+                    <flux:label>{{ __('Phone') }}</flux:label>
                     <flux:input wire:model.blur="phone" icon="phone" placeholder="07063218823" />
                     <flux:error name="phone" />
                 </flux:field>
 
                 <flux:field>
-                    <flux:label>Email</flux:label>
+                    <flux:label>{{ __('Email') }}</flux:label>
                     <flux:input type="email" wire:model.blur="email" icon="envelope" placeholder="owner@example.com" />
                     <flux:error name="email" />
                 </flux:field>
 
                 <flux:field>
-                    <flux:label>Starts at</flux:label>
+                    <flux:label>{{ __('Starts at') }}</flux:label>
                     <flux:input type="datetime-local" wire:model.live="starts_at" />
                     <flux:error name="starts_at" />
                 </flux:field>
 
                 <flux:field>
-                    <flux:label>Expires at</flux:label>
+                    <flux:label>{{ __('Expires at') }}</flux:label>
                     <flux:input type="datetime-local" wire:model="expires_at" />
-                    <flux:description>Auto-calculated from the selected package's duration once you pick a package -- edit it directly if this device needs a custom expiry.</flux:description>
+                    <flux:description>{{ __('Auto-calculated from the selected package\'s duration once you pick a package -- edit it directly if this device needs a custom expiry.') }}</flux:description>
                     <flux:error name="expires_at" />
                 </flux:field>
 
-                <flux:checkbox wire:model.live="is_active" label="Active in RADIUS" />
+                <flux:checkbox wire:model.live="is_active" label="{{ __('Active in RADIUS') }}" />
             </div>
 
             <section class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 p-4 text-sm text-zinc-600 dark:text-zinc-400">
-                POS terminals should connect to the password-protected POS SSID on VLAN 50. The Wi-Fi password protects the radio, while this record controls renewal, expiry, and speed.
+                {{ __('POS terminals should connect to the password-protected POS SSID on VLAN 50. The Wi-Fi password protects the radio, while this record controls renewal, expiry, and speed.') }}
             </section>
 
             <div class="flex justify-end gap-3">
-                <flux:button type="button" variant="ghost" wire:click="$set('showFormModal', false)">Cancel</flux:button>
+                <flux:button type="button" variant="ghost" wire:click="$set('showFormModal', false)">{{ __('Cancel') }}</flux:button>
                 <flux:button type="submit" variant="primary" icon="check" wire:loading.attr="disabled" wire:target="save">
-                    <span wire:loading.remove wire:target="save">Save POS Device</span>
-                    <span wire:loading wire:target="save">Saving...</span>
+                    <span wire:loading.remove wire:target="save">{{ __('Save POS Device') }}</span>
+                    <span wire:loading wire:target="save">{{ __('Saving...') }}</span>
                 </flux:button>
             </div>
         </form>
@@ -258,10 +258,10 @@
             <div class="w-full max-w-lg rounded-lg bg-white p-5 shadow-xl dark:bg-zinc-900">
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
-                        <h2 class="text-lg font-semibold">Renewal history</h2>
+                        <h2 class="text-lg font-semibold">{{ __('Renewal history') }}</h2>
                         <p class="mt-1 truncate text-sm text-zinc-500 dark:text-zinc-400">{{ $historyDevice->device_name }} - <span class="font-mono">{{ $historyDevice->mac_address }}</span></p>
                     </div>
-                    <flux:button type="button" variant="ghost" size="sm" icon="x-mark" wire:click="closeHistory" aria-label="Close" />
+                    <flux:button type="button" variant="ghost" size="sm" icon="x-mark" wire:click="closeHistory" aria-label="{{ __('Close') }}" />
                 </div>
                 <p class="mt-3 text-sm">{{ $historyDevice->expires_at ? ($historyDevice->expires_at->isPast() ? 'Expired ' : 'Expires ').$historyDevice->expires_at->displayTz()->format('M j, Y g:i A') : 'No expiry set' }}</p>
                 <div class="mt-4 max-h-80 overflow-y-auto divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -274,7 +274,7 @@
                             <p class="shrink-0 font-medium">{{ $payment->currency ?? 'NGN' }} {{ number_format((float) $payment->amount, 2) }}</p>
                         </div>
                     @empty
-                        <p class="py-4 text-sm text-zinc-500 dark:text-zinc-400">No payments recorded for this device yet.</p>
+                        <p class="py-4 text-sm text-zinc-500 dark:text-zinc-400">{{ __('No payments recorded for this device yet.') }}</p>
                     @endforelse
                 </div>
             </div>
@@ -284,8 +284,8 @@
     <flux:modal wire:model.self="showDeleteModal" class="md:w-lg" :dismissible="false">
         <div class="space-y-5">
             <div>
-                <flux:heading size="lg">Delete POS Device</flux:heading>
-                <flux:text class="mt-2">This removes the device from MMS Radius and revokes its RADIUS MAC access.</flux:text>
+                <flux:heading size="lg">{{ __('Delete POS Device') }}</flux:heading>
+                <flux:text class="mt-2">{{ __('This removes the device from MMS Radius and revokes its RADIUS MAC access.') }}</flux:text>
             </div>
 
             @if ($deletingDevice)
@@ -296,10 +296,10 @@
             @endif
 
             <div class="flex justify-end gap-3">
-                <flux:button type="button" variant="ghost" wire:click="$set('showDeleteModal', false)">Cancel</flux:button>
+                <flux:button type="button" variant="ghost" wire:click="$set('showDeleteModal', false)">{{ __('Cancel') }}</flux:button>
                 <flux:button type="button" variant="danger" icon="trash" wire:click="delete" wire:loading.attr="disabled" wire:target="delete">
-                    <span wire:loading.remove wire:target="delete">Delete POS Device</span>
-                    <span wire:loading wire:target="delete">Deleting...</span>
+                    <span wire:loading.remove wire:target="delete">{{ __('Delete POS Device') }}</span>
+                    <span wire:loading wire:target="delete">{{ __('Deleting...') }}</span>
                 </flux:button>
             </div>
         </div>

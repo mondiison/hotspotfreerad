@@ -347,7 +347,7 @@
                                 </div>
                             @endif
 
-                            @if ($shop->allow_test_access && $onlinePaymentsEnabled)
+                            @if ($shop->allow_test_access && ($freeAccessAllowed ?? $onlinePaymentsEnabled))
                                 {{-- Debugging-only convenience for staff (allow_test_access) -- deliberately
                                      separate from the standalone "Free trial" item below (trial_enabled),
                                      which is the real customer-facing promotion. --}}
@@ -378,7 +378,7 @@
                     @include('hotspot.partials.portal-voucher-item')
                 @endif
 
-                @if ($shop->trial_enabled && $onlinePaymentsEnabled)
+                @if ($shop->trial_enabled && ($freeAccessAllowed ?? $onlinePaymentsEnabled))
                     <flux:accordion.item heading="Free trial{{ $trialUsesRemaining > 0 ? ' — '.$trialUsesRemaining.' left today' : ' — used up for today' }}" :expanded="$errors->has('trial')">
                         <div x-data="{ starting: false }">
                             @error('trial')

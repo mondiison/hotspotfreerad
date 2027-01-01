@@ -50,6 +50,13 @@ class CheckoutController extends Controller
             ->where('is_active', true)
             ->findOrFail($validated['package_id']);
 
+        if (! $shop->onlinePaymentsAvailable()) {
+            return response()->json([
+                'message' => __('Online payment isn\x27t available for this shop. Contact the shop to get a voucher code.'),
+                'reason' => 'online_payments_unavailable',
+            ], 422);
+        }
+
         $account = $request->user();
 
         $payment = DB::transaction(function () use ($shop, $package, $account): Payment {

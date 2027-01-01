@@ -28,6 +28,7 @@ class Shop extends Model
             'flutterwave_webhook_secret' => 'encrypted',
             'is_active' => 'boolean',
             'allow_test_access' => 'boolean',
+            'online_payments_enabled' => 'boolean',
             'auto_recover_mac_changes' => 'boolean',
             'collect_customer_phone' => 'boolean',
             'collect_customer_email' => 'boolean',
@@ -237,6 +238,43 @@ class Shop extends Model
      * this shop configured ITS OWN chosen gateway," a different question
      * from "what gateway does checkout actually use right now."
      */
+    /**
+     * Whether online payments are switched on for this shop: the super
+     * admin's account-wide switch (tenants.online_payments_enabled) and
+     * the shop's own switch (shops.online_payments_enabled). When either is
+     * off, the portal shows a call/message-to-get-a-code prompt instead of
+     * any pay button, and the free trial/test access are hidden too.
+     */
+    public function onlinePaymentsSwitchedOn(): bool
+    {
+        return (bool) ($this->tenant?->online_payments_enabled ?? true)
+            && (bool) ($this->online_payments_enabled ?? true);
+    }
+
+    /**
+     * Whether a customer can actually pay online here: switched on, and
+     * there is something to charge through -- the platform wallet, or the
+     * shop's own saved gateway credentials. Without either, checkout could
+     * only fail, so the portal hides the pay button rather than sending the
+     * customer to a gateway that isn't set up.
+     */
+    public function onlinePaymentsAvailable(): bool
+    {
+        if (! $this->onlinePaymentsSwitchedOn()) {
+            return false;
+        }
+
+        if ($this->tenant?->wallet_enabled) {
+            return true;
+        }
+
+        if (($this->payment_gateway ?: PaymentGatewayCatalog::FLUTTERWAVE) === PaymentGatewayCatalog::MANUAL_BANK) {
+            return filled($this->paymentGatewaySettings()[PaymentGatewayCatalog::MANUAL_BANK]['account_number'] ?? null);
+        }
+
+        return $this->hasConfiguredPaymentGateway();
+    }
+
     public function hasConfiguredPaymentGateway(): bool
     {
         $gateway = $this->payment_gateway ?: PaymentGatewayCatalog::FLUTTERWAVE;

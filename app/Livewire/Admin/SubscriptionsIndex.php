@@ -176,7 +176,7 @@ class SubscriptionsIndex extends Component
         $normalized = $radius->normalizeMacAddress($this->newMacAddress);
 
         if (strlen(str_replace(':', '', $normalized)) !== 12) {
-            $this->addError('newMacAddress', 'Enter a valid MAC address (6 pairs of hex digits, e.g. AA:BB:CC:DD:EE:FF).');
+            $this->addError('newMacAddress', __('Enter a valid MAC address (6 pairs of hex digits, e.g. AA:BB:CC:DD:EE:FF).'));
 
             return;
         }
@@ -189,7 +189,7 @@ class SubscriptionsIndex extends Component
             ->exists();
 
         if ($collision) {
-            $this->addError('newMacAddress', 'Another active subscription at this shop already uses that MAC address.');
+            $this->addError('newMacAddress', __('Another active subscription at this shop already uses that MAC address.'));
 
             return;
         }
@@ -198,7 +198,7 @@ class SubscriptionsIndex extends Component
 
         $this->editingMacAddress = false;
         $this->newMacAddress = '';
-        $this->dispatch('notify', message: 'Device MAC address updated -- access has moved to the new device.');
+        $this->dispatch('notify', message: __('Device MAC address updated -- access has moved to the new device.'));
     }
 
     public function render(SubscriptionReportService $reports)

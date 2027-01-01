@@ -116,7 +116,8 @@ class HotspotTemplatePreviewController extends Controller
             // upsell tool stays visible), online_payments_enabled isn't
             // something to preview around, so this just mirrors the real
             // portal's own value.
-            'onlinePaymentsEnabled' => (bool) ($shop->tenant?->online_payments_enabled ?? true),
+            'onlinePaymentsEnabled' => $shop->onlinePaymentsAvailable(),
+            'freeAccessAllowed' => $shop->onlinePaymentsSwitchedOn(),
         ]);
     }
 }

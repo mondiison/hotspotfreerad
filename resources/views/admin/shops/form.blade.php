@@ -58,6 +58,12 @@
             <flux:checkbox name="is_active" value="1" :checked="(bool) old('is_active', $shop->is_active ?? true)" label="{{ __('Active') }}" />
 
             <flux:field class="md:col-span-2">
+                <input type="hidden" name="online_payments_enabled" value="0">
+                <flux:checkbox name="online_payments_enabled" value="1" :checked="(bool) old('online_payments_enabled', $shop->online_payments_enabled ?? true)" label="{{ __('Take online payments') }}" />
+                <flux:description>{{ __('When off, customers see your packages and a call/WhatsApp link to get a voucher code instead of a pay button. The pay button also stays hidden until this shop has a payment gateway set up, or wallet mode is on.') }}</flux:description>
+            </flux:field>
+
+            <flux:field class="md:col-span-2">
                 <flux:checkbox name="allow_test_access" value="1" :checked="(bool) old('allow_test_access', $shop->allow_test_access ?? false)" label="{{ __('Allow free test access (per package, for staff testing only)') }}" />
                 <flux:description>{{ __('Shows a "Start test access" button inside every package\'s details on this shop\'s captive portal, granting that package\'s full duration and bandwidth with no payment. Intended for staff to verify a router/package is working -- not a customer-facing promotion. Off by default.') }}</flux:description>
             </flux:field>

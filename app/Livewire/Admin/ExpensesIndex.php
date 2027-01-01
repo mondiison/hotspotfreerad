@@ -213,10 +213,10 @@ class ExpensesIndex extends Component
 
         if ($expense) {
             $expenses->update($expense, $data, $user, $this->receipt, $this->remove_receipt);
-            $this->savedMessage = 'Expense updated.';
+            $this->savedMessage = __('Expense updated.');
         } else {
             $expenses->create($data, $user, $this->receipt);
-            $this->savedMessage = 'Expense recorded.';
+            $this->savedMessage = __('Expense recorded.');
         }
 
         $this->showFormModal = false;
@@ -243,7 +243,7 @@ class ExpensesIndex extends Component
 
         $this->showDeleteModal = false;
         $this->deletingExpenseId = null;
-        $this->savedMessage = 'Expense deleted.';
+        $this->savedMessage = __('Expense deleted.');
         $this->resetPage();
     }
 
@@ -251,7 +251,7 @@ class ExpensesIndex extends Component
     {
         $expenses->recordRecurring(Expense::findOrFail($expenseId), auth()->user());
 
-        $this->savedMessage = 'Recurring expense recorded and next due date advanced.';
+        $this->savedMessage = __('Recurring expense recorded and next due date advanced.');
         $this->resetPage();
     }
 
@@ -259,7 +259,7 @@ class ExpensesIndex extends Component
     {
         $expenses->cancelRecurring(Expense::findOrFail($expenseId), auth()->user());
 
-        $this->savedMessage = 'Recurring schedule cancelled.';
+        $this->savedMessage = __('Recurring schedule cancelled.');
         $this->resetPage();
     }
 

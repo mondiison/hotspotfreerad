@@ -157,11 +157,11 @@ class PosDevicesIndex extends Component
 
         if ($device) {
             $devices->update($device, $data, auth()->user());
-            $this->savedMessage = 'POS device updated and synced to RADIUS.';
+            $this->savedMessage = __('POS device updated and synced to RADIUS.');
         } else {
             $created = $devices->create($data, auth()->user());
             $created->loadMissing('package');
-            $this->savedMessage = 'POS device registered and synced to RADIUS. Payment of '.$created->package->currency.' '.number_format((float) $created->package->price, 2).' recorded.';
+            $this->savedMessage = __('POS device registered and synced to RADIUS. Payment of :amount recorded.', ['amount' => $created->package->currency.' '.number_format((float) $created->package->price, 2)]);
         }
 
         $this->showFormModal = false;
@@ -175,7 +175,7 @@ class PosDevicesIndex extends Component
         $renewed = $devices->renew($device, auth()->user());
         $renewed->loadMissing('package');
 
-        $this->savedMessage = 'POS access renewed and synced to RADIUS. Payment of '.$renewed->package->currency.' '.number_format((float) $renewed->package->price, 2).' recorded.';
+        $this->savedMessage = __('POS access renewed and synced to RADIUS. Payment of :amount recorded.', ['amount' => $renewed->package->currency.' '.number_format((float) $renewed->package->price, 2)]);
     }
 
     public function sync(int $deviceId, PosDeviceManagementService $devices): void
@@ -183,7 +183,7 @@ class PosDevicesIndex extends Component
         $device = PosDevice::with('package')->findOrFail($deviceId);
         $devices->sync($device, auth()->user());
 
-        $this->savedMessage = 'POS device synced to RADIUS.';
+        $this->savedMessage = __('POS device synced to RADIUS.');
     }
 
     public function openHistory(int $deviceId): void
@@ -218,7 +218,7 @@ class PosDevicesIndex extends Component
 
         $this->showDeleteModal = false;
         $this->deletingDeviceId = null;
-        $this->savedMessage = 'POS device removed from RADIUS.';
+        $this->savedMessage = __('POS device removed from RADIUS.');
     }
 
     public function clearFilters(): void

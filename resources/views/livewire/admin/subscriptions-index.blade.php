@@ -16,20 +16,20 @@
     @endphp
 
     <div class="mb-4 flex justify-end">
-        <flux:button href="{{ route('admin.subscriptions.export', $exportQuery) }}" variant="outline" icon="arrow-down-tray">Export CSV</flux:button>
+        <flux:button href="{{ route('admin.subscriptions.export', $exportQuery) }}" variant="outline" icon="arrow-down-tray">{{ __('Export CSV') }}</flux:button>
     </div>
 
     {{-- 2026-12-14: one shared, auto-fitting rule replaces this page's own
          hand-tuned breakpoints -- see payments-index.blade.php's comment. --}}
     <section class="grid gap-4 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
         @foreach ([
-            ['label' => 'Access records', 'value' => number_format($summary['count']), 'hint' => 'Matching current filters', 'status' => '', 'source' => '', 'throttled' => ''],
-            ['label' => 'Active now', 'value' => number_format($summary['active_count']), 'hint' => 'Expiry time is still in the future', 'status' => 'active', 'source' => '', 'throttled' => ''],
-            ['label' => 'Expiring soon', 'value' => number_format($summary['expiring_soon_count']), 'hint' => 'Expires within 24 hours', 'status' => 'expiring_soon', 'source' => '', 'throttled' => ''],
-            ['label' => 'Expired', 'value' => number_format($summary['expired_count']), 'hint' => 'No longer valid by time limit', 'status' => 'expired', 'source' => '', 'throttled' => ''],
-            ['label' => 'Paid access', 'value' => number_format($summary['paid_count']), 'hint' => 'Created from confirmed payment', 'status' => '', 'source' => 'paid', 'throttled' => ''],
-            ['label' => 'Test access', 'value' => number_format($summary['test_count']), 'hint' => 'Manual or trial provisioning', 'status' => '', 'source' => 'test', 'throttled' => ''],
-            ['label' => 'Throttled', 'value' => number_format($summary['throttled_count']), 'hint' => 'FUP speed limit is active', 'status' => '', 'source' => '', 'throttled' => '1'],
+            ['label' => __('Access records'), 'value' => number_format($summary['count']), 'hint' => __('Matching current filters'), 'status' => '', 'source' => '', 'throttled' => ''],
+            ['label' => __('Active now'), 'value' => number_format($summary['active_count']), 'hint' => __('Expiry time is still in the future'), 'status' => 'active', 'source' => '', 'throttled' => ''],
+            ['label' => __('Expiring soon'), 'value' => number_format($summary['expiring_soon_count']), 'hint' => __('Expires within 24 hours'), 'status' => 'expiring_soon', 'source' => '', 'throttled' => ''],
+            ['label' => __('Expired'), 'value' => number_format($summary['expired_count']), 'hint' => __('No longer valid by time limit'), 'status' => 'expired', 'source' => '', 'throttled' => ''],
+            ['label' => __('Paid access'), 'value' => number_format($summary['paid_count']), 'hint' => __('Created from confirmed payment'), 'status' => '', 'source' => 'paid', 'throttled' => ''],
+            ['label' => __('Test access'), 'value' => number_format($summary['test_count']), 'hint' => __('Manual or trial provisioning'), 'status' => '', 'source' => 'test', 'throttled' => ''],
+            ['label' => __('Throttled'), 'value' => number_format($summary['throttled_count']), 'hint' => __('FUP speed limit is active'), 'status' => '', 'source' => '', 'throttled' => '1'],
         ] as $stat)
             <button
                 type="button"
@@ -65,7 +65,7 @@
             variant="{{ $filters['preset'] || $filters['from'] ? 'outline' : 'primary' }}"
             size="sm"
         >
-            All dates
+            {{ __('All dates') }}
         </flux:button>
     </section>
 
@@ -86,62 +86,62 @@
             $subscriptionsActiveFilters[] = ['label' => 'Source: '.($source === 'paid' ? 'Paid access' : 'Test access'), 'clear' => "\$set('source', '')"];
         }
         if (filled($throttled)) {
-            $subscriptionsActiveFilters[] = ['label' => 'Throttled only', 'clear' => "\$set('throttled', '')"];
+            $subscriptionsActiveFilters[] = ['label' => __('Throttled only'), 'clear' => "\$set('throttled', '')"];
         }
     @endphp
 
     <x-admin.filter-bar modal-name="filters-subscriptions" :active="$subscriptionsActiveFilters" class="mt-4">
         <flux:field>
-            <flux:label>From</flux:label>
+            <flux:label>{{ __('From') }}</flux:label>
             <flux:input type="date" wire:model.live="from" />
         </flux:field>
         <flux:field>
-            <flux:label>To</flux:label>
+            <flux:label>{{ __('To') }}</flux:label>
             <flux:input type="date" wire:model.live="to" />
         </flux:field>
         <div class="sm:col-span-2">
-            <flux:input wire:model.live.debounce.350ms="search" icon="magnifying-glass" placeholder="Search MAC, shop, package, payment ref" />
+            <flux:input wire:model.live.debounce.350ms="search" icon="magnifying-glass" placeholder="{{ __('Search MAC, shop, package, payment ref') }}" />
         </div>
         <flux:select wire:model.live="status">
-            <flux:select.option value="">All statuses</flux:select.option>
-            <flux:select.option value="active">Active now</flux:select.option>
-            <flux:select.option value="expiring_soon">Expiring within 24 hours</flux:select.option>
-            <flux:select.option value="expired">Expired</flux:select.option>
+            <flux:select.option value="">{{ __('All statuses') }}</flux:select.option>
+            <flux:select.option value="active">{{ __('Active now') }}</flux:select.option>
+            <flux:select.option value="expiring_soon">{{ __('Expiring within 24 hours') }}</flux:select.option>
+            <flux:select.option value="expired">{{ __('Expired') }}</flux:select.option>
         </flux:select>
         <flux:select wire:model.live="source">
-            <flux:select.option value="">All sources</flux:select.option>
-            <flux:select.option value="paid">Paid access</flux:select.option>
-            <flux:select.option value="test">Test access</flux:select.option>
+            <flux:select.option value="">{{ __('All sources') }}</flux:select.option>
+            <flux:select.option value="paid">{{ __('Paid access') }}</flux:select.option>
+            <flux:select.option value="test">{{ __('Test access') }}</flux:select.option>
         </flux:select>
         <flux:select wire:model.live="throttled">
-            <flux:select.option value="">Any speed state</flux:select.option>
-            <flux:select.option value="1">Throttled only</flux:select.option>
+            <flux:select.option value="">{{ __('Any speed state') }}</flux:select.option>
+            <flux:select.option value="1">{{ __('Throttled only') }}</flux:select.option>
         </flux:select>
         <flux:button type="button" variant="outline" icon="x-mark" class="w-full sm:col-span-2" wire:click="clearFilters" x-on:click="$flux.modal('filters-subscriptions').close()" wire:loading.attr="disabled" wire:target="clearFilters,from,to,search,status,source,throttled">
-            Reset
+            {{ __('Reset') }}
         </flux:button>
     </x-admin.filter-bar>
 
     <div wire:loading.flex wire:target="from,to,search,status,source,throttled,setPreset,showAllDates,clearFilters" class="mt-4 hidden rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
-        Updating access report...
+        {{ __('Updating access report...') }}
     </div>
 
     <div wire:loading.flex wire:target="inspect" class="mt-4 hidden rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
-        Loading access activity...
+        {{ __('Loading access activity...') }}
     </div>
 
     <div class="mt-6 overflow-x-auto overflow-y-hidden rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900">
         <table class="min-w-[1040px] w-full text-left text-sm">
             <thead class="border-b border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
                 <tr>
-                    <x-admin.sortable-th column="created_at" :sort-by="$sortBy" :sort-direction="$sortDirection">Device</x-admin.sortable-th>
-                    <th class="px-4 py-3 font-medium">Package</th>
-                    <th class="px-4 py-3 font-medium">Shop</th>
-                    <th class="px-4 py-3 font-medium">Source</th>
-                    <th class="px-4 py-3 font-medium">Status</th>
-                    <th class="px-4 py-3 text-right font-medium">Transfer</th>
-                    <x-admin.sortable-th column="expires_at" :sort-by="$sortBy" :sort-direction="$sortDirection" align="right">Access window</x-admin.sortable-th>
-                    <th class="px-4 py-3 text-right font-medium">Inspect</th>
+                    <x-admin.sortable-th column="created_at" :sort-by="$sortBy" :sort-direction="$sortDirection">{{ __('Device') }}</x-admin.sortable-th>
+                    <th class="px-4 py-3 font-medium">{{ __('Package') }}</th>
+                    <th class="px-4 py-3 font-medium">{{ __('Shop') }}</th>
+                    <th class="px-4 py-3 font-medium">{{ __('Source') }}</th>
+                    <th class="px-4 py-3 font-medium">{{ __('Status') }}</th>
+                    <th class="px-4 py-3 text-right font-medium">{{ __('Transfer') }}</th>
+                    <x-admin.sortable-th column="expires_at" :sort-by="$sortBy" :sort-direction="$sortDirection" align="right">{{ __('Access window') }}</x-admin.sortable-th>
+                    <th class="px-4 py-3 text-right font-medium">{{ __('Inspect') }}</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -168,11 +168,11 @@
                         </td>
                         <td class="px-4 py-3">
                             @if ($subscription->payment)
-                                <flux:badge color="green">Paid</flux:badge>
+                                <flux:badge color="green">{{ __('Paid') }}</flux:badge>
                                 <p class="mt-2 font-mono text-xs text-zinc-500 dark:text-zinc-400">{{ $subscription->payment->tx_ref }}</p>
                             @else
-                                <flux:badge color="sky">Test</flux:badge>
-                                <p class="mt-2 text-xs text-zinc-500 dark:text-zinc-400">No payment attached</p>
+                                <flux:badge color="sky">{{ __('Test') }}</flux:badge>
+                                <p class="mt-2 text-xs text-zinc-500 dark:text-zinc-400">{{ __('No payment attached') }}</p>
                             @endif
                         </td>
                         <td class="px-4 py-3">
@@ -180,7 +180,7 @@
                                 {{ $isActive ? 'Active' : 'Expired' }}
                             </flux:badge>
                             @if ($subscription->is_throttled)
-                                <p class="mt-2 text-xs font-medium text-amber-700">FUP throttled</p>
+                                <p class="mt-2 text-xs font-medium text-amber-700">{{ __('FUP throttled') }}</p>
                             @endif
                         </td>
                         <td class="px-4 py-3 text-right">
@@ -190,7 +190,7 @@
                                 <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Up {{ $formatBytes($usage['upload_bytes']) }}</p>
                                 <p class="mt-1 text-xs text-zinc-400 dark:text-zinc-500">{{ number_format($usage['session_count']) }} RADIUS {{ \Illuminate\Support\Str::plural('session', $usage['session_count']) }}</p>
                             @else
-                                <p class="text-xs text-zinc-500 dark:text-zinc-400">Accounting unavailable</p>
+                                <p class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('Accounting unavailable') }}</p>
                             @endif
                         </td>
                         <td class="px-4 py-3 text-right">
@@ -199,12 +199,12 @@
                         </td>
                         <td class="px-4 py-3 text-right">
                             <flux:button type="button" wire:click="inspect({{ $subscription->id }})" wire:loading.attr="disabled" wire:target="inspect({{ $subscription->id }})" variant="outline" size="sm" icon="magnifying-glass">
-                                Deep inspect
+                                {{ __('Deep inspect') }}
                             </flux:button>
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8" class="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">No access records found.</td></tr>
+                    <tr><td colspan="8" class="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">{{ __('No access records found.') }}</td></tr>
                 @endforelse
             </tbody>
         </table>
@@ -222,13 +222,13 @@
             <div class="space-y-6">
                 <div class="flex flex-col justify-between gap-3 md:flex-row md:items-start">
                     <div class="min-w-0">
-                        <flux:heading level="2" size="lg">Access Activity</flux:heading>
+                        <flux:heading level="2" size="lg">{{ __('Access Activity') }}</flux:heading>
 
                         @if (! $editingMacAddress)
                             <flux:text class="mt-2 text-sm text-zinc-500 dark:text-zinc-400">
                                 {{ $selectedSubscription->mac_address }} on {{ $selectedSubscription->shop?->name ?? 'Deleted shop' }}
                                 <button type="button" class="ml-2 text-xs font-medium underline decoration-zinc-300 underline-offset-4 text-blue-600 dark:text-blue-400" wire:click="startEditingMacAddress">
-                                    Change device
+                                    {{ __('Change device') }}
                                 </button>
                             </flux:text>
 
@@ -243,7 +243,7 @@
                             --}}
                             @if ($selectedSubscription->device_hostname)
                                 <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                                    Device name: <span class="font-medium text-zinc-700 dark:text-zinc-300">{{ $selectedSubscription->device_hostname }}</span>
+                                    {{ __('Device name:') }} <span class="font-medium text-zinc-700 dark:text-zinc-300">{{ $selectedSubscription->device_hostname }}</span>
                                 </p>
                             @endif
 
@@ -256,7 +256,7 @@
                             --}}
                             @if ($selectedSubscription->mac_auto_recovered_at)
                                 <p class="mt-1 text-xs text-amber-700 dark:text-amber-500">
-                                    Auto-recovered from {{ $selectedSubscription->mac_recovered_from }} {{ $selectedSubscription->mac_auto_recovered_at->diffForHumans() }} ({{ $selectedSubscription->mac_auto_recovered_at->displayTz()->format('M j, Y g:i A') }})
+                                    {{ __('Auto-recovered from :mac :time', ['mac' => $selectedSubscription->mac_recovered_from, 'time' => $selectedSubscription->mac_auto_recovered_at->diffForHumans()]) }} ({{ $selectedSubscription->mac_auto_recovered_at->displayTz()->format('M j, Y g:i A') }})
                                 </p>
                             @endif
                         @else
@@ -269,17 +269,17 @@
                             --}}
                             <div class="mt-2">
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <flux:input wire:model="newMacAddress" placeholder="AA:BB:CC:DD:EE:FF" size="sm" class="w-48" />
+                                    <flux:input wire:model="newMacAddress" placeholder="{{ __('AA:BB:CC:DD:EE:FF') }}" size="sm" class="w-48" />
                                     <flux:button type="button" size="sm" variant="primary" wire:click="changeMacAddress" wire:loading.attr="disabled" wire:target="changeMacAddress">
-                                        Save
+                                        {{ __('Save') }}
                                     </flux:button>
                                     <flux:button type="button" size="sm" variant="ghost" wire:click="$set('editingMacAddress', false)">
-                                        Cancel
+                                        {{ __('Cancel') }}
                                     </flux:button>
                                 </div>
                                 <flux:error name="newMacAddress" />
                                 <p class="mt-1 text-xs text-zinc-400 dark:text-zinc-500">
-                                    Use this if the customer's phone presented a new (randomized) MAC and they're being asked to pay again for access they already own.
+                                    {{ __('Use this if the customer\'s phone presented a new (randomized) MAC and they\'re being asked to pay again for access they already own.') }}
                                 </p>
                             </div>
                         @endif
@@ -292,10 +292,10 @@
 
                 <section class="grid gap-3 md:grid-cols-4">
                     @foreach ([
-                        ['label' => 'Total transfer', 'value' => $formatBytes($usage['total_bytes'])],
-                        ['label' => 'Download', 'value' => $formatBytes($usage['download_bytes'])],
-                        ['label' => 'Upload', 'value' => $formatBytes($usage['upload_bytes'])],
-                        ['label' => 'RADIUS sessions', 'value' => number_format($usage['session_count'])],
+                        ['label' => __('Total transfer'), 'value' => $formatBytes($usage['total_bytes'])],
+                        ['label' => __('Download'), 'value' => $formatBytes($usage['download_bytes'])],
+                        ['label' => __('Upload'), 'value' => $formatBytes($usage['upload_bytes'])],
+                        ['label' => __('RADIUS sessions'), 'value' => number_format($usage['session_count'])],
                     ] as $stat)
                         <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 p-4">
                             <p class="text-xs font-medium uppercase text-zinc-500 dark:text-zinc-400">{{ $stat['label'] }}</p>
@@ -306,43 +306,43 @@
 
                 <section class="grid gap-3 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-4 text-sm md:grid-cols-2">
                     <div>
-                        <p class="text-xs font-medium uppercase text-zinc-500 dark:text-zinc-400">Package</p>
+                        <p class="text-xs font-medium uppercase text-zinc-500 dark:text-zinc-400">{{ __('Package') }}</p>
                         <p class="mt-1 font-medium">{{ $selectedSubscription->package?->name ?? 'Deleted package' }}</p>
                         <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ $selectedSubscription->package?->speed_limit_profile ?: 'No bandwidth profile' }}</p>
                     </div>
                     <div>
-                        <p class="text-xs font-medium uppercase text-zinc-500 dark:text-zinc-400">Access window</p>
+                        <p class="text-xs font-medium uppercase text-zinc-500 dark:text-zinc-400">{{ __('Access window') }}</p>
                         <p class="mt-1 font-medium">{{ $selectedSubscription->starts_at->displayTz()->format('M j, Y g:i A') }} - {{ $selectedSubscription->expires_at->displayTz()->format('M j, Y g:i A') }}</p>
                     </div>
                     <div>
-                        <p class="text-xs font-medium uppercase text-zinc-500 dark:text-zinc-400">Source</p>
+                        <p class="text-xs font-medium uppercase text-zinc-500 dark:text-zinc-400">{{ __('Source') }}</p>
                         <p class="mt-1 font-medium">{{ $selectedSubscription->payment ? 'Paid' : 'Test' }}</p>
                         @if ($selectedSubscription->payment)
                             <p class="mt-1 font-mono text-xs text-zinc-500 dark:text-zinc-400">{{ $selectedSubscription->payment->tx_ref }}</p>
                         @endif
                     </div>
                     <div>
-                        <p class="text-xs font-medium uppercase text-zinc-500 dark:text-zinc-400">Tenant</p>
+                        <p class="text-xs font-medium uppercase text-zinc-500 dark:text-zinc-400">{{ __('Tenant') }}</p>
                         <p class="mt-1 font-medium">{{ $selectedSubscription->shop?->tenant?->company_name ?? 'Unknown tenant' }}</p>
                     </div>
                 </section>
 
                 <section class="overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900">
                     <div class="border-b border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-4 py-3">
-                        <h3 class="font-semibold">RADIUS accounting sessions</h3>
-                        <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Only sessions whose start time falls inside this access window are included.</p>
+                        <h3 class="font-semibold">{{ __('RADIUS accounting sessions') }}</h3>
+                        <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ __('Only sessions whose start time falls inside this access window are included.') }}</p>
                     </div>
 
                     <div class="overflow-x-auto overflow-y-hidden">
                         <table class="min-w-[760px] w-full text-left text-sm">
                             <thead class="border-b border-zinc-200 dark:border-zinc-700 text-zinc-500 dark:text-zinc-400">
                                 <tr>
-                                    <th class="px-4 py-3 font-medium">Session</th>
-                                    <th class="px-4 py-3 font-medium">Router / IP</th>
-                                    <th class="px-4 py-3 font-medium">Started</th>
-                                    <th class="px-4 py-3 font-medium">Updated / Stopped</th>
-                                    <th class="px-4 py-3 text-right font-medium">Transfer</th>
-                                    <th class="px-4 py-3 font-medium">End reason</th>
+                                    <th class="px-4 py-3 font-medium">{{ __('Session') }}</th>
+                                    <th class="px-4 py-3 font-medium">{{ __('Router / IP') }}</th>
+                                    <th class="px-4 py-3 font-medium">{{ __('Started') }}</th>
+                                    <th class="px-4 py-3 font-medium">{{ __('Updated / Stopped') }}</th>
+                                    <th class="px-4 py-3 text-right font-medium">{{ __('Transfer') }}</th>
+                                    <th class="px-4 py-3 font-medium">{{ __('End reason') }}</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -375,7 +375,7 @@
                                 @empty
                                     <tr>
                                         <td colspan="6" class="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">
-                                            No RADIUS accounting sessions were found for this access window.
+                                            {{ __('No RADIUS accounting sessions were found for this access window.') }}
                                         </td>
                                     </tr>
                                 @endforelse
@@ -385,7 +385,7 @@
                 </section>
 
                 <div class="flex justify-end">
-                    <flux:button type="button" variant="outline" wire:click="closeInspect">Close</flux:button>
+                    <flux:button type="button" variant="outline" wire:click="closeInspect">{{ __('Close') }}</flux:button>
                 </div>
             </div>
         @endif

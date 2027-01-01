@@ -127,10 +127,10 @@ class PppoeSubscribersIndex extends Component
 
         if ($subscriber) {
             $subscribers->update($subscriber, $data, auth()->user());
-            $this->savedMessage = 'PPPoE subscriber updated and synced to RADIUS.';
+            $this->savedMessage = __('PPPoE subscriber updated and synced to RADIUS.');
         } else {
             $subscribers->create($data, auth()->user());
-            $this->savedMessage = 'PPPoE subscriber created and synced to RADIUS.';
+            $this->savedMessage = __('PPPoE subscriber created and synced to RADIUS.');
         }
 
         $this->showFormModal = false;
@@ -157,7 +157,7 @@ class PppoeSubscribersIndex extends Component
 
         $this->showDeleteModal = false;
         $this->deletingSubscriberId = null;
-        $this->savedMessage = 'PPPoE subscriber removed from RADIUS.';
+        $this->savedMessage = __('PPPoE subscriber removed from RADIUS.');
     }
 
     public function renew(int $subscriberId, PppoeSubscriberManagementService $subscribers): void
@@ -165,7 +165,7 @@ class PppoeSubscribersIndex extends Component
         $subscriber = PppoeSubscriber::with('package')->findOrFail($subscriberId);
         $subscribers->renew($subscriber, auth()->user());
 
-        $this->savedMessage = 'PPPoE subscriber renewed and synced to RADIUS.';
+        $this->savedMessage = __('PPPoE subscriber renewed and synced to RADIUS.');
     }
 
     public function sync(int $subscriberId, PppoeSubscriberManagementService $subscribers): void
@@ -173,7 +173,7 @@ class PppoeSubscribersIndex extends Component
         $subscriber = PppoeSubscriber::with('package')->findOrFail($subscriberId);
         $subscribers->sync($subscriber, auth()->user());
 
-        $this->savedMessage = 'PPPoE subscriber synced to RADIUS.';
+        $this->savedMessage = __('PPPoE subscriber synced to RADIUS.');
     }
 
     public function syncUnsynced(PppoeSubscriberManagementService $subscribers): void

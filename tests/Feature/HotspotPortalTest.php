@@ -59,6 +59,8 @@ class HotspotPortalTest extends TestCase
             'tenant_id' => $tenant->id,
             'name' => 'Demo Shop',
             'allow_test_access' => true,
+            'flutterwave_client_id' => 'client-id',
+            'flutterwave_client_secret' => 'client-secret',
         ]);
 
         Router::create([
@@ -283,6 +285,7 @@ class HotspotPortalTest extends TestCase
     public function test_portal_shows_optional_phone_and_email_fields_when_the_shop_enables_them(): void
     {
         [$router, $package] = $this->routerWithPackage();
+        $this->withConfiguredGateway($router->shop);
         $router->shop->update([
             'collect_customer_phone' => true,
             'collect_customer_email' => true,
@@ -311,6 +314,7 @@ class HotspotPortalTest extends TestCase
     public function test_portal_shows_only_the_one_field_the_shop_enabled(): void
     {
         [$router, $package] = $this->routerWithPackage();
+        $this->withConfiguredGateway($router->shop);
         $router->shop->update(['collect_customer_phone' => true]);
 
         $this->get('/hotspot/portal?mac=AA:BB:CC:DD:EE:FF&nasid='.$router->nas_identifier)
@@ -331,6 +335,7 @@ class HotspotPortalTest extends TestCase
     public function test_portal_marks_phone_field_as_required_and_shows_it_without_optional_label(): void
     {
         [$router, $package] = $this->routerWithPackage();
+        $this->withConfiguredGateway($router->shop);
         $router->shop->update([
             'collect_customer_phone' => true,
             'require_customer_phone' => true,
@@ -441,6 +446,7 @@ class HotspotPortalTest extends TestCase
         $tenant = Tenant::create([
             'company_name' => 'Demo ISP',
             'owner_email' => 'owner@example.com',
+            'payment_gateway_settings' => ['paystack' => ['secret_key' => 'sk_test_demo']],
         ]);
 
         $shop = Shop::create([
@@ -533,6 +539,7 @@ class HotspotPortalTest extends TestCase
     public function test_portal_still_shows_generic_portal_when_mac_is_not_a_pos_device(): void
     {
         [$router] = $this->routerWithPackage();
+        $this->withConfiguredGateway($router->shop);
 
         $this->get('/hotspot/portal?mac=AA:BB:CC:DD:EE:FF&nasid=demo-router')
             ->assertOk()
@@ -4324,6 +4331,12 @@ class HotspotPortalTest extends TestCase
         ])
             ->assertOk()
             ->assertSee('Manual bank transfer is selected for this shop, but bank name, account name, or account number is missing');
+    }
+
+    /** The pay button only shows once a shop has a gateway it can charge through. */
+    private function withConfiguredGateway(Shop $shop): void
+    {
+        $shop->update(['flutterwave_client_id' => 'client-id', 'flutterwave_client_secret' => 'client-secret']);
     }
 
     private function routerWithPackage(array $tenantOverrides = []): array

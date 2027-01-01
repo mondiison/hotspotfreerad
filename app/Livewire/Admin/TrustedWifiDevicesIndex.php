@@ -104,10 +104,10 @@ class TrustedWifiDevicesIndex extends Component
 
         if ($device) {
             $devices->update($device, $data, auth()->user());
-            $this->savedMessage = 'Trusted device updated and synced to RADIUS.';
+            $this->savedMessage = __('Trusted device updated and synced to RADIUS.');
         } else {
             $devices->create($data, auth()->user());
-            $this->savedMessage = 'Trusted device registered and synced to RADIUS.';
+            $this->savedMessage = __('Trusted device registered and synced to RADIUS.');
         }
 
         $this->showFormModal = false;
@@ -120,7 +120,7 @@ class TrustedWifiDevicesIndex extends Component
         $device = TrustedWifiDevice::findOrFail($deviceId);
         $devices->sync($device, auth()->user());
 
-        $this->savedMessage = 'Trusted device synced to RADIUS.';
+        $this->savedMessage = __('Trusted device synced to RADIUS.');
     }
 
     public function confirmDelete(int $deviceId): void
@@ -142,7 +142,7 @@ class TrustedWifiDevicesIndex extends Component
 
         $this->showDeleteModal = false;
         $this->deletingDeviceId = null;
-        $this->savedMessage = 'Trusted device removed.';
+        $this->savedMessage = __('Trusted device removed.');
     }
 
     public function clearFilters(): void
