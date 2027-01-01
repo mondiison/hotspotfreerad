@@ -1,7 +1,7 @@
 <x-layouts.admin
-    title="Billing"
-    heading="Billing"
-    subheading="Platform subscriptions are separate from hotspot customer payments."
+    title="{{ __('Billing') }}"
+    heading="{{ __('Billing') }}"
+    subheading="{{ __('Platform subscriptions are separate from hotspot customer payments.') }}"
 >
     <section class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-sm">
@@ -34,10 +34,10 @@
         </div>
 
         <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-sm">
-            <h2 class="text-base font-semibold">Platform URLs</h2>
-            <p class="mt-1 text-sm leading-6 text-zinc-500 dark:text-zinc-400">Use these only on the MMS Radius platform gateway account.</p>
+            <h2 class="text-base font-semibold">{{ __('Platform URLs') }}</h2>
+            <p class="mt-1 text-sm leading-6 text-zinc-500 dark:text-zinc-400">{{ __('Use these only on the MMS Radius platform gateway account.') }}</p>
 
-            @foreach ([['label' => 'Billing webhook', 'url' => $platformWebhookUrl], ['label' => 'Billing callback', 'url' => $platformCallbackUrl]] as $endpoint)
+            @foreach ([['label' => __('Billing webhook'), 'url' => $platformWebhookUrl], ['label' => __('Billing callback'), 'url' => $platformCallbackUrl]] as $endpoint)
                 <div class="mt-4">
                     <div class="flex items-center justify-between gap-2">
                         <p class="text-xs font-semibold uppercase text-zinc-500 dark:text-zinc-400">{{ $endpoint['label'] }}</p>
@@ -46,8 +46,8 @@
                             class="text-xs font-semibold text-zinc-950 dark:text-zinc-100 underline decoration-zinc-300 underline-offset-4"
                             x-data="{ copied: false }"
                             x-on:click="navigator.clipboard?.writeText('{{ $endpoint['url'] }}'); copied = true; setTimeout(() => copied = false, 1400)"
-                            x-text="copied ? 'Copied' : 'Copy'"
-                        >Copy</button>
+                            x-text="copied ? @js(__('Copied')) : @js(__('Copy'))"
+                        >{{ __('Copy') }}</button>
                     </div>
                     <div class="mt-2 max-w-full overflow-x-auto rounded-md bg-zinc-950 px-3 py-2 font-mono text-xs text-white">
                         <span class="whitespace-nowrap">{{ $endpoint['url'] }}</span>
@@ -59,11 +59,11 @@
 
     <section class="mt-5 grid gap-4 md:grid-cols-5">
         @foreach ([
-            ['label' => 'Billing payments', 'value' => number_format($platformPaymentSummary['count']), 'hint' => 'Platform checkout attempts'],
-            ['label' => 'Successful', 'value' => number_format($platformPaymentSummary['successful']), 'hint' => 'Confirmed subscription payments'],
-            ['label' => 'Pending', 'value' => number_format($platformPaymentSummary['pending']), 'hint' => 'Awaiting webhook or callback'],
-            ['label' => 'Failed', 'value' => number_format($platformPaymentSummary['failed']), 'hint' => 'Failed or mismatched verification'],
-            ['label' => 'Revenue', 'value' => 'NGN '.number_format($platformPaymentSummary['revenue'], 2), 'hint' => 'Successful platform billing'],
+            ['label' => __('Billing payments'), 'value' => number_format($platformPaymentSummary['count']), 'hint' => __('Platform checkout attempts')],
+            ['label' => __('Successful'), 'value' => number_format($platformPaymentSummary['successful']), 'hint' => __('Confirmed subscription payments')],
+            ['label' => __('Pending'), 'value' => number_format($platformPaymentSummary['pending']), 'hint' => __('Awaiting webhook or callback')],
+            ['label' => __('Failed'), 'value' => number_format($platformPaymentSummary['failed']), 'hint' => __('Failed or mismatched verification')],
+            ['label' => __('Revenue'), 'value' => 'NGN '.number_format($platformPaymentSummary['revenue'], 2), 'hint' => __('Successful platform billing')],
         ] as $stat)
             <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-sm">
                 <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">{{ $stat['label'] }}</p>
@@ -79,7 +79,7 @@
         </div>
 
         <div class="mt-6">
-            <h2 class="mb-3 font-semibold">Coupons</h2>
+            <h2 class="mb-3 font-semibold">{{ __('Coupons') }}</h2>
             <livewire:admin.coupons-manager />
         </div>
 
@@ -96,15 +96,15 @@
         </section>
 
         <section class="mt-6 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5">
-            <h2 class="font-semibold">Assign Tenant Subscription</h2>
-            <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Use this for manual billing status when a tenant is trialing, paid offline, or gateway checkout needs admin correction.</p>
+            <h2 class="font-semibold">{{ __('Assign Tenant Subscription') }}</h2>
+            <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{{ __('Use this for manual billing status when a tenant is trialing, paid offline, or gateway checkout needs admin correction.') }}</p>
 
             <form method="POST" action="{{ route('admin.billing.subscriptions.store') }}" class="mt-5 grid gap-4 md:grid-cols-3">
                 @csrf
                 <flux:field>
-                    <flux:label>Tenant</flux:label>
+                    <flux:label>{{ __('Tenant') }}</flux:label>
                     <flux:select name="tenant_id" required>
-                        <option value="">Select tenant</option>
+                        <option value="">{{ __('Select tenant') }}</option>
                         @foreach ($tenants as $tenantOption)
                             <option value="{{ $tenantOption->id }}" @selected(old('tenant_id') == $tenantOption->id)>{{ $tenantOption->company_name }}</option>
                         @endforeach
@@ -113,9 +113,9 @@
                 </flux:field>
 
                 <flux:field>
-                    <flux:label>Billing plan</flux:label>
+                    <flux:label>{{ __('Billing plan') }}</flux:label>
                     <flux:select name="billing_plan_id" required>
-                        <option value="">Select plan</option>
+                        <option value="">{{ __('Select plan') }}</option>
                         @foreach ($plans as $plan)
                             <option value="{{ $plan->id }}" @selected(old('billing_plan_id') == $plan->id)>{{ $plan->name }} - {{ $plan->currency }} {{ number_format($plan->monthly_price, 2) }}</option>
                         @endforeach
@@ -124,7 +124,7 @@
                 </flux:field>
 
                 <flux:field>
-                    <flux:label>Status</flux:label>
+                    <flux:label>{{ __('Status') }}</flux:label>
                     <flux:select name="status" required>
                         @foreach (['trialing', 'active', 'past_due', 'canceled'] as $status)
                             <option value="{{ $status }}" @selected(old('status', 'trialing') === $status)>{{ str_replace('_', ' ', ucfirst($status)) }}</option>
@@ -134,43 +134,43 @@
                 </flux:field>
 
                 <flux:field>
-                    <flux:label>Trial ends</flux:label>
+                    <flux:label>{{ __('Trial ends') }}</flux:label>
                     <flux:input type="datetime-local" name="trial_ends_at" value="{{ old('trial_ends_at') }}" />
                     <flux:error name="trial_ends_at" />
                 </flux:field>
 
                 <flux:field>
-                    <flux:label>Period starts</flux:label>
+                    <flux:label>{{ __('Period starts') }}</flux:label>
                     <flux:input type="datetime-local" name="current_period_starts_at" value="{{ old('current_period_starts_at') }}" />
                     <flux:error name="current_period_starts_at" />
                 </flux:field>
 
                 <flux:field>
-                    <flux:label>Period ends</flux:label>
+                    <flux:label>{{ __('Period ends') }}</flux:label>
                     <flux:input type="datetime-local" name="current_period_ends_at" value="{{ old('current_period_ends_at') }}" />
                     <flux:error name="current_period_ends_at" />
                 </flux:field>
 
                 <div class="md:col-span-3">
-                    <flux:button type="submit" variant="primary" icon="check">Record Subscription</flux:button>
+                    <flux:button type="submit" variant="primary" icon="check">{{ __('Record Subscription') }}</flux:button>
                 </div>
             </form>
         </section>
 
         <section class="mt-6 overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900">
             <div class="border-b border-zinc-200 dark:border-zinc-700 px-4 py-3">
-                <h2 class="font-semibold">Tenant Billing History</h2>
+                <h2 class="font-semibold">{{ __('Tenant Billing History') }}</h2>
             </div>
             <div class="overflow-x-auto overflow-y-hidden">
             <table class="min-w-[760px] w-full text-left text-sm">
                 <thead class="bg-zinc-50 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
                     <tr>
-                        <th class="px-4 py-3 font-medium">Tenant</th>
-                        <th class="px-4 py-3 font-medium">Plan</th>
-                        <th class="px-4 py-3 font-medium">Status</th>
-                        <th class="px-4 py-3 font-medium">Amount</th>
-                        <th class="px-4 py-3 font-medium">Current period</th>
-                        <th class="px-4 py-3 font-medium text-right">Action</th>
+                        <th class="px-4 py-3 font-medium">{{ __('Tenant') }}</th>
+                        <th class="px-4 py-3 font-medium">{{ __('Plan') }}</th>
+                        <th class="px-4 py-3 font-medium">{{ __('Status') }}</th>
+                        <th class="px-4 py-3 font-medium">{{ __('Amount') }}</th>
+                        <th class="px-4 py-3 font-medium">{{ __('Current period') }}</th>
+                        <th class="px-4 py-3 font-medium text-right">{{ __('Action') }}</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -189,7 +189,7 @@
                                 @php($editBag = $errors->getBag('editSubscription'.$subscription->id))
                                 @php($editModal = 'edit-subscription-'.$subscription->id)
                                 <flux:modal.trigger :name="$editModal">
-                                    <flux:button size="sm" variant="ghost" icon="pencil-square">Edit</flux:button>
+                                    <flux:button size="sm" variant="ghost" icon="pencil-square">{{ __('Edit') }}</flux:button>
                                 </flux:modal.trigger>
 
                                 <flux:modal :name="$editModal" class="w-full max-w-lg text-left">
@@ -198,12 +198,12 @@
                                         @csrf
                                         @method('PUT')
                                         <div>
-                                            <flux:heading size="lg">Edit subscription</flux:heading>
+                                            <flux:heading size="lg">{{ __('Edit subscription') }}</flux:heading>
                                             <flux:text class="mt-1">{{ $subscription->tenant->company_name }} &middot; {{ $subscription->billingPlan->name }}</flux:text>
                                         </div>
 
                                         <flux:field>
-                                            <flux:label>Status</flux:label>
+                                            <flux:label>{{ __('Status') }}</flux:label>
                                             <flux:select name="status" required>
                                                 @foreach (['trialing', 'active', 'past_due', 'canceled'] as $status)
                                                     <option value="{{ $status }}" @selected(($editBag->any() ? old('status') : $subscription->status) === $status)>{{ str_replace('_', ' ', ucfirst($status)) }}</option>
@@ -223,16 +223,16 @@
 
                                         <div class="flex justify-end gap-2">
                                             <flux:modal.close>
-                                                <flux:button type="button" variant="ghost">Cancel</flux:button>
+                                                <flux:button type="button" variant="ghost">{{ __('Cancel') }}</flux:button>
                                             </flux:modal.close>
-                                            <flux:button type="submit" variant="primary" icon="check">Save changes</flux:button>
+                                            <flux:button type="submit" variant="primary" icon="check">{{ __('Save changes') }}</flux:button>
                                         </div>
                                     </form>
                                 </flux:modal>
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">No platform billing subscriptions yet.</td></tr>
+                        <tr><td colspan="6" class="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">{{ __('No platform billing subscriptions yet.') }}</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -243,20 +243,20 @@
 
         <section class="mt-6 overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900">
             <div class="border-b border-zinc-200 dark:border-zinc-700 px-4 py-3">
-                <h2 class="font-semibold">Platform Payment Ledger</h2>
-                <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Tenant subscription checkout attempts and confirmations.</p>
+                <h2 class="font-semibold">{{ __('Platform Payment Ledger') }}</h2>
+                <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{{ __('Tenant subscription checkout attempts and confirmations.') }}</p>
             </div>
             <div class="overflow-x-auto overflow-y-hidden">
                 <table class="min-w-[900px] w-full text-left text-sm">
                     <thead class="bg-zinc-50 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
                         <tr>
-                            <th class="px-4 py-3 font-medium">Reference</th>
-                            <th class="px-4 py-3 font-medium">Tenant</th>
-                            <th class="px-4 py-3 font-medium">Plan</th>
-                            <th class="px-4 py-3 font-medium">Status</th>
-                            <th class="px-4 py-3 text-right font-medium">Amount</th>
-                            <th class="px-4 py-3 text-right font-medium">Paid</th>
-                            <th class="px-4 py-3 text-right font-medium">Action</th>
+                            <th class="px-4 py-3 font-medium">{{ __('Reference') }}</th>
+                            <th class="px-4 py-3 font-medium">{{ __('Tenant') }}</th>
+                            <th class="px-4 py-3 font-medium">{{ __('Plan') }}</th>
+                            <th class="px-4 py-3 font-medium">{{ __('Status') }}</th>
+                            <th class="px-4 py-3 text-right font-medium">{{ __('Amount') }}</th>
+                            <th class="px-4 py-3 text-right font-medium">{{ __('Paid') }}</th>
+                            <th class="px-4 py-3 text-right font-medium">{{ __('Action') }}</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -280,17 +280,17 @@
                                         <form method="POST" action="{{ route('admin.billing.payments.verify', $payment) }}" x-data="{ verifying: false }" @submit="verifying = true">
                                             @csrf
                                             <flux:button type="submit" size="sm" variant="outline" icon="arrow-path" ::disabled="verifying">
-                                                <span x-show="!verifying">Verify</span>
-                                                <span x-show="verifying" x-cloak>Checking...</span>
+                                                <span x-show="!verifying">{{ __('Verify') }}</span>
+                                                <span x-show="verifying" x-cloak>{{ __('Checking...') }}</span>
                                             </flux:button>
                                         </form>
                                     @else
-                                        <span class="text-xs text-zinc-400 dark:text-zinc-500">Confirmed</span>
+                                        <span class="text-xs text-zinc-400 dark:text-zinc-500">{{ __('Confirmed') }}</span>
                                     @endif
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="7" class="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">No platform billing payments yet.</td></tr>
+                            <tr><td colspan="7" class="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">{{ __('No platform billing payments yet.') }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -305,20 +305,20 @@
                 {{ $currentSubscription?->billingPlan?->name ?? 'No platform plan assigned' }}
             </h2>
             <p class="mt-2 max-w-2xl text-sm leading-6 text-zinc-600 dark:text-zinc-400">
-                This is your SaaS subscription to the hotspot platform. It is separate from your hotspot customer payments, which settle into the gateway account configured on each shop.
+                {{ __('This is your SaaS subscription to the hotspot platform. It is separate from your hotspot customer payments, which settle into the gateway account configured on each shop.') }}
             </p>
 
             <dl class="mt-6 grid gap-4 md:grid-cols-3">
                 <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 p-4">
-                    <dt class="text-sm text-zinc-500 dark:text-zinc-400">Status</dt>
+                    <dt class="text-sm text-zinc-500 dark:text-zinc-400">{{ __('Status') }}</dt>
                     <dd class="mt-1 font-semibold">{{ $currentSubscription ? str_replace('_', ' ', ucfirst($currentSubscription->status)) : 'Not assigned' }}</dd>
                 </div>
                 <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 p-4">
-                    <dt class="text-sm text-zinc-500 dark:text-zinc-400">Monthly amount</dt>
+                    <dt class="text-sm text-zinc-500 dark:text-zinc-400">{{ __('Monthly amount') }}</dt>
                     <dd class="mt-1 font-semibold">{{ $currentSubscription ? $currentSubscription->currency.' '.number_format($currentSubscription->amount, 2) : 'Pending' }}</dd>
                 </div>
                 <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 p-4">
-                    <dt class="text-sm text-zinc-500 dark:text-zinc-400">Renews</dt>
+                    <dt class="text-sm text-zinc-500 dark:text-zinc-400">{{ __('Renews') }}</dt>
                     <dd class="mt-1 font-semibold">{{ $currentSubscription?->current_period_ends_at?->displayTz()->format('M j, Y') ?? 'Not set' }}</dd>
                 </div>
             </dl>
@@ -332,24 +332,24 @@
         <section class="mt-6 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-6" x-data="{ couponCode: @js(old('coupon_code', request('coupon', $renewalOffer['code'] ?? ''))) }">
             <div class="flex flex-col justify-between gap-3 md:flex-row md:items-start">
                 <div>
-                    <h2 class="font-semibold">Choose Platform Plan</h2>
-                    <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Pay the platform subscription from here. Hotspot customer collections remain on your shop's selected tenant gateway.</p>
+                    <h2 class="font-semibold">{{ __('Choose Platform Plan') }}</h2>
+                    <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{{ __('Pay the platform subscription from here. Hotspot customer collections remain on your shop\'s selected tenant gateway.') }}</p>
                 </div>
                 @unless ($platformFlutterwaveConfigured)
-                    <flux:badge color="amber">Platform gateway not ready</flux:badge>
+                    <flux:badge color="amber">{{ __('Platform gateway not ready') }}</flux:badge>
                 @endunless
             </div>
 
             @if ($renewalOffer)
                 <div class="mt-4 rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900 dark:border-teal-900 dark:bg-teal-950/30 dark:text-teal-200">
-                    Renewal offer: use code <strong class="font-mono">{{ $renewalOffer['code'] }}</strong> for {{ $renewalOffer['summary'] }}. It's filled in below.
+                    {{ __('Renewal offer: use code') }} <strong class="font-mono">{{ $renewalOffer['code'] }}</strong> for {{ $renewalOffer['summary'] }}. It's filled in below.
                 </div>
             @endif
 
             <div class="mt-4 max-w-xs">
                 <flux:field>
-                    <flux:label>Have a coupon code?</flux:label>
-                    <flux:input x-model="couponCode" icon="ticket" placeholder="e.g. WELCOME20" />
+                    <flux:label>{{ __('Have a coupon code?') }}</flux:label>
+                    <flux:input x-model="couponCode" icon="ticket" placeholder="{{ __('e.g. WELCOME20') }}" />
                     @error('coupon_code')
                         <flux:error>{{ $message }}</flux:error>
                     @enderror
@@ -366,7 +366,7 @@
                                 <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{{ $planCharge['currency'] }} {{ number_format($planCharge['amount'], 2) }} / month</p>
                             </div>
                             @if ($currentSubscription?->billing_plan_id === $plan->id && $currentSubscription?->status === 'active')
-                                <flux:badge color="emerald" size="sm">Current</flux:badge>
+                                <flux:badge color="emerald" size="sm">{{ __('Current') }}</flux:badge>
                             @endif
                         </div>
                         @if ($plan->features)
@@ -391,16 +391,16 @@
 
         <section class="mt-6 overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900">
             <div class="border-b border-zinc-200 dark:border-zinc-700 px-4 py-3">
-                <h2 class="font-semibold">Billing History</h2>
+                <h2 class="font-semibold">{{ __('Billing History') }}</h2>
             </div>
             <div class="overflow-x-auto overflow-y-hidden">
             <table class="min-w-[640px] w-full text-left text-sm">
                 <thead class="bg-zinc-50 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
                     <tr>
-                        <th class="px-4 py-3 font-medium">Plan</th>
-                        <th class="px-4 py-3 font-medium">Status</th>
-                        <th class="px-4 py-3 font-medium">Amount</th>
-                        <th class="px-4 py-3 font-medium">Period</th>
+                        <th class="px-4 py-3 font-medium">{{ __('Plan') }}</th>
+                        <th class="px-4 py-3 font-medium">{{ __('Status') }}</th>
+                        <th class="px-4 py-3 font-medium">{{ __('Amount') }}</th>
+                        <th class="px-4 py-3 font-medium">{{ __('Period') }}</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -412,7 +412,7 @@
                             <td class="px-4 py-3 text-zinc-500 dark:text-zinc-400">{{ $subscription->current_period_starts_at?->displayTz()->format('M j, Y') ?? 'Not started' }} - {{ $subscription->current_period_ends_at?->displayTz()->format('M j, Y') ?? 'Open' }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="4" class="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">No billing history yet.</td></tr>
+                        <tr><td colspan="4" class="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">{{ __('No billing history yet.') }}</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -423,19 +423,19 @@
 
         <section class="mt-6 overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900">
             <div class="border-b border-zinc-200 dark:border-zinc-700 px-4 py-3">
-                <h2 class="font-semibold">Platform Payment History</h2>
-                <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Your subscription checkout attempts on the platform account.</p>
+                <h2 class="font-semibold">{{ __('Platform Payment History') }}</h2>
+                <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{{ __('Your subscription checkout attempts on the platform account.') }}</p>
             </div>
             <div class="overflow-x-auto overflow-y-hidden">
                 <table class="min-w-[720px] w-full text-left text-sm">
                     <thead class="bg-zinc-50 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
                         <tr>
-                            <th class="px-4 py-3 font-medium">Reference</th>
-                            <th class="px-4 py-3 font-medium">Plan</th>
-                            <th class="px-4 py-3 font-medium">Status</th>
-                            <th class="px-4 py-3 text-right font-medium">Amount</th>
-                            <th class="px-4 py-3 text-right font-medium">Paid</th>
-                            <th class="px-4 py-3 text-right font-medium">Action</th>
+                            <th class="px-4 py-3 font-medium">{{ __('Reference') }}</th>
+                            <th class="px-4 py-3 font-medium">{{ __('Plan') }}</th>
+                            <th class="px-4 py-3 font-medium">{{ __('Status') }}</th>
+                            <th class="px-4 py-3 text-right font-medium">{{ __('Amount') }}</th>
+                            <th class="px-4 py-3 text-right font-medium">{{ __('Paid') }}</th>
+                            <th class="px-4 py-3 text-right font-medium">{{ __('Action') }}</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -458,17 +458,17 @@
                                         <form method="POST" action="{{ route('admin.billing.payments.verify', $payment) }}" x-data="{ verifying: false }" @submit="verifying = true">
                                             @csrf
                                             <flux:button type="submit" size="sm" variant="outline" icon="arrow-path" ::disabled="verifying">
-                                                <span x-show="!verifying">Verify</span>
-                                                <span x-show="verifying" x-cloak>Checking...</span>
+                                                <span x-show="!verifying">{{ __('Verify') }}</span>
+                                                <span x-show="verifying" x-cloak>{{ __('Checking...') }}</span>
                                             </flux:button>
                                         </form>
                                     @else
-                                        <span class="text-xs text-zinc-400 dark:text-zinc-500">Confirmed</span>
+                                        <span class="text-xs text-zinc-400 dark:text-zinc-500">{{ __('Confirmed') }}</span>
                                     @endif
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">No platform billing payments yet.</td></tr>
+                            <tr><td colspan="6" class="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">{{ __('No platform billing payments yet.') }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>

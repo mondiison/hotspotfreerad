@@ -47,7 +47,7 @@ class OfflineBillingPaymentCard extends Component
         ]);
 
         $service->update($data, auth()->user());
-        $this->savedMessage = 'Saved.';
+        $this->savedMessage = __('Saved.');
     }
 
     public function render(OfflineBillingPaymentService $service)

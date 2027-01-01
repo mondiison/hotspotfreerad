@@ -1,7 +1,7 @@
 <x-layouts.admin
-    title="Hotspot Login Template"
-    heading="Hotspot Login Template"
-    subheading="Pick a template and customize how your hotspot login page looks to customers."
+    title="{{ __('Hotspot Login Template') }}"
+    heading="{{ __('Hotspot Login Template') }}"
+    subheading="{{ __('Pick a template and customize how your hotspot login page looks to customers.') }}"
 >
     <livewire:admin.hotspot-template-editor />
 </x-layouts.admin>

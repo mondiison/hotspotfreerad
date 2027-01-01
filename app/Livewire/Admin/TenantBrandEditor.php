@@ -92,7 +92,7 @@ class TenantBrandEditor extends Component
         $this->remove_hero_image = false;
         $this->remove_flyer_image = false;
         $this->clear_slider_images = false;
-        $this->savedMessage = 'Public site brand updated.';
+        $this->savedMessage = __('Public site brand updated.');
         $this->fillFromTenant($this->tenant);
     }
 

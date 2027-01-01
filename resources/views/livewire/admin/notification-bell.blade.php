@@ -1,6 +1,6 @@
 <div>
     <flux:dropdown position="bottom" align="end">
-        <flux:button type="button" variant="ghost" icon="bell" aria-label="Notifications" class="relative">
+        <flux:button type="button" variant="ghost" icon="bell" aria-label="{{ __('Notifications') }}" class="relative">
             @if ($unreadCount > 0)
                 <span class="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-semibold text-white">
                     {{ $unreadCount > 9 ? '9+' : $unreadCount }}
@@ -10,11 +10,11 @@
 
         <flux:popover class="w-80 p-0">
             <div class="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-700 px-4 py-3">
-                <p class="text-sm font-semibold">Notifications</p>
+                <p class="text-sm font-semibold">{{ __('Notifications') }}</p>
                 @if ($unreadCount > 0)
                     <button type="button" wire:click="markAllAsRead" wire:loading.attr="disabled" wire:target="markAllAsRead" class="text-xs font-medium text-blue-600 hover:underline disabled:opacity-50">
-                        <span wire:loading.remove wire:target="markAllAsRead">Mark all read</span>
-                        <span wire:loading wire:target="markAllAsRead">Marking...</span>
+                        <span wire:loading.remove wire:target="markAllAsRead">{{ __('Mark all read') }}</span>
+                        <span wire:loading wire:target="markAllAsRead">{{ __('Marking...') }}</span>
                     </button>
                 @endif
             </div>
@@ -37,7 +37,7 @@
                         </div>
                     </a>
                 @empty
-                    <p class="px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">No notifications yet.</p>
+                    <p class="px-4 py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">{{ __('No notifications yet.') }}</p>
                 @endforelse
             </div>
         </flux:popover>

@@ -1,7 +1,7 @@
 <x-layouts.admin
-    title="Topology"
-    heading="Topology"
-    subheading="Tenant, shop, and router hierarchy. Router status comes from live customer activity, refreshed on load."
+    title="{{ __('Topology') }}"
+    heading="{{ __('Topology') }}"
+    subheading="{{ __('Tenant, shop, and router hierarchy. Router status comes from live customer activity, refreshed on load.') }}"
 >
     <x-app.switcher :items="[['Routers', 'admin.routers.index', 'admin.routers.*'], ['Topology', 'admin.topology.index', 'admin.topology.*']]" />
     <div class="space-y-6">
@@ -67,7 +67,7 @@
             </section>
         @empty
             <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
-                No routers registered yet. Add a shop and router to see the topology here.
+                {{ __('No routers registered yet. Add a shop and router to see the topology here.') }}
             </div>
         @endforelse
     </div>

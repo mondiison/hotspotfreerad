@@ -93,7 +93,7 @@ class HotspotTemplateEditor extends Component
             return;
         }
 
-        $this->designSavedMessage = 'Design saved.';
+        $this->designSavedMessage = __('Design saved.');
     }
 
     public function updatedBackground(HotspotTemplateService $templates): void
@@ -115,7 +115,7 @@ class HotspotTemplateEditor extends Component
 
         $this->background = null;
         $this->backgroundUrl = PortalDesign::resolve($shop, true)['background_url'];
-        $this->designSavedMessage = 'Background uploaded.';
+        $this->designSavedMessage = __('Background uploaded.');
     }
 
     public function removeBackground(HotspotTemplateService $templates): void
@@ -127,7 +127,7 @@ class HotspotTemplateEditor extends Component
 
         $templates->removeBackground($shop);
         $this->backgroundUrl = null;
-        $this->designSavedMessage = 'Background removed.';
+        $this->designSavedMessage = __('Background removed.');
     }
 
     private function currentShop(): ?Shop
@@ -158,7 +158,7 @@ class HotspotTemplateEditor extends Component
         $this->resetValidation();
 
         if (HotspotTemplateCatalog::isPremium($key) && ! $this->premiumUnlocked()) {
-            $this->addError('hotspot_template', 'Upgrade your plan to unlock this template.');
+            $this->addError('hotspot_template', __('Upgrade your plan to unlock this template.'));
 
             return;
         }
@@ -171,7 +171,7 @@ class HotspotTemplateEditor extends Component
         $shop = $this->shops()->firstWhere('id', $this->shopId);
 
         if (! $shop) {
-            $this->addError('hotspot_template', 'Choose a shop first.');
+            $this->addError('hotspot_template', __('Choose a shop first.'));
 
             return;
         }
@@ -191,7 +191,7 @@ class HotspotTemplateEditor extends Component
 
         $shop->refresh();
         $this->hide_powered_by = (bool) $shop->hide_powered_by;
-        $this->savedMessage = 'Hotspot template saved.';
+        $this->savedMessage = __('Hotspot template saved.');
     }
 
     public function premiumUnlocked(): bool

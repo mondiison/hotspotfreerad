@@ -98,7 +98,7 @@ class ContentFilterEditor extends Component
         $this->domains = array_values(array_unique([...$this->domains, ...$added]));
         if (count($this->domains) > ContentFilter::MAX_DOMAINS) {
             $this->domains = array_slice($this->domains, 0, ContentFilter::MAX_DOMAINS);
-            $this->addError('newDomain', 'You can block up to '.ContentFilter::MAX_DOMAINS.' websites.');
+            $this->addError('newDomain', __('You can block up to :count websites.', ['count' => ContentFilter::MAX_DOMAINS]));
         }
         $this->newDomain = '';
         $this->savedMessage = null;
@@ -130,7 +130,7 @@ class ContentFilterEditor extends Component
             return;
         }
 
-        $this->savedMessage = 'Saved. Your routers are being updated.';
+        $this->savedMessage = __('Saved. Your routers are being updated.');
     }
 
     private function loadFromShop(?Shop $shop): void
