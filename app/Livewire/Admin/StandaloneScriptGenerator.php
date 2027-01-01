@@ -184,7 +184,7 @@ class StandaloneScriptGenerator extends Component
                     }
 
                     if ((int) $matches[1] > $value) {
-                        $fail('The WAN port number is higher than the total Ethernet port count.');
+                        $fail(__('The WAN port number is higher than the total Ethernet port count.'));
                     }
                 }],
                 'wireless_interface' => ['required_if:has_wireless,true', 'nullable', 'string', 'max:32'],

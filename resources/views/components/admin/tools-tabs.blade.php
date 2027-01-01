@@ -2,9 +2,9 @@
 
 <div class="mb-5 flex gap-2 border-b border-zinc-200 dark:border-zinc-700">
     @foreach ([
-        'hotspot' => ['label' => 'Hotspot', 'route' => 'admin.tools.script-generator'],
-        'ptp' => ['label' => 'PTP', 'route' => 'admin.tools.ptp-generator'],
-        'pppoe' => ['label' => 'PPPoE', 'route' => 'admin.tools.pppoe-generator'],
+        'hotspot' => ['label' => __('Hotspot'), 'route' => 'admin.tools.script-generator'],
+        'ptp' => ['label' => __('PTP'), 'route' => 'admin.tools.ptp-generator'],
+        'pppoe' => ['label' => __('PPPoE'), 'route' => 'admin.tools.pppoe-generator'],
     ] as $key => $tab)
         <a
             href="{{ route($tab['route']) }}"

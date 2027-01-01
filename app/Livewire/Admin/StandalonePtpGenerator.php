@@ -217,7 +217,7 @@ class StandalonePtpGenerator extends Component
             2 => [
                 'ap_end' => ['required', Rule::in(['radio_a', 'radio_b']), function ($attribute, $value, $fail) {
                     if ($this->link_topology === 'ptmp' && ($this->{$value}['cpe_only'] ?? false)) {
-                        $fail('This radio is CPE-only and can\'t run AP mode for point-to-multipoint -- pick the other radio as the AP/hub end.');
+                        $fail(__('This radio is CPE-only and can\'t run AP mode for point-to-multipoint -- pick the other radio as the AP/hub end.'));
                     }
                 }],
                 'link_mode' => ['required', Rule::in(['routed', 'bridged'])],
@@ -228,7 +228,7 @@ class StandalonePtpGenerator extends Component
                 'radio_b.wireless_interface' => ['required', 'string', 'max:32', 'regex:/^[a-zA-Z-]+\d+$/'],
                 'radio_b.cpe_only' => ['boolean', function ($attribute, $value, $fail) {
                     if ($this->link_topology === 'ptmp' && $value && ($this->radio_a['cpe_only'] ?? false)) {
-                        $fail('Both radios can\'t be CPE-only for a point-to-multipoint AP end -- at least one needs full AP support.');
+                        $fail(__('Both radios can\'t be CPE-only for a point-to-multipoint AP end -- at least one needs full AP support.'));
                     }
                 }],
                 'radio_b.lan_port' => ['nullable', 'string', 'max:32', 'regex:/^[a-zA-Z-]+\d+$/'],
@@ -240,7 +240,7 @@ class StandalonePtpGenerator extends Component
                 'frequency_mode' => ['required', Rule::in(['regulatory-domain', 'superchannel'])],
                 'wireless_protocol' => ['required', Rule::in(['802.11', 'nv2']), function ($attribute, $value, $fail) {
                     if ($value === 'nv2' && ($this->radio_a['ros_version'] !== '6' || $this->radio_b['ros_version'] !== '6')) {
-                        $fail('NV2 needs both radios on RouterOS 6 legacy wireless.');
+                        $fail(__('NV2 needs both radios on RouterOS 6 legacy wireless.'));
                     }
                 }],
                 'hide_ssid' => ['boolean'],
@@ -248,21 +248,21 @@ class StandalonePtpGenerator extends Component
                 'radio_a.band' => ['required', function ($attribute, $value, $fail) {
                     $valid = $this->radio_a['ros_version'] === '6' ? array_keys(self::ROS6_BANDS) : array_keys(self::ROS7_BANDS);
                     if (! in_array($value, $valid, true)) {
-                        $fail('Select a band valid for Radio A\'s RouterOS version.');
+                        $fail(__('Select a band valid for Radio A\'s RouterOS version.'));
                     }
                 }],
                 'radio_a.antenna_gain_dbi' => ['nullable', 'integer', 'min:0', 'max:40'],
                 'radio_b.band' => ['required', function ($attribute, $value, $fail) {
                     $valid = $this->radio_b['ros_version'] === '6' ? array_keys(self::ROS6_BANDS) : array_keys(self::ROS7_BANDS);
                     if (! in_array($value, $valid, true)) {
-                        $fail('Select a band valid for Radio B\'s RouterOS version.');
+                        $fail(__('Select a band valid for Radio B\'s RouterOS version.'));
                     }
                 }],
                 'radio_b.antenna_gain_dbi' => ['nullable', 'integer', 'min:0', 'max:40'],
                 'ssid' => ['required', 'string', 'max:32'],
                 'security_mode' => ['required', Rule::in(['wpa2', 'wpa2_wpa3']), function ($attribute, $value, $fail) {
                     if ($value === 'wpa2_wpa3' && ($this->radio_a['ros_version'] !== '7' || $this->radio_b['ros_version'] !== '7')) {
-                        $fail('Mixed WPA2/WPA3 needs both radios on RouterOS 7.');
+                        $fail(__('Mixed WPA2/WPA3 needs both radios on RouterOS 7.'));
                     }
                 }],
                 'psk' => ['required', 'string', 'min:8', 'max:63'],

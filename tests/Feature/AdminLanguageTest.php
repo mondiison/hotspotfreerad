@@ -108,6 +108,17 @@ class AdminLanguageTest extends TestCase
             ->assertSee('Clients SaaS qui possèdent une ou plusieurs boutiques hotspot.');
     }
 
+    public function test_the_tools_generators_are_translated(): void
+    {
+        $admin = User::factory()->create(['role' => 'super_admin', 'is_active' => true, 'locale' => 'fr']);
+
+        $this->actingAs($admin)
+            ->get(route('admin.tools.ptp-generator'))
+            ->assertOk()
+            ->assertSee('Générateur radio PTP')
+            ->assertSee('Nom de la liaison');
+    }
+
     public function test_the_profile_page_sets_the_language(): void
     {
         $admin = $this->tenantAdmin();

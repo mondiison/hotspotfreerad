@@ -128,7 +128,7 @@ class StandalonePppoeGenerator extends Component
             2 => [
                 'port_roles' => ['required', 'array', function ($attribute, $value, $fail) {
                     if (! in_array('pppoe', $value, true) && ! in_array('lan', $value, true)) {
-                        $fail('Set at least one port to PPPoE clients or Plain LAN.');
+                        $fail(__('Set at least one port to PPPoE clients or Plain LAN.'));
                     }
                 }],
                 'port_roles.*' => ['required', Rule::in(array_keys(StandalonePppoeScriptGenerator::PORT_ROLES))],
@@ -161,7 +161,7 @@ class StandalonePppoeGenerator extends Component
             $planSpeed = (float) ($this->plans[$index][$planField] ?? 0);
 
             if ($value !== null && $value !== '' && (float) $value < $planSpeed) {
-                $fail('Boost must be at least the plan speed ('.$planSpeed.' Mbps).');
+                $fail(__('Boost must be at least the plan speed (:speed Mbps).', ['speed' => $planSpeed]));
             }
         }];
     }
