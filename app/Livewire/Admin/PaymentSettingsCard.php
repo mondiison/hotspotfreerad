@@ -73,9 +73,9 @@ class PaymentSettingsCard extends Component
         $this->payment_gateway = $this->rawPaymentGateway($this->shop);
         $this->gateway_settings = $this->defaultGatewaySettings();
 
-        $this->savedMessage = 'Payment settings updated for '.$this->shop->name.'.';
+        $this->savedMessage = __('Payment settings updated for :shop.', ['shop' => $this->shop->name]);
 
-        session()->flash('status', 'Payment settings updated for '.$this->shop->name.'.');
+        session()->flash('status', __('Payment settings updated for :shop.', ['shop' => $this->shop->name]));
     }
 
     /**
@@ -147,7 +147,7 @@ class PaymentSettingsCard extends Component
         $this->show_bank_transfer_fallback = (bool) $this->shop->show_bank_transfer_fallback;
         $this->bank_transfer_fallback = $this->currentBankTransferFallback();
 
-        $this->bankTransferSavedMessage = 'Bank transfer fallback updated for '.$this->shop->name.'.';
+        $this->bankTransferSavedMessage = __('Bank transfer fallback updated for :shop.', ['shop' => $this->shop->name]);
     }
 
     /**

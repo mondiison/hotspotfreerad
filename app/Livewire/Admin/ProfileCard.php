@@ -66,8 +66,8 @@ class ProfileCard extends Component
             'remove_avatar',
         ]);
 
-        $this->savedMessage = 'Profile updated.';
-        session()->flash('status', 'Profile updated.');
+        $this->savedMessage = __('Profile updated.');
+        session()->flash('status', __('Profile updated.'));
         $activity->log(
             $this->user,
             $passwordChanged ? 'password_updated' : 'profile_updated',
@@ -112,8 +112,8 @@ class ProfileCard extends Component
 
         $this->reset(['avatar', 'remove_avatar']);
 
-        $this->savedMessage = 'Profile photo removed.';
-        session()->flash('status', 'Profile photo removed.');
+        $this->savedMessage = __('Profile photo removed.');
+        session()->flash('status', __('Profile photo removed.'));
         $activity->log($this->user, 'profile_updated', 'Profile photo removed.');
     }
 
@@ -144,7 +144,7 @@ class ProfileCard extends Component
         ]);
 
         if (! $this->user->two_factor_secret || ! $twoFactor->verifyCode($this->user->two_factor_secret, $this->two_factor_code)) {
-            $this->addError('two_factor_code', 'The authentication code is invalid.');
+            $this->addError('two_factor_code', __('The authentication code is invalid.'));
 
             return;
         }
@@ -162,8 +162,8 @@ class ProfileCard extends Component
         $this->twoFactorProvisioningUri = null;
         $this->twoFactorQrCodeSvg = null;
         $this->plainRecoveryCodes = $codes;
-        $this->savedMessage = 'Two-factor authentication is enabled.';
-        session()->flash('status', 'Two-factor authentication is enabled.');
+        $this->savedMessage = __('Two-factor authentication is enabled.');
+        session()->flash('status', __('Two-factor authentication is enabled.'));
         $activity->log($this->user, 'two_factor_enabled', 'Two-factor authentication enabled.');
     }
 
@@ -179,7 +179,7 @@ class ProfileCard extends Component
 
         $this->user->refresh();
         $this->plainRecoveryCodes = $codes;
-        $this->savedMessage = 'Recovery codes regenerated.';
+        $this->savedMessage = __('Recovery codes regenerated.');
         $activity->log($this->user, 'recovery_codes_regenerated', 'Two-factor recovery codes regenerated.');
     }
 
@@ -204,8 +204,8 @@ class ProfileCard extends Component
             'twoFactorQrCodeSvg',
             'plainRecoveryCodes',
         ]);
-        $this->savedMessage = 'Two-factor authentication is disabled.';
-        session()->flash('status', 'Two-factor authentication is disabled.');
+        $this->savedMessage = __('Two-factor authentication is disabled.');
+        session()->flash('status', __('Two-factor authentication is disabled.'));
         $activity->log($this->user, 'two_factor_disabled', 'Two-factor authentication disabled.');
     }
 
@@ -229,7 +229,7 @@ class ProfileCard extends Component
         $deviceName = $token->name;
         $token->delete();
 
-        $this->savedMessage = "Revoked mobile app access for \"{$deviceName}\".";
+        $this->savedMessage = __('Revoked mobile app access for ":device".', ['device' => $deviceName]);
         session()->flash('status', $this->savedMessage);
         app(SecurityActivityService::class)->log($this->user, 'api_device_revoked', "Revoked mobile app access for device \"{$deviceName}\".", ['device_name' => $deviceName]);
     }

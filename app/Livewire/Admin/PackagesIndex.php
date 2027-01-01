@@ -136,10 +136,10 @@ class PackagesIndex extends Component
         try {
             if ($package) {
                 $packages->update($package, $data, auth()->user());
-                $this->savedMessage = 'Package updated and synced to RADIUS profile.';
+                $this->savedMessage = __('Package updated and synced to RADIUS profile.');
             } else {
                 $packages->create($data, auth()->user());
-                $this->savedMessage = 'Package created and synced to RADIUS profile.';
+                $this->savedMessage = __('Package created and synced to RADIUS profile.');
             }
         } catch (ValidationException $exception) {
             foreach ($exception->errors() as $field => $messages) {
@@ -175,7 +175,7 @@ class PackagesIndex extends Component
 
         $this->showDeleteModal = false;
         $this->deletingPackageId = null;
-        $this->savedMessage = 'Package deleted.';
+        $this->savedMessage = __('Package deleted.');
         $this->resetPage();
     }
 

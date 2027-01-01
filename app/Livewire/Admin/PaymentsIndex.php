@@ -146,7 +146,7 @@ class PaymentsIndex extends Component
         )->findOrFail($paymentId);
 
         if ($payment->provider !== PaymentGatewayCatalog::MANUAL_BANK || $payment->status !== 'pending') {
-            $this->dispatch('notify', type: 'warning', message: 'Only pending manual bank transfers can be confirmed here.');
+            $this->dispatch('notify', type: 'warning', message: __('Only pending manual bank transfers can be confirmed here.'));
 
             return;
         }
@@ -178,7 +178,7 @@ class PaymentsIndex extends Component
             return;
         }
 
-        $this->dispatch('notify', type: 'success', message: 'Manual transfer confirmed and hotspot access provisioned.');
+        $this->dispatch('notify', type: 'success', message: __('Manual transfer confirmed and hotspot access provisioned.'));
     }
 
     /**
@@ -201,13 +201,13 @@ class PaymentsIndex extends Component
         )->findOrFail($paymentId);
 
         if ($payment->status !== 'successful') {
-            $this->dispatch('notify', type: 'warning', message: 'Only a successful payment can be reprovisioned.');
+            $this->dispatch('notify', type: 'warning', message: __('Only a successful payment can be reprovisioned.'));
 
             return;
         }
 
         if ($payment->subscription || $payment->voucher || $payment->pppoeSubscriber) {
-            $this->dispatch('notify', type: 'warning', message: 'This payment is already provisioned.');
+            $this->dispatch('notify', type: 'warning', message: __('This payment is already provisioned.'));
 
             return;
         }
@@ -225,7 +225,7 @@ class PaymentsIndex extends Component
                 ],
             ]);
         } catch (\Throwable $exception) {
-            $this->dispatch('notify', type: 'warning', message: 'Could not reprovision this payment: '.$exception->getMessage());
+            $this->dispatch('notify', type: 'warning', message: __('Could not reprovision this payment: :reason', ['reason' => $exception->getMessage()]));
 
             return;
         }
@@ -240,7 +240,7 @@ class PaymentsIndex extends Component
         }
 
         if ($result instanceof PppoeSubscriber) {
-            $this->dispatch('notify', type: 'success', message: 'PPPoE subscriber renewed from this payment.');
+            $this->dispatch('notify', type: 'success', message: __('PPPoE subscriber renewed from this payment.'));
 
             return;
         }
@@ -272,13 +272,13 @@ class PaymentsIndex extends Component
         )->findOrFail($paymentId);
 
         if ($payment->provider === PaymentGatewayCatalog::MANUAL_BANK || $payment->status === 'successful') {
-            $this->dispatch('notify', type: 'warning', message: 'Nothing to verify for this payment.');
+            $this->dispatch('notify', type: 'warning', message: __('Nothing to verify for this payment.'));
 
             return;
         }
 
         if (blank($payment->provider_reference)) {
-            $this->dispatch('notify', type: 'warning', message: PaymentGatewayCatalog::gatewayName($payment->provider).' has not returned a provider reference for this payment yet.');
+            $this->dispatch('notify', type: 'warning', message: __(':gateway has not returned a provider reference for this payment yet.', ['gateway' => PaymentGatewayCatalog::gatewayName($payment->provider)]));
 
             return;
         }
@@ -290,18 +290,18 @@ class PaymentsIndex extends Component
                 $this->paymentResourceType((string) $payment->provider_reference)
             );
         } catch (\Throwable $exception) {
-            $this->dispatch('notify', type: 'warning', message: 'Could not verify this payment: '.$exception->getMessage());
+            $this->dispatch('notify', type: 'warning', message: __('Could not verify this payment: :reason', ['reason' => $exception->getMessage()]));
 
             return;
         }
 
         if (! $subscription) {
-            $this->dispatch('notify', type: 'warning', message: 'Checked '.PaymentGatewayCatalog::gatewayName($payment->provider).' again, but this payment still isn\'t confirmed.');
+            $this->dispatch('notify', type: 'warning', message: __('Checked :gateway again, but this payment still isn\'t confirmed.', ['gateway' => PaymentGatewayCatalog::gatewayName($payment->provider)]));
 
             return;
         }
 
-        $this->dispatch('notify', type: 'success', message: 'Payment verified and hotspot access provisioned.');
+        $this->dispatch('notify', type: 'success', message: __('Payment verified and hotspot access provisioned.'));
     }
 
     /**
@@ -347,9 +347,9 @@ class PaymentsIndex extends Component
         $payment = TenantAccess::scopePayments(Payment::query(), auth()->user())->findOrFail($paymentId);
 
         $this->dispatch('notify', ...match ($cleanup->clean($payment)) {
-            'abandoned' => ['type' => 'success', 'message' => 'Checkout marked as abandoned.'],
-            'recovered' => ['type' => 'success', 'message' => 'This checkout was actually paid. Access has been granted.'],
-            default => ['type' => 'warning', 'message' => 'Could not clean this payment right now. Try again in a moment.'],
+            'abandoned' => ['type' => 'success', 'message' => __('Checkout marked as abandoned.')],
+            'recovered' => ['type' => 'success', 'message' => __('This checkout was actually paid. Access has been granted.')],
+            default => ['type' => 'warning', 'message' => __('Could not clean this payment right now. Try again in a moment.')],
         });
     }
 

@@ -2479,7 +2479,7 @@ class RouterOsConnectionService
                 ->equal('check-certificate', 'no'),
         ];
 
-        return $this->runSteps($router, $steps);
+        return self::explainFetchBlockedByDeviceMode($this->runSteps($router, $steps));
     }
 
     /**
@@ -2594,7 +2594,27 @@ class RouterOsConnectionService
                 ->equal('check-certificate', 'no'),
         ];
 
-        return $this->runSteps($router, $steps);
+        return self::explainFetchBlockedByDeviceMode($this->runSteps($router, $steps));
+    }
+
+    /**
+     * The login page is pushed with /tool fetch, which some boards (e.g. a
+     * hAP ax3, confirmed live 2027-01-01) block through RouterOS's own
+     * device-mode even when Hotspot itself is allowed. RouterOS only says
+     * "not allowed by device-mode", so this adds the actual fix.
+     *
+     * @param  array{success: bool, steps: list<array{label: string, success: bool, error: ?string}>}  $result
+     * @return array{success: bool, steps: list<array{label: string, success: bool, error: ?string}>}
+     */
+    public static function explainFetchBlockedByDeviceMode(array $result): array
+    {
+        foreach ($result['steps'] as $i => $step) {
+            if (! $step['success'] && str_contains((string) $step['error'], 'device-mode')) {
+                $result['steps'][$i]['error'] .= ' -- this router\'s device-mode blocks /tool fetch. On the router console run "/system device-mode update mode=advanced", then power-cycle the router (unplug and replug) within 5 minutes to confirm, and provision again.';
+            }
+        }
+
+        return $result;
     }
 
     private const FRESH_INFRASTRUCTURE_SCRIPT_NAME = 'mms-radius-fresh-infra';

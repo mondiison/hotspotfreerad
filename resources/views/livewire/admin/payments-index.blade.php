@@ -5,17 +5,17 @@
                 type="button"
                 variant="outline"
                 icon="trash"
-                tooltip="Mark every pending checkout with no provider reference (older than 10 minutes) as abandoned"
+                tooltip="{{ __('Mark every pending checkout with no provider reference (older than 10 minutes) as abandoned') }}"
                 wire:click="cleanAllAbandonedPayments"
                 wire:confirm="Mark {{ $noReferenceCount }} checkout(s) with no reference as abandoned? Flutterwave card payments are checked first and granted if they were actually paid."
                 wire:loading.attr="disabled"
                 wire:target="cleanAllAbandonedPayments"
             >
                 <span wire:loading.remove wire:target="cleanAllAbandonedPayments">Clean {{ $noReferenceCount }} no-reference</span>
-                <span wire:loading wire:target="cleanAllAbandonedPayments">Cleaning...</span>
+                <span wire:loading wire:target="cleanAllAbandonedPayments">{{ __('Cleaning...') }}</span>
             </flux:button>
         @endif
-        <flux:button href="{{ route('admin.payments.export', $exportQuery) }}" variant="outline" icon="arrow-down-tray">Export CSV</flux:button>
+        <flux:button href="{{ route('admin.payments.export', $exportQuery) }}" variant="outline" icon="arrow-down-tray">{{ __('Export CSV') }}</flux:button>
     </div>
 
     {{--
@@ -34,13 +34,13 @@
     --}}
     <section class="grid gap-4 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
         @foreach ([
-            ['label' => 'Transactions', 'value' => number_format($summary['count']), 'hint' => 'Matching current filters', 'status' => ''],
-            ['label' => 'Successful', 'value' => number_format($summary['successful_count']), 'hint' => 'Confirmed customer payments', 'status' => 'successful'],
-            ['label' => 'Pending', 'value' => number_format($summary['pending_count']), 'hint' => 'NGN '.number_format($summary['pending_value'], 2).' awaiting confirmation', 'status' => 'pending'],
-            ['label' => 'Failed', 'value' => number_format($summary['failed_count']), 'hint' => 'NGN '.number_format($summary['failed_value'], 2).' not confirmed', 'status' => 'failed'],
-            ['label' => 'Gross Sales', 'value' => 'NGN '.number_format($summary['successful_revenue'], 2), 'hint' => 'Successful customer payments', 'status' => 'successful'],
-            ['label' => 'Platform Commission', 'value' => 'NGN '.number_format($summary['platform_fee'], 2), 'hint' => 'Commission from successful sales', 'status' => 'successful'],
-            ['label' => 'Tenant Net', 'value' => 'NGN '.number_format($summary['tenant_net'], 2), 'hint' => 'Gross sales after commission', 'status' => 'successful'],
+            ['label' => __('Transactions'), 'value' => number_format($summary['count']), 'hint' => __('Matching current filters'), 'status' => ''],
+            ['label' => __('Successful'), 'value' => number_format($summary['successful_count']), 'hint' => __('Confirmed customer payments'), 'status' => 'successful'],
+            ['label' => __('Pending'), 'value' => number_format($summary['pending_count']), 'hint' => 'NGN '.number_format($summary['pending_value'], 2).' awaiting confirmation', 'status' => 'pending'],
+            ['label' => __('Failed'), 'value' => number_format($summary['failed_count']), 'hint' => 'NGN '.number_format($summary['failed_value'], 2).' not confirmed', 'status' => 'failed'],
+            ['label' => __('Gross Sales'), 'value' => 'NGN '.number_format($summary['successful_revenue'], 2), 'hint' => __('Successful customer payments'), 'status' => 'successful'],
+            ['label' => __('Platform Commission'), 'value' => 'NGN '.number_format($summary['platform_fee'], 2), 'hint' => __('Commission from successful sales'), 'status' => 'successful'],
+            ['label' => __('Tenant Net'), 'value' => 'NGN '.number_format($summary['tenant_net'], 2), 'hint' => __('Gross sales after commission'), 'status' => 'successful'],
         ] as $stat)
             <button
                 type="button"
@@ -75,7 +75,7 @@
             variant="{{ $filters['preset'] ? 'outline' : 'primary' }}"
             size="sm"
         >
-            Custom
+            {{ __('Custom') }}
         </flux:button>
     </section>
 
@@ -100,65 +100,65 @@
 
     <x-admin.filter-bar modal-name="filters-payments" :active="$paymentsActiveFilters" class="mt-4">
         <flux:field>
-            <flux:label>From</flux:label>
+            <flux:label>{{ __('From') }}</flux:label>
             <flux:input type="date" wire:model.live="from" />
         </flux:field>
         <flux:field>
-            <flux:label>To</flux:label>
+            <flux:label>{{ __('To') }}</flux:label>
             <flux:input type="date" wire:model.live="to" />
         </flux:field>
         <div class="sm:col-span-2">
-            <flux:input wire:model.live.debounce.350ms="search" icon="magnifying-glass" placeholder="Search ref, customer, shop, package" />
+            <flux:input wire:model.live.debounce.350ms="search" icon="magnifying-glass" placeholder="{{ __('Search ref, customer, shop, package') }}" />
         </div>
         <flux:select wire:model.live="status">
-            <flux:select.option value="">All statuses</flux:select.option>
-            <flux:select.option value="attention">Needs attention</flux:select.option>
+            <flux:select.option value="">{{ __('All statuses') }}</flux:select.option>
+            <flux:select.option value="attention">{{ __('Needs attention') }}</flux:select.option>
             @foreach (['pending', 'successful', 'failed', 'verification_failed', 'abandoned'] as $statusOption)
                 <flux:select.option value="{{ $statusOption }}">{{ str_replace('_', ' ', ucfirst($statusOption)) }}</flux:select.option>
             @endforeach
         </flux:select>
         <flux:select wire:model.live="provider">
-            <flux:select.option value="">All collection methods</flux:select.option>
+            <flux:select.option value="">{{ __('All collection methods') }}</flux:select.option>
             @foreach ($paymentMethods as $methodKey => $methodLabel)
                 <flux:select.option value="{{ $methodKey }}">{{ $methodLabel }}</flux:select.option>
             @endforeach
         </flux:select>
         <flux:select wire:model.live="channel">
-            <flux:select.option value="">Online + offline</flux:select.option>
-            <flux:select.option value="online">Online only (gateway checkout)</flux:select.option>
-            <flux:select.option value="offline">Offline only (voucher, POS, bank transfer)</flux:select.option>
+            <flux:select.option value="">{{ __('Online + offline') }}</flux:select.option>
+            <flux:select.option value="online">{{ __('Online only (gateway checkout)') }}</flux:select.option>
+            <flux:select.option value="offline">{{ __('Offline only (voucher, POS, bank transfer)') }}</flux:select.option>
         </flux:select>
         @if ($shops->count() > 1)
             <flux:select wire:model.live="shop_id">
-                <flux:select.option value="">All shops</flux:select.option>
+                <flux:select.option value="">{{ __('All shops') }}</flux:select.option>
                 @foreach ($shops as $shopOption)
                     <flux:select.option value="{{ $shopOption->id }}">{{ $shopOption->name }}</flux:select.option>
                 @endforeach
             </flux:select>
         @endif
         <flux:button type="button" variant="outline" icon="x-mark" class="w-full sm:col-span-2" wire:click="clearFilters" x-on:click="$flux.modal('filters-payments').close()" wire:loading.attr="disabled" wire:target="clearFilters,from,to,search,status,provider,channel,shop_id">
-            Reset
+            {{ __('Reset') }}
         </flux:button>
     </x-admin.filter-bar>
 
     <div wire:loading.flex wire:target="from,to,search,status,provider,shop_id,setPreset,useCustomRange,clearFilters" class="mt-4 hidden rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
-        Updating report...
+        {{ __('Updating report...') }}
     </div>
 
     <div class="mt-6 overflow-x-auto overflow-y-hidden rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900">
         <table class="min-w-[1100px] w-full text-left text-sm">
             <thead class="border-b border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
                 <tr>
-                    <x-admin.sortable-th column="created_at" :sort-by="$sortBy" :sort-direction="$sortDirection">Transaction</x-admin.sortable-th>
-                    <th class="px-4 py-3 font-medium">Customer</th>
-                    <th class="px-4 py-3 font-medium">Plan</th>
-                    <th class="px-4 py-3 font-medium">Shop</th>
-                    <th class="px-4 py-3 font-medium">Method</th>
-                    <th class="px-4 py-3 font-medium">Status</th>
-                    <x-admin.sortable-th column="gross_amount" :sort-by="$sortBy" :sort-direction="$sortDirection" align="right">Gross</x-admin.sortable-th>
-                    <x-admin.sortable-th column="platform_fee_amount" :sort-by="$sortBy" :sort-direction="$sortDirection" align="right">Commission</x-admin.sortable-th>
-                    <x-admin.sortable-th column="tenant_net_amount" :sort-by="$sortBy" :sort-direction="$sortDirection" align="right">Tenant Net</x-admin.sortable-th>
-                    <th class="px-4 py-3 text-right font-medium">Action</th>
+                    <x-admin.sortable-th column="created_at" :sort-by="$sortBy" :sort-direction="$sortDirection">{{ __('Transaction') }}</x-admin.sortable-th>
+                    <th class="px-4 py-3 font-medium">{{ __('Customer') }}</th>
+                    <th class="px-4 py-3 font-medium">{{ __('Plan') }}</th>
+                    <th class="px-4 py-3 font-medium">{{ __('Shop') }}</th>
+                    <th class="px-4 py-3 font-medium">{{ __('Method') }}</th>
+                    <th class="px-4 py-3 font-medium">{{ __('Status') }}</th>
+                    <x-admin.sortable-th column="gross_amount" :sort-by="$sortBy" :sort-direction="$sortDirection" align="right">{{ __('Gross') }}</x-admin.sortable-th>
+                    <x-admin.sortable-th column="platform_fee_amount" :sort-by="$sortBy" :sort-direction="$sortDirection" align="right">{{ __('Commission') }}</x-admin.sortable-th>
+                    <x-admin.sortable-th column="tenant_net_amount" :sort-by="$sortBy" :sort-direction="$sortDirection" align="right">{{ __('Tenant Net') }}</x-admin.sortable-th>
+                    <th class="px-4 py-3 text-right font-medium">{{ __('Action') }}</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -168,7 +168,7 @@
                             <p class="font-mono text-xs font-medium">{{ $payment->tx_ref }}</p>
                             <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ $payment->provider_reference ?: 'No provider ref' }}</p>
                             @if (! $payment->provider_reference && data_get($payment->payload, 'checkout_failure.message'))
-                                <p class="mt-1 max-w-xs text-xs text-red-600 dark:text-red-400">Checkout failed: {{ data_get($payment->payload, 'checkout_failure.message') }}</p>
+                                <p class="mt-1 max-w-xs text-xs text-red-600 dark:text-red-400">{{ __('Checkout failed: :reason', ['reason' => data_get($payment->payload, 'checkout_failure.message')]) }}</p>
                             @endif
                             <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ $payment->created_at->diffForHumans() }} ({{ $payment->created_at->displayTz()->format('M j, Y g:i A') }})</p>
                         </td>
@@ -221,7 +221,7 @@
                             @if (($payment->billing_model ?? 'subscription') === 'commission')
                                 <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ number_format((float) $payment->commission_rate, 2) }}%</p>
                             @else
-                                <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Subscription</p>
+                                <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{{ __('Subscription') }}</p>
                             @endif
                         </td>
                         <td class="px-4 py-3 text-right font-medium">{{ $payment->currency }} {{ number_format($payment->tenant_net_amount ?: ($payment->gross_amount ?: $payment->amount), 2) }}</td>
@@ -237,8 +237,8 @@
                                     wire:loading.attr="disabled"
                                     wire:target="confirmManualTransfer({{ $payment->id }})"
                                 >
-                                    <span wire:loading.remove wire:target="confirmManualTransfer({{ $payment->id }})">Confirm</span>
-                                    <span wire:loading wire:target="confirmManualTransfer({{ $payment->id }})">Confirming...</span>
+                                    <span wire:loading.remove wire:target="confirmManualTransfer({{ $payment->id }})">{{ __('Confirm') }}</span>
+                                    <span wire:loading wire:target="confirmManualTransfer({{ $payment->id }})">{{ __('Confirming...') }}</span>
                                 </flux:button>
                             @elseif ($payment->provider !== \App\Support\PaymentGatewayCatalog::MANUAL_BANK && $payment->status !== 'successful')
                                 @if ($payment->provider_reference)
@@ -252,8 +252,8 @@
                                         wire:loading.attr="disabled"
                                         wire:target="verifyPayment({{ $payment->id }})"
                                     >
-                                        <span wire:loading.remove wire:target="verifyPayment({{ $payment->id }})">Verify</span>
-                                        <span wire:loading wire:target="verifyPayment({{ $payment->id }})">Verifying...</span>
+                                        <span wire:loading.remove wire:target="verifyPayment({{ $payment->id }})">{{ __('Verify') }}</span>
+                                        <span wire:loading wire:target="verifyPayment({{ $payment->id }})">{{ __('Verifying...') }}</span>
                                     </flux:button>
                                 @else
                                     @if ($payment->status === 'pending')
@@ -262,17 +262,17 @@
                                             size="xs"
                                             variant="outline"
                                             icon="trash"
-                                            tooltip="No provider reference: the checkout never reached the gateway"
+                                            tooltip="{{ __('No provider reference: the checkout never reached the gateway') }}"
                                             wire:click="cleanAbandonedPayment({{ $payment->id }})"
                                             wire:confirm="Mark this checkout as abandoned? It never reached the payment gateway. (A Flutterwave card payment is checked first and granted if it was actually paid.)"
                                             wire:loading.attr="disabled"
                                             wire:target="cleanAbandonedPayment({{ $payment->id }})"
                                         >
-                                            <span wire:loading.remove wire:target="cleanAbandonedPayment({{ $payment->id }})">Clean</span>
-                                            <span wire:loading wire:target="cleanAbandonedPayment({{ $payment->id }})">Cleaning...</span>
+                                            <span wire:loading.remove wire:target="cleanAbandonedPayment({{ $payment->id }})">{{ __('Clean') }}</span>
+                                            <span wire:loading wire:target="cleanAbandonedPayment({{ $payment->id }})">{{ __('Cleaning...') }}</span>
                                         </flux:button>
                                     @else
-                                        <span class="text-xs text-zinc-400 dark:text-zinc-500" title="No provider reference yet">No reference</span>
+                                        <span class="text-xs text-zinc-400 dark:text-zinc-500" title="{{ __('No provider reference yet') }}">{{ __('No reference') }}</span>
                                     @endif
                                 @endif
                             @elseif ($payment->status === 'successful' && $payment->subscription && $payment->subscription->expires_at->isFuture() && blank($payment->voucher_id))
@@ -286,8 +286,8 @@
                                     wire:loading.attr="disabled"
                                     wire:target="generateRecoveryVoucher({{ $payment->id }})"
                                 >
-                                    <span wire:loading.remove wire:target="generateRecoveryVoucher({{ $payment->id }})">Recover access</span>
-                                    <span wire:loading wire:target="generateRecoveryVoucher({{ $payment->id }})">Generating...</span>
+                                    <span wire:loading.remove wire:target="generateRecoveryVoucher({{ $payment->id }})">{{ __('Recover access') }}</span>
+                                    <span wire:loading wire:target="generateRecoveryVoucher({{ $payment->id }})">{{ __('Generating...') }}</span>
                                 </flux:button>
                             @elseif ($payment->status === 'successful' && ! $payment->subscription && ! $payment->voucher && ! $payment->pppoeSubscriber)
                                 <flux:button
@@ -300,8 +300,8 @@
                                     wire:loading.attr="disabled"
                                     wire:target="reprovisionPayment({{ $payment->id }})"
                                 >
-                                    <span wire:loading.remove wire:target="reprovisionPayment({{ $payment->id }})">Reprovision</span>
-                                    <span wire:loading wire:target="reprovisionPayment({{ $payment->id }})">Provisioning...</span>
+                                    <span wire:loading.remove wire:target="reprovisionPayment({{ $payment->id }})">{{ __('Reprovision') }}</span>
+                                    <span wire:loading wire:target="reprovisionPayment({{ $payment->id }})">{{ __('Provisioning...') }}</span>
                                 </flux:button>
                             @else
                                 <span class="text-xs text-zinc-400 dark:text-zinc-500">-</span>
@@ -309,7 +309,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="10" class="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">No payments found.</td></tr>
+                    <tr><td colspan="10" class="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">{{ __('No payments found.') }}</td></tr>
                 @endforelse
             </tbody>
         </table>
@@ -323,9 +323,9 @@
                 <flux:heading size="lg">{{ $voucherModalMode === 'purchase' ? 'Voucher code generated' : 'Recovery voucher generated' }}</flux:heading>
                 <flux:subheading>
                     @if ($voucherModalMode === 'purchase')
-                        For payment {{ $recoveryVoucherTxRef }}. Give this code to the customer -- they (or whoever they're buying it for) can redeem it anytime from the portal's "Have a voucher?" box, on any device.
+                        {{ __('For payment :ref. Give this code to the customer -- they (or whoever they\'re buying it for) can redeem it anytime from the portal\'s "Have a voucher?" box, on any device.', ['ref' => $recoveryVoucherTxRef]) }}
                     @else
-                        For payment {{ $recoveryVoucherTxRef }}. Read this code out to the customer -- they enter it in the "Have a voucher?" box on the hotspot portal to get access under their current device, with nothing charged again.
+                        {{ __('For payment :ref. Read this code out to the customer -- they enter it in the "Have a voucher?" box on the hotspot portal to get access under their current device, with nothing charged again.', ['ref' => $recoveryVoucherTxRef]) }}
                     @endif
                 </flux:subheading>
             </div>
@@ -339,13 +339,13 @@
                     icon="clipboard"
                     @click="copied = await window.copyText(@js($recoveryVoucherCode)); setTimeout(() => copied = false, 1800)"
                 >
-                    <span x-show="! copied">Copy</span>
-                    <span x-cloak x-show="copied">Copied</span>
+                    <span x-show="! copied">{{ __('Copy') }}</span>
+                    <span x-cloak x-show="copied">{{ __('Copied') }}</span>
                 </flux:button>
             </div>
 
             <div class="flex justify-end">
-                <flux:button type="button" variant="ghost" wire:click="closeRecoveryVoucherModal">Close</flux:button>
+                <flux:button type="button" variant="ghost" wire:click="closeRecoveryVoucherModal">{{ __('Close') }}</flux:button>
             </div>
         </div>
     </flux:modal>

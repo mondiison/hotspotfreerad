@@ -1,17 +1,17 @@
 <div>
     <div class="mb-4 flex items-center justify-between gap-3">
         @if ($filters['preset'] !== 'this_month' || $shop_id || $package_id || $operator)
-            <flux:button type="button" variant="ghost" size="sm" icon="arrow-path" wire:click="clearFilters">Reset to this month</flux:button>
+            <flux:button type="button" variant="ghost" size="sm" icon="arrow-path" wire:click="clearFilters">{{ __('Reset to this month') }}</flux:button>
         @else
             <span></span>
         @endif
 
         <flux:dropdown>
-            <flux:button variant="outline" icon="arrow-down-tray" icon-trailing="chevron-down">Export</flux:button>
+            <flux:button variant="outline" icon="arrow-down-tray" icon-trailing="chevron-down">{{ __('Export') }}</flux:button>
             <flux:menu>
-                <flux:menu.item icon="document-text" href="{{ route('admin.reports.sales.export', $exportQuery) }}">CSV</flux:menu.item>
-                <flux:menu.item icon="table-cells" href="{{ route('admin.reports.sales.export-excel', $exportQuery) }}">Excel (.xlsx)</flux:menu.item>
-                <flux:menu.item icon="printer" href="{{ route('admin.reports.sales.export-pdf', $exportQuery) }}">PDF</flux:menu.item>
+                <flux:menu.item icon="document-text" href="{{ route('admin.reports.sales.export', $exportQuery) }}">{{ __('CSV') }}</flux:menu.item>
+                <flux:menu.item icon="table-cells" href="{{ route('admin.reports.sales.export-excel', $exportQuery) }}">{{ __('Excel (.xlsx)') }}</flux:menu.item>
+                <flux:menu.item icon="printer" href="{{ route('admin.reports.sales.export-pdf', $exportQuery) }}">{{ __('PDF') }}</flux:menu.item>
             </flux:menu>
         </flux:dropdown>
     </div>
@@ -36,52 +36,52 @@
             variant="{{ $filters['preset'] ? 'outline' : 'primary' }}"
             size="sm"
         >
-            Custom
+            {{ __('Custom') }}
         </flux:button>
     </section>
 
     <section class="grid min-w-0 gap-4 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))] [&>*]:min-w-0">
         <flux:field>
-            <flux:label>From</flux:label>
+            <flux:label>{{ __('From') }}</flux:label>
             <flux:input type="date" wire:model.live="from" />
             <flux:error name="from" />
         </flux:field>
 
         <flux:field>
-            <flux:label>To</flux:label>
+            <flux:label>{{ __('To') }}</flux:label>
             <flux:input type="date" wire:model.live="to" />
             <flux:error name="to" />
         </flux:field>
 
         <flux:field>
-            <flux:label>Group by</flux:label>
+            <flux:label>{{ __('Group by') }}</flux:label>
             <flux:select wire:model.live="group">
-                <flux:select.option value="day">Day</flux:select.option>
-                <flux:select.option value="month">Month</flux:select.option>
-                <flux:select.option value="year">Year</flux:select.option>
+                <flux:select.option value="day">{{ __('Day') }}</flux:select.option>
+                <flux:select.option value="month">{{ __('Month') }}</flux:select.option>
+                <flux:select.option value="year">{{ __('Year') }}</flux:select.option>
             </flux:select>
         </flux:field>
 
         <flux:field>
             <flux:label>
-                Shop
+                {{ __('Shop') }}
                 @if ($shop_id)
-                    <flux:button type="button" variant="ghost" size="xs" class="ml-1 -my-1" wire:click="$set('shop_id', '')">Clear</flux:button>
+                    <flux:button type="button" variant="ghost" size="xs" class="ml-1 -my-1" wire:click="$set('shop_id', '')">{{ __('Clear') }}</flux:button>
                 @endif
             </flux:label>
             <flux:select wire:model.live="shop_id">
-                <flux:select.option value="">All shops</flux:select.option>
+                <flux:select.option value="">{{ __('All shops') }}</flux:select.option>
                 @foreach ($shops as $shop)
                     <flux:select.option value="{{ $shop->id }}">{{ $shop->name }}</flux:select.option>
                 @endforeach
             </flux:select>
-            <flux:description>Narrows income below. Expenses stay tenant-wide -- they aren't recorded per shop.</flux:description>
+            <flux:description>{{ __('Narrows income below. Expenses stay tenant-wide -- they aren\'t recorded per shop.') }}</flux:description>
         </flux:field>
 
         <flux:field>
-            <flux:label>Plan</flux:label>
+            <flux:label>{{ __('Plan') }}</flux:label>
             <flux:select wire:model.live="package_id">
-                <flux:select.option value="">All plans</flux:select.option>
+                <flux:select.option value="">{{ __('All plans') }}</flux:select.option>
                 @foreach ($packages as $packageOption)
                     <flux:select.option value="{{ $packageOption['id'] }}">{{ $packageOption['name'] }}</flux:select.option>
                 @endforeach
@@ -89,34 +89,34 @@
         </flux:field>
 
         <flux:field>
-            <flux:label>Sold by</flux:label>
+            <flux:label>{{ __('Sold by') }}</flux:label>
             <flux:select wire:model.live="operator">
-                <flux:select.option value="">Everyone</flux:select.option>
+                <flux:select.option value="">{{ __('Everyone') }}</flux:select.option>
                 @foreach ($operators as $operatorOption)
                     <flux:select.option value="{{ $operatorOption['value'] }}">{{ $operatorOption['label'] }}</flux:select.option>
                 @endforeach
             </flux:select>
-            <flux:description>Only voucher sales record who sold them; online checkouts are self-serve.</flux:description>
+            <flux:description>{{ __('Only voucher sales record who sold them; online checkouts are self-serve.') }}</flux:description>
         </flux:field>
     </section>
 
     <div wire:loading.flex wire:target="from,to,group,shop_id,package_id,operator,setPreset,useCustomRange" class="mt-4 hidden rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
-        Updating sales report...
+        {{ __('Updating sales report...') }}
     </div>
 
     {{-- 2026-12-14: one shared, auto-fitting rule replaces this page's own
          hand-tuned breakpoints -- see payments-index.blade.php's comment. --}}
     <section class="mt-6 grid gap-4 grid-cols-[repeat(auto-fit,minmax(170px,1fr))]">
         @foreach ([
-            ['label' => 'Sales', 'value' => number_format($summary['sales_count']), 'hint' => 'Successful payments in range', 'icon' => 'shopping-cart', 'color' => 'blue', 'href' => route('admin.payments.index', ['status' => 'successful', 'from' => $from, 'to' => $to])],
-            ['label' => 'Gross Sales', 'value' => 'NGN '.number_format($summary['revenue'], 2), 'hint' => is_null($summary['revenue_change']) ? 'Total customer payments' : (($summary['revenue_change'] >= 0 ? '+' : '').$summary['revenue_change'].'% vs previous period'), 'icon' => 'banknotes', 'color' => 'emerald', 'href' => route('admin.payments.index', ['status' => 'successful', 'from' => $from, 'to' => $to])],
-            ['label' => 'Platform Commission', 'value' => 'NGN '.number_format($summary['platform_fee'], 2), 'hint' => 'Platform share from commission tenants', 'icon' => 'receipt-percent', 'color' => 'violet', 'href' => route('admin.payments.index', ['status' => 'successful', 'from' => $from, 'to' => $to])],
-            ['label' => 'Tenant Net', 'value' => 'NGN '.number_format($summary['tenant_net'], 2), 'hint' => 'Amount retained by tenants', 'icon' => 'wallet', 'color' => 'teal', 'href' => route('admin.payments.index', ['status' => 'successful', 'from' => $from, 'to' => $to])],
-            ['label' => 'Expenses', 'value' => 'NGN '.number_format($summary['expenses'], 2), 'hint' => 'Operating costs in range'.($shop_id ? ' (tenant-wide)' : ''), 'icon' => 'receipt-refund', 'color' => 'amber', 'href' => route('admin.expenses.index', ['from' => $from, 'to' => $to])],
-            ['label' => 'Estimated Profit', 'value' => 'NGN '.number_format($summary['estimated_profit'], 2), 'hint' => 'Tenant net minus expenses', 'icon' => 'arrow-trending-up', 'color' => $summary['estimated_profit'] >= 0 ? 'emerald' : 'red', 'href' => null],
-            ['label' => 'Profit Margin', 'value' => is_null($summary['profit_margin']) ? 'No sales' : $summary['profit_margin'].'%', 'hint' => 'Profit divided by tenant net', 'icon' => 'chart-pie', 'color' => 'indigo', 'href' => null],
-            ['label' => 'Average Sale', 'value' => 'NGN '.number_format($summary['average_sale'], 2), 'hint' => 'Gross sales divided by sales', 'icon' => 'calculator', 'color' => 'zinc', 'href' => null],
-            ['label' => 'Periods', 'value' => number_format($summary['period_count']), 'hint' => 'Grouped rows below', 'icon' => 'calendar-days', 'color' => 'zinc', 'href' => null],
+            ['label' => __('Sales'), 'value' => number_format($summary['sales_count']), 'hint' => __('Successful payments in range'), 'icon' => 'shopping-cart', 'color' => 'blue', 'href' => route('admin.payments.index', ['status' => 'successful', 'from' => $from, 'to' => $to])],
+            ['label' => __('Gross Sales'), 'value' => 'NGN '.number_format($summary['revenue'], 2), 'hint' => is_null($summary['revenue_change']) ? 'Total customer payments' : (($summary['revenue_change'] >= 0 ? '+' : '').$summary['revenue_change'].'% vs previous period'), 'icon' => 'banknotes', 'color' => 'emerald', 'href' => route('admin.payments.index', ['status' => 'successful', 'from' => $from, 'to' => $to])],
+            ['label' => __('Platform Commission'), 'value' => 'NGN '.number_format($summary['platform_fee'], 2), 'hint' => __('Platform share from commission tenants'), 'icon' => 'receipt-percent', 'color' => 'violet', 'href' => route('admin.payments.index', ['status' => 'successful', 'from' => $from, 'to' => $to])],
+            ['label' => __('Tenant Net'), 'value' => 'NGN '.number_format($summary['tenant_net'], 2), 'hint' => __('Amount retained by tenants'), 'icon' => 'wallet', 'color' => 'teal', 'href' => route('admin.payments.index', ['status' => 'successful', 'from' => $from, 'to' => $to])],
+            ['label' => __('Expenses'), 'value' => 'NGN '.number_format($summary['expenses'], 2), 'hint' => 'Operating costs in range'.($shop_id ? ' (tenant-wide)' : ''), 'icon' => 'receipt-refund', 'color' => 'amber', 'href' => route('admin.expenses.index', ['from' => $from, 'to' => $to])],
+            ['label' => __('Estimated Profit'), 'value' => 'NGN '.number_format($summary['estimated_profit'], 2), 'hint' => __('Tenant net minus expenses'), 'icon' => 'arrow-trending-up', 'color' => $summary['estimated_profit'] >= 0 ? 'emerald' : 'red', 'href' => null],
+            ['label' => __('Profit Margin'), 'value' => is_null($summary['profit_margin']) ? 'No sales' : $summary['profit_margin'].'%', 'hint' => __('Profit divided by tenant net'), 'icon' => 'chart-pie', 'color' => 'indigo', 'href' => null],
+            ['label' => __('Average Sale'), 'value' => 'NGN '.number_format($summary['average_sale'], 2), 'hint' => __('Gross sales divided by sales'), 'icon' => 'calculator', 'color' => 'zinc', 'href' => null],
+            ['label' => __('Periods'), 'value' => number_format($summary['period_count']), 'hint' => __('Grouped rows below'), 'icon' => 'calendar-days', 'color' => 'zinc', 'href' => null],
         ] as $stat)
             @php
                 $statColors = [
@@ -158,22 +158,22 @@
         <div class="overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-sm">
             <div class="border-b border-zinc-200 dark:border-zinc-700 p-5">
                 <h2 class="text-base font-semibold">Sales by {{ ucfirst($filters['group']) }}</h2>
-                <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Only successful payments are counted.</p>
+                <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{{ __('Only successful payments are counted.') }}</p>
             </div>
 
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[980px] text-left text-sm">
                     <thead class="border-b border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
                         <tr>
-                            <th class="px-4 py-3 font-medium">Period</th>
-                            <th class="px-4 py-3 text-right font-medium">Sales</th>
-                            <th class="px-4 py-3 text-right font-medium">Average</th>
-                            <th class="px-4 py-3 text-right font-medium">Gross</th>
-                            <th class="px-4 py-3 text-right font-medium">Commission</th>
-                            <th class="px-4 py-3 text-right font-medium">Tenant Net</th>
-                            <th class="px-4 py-3 text-right font-medium">Expenses</th>
-                            <th class="px-4 py-3 text-right font-medium">Profit</th>
-                            <th class="px-4 py-3 text-right font-medium">Margin</th>
+                            <th class="px-4 py-3 font-medium">{{ __('Period') }}</th>
+                            <th class="px-4 py-3 text-right font-medium">{{ __('Sales') }}</th>
+                            <th class="px-4 py-3 text-right font-medium">{{ __('Average') }}</th>
+                            <th class="px-4 py-3 text-right font-medium">{{ __('Gross') }}</th>
+                            <th class="px-4 py-3 text-right font-medium">{{ __('Commission') }}</th>
+                            <th class="px-4 py-3 text-right font-medium">{{ __('Tenant Net') }}</th>
+                            <th class="px-4 py-3 text-right font-medium">{{ __('Expenses') }}</th>
+                            <th class="px-4 py-3 text-right font-medium">{{ __('Profit') }}</th>
+                            <th class="px-4 py-3 text-right font-medium">{{ __('Margin') }}</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -190,7 +190,7 @@
                                 <td class="px-4 py-3 text-right">{{ is_null($row['profit_margin']) ? 'No sales' : $row['profit_margin'].'%' }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="9" class="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">No successful sales in this range.</td></tr>
+                            <tr><td colspan="9" class="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">{{ __('No successful sales in this range.') }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -200,20 +200,20 @@
         <div class="grid gap-6">
             <div class="overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-sm">
                 <div class="border-b border-zinc-200 dark:border-zinc-700 p-5">
-                    <h2 class="text-base font-semibold">Sales by Shop</h2>
-                    <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Best performing hotspot locations in the selected range.</p>
+                    <h2 class="text-base font-semibold">{{ __('Sales by Shop') }}</h2>
+                    <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{{ __('Best performing hotspot locations in the selected range.') }}</p>
                 </div>
 
                 <div class="overflow-x-auto overflow-y-hidden">
                 <table class="min-w-[720px] w-full text-left text-sm">
                     <thead class="border-b border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
                         <tr>
-                            <th class="px-4 py-3 font-medium">Shop</th>
-                            <th class="px-4 py-3 text-right font-medium">Sales</th>
-                            <th class="px-4 py-3 text-right font-medium">Gross</th>
-                            <th class="px-4 py-3 text-right font-medium">Share</th>
-                            <th class="px-4 py-3 text-right font-medium">Commission</th>
-                            <th class="px-4 py-3 text-right font-medium">Tenant Net</th>
+                            <th class="px-4 py-3 font-medium">{{ __('Shop') }}</th>
+                            <th class="px-4 py-3 text-right font-medium">{{ __('Sales') }}</th>
+                            <th class="px-4 py-3 text-right font-medium">{{ __('Gross') }}</th>
+                            <th class="px-4 py-3 text-right font-medium">{{ __('Share') }}</th>
+                            <th class="px-4 py-3 text-right font-medium">{{ __('Commission') }}</th>
+                            <th class="px-4 py-3 text-right font-medium">{{ __('Tenant Net') }}</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -234,7 +234,7 @@
                                 <td class="px-4 py-3 text-right">NGN {{ number_format($row['tenant_net'], 2) }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">No shop sales in this range.</td></tr>
+                            <tr><td colspan="6" class="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">{{ __('No shop sales in this range.') }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -243,21 +243,21 @@
 
             <div class="overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-sm">
                 <div class="border-b border-zinc-200 dark:border-zinc-700 p-5">
-                    <h2 class="text-base font-semibold">Sales by Package</h2>
-                    <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Best-selling data plans in the selected range.</p>
+                    <h2 class="text-base font-semibold">{{ __('Sales by Package') }}</h2>
+                    <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{{ __('Best-selling data plans in the selected range.') }}</p>
                 </div>
 
                 <div class="overflow-x-auto">
                     <table class="w-full min-w-[760px] text-left text-sm">
                         <thead class="border-b border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
                             <tr>
-                                <th class="px-4 py-3 font-medium">Package</th>
-                                <th class="px-4 py-3 font-medium">Shop</th>
-                                <th class="px-4 py-3 text-right font-medium">Sales</th>
-                                <th class="px-4 py-3 text-right font-medium">Average</th>
-                                <th class="px-4 py-3 text-right font-medium">Gross</th>
-                                <th class="px-4 py-3 text-right font-medium">Share</th>
-                                <th class="px-4 py-3 text-right font-medium">Tenant Net</th>
+                                <th class="px-4 py-3 font-medium">{{ __('Package') }}</th>
+                                <th class="px-4 py-3 font-medium">{{ __('Shop') }}</th>
+                                <th class="px-4 py-3 text-right font-medium">{{ __('Sales') }}</th>
+                                <th class="px-4 py-3 text-right font-medium">{{ __('Average') }}</th>
+                                <th class="px-4 py-3 text-right font-medium">{{ __('Gross') }}</th>
+                                <th class="px-4 py-3 text-right font-medium">{{ __('Share') }}</th>
+                                <th class="px-4 py-3 text-right font-medium">{{ __('Tenant Net') }}</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -279,7 +279,7 @@
                                     <td class="px-4 py-3 text-right">NGN {{ number_format($row['tenant_net'], 2) }}</td>
                                 </tr>
                             @empty
-                                <tr><td colspan="7" class="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">No package sales in this range.</td></tr>
+                                <tr><td colspan="7" class="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">{{ __('No package sales in this range.') }}</td></tr>
                             @endforelse
                         </tbody>
                     </table>
@@ -288,11 +288,11 @@
 
             <div class="overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-sm">
                 <div class="border-b border-zinc-200 dark:border-zinc-700 p-5">
-                    <h2 class="text-base font-semibold">Expenses by Category</h2>
+                    <h2 class="text-base font-semibold">{{ __('Expenses by Category') }}</h2>
                     <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-                        Costs recorded in the selected report range.
+                        {{ __('Costs recorded in the selected report range.') }}
                         @if ($filters['shop_id'])
-                            <span class="text-amber-700 dark:text-amber-400">Tenant-wide -- not specific to the selected shop.</span>
+                            <span class="text-amber-700 dark:text-amber-400">{{ __('Tenant-wide -- not specific to the selected shop.') }}</span>
                         @endif
                     </p>
                 </div>
@@ -301,12 +301,12 @@
                 <table class="min-w-[720px] w-full text-left text-sm">
                     <thead class="border-b border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400">
                         <tr>
-                            <th class="px-4 py-3 font-medium">Category</th>
-                            <th class="px-4 py-3 text-right font-medium">Count</th>
-                            <th class="px-4 py-3 text-right font-medium">Amount</th>
-                            <th class="px-4 py-3 text-right font-medium">Budget</th>
-                            <th class="px-4 py-3 text-right font-medium">Variance</th>
-                            <th class="px-4 py-3 text-right font-medium">Usage</th>
+                            <th class="px-4 py-3 font-medium">{{ __('Category') }}</th>
+                            <th class="px-4 py-3 text-right font-medium">{{ __('Count') }}</th>
+                            <th class="px-4 py-3 text-right font-medium">{{ __('Amount') }}</th>
+                            <th class="px-4 py-3 text-right font-medium">{{ __('Budget') }}</th>
+                            <th class="px-4 py-3 text-right font-medium">{{ __('Variance') }}</th>
+                            <th class="px-4 py-3 text-right font-medium">{{ __('Usage') }}</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -323,14 +323,14 @@
                                 </td>
                                 <td class="px-4 py-3 text-right">
                                     @if (is_null($row['usage']))
-                                        <span class="text-zinc-500 dark:text-zinc-400">No budget</span>
+                                        <span class="text-zinc-500 dark:text-zinc-400">{{ __('No budget') }}</span>
                                     @else
                                         <span class="{{ $row['usage'] > 100 ? 'font-semibold text-red-700' : 'text-zinc-700 dark:text-zinc-300' }}">{{ $row['usage'] }}%</span>
                                     @endif
                                 </td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">No expenses in this range.</td></tr>
+                            <tr><td colspan="6" class="px-4 py-8 text-center text-zinc-500 dark:text-zinc-400">{{ __('No expenses in this range.') }}</td></tr>
                         @endforelse
                     </tbody>
                 </table>

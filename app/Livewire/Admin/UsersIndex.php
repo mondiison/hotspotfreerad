@@ -127,10 +127,10 @@ class UsersIndex extends Component
 
         if ($managedUser) {
             $users->update($managedUser, $data, $actor);
-            $this->savedMessage = 'User updated.';
+            $this->savedMessage = __('User updated.');
         } else {
             $users->create($data, $actor);
-            $this->savedMessage = 'User created.';
+            $this->savedMessage = __('User created.');
         }
 
         $this->showFormModal = false;
@@ -168,18 +168,18 @@ class UsersIndex extends Component
                 'managed_user_email' => $managedUser->email,
                 'exception' => $exception->getMessage(),
             ]);
-            $this->addError('user', 'Could not send the reset email right now -- please try again shortly.');
+            $this->addError('user', __('Could not send the reset email right now -- please try again shortly.'));
 
             return;
         }
 
         if ($status !== Password::RESET_LINK_SENT) {
-            $this->addError('user', 'Unable to send a password reset link right now.');
+            $this->addError('user', __('Unable to send a password reset link right now.'));
 
             return;
         }
 
-        $this->savedMessage = 'Password reset link sent to '.$managedUser->email.'.';
+        $this->savedMessage = __('Password reset link sent to :email.', ['email' => $managedUser->email]);
 
         $activity->log(auth()->user(), 'managed_user_password_reset_sent', 'Password reset link sent to managed user.', [
             'managed_user_id' => $managedUser->id,
@@ -204,7 +204,7 @@ class UsersIndex extends Component
 
         $this->showDeleteModal = false;
         $this->deletingUserId = null;
-        $this->savedMessage = 'User deleted.';
+        $this->savedMessage = __('User deleted.');
         $this->resetPage();
     }
 

@@ -593,11 +593,18 @@ class RouterProvisioningRepository {
       final row = data is List
           ? (data.isEmpty ? null : data.first as Map<String, dynamic>?)
           : data as Map<String, dynamic>?;
-      final hotspot = row?['hotspot'];
-      if (hotspot == null) return true;
-      if (hotspot is bool) return hotspot;
-      final text = hotspot.toString().toLowerCase();
-      return text == 'yes' || text == 'true';
+      // `fetch` matters as much as `hotspot`: the branded login page is
+      // pushed with /tool fetch, so a board with Hotspot allowed but fetch
+      // blocked (seen live on a hAP ax3, 2027-01-01) shows RouterOS's stock
+      // login page instead of the portal. A missing flag counts as allowed.
+      bool allowed(Object? flag) {
+        if (flag == null) return true;
+        if (flag is bool) return flag;
+        final text = flag.toString().toLowerCase();
+        return text == 'yes' || text == 'true';
+      }
+
+      return allowed(row?['hotspot']) && allowed(row?['fetch']);
     } on DioException {
       return failOpen;
     }

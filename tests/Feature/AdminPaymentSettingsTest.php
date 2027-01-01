@@ -615,7 +615,7 @@ class AdminPaymentSettingsTest extends TestCase
 
         Livewire::test(PaymentSettingsCard::class, ['shop' => $shop->refresh()])
             ->assertSee('Detected: Test key')
-            ->assertDontSee("doesn't match the saved key", false);
+            ->assertDontSee("doesn't match the saved key");
     }
 
     public function test_paystack_environment_dropdown_warns_when_it_disagrees_with_the_saved_key(): void
@@ -641,7 +641,7 @@ class AdminPaymentSettingsTest extends TestCase
 
         Livewire::test(PaymentSettingsCard::class, ['shop' => $shop->refresh()])
             ->assertSee('Detected: Test key')
-            ->assertSee("doesn't match the saved key", false);
+            ->assertSee("doesn't match the saved key");
     }
 
     public function test_stripe_detected_environment_badge_reflects_live_key(): void

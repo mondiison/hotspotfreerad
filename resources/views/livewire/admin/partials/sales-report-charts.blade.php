@@ -23,7 +23,7 @@
     $planSlices = $planTotals->take(5)->values()->map(fn ($slice, $i) => $slice + ['color' => $chartPalette[$i]]);
     $planOther = (float) $planTotals->slice(5)->sum('value');
     if ($planOther > 0) {
-        $planSlices->push(['label' => 'Other plans', 'value' => $planOther, 'color' => $otherColor]);
+        $planSlices->push(['label' => __('Other plans'), 'value' => $planOther, 'color' => $otherColor]);
     }
     $planTotal = max(0.0, (float) $planSlices->sum('value'));
     $circumference = 2 * M_PI * 15.9155;
@@ -45,13 +45,13 @@
     <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-sm">
         <div class="flex flex-wrap items-baseline justify-between gap-2">
             <div>
-                <h2 class="text-base font-semibold">Revenue over time</h2>
-                <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Gross sales per {{ $filters['group'] }}.</p>
+                <h2 class="text-base font-semibold">{{ __('Revenue over time') }}</h2>
+                <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{{ __('Gross sales per :period.', ['period' => __($filters['group'])]) }}</p>
             </div>
             <div class="text-right text-sm">
                 <p class="font-semibold">NGN {{ number_format($summary['revenue'], 2) }}</p>
                 <p class="text-xs text-zinc-500 dark:text-zinc-400">
-                    Previous period ({{ \Illuminate\Support\Carbon::parse($summary['previous_from'])->format('M j') }}&ndash;{{ \Illuminate\Support\Carbon::parse($summary['previous_to'])->format('M j') }}):
+                    {{ __('Previous period') }} ({{ \Illuminate\Support\Carbon::parse($summary['previous_from'])->format('M j') }}&ndash;{{ \Illuminate\Support\Carbon::parse($summary['previous_to'])->format('M j') }}):
                     NGN {{ number_format($summary['previous_revenue'], 2) }}
                     @unless (is_null($summary['revenue_change']))
                         <span class="{{ $summary['revenue_change'] >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400' }}">
@@ -63,7 +63,7 @@
         </div>
 
         @if ($trend->isEmpty())
-            <p class="mt-8 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">No sales in this range.</p>
+            <p class="mt-8 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">{{ __('No sales in this range.') }}</p>
         @else
             <div class="mt-5 flex h-48 items-end gap-1 border-b border-zinc-200 dark:border-zinc-700" role="img" aria-label="Revenue per {{ $filters['group'] }}">
                 @foreach ($trend as $point)
@@ -79,19 +79,19 @@
                 @endif
                 <span>{{ $trend->last()['period'] }}</span>
             </div>
-            <p class="mt-2 text-xs text-zinc-500 dark:text-zinc-400">Highest: NGN {{ number_format($trendMax, 2) }}. Hover a bar for its exact value; the full table is below.</p>
+            <p class="mt-2 text-xs text-zinc-500 dark:text-zinc-400">{{ __('Highest: :amount. Hover a bar for its exact value; the full table is below.', ['amount' => (auth()->user()?->tenant?->currencyCode() ?? 'NGN').' '.number_format($trendMax, 2)]) }}</p>
         @endif
     </div>
 
     <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-sm">
-        <h2 class="text-base font-semibold">Sales by plan</h2>
-        <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Which plans bring in the most revenue.</p>
+        <h2 class="text-base font-semibold">{{ __('Sales by plan') }}</h2>
+        <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{{ __('Which plans bring in the most revenue.') }}</p>
 
         @if ($planTotal <= 0)
-            <p class="mt-8 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">No sales in this range.</p>
+            <p class="mt-8 py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">{{ __('No sales in this range.') }}</p>
         @else
             <div class="mt-4 flex flex-wrap items-center gap-6">
-                <svg viewBox="0 0 42 42" class="size-36 shrink-0 -rotate-90" role="img" aria-label="Sales by plan">
+                <svg viewBox="0 0 42 42" class="size-36 shrink-0 -rotate-90" role="img" aria-label="{{ __('Sales by plan') }}">
                     <circle cx="21" cy="21" r="15.9155" fill="none" stroke="currentColor" stroke-width="6" class="text-zinc-100 dark:text-zinc-800" />
                     @foreach ($planSlices as $slice)
                         <circle cx="21" cy="21" r="15.9155" fill="none" stroke="{{ $slice['color'] }}" stroke-width="6"
@@ -120,8 +120,8 @@
 
 <section class="mt-6 grid gap-6 lg:grid-cols-2">
     <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-sm">
-        <h2 class="text-base font-semibold">Sales by channel</h2>
-        <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Online checkout versus vouchers, cash and manual entries.</p>
+        <h2 class="text-base font-semibold">{{ __('Sales by channel') }}</h2>
+        <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{{ __('Online checkout versus vouchers, cash and manual entries.') }}</p>
         <div class="mt-4 space-y-3">
             @forelse ($channelRows as $row)
                 <div>
@@ -134,14 +134,14 @@
                     </div>
                 </div>
             @empty
-                <p class="py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">No sales in this range.</p>
+                <p class="py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">{{ __('No sales in this range.') }}</p>
             @endforelse
         </div>
     </div>
 
     <div class="rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-sm">
-        <h2 class="text-base font-semibold">Sales by operator</h2>
-        <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">Who sold vouchers. Online checkouts are self-serve.</p>
+        <h2 class="text-base font-semibold">{{ __('Sales by operator') }}</h2>
+        <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{{ __('Who sold vouchers. Online checkouts are self-serve.') }}</p>
         <div class="mt-4 space-y-3">
             @forelse ($operatorRows as $row)
                 <div>
@@ -154,7 +154,7 @@
                     </div>
                 </div>
             @empty
-                <p class="py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">No sales in this range.</p>
+                <p class="py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">{{ __('No sales in this range.') }}</p>
             @endforelse
         </div>
     </div>

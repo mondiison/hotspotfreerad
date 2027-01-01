@@ -556,10 +556,10 @@ class RoutersIndex extends Component
 
         if ($router) {
             $routers->update($router, $data, auth()->user());
-            $this->savedMessage = 'Router updated and synced to RADIUS nas.';
+            $this->savedMessage = __('Router updated and synced to RADIUS nas.');
         } else {
             $routers->create($data, auth()->user());
-            $this->savedMessage = 'Router created and synced to RADIUS nas.';
+            $this->savedMessage = __('Router created and synced to RADIUS nas.');
         }
 
         $this->showFormModal = false;
@@ -586,7 +586,7 @@ class RoutersIndex extends Component
 
         $this->showDeleteModal = false;
         $this->deletingRouterId = null;
-        $this->savedMessage = 'Router archived. You can restore it from the Archived filter.';
+        $this->savedMessage = __('Router archived. You can restore it from the Archived filter.');
         $this->resetPage();
     }
 
@@ -602,7 +602,7 @@ class RoutersIndex extends Component
             return;
         }
 
-        $this->savedMessage = "Router \"{$router->name}\" restored.";
+        $this->savedMessage = __('Router ":name" restored.', ['name' => $router->name]);
         $this->status = '';
         $this->resetPage();
     }

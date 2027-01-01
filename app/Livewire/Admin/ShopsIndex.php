@@ -130,10 +130,10 @@ class ShopsIndex extends Component
 
         if ($this->editingShopId) {
             $shops->update(Shop::findOrFail($this->editingShopId), $data, auth()->user());
-            $this->savedMessage = 'Shop updated.';
+            $this->savedMessage = __('Shop updated.');
         } else {
             $shops->create($data, auth()->user());
-            $this->savedMessage = 'Shop created.';
+            $this->savedMessage = __('Shop created.');
         }
 
         $this->showFormModal = false;
@@ -160,7 +160,7 @@ class ShopsIndex extends Component
 
         $this->showDeleteModal = false;
         $this->deletingShopId = null;
-        $this->savedMessage = 'Shop deleted.';
+        $this->savedMessage = __('Shop deleted.');
         $this->resetPage();
     }
 

@@ -2,7 +2,7 @@
 <form wire:submit="save" class="relative rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-sm">
     <div wire:loading.flex wire:target="save" class="absolute inset-0 z-10 hidden items-center justify-center rounded-lg bg-white/70 backdrop-blur-[1px]">
         <div class="rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-4 py-3 text-sm font-medium text-zinc-700 dark:text-zinc-300 shadow-sm">
-            Saving payment settings...
+            {{ __('Saving payment settings...') }}
         </div>
     </div>
 
@@ -29,27 +29,27 @@
     @if ($shop->tenant->wallet_enabled)
         <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
             <p class="min-w-0 flex-1">
-                This tenant has wallet mode on -- customer checkout actually uses the platform's own gateway regardless of what's saved below, until wallet mode is turned off for this tenant.
+                {{ __('This tenant has wallet mode on -- customer checkout actually uses the platform\'s own gateway regardless of what\'s saved below, until wallet mode is turned off for this tenant.') }}
                 @if (! $this->canManageWalletMode())
-                    Ask this tenant's admin to turn it off from <span class="font-medium">Wallet</span> in their sidebar.
+                    {{ __('Ask this tenant\'s admin to turn it off from') }} <span class="font-medium">{{ __('Wallet') }}</span> {{ __('in their sidebar.') }}
                 @endif
             </p>
 
             @if ($this->canManageWalletMode())
                 <flux:modal.trigger name="disable-wallet-confirm">
-                    <flux:button type="button" variant="outline" size="sm">Disable wallet mode</flux:button>
+                    <flux:button type="button" variant="outline" size="sm">{{ __('Disable wallet mode') }}</flux:button>
                 </flux:modal.trigger>
                 <flux:modal name="disable-wallet-confirm" class="md:w-md" :dismissible="true">
                     <div class="space-y-5">
                         <div>
-                            <flux:heading size="lg">Disable wallet mode?</flux:heading>
-                            <flux:text class="mt-2">Customer checkout for every shop under {{ $shop->tenant->company_name }} will immediately switch to whichever gateway is configured for that shop (below, for this one) instead of the platform's own account. The tenant's existing wallet balance and transaction history are kept either way.</flux:text>
+                            <flux:heading size="lg">{{ __('Disable wallet mode?') }}</flux:heading>
+                            <flux:text class="mt-2">{{ __('Customer checkout for every shop under :tenant will immediately switch to whichever gateway is configured for that shop (below, for this one) instead of the platform\'s own account.', ['tenant' => $shop->tenant->company_name]) }} The tenant's existing wallet balance and transaction history are kept either way.</flux:text>
                         </div>
                         <div class="flex justify-end gap-3">
                             <flux:modal.close>
-                                <flux:button type="button" variant="ghost">Cancel</flux:button>
+                                <flux:button type="button" variant="ghost">{{ __('Cancel') }}</flux:button>
                             </flux:modal.close>
-                            <flux:button type="button" variant="danger" wire:click="disableWallet" x-on:click="$flux.modal('disable-wallet-confirm').close()">Disable wallet mode</flux:button>
+                            <flux:button type="button" variant="danger" wire:click="disableWallet" x-on:click="$flux.modal('disable-wallet-confirm').close()">{{ __('Disable wallet mode') }}</flux:button>
                         </div>
                     </div>
                 </flux:modal>
@@ -116,7 +116,7 @@
 
     <div class="mt-5 grid gap-4 md:grid-cols-2">
         <flux:field>
-            <flux:label>Default tenant gateway</flux:label>
+            <flux:label>{{ __('Default tenant gateway') }}</flux:label>
             <flux:select wire:model.live="payment_gateway">
                 @foreach ($gatewayOptions as $key => $label)
                     @if (in_array($key, $supportedGateways, true) || $payment_gateway === $key)
@@ -124,7 +124,7 @@
                     @endif
                 @endforeach
             </flux:select>
-            <flux:description>Customer hotspot payments for this shop use this gateway, charged in {{ $currency }}. Only gateways that support {{ $currency }} are listed.</flux:description>
+            <flux:description>{{ __('Customer hotspot payments for this shop use this gateway, charged in :currency. Only gateways that support :currency are listed.', ['currency' => $currency]) }}</flux:description>
             <flux:error name="payment_gateway" />
         </flux:field>
 
@@ -154,10 +154,10 @@
                         @if ($showsDetectedEnvironment)
                             <flux:description>{{ $activeGateway['name'] }} uses one API host for both modes, so this is saved for your own reference only -- checkout always follows whichever mode the secret key below is actually in.</flux:description>
                             @if ($detectedEnvironment !== null && ($gateway_settings['environment'] ?? null) !== $detectedEnvironment)
-                                <p class="mt-1 text-xs font-medium text-amber-600">Heads up: this doesn't match the saved key ({{ $detectedEnvironment === 'live' ? 'Live' : 'Test' }} key detected below).</p>
+                                <p class="mt-1 text-xs font-medium text-amber-600">{{ $detectedEnvironment === 'live' ? __('Heads up: this doesn\'t match the saved key (Live key detected below).') : __('Heads up: this doesn\'t match the saved key (Test key detected below).') }}</p>
                             @endif
                         @else
-                            <flux:description>Sandbox/Test uses this gateway's test API and never moves real money. Switch to Live only once you have live credentials from {{ $activeGateway['name'] }}.</flux:description>
+                            <flux:description>{{ __('Sandbox/Test uses this gateway\'s test API and never moves real money. Switch to Live only once you have live credentials from :gateway.', ['gateway' => $activeGateway['name']]) }}</flux:description>
                         @endif
                     @endif
                 @else
@@ -170,11 +170,11 @@
                     @if ($field === 'secret_key' && $showsDetectedEnvironment)
                         <div class="mt-1">
                             @if ($detectedEnvironment === 'live')
-                                <flux:badge color="green" size="sm">Detected: Live key</flux:badge>
+                                <flux:badge color="green" size="sm">{{ __('Detected: Live key') }}</flux:badge>
                             @elseif ($detectedEnvironment === 'test')
-                                <flux:badge color="amber" size="sm">Detected: Test key</flux:badge>
+                                <flux:badge color="amber" size="sm">{{ __('Detected: Test key') }}</flux:badge>
                             @else
-                                <flux:badge color="zinc" size="sm">Environment not detected</flux:badge>
+                                <flux:badge color="zinc" size="sm">{{ __('Environment not detected') }}</flux:badge>
                             @endif
                         </div>
                         <flux:description>{{ $activeGateway['name'] }} uses one API host for both modes -- the saved secret key's prefix is what actually determines live vs test, so there's no separate environment setting to get out of sync.</flux:description>
@@ -188,29 +188,29 @@
     <div class="mt-4 grid gap-3 md:grid-cols-2">
         @if ($shop->hasCompleteFlutterwaveCredentials())
             <div class="rounded-md border border-zinc-200 dark:border-zinc-700 p-3">
-                <flux:checkbox wire:model.live="clear_flutterwave_credentials" label="Clear client credentials" />
+                <flux:checkbox wire:model.live="clear_flutterwave_credentials" label="{{ __('Clear client credentials') }}" />
             </div>
         @endif
 
         @if ($shop->hasFlutterwaveWebhookSecret())
             <div class="rounded-md border border-zinc-200 dark:border-zinc-700 p-3">
-                <flux:checkbox wire:model.live="clear_flutterwave_webhook_secret" label="Clear webhook secret" />
+                <flux:checkbox wire:model.live="clear_flutterwave_webhook_secret" label="{{ __('Clear webhook secret') }}" />
             </div>
         @endif
 
         @if ($shop->hasFlutterwaveHostedCheckoutKey())
             <div class="rounded-md border border-zinc-200 dark:border-zinc-700 p-3">
-                <flux:checkbox wire:model.live="clear_flutterwave_secret_key" label="Clear card checkout secret key" />
+                <flux:checkbox wire:model.live="clear_flutterwave_secret_key" label="{{ __('Clear card checkout secret key') }}" />
             </div>
         @endif
     </div>
 
     <div class="mt-5 flex flex-wrap gap-3">
         <flux:button type="submit" variant="primary" icon="check" wire:loading.attr="disabled" wire:target="save">
-            <span wire:loading.remove wire:target="save">Save payment settings</span>
-            <span wire:loading wire:target="save">Saving...</span>
+            <span wire:loading.remove wire:target="save">{{ __('Save payment settings') }}</span>
+            <span wire:loading wire:target="save">{{ __('Saving...') }}</span>
         </flux:button>
-                                <flux:button href="{{ route('admin.shops.edit', $shop) }}" wire:navigate variant="outline" icon="arrow-top-right-on-square">Open shop</flux:button>
+                                <flux:button href="{{ route('admin.shops.edit', $shop) }}" wire:navigate variant="outline" icon="arrow-top-right-on-square">{{ __('Open shop') }}</flux:button>
     </div>
 </form>
 
@@ -227,14 +227,14 @@
 <form wire:submit="saveBankTransferFallback" class="relative rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-sm">
     <div wire:loading.flex wire:target="saveBankTransferFallback" class="absolute inset-0 z-10 hidden items-center justify-center rounded-lg bg-white/70 backdrop-blur-[1px]">
         <div class="rounded-md border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-4 py-3 text-sm font-medium text-zinc-700 dark:text-zinc-300 shadow-sm">
-            Saving bank transfer fallback...
+            {{ __('Saving bank transfer fallback...') }}
         </div>
     </div>
 
     <div>
-        <h3 class="text-base font-semibold">Bank transfer fallback</h3>
+        <h3 class="text-base font-semibold">{{ __('Bank transfer fallback') }}</h3>
         <p class="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-            Shown under "Don't have a code?" on the hotspot portal -- a fallback for customers who can't complete online checkout, or who'd rather pay by transfer and message you a reference. Independent of the active gateway above: turning this on never changes which gateway real checkout uses.
+            {{ __('Shown under "Don\'t have a code?" on the hotspot portal -- a fallback for customers who can\'t complete online checkout, or who\'d rather pay by transfer and message you a reference. Independent of the active gateway above: turning this on never changes which gateway real checkout uses.') }}
         </p>
     </div>
 
@@ -245,37 +245,37 @@
     @endif
 
     <div class="mt-4 rounded-md border border-zinc-200 dark:border-zinc-700 p-3">
-        <flux:checkbox wire:model.live="show_bank_transfer_fallback" label="Show bank transfer details on the hotspot portal" />
+        <flux:checkbox wire:model.live="show_bank_transfer_fallback" label="{{ __('Show bank transfer details on the hotspot portal') }}" />
         <flux:error name="show_bank_transfer_fallback" />
     </div>
 
     <div class="mt-4 grid gap-4 md:grid-cols-2">
         <flux:field>
-            <flux:label>Bank Name</flux:label>
-            <flux:input wire:model.blur="bank_transfer_fallback.bank_name" placeholder="e.g. GTBank" />
+            <flux:label>{{ __('Bank Name') }}</flux:label>
+            <flux:input wire:model.blur="bank_transfer_fallback.bank_name" placeholder="{{ __('e.g. GTBank') }}" />
             <flux:error name="bank_transfer_fallback.bank_name" />
         </flux:field>
         <flux:field>
-            <flux:label>Account Name</flux:label>
+            <flux:label>{{ __('Account Name') }}</flux:label>
             <flux:input wire:model.blur="bank_transfer_fallback.account_name" />
             <flux:error name="bank_transfer_fallback.account_name" />
         </flux:field>
         <flux:field>
-            <flux:label>Account Number</flux:label>
+            <flux:label>{{ __('Account Number') }}</flux:label>
             <flux:input wire:model.blur="bank_transfer_fallback.account_number" />
             <flux:error name="bank_transfer_fallback.account_number" />
         </flux:field>
         <flux:field>
-            <flux:label>Customer Instructions</flux:label>
-            <flux:input wire:model.blur="bank_transfer_fallback.instructions" placeholder="e.g. Message us your reference on WhatsApp after paying" />
+            <flux:label>{{ __('Customer Instructions') }}</flux:label>
+            <flux:input wire:model.blur="bank_transfer_fallback.instructions" placeholder="{{ __('e.g. Message us your reference on WhatsApp after paying') }}" />
             <flux:error name="bank_transfer_fallback.instructions" />
         </flux:field>
     </div>
 
     <div class="mt-5">
         <flux:button type="submit" variant="primary" icon="check" wire:loading.attr="disabled" wire:target="saveBankTransferFallback">
-            <span wire:loading.remove wire:target="saveBankTransferFallback">Save bank transfer fallback</span>
-            <span wire:loading wire:target="saveBankTransferFallback">Saving...</span>
+            <span wire:loading.remove wire:target="saveBankTransferFallback">{{ __('Save bank transfer fallback') }}</span>
+            <span wire:loading wire:target="saveBankTransferFallback">{{ __('Saving...') }}</span>
         </flux:button>
     </div>
 </form>
