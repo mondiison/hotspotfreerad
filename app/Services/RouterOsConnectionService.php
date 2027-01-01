@@ -472,7 +472,7 @@ class RouterOsConnectionService
         if ($parsed === null) {
             return [
                 'success' => false,
-                'error' => 'Only read-only "print" commands are supported here, for example "/interface print" or "/ip hotspot active print where server=hotspot1".',
+                'error' => 'Only read-only "print" commands run in this box, for example "/interface print". To change configuration, use "Run a write script (add/set/remove)" below it.',
             ];
         }
 
@@ -2479,7 +2479,7 @@ class RouterOsConnectionService
                 ->equal('check-certificate', 'no'),
         ];
 
-        return self::explainFetchBlockedByDeviceMode($this->runSteps($router, $steps));
+        return $this->writeLoginPageIfFetchBlocked($router, self::resolveHotspotDirectory($directory).'/login.html', $this->provisioning->hotspotLoginPageHtml(), $this->runSteps($router, $steps));
     }
 
     /**
@@ -2594,7 +2594,7 @@ class RouterOsConnectionService
                 ->equal('check-certificate', 'no'),
         ];
 
-        return self::explainFetchBlockedByDeviceMode($this->runSteps($router, $steps));
+        return $this->writeLoginPageIfFetchBlocked($router, $directory.'/login.html', $this->provisioning->hotspotLoginPageHtml($network), $this->runSteps($router, $steps));
     }
 
     /**
@@ -2607,6 +2607,62 @@ class RouterOsConnectionService
      * @return array{success: bool, steps: list<array{label: string, success: bool, error: ?string}>}
      */
     public static function explainFetchBlockedByDeviceMode(array $result): array
+    {
+        return self::appendDeviceModeFix($result);
+    }
+
+    /**
+     * When device-mode blocks /tool fetch, writes the login page's contents
+     * straight into the router's file over the API instead. Changing
+     * device-mode needs someone at the router (button press or power-cycle),
+     * so this is the only fix that works remotely. The page is ~1.3 KB, well
+     * under RouterOS's limit for file contents set over the API. Not yet
+     * confirmed against real hardware.
+     *
+     * @param  array{success: bool, steps: list<array{label: string, success: bool, error: ?string}>}  $result
+     * @return array{success: bool, steps: list<array{label: string, success: bool, error: ?string}>}
+     */
+    private function writeLoginPageIfFetchBlocked(Router $router, string $path, string $html, array $result): array
+    {
+        $failedIndex = collect($result['steps'])
+            ->search(fn (array $step): bool => ! $step['success'] && str_contains((string) $step['error'], 'device-mode'));
+        if ($failedIndex === false) {
+            return $result;
+        }
+
+        try {
+            $existing = $this->rowsAt($this->client($router, 8), '/file/print')
+                ->first(fn (array $row): bool => ($row['name'] ?? null) === $path);
+        } catch (\Throwable) {
+            $existing = null;
+        }
+
+        $query = $existing
+            ? (new Query('/file/set'))->equal('numbers', $existing['.id'])->equal('contents', $html)
+            : (new Query('/file/add'))->equal('name', $path)->equal('contents', $html);
+
+        $write = $this->runSteps($router, ['Write login page directly (fetch is blocked by device-mode)' => $query]);
+        $writeStep = $write['steps'][0] ?? null;
+
+        if ($writeStep !== null && $writeStep['success']) {
+            $result['steps'][$failedIndex] = $writeStep;
+            $result['success'] = collect($result['steps'])->every(fn (array $step): bool => $step['success']);
+
+            return $result;
+        }
+
+        if ($writeStep !== null) {
+            $result['steps'][] = $writeStep;
+        }
+
+        return self::appendDeviceModeFix($result);
+    }
+
+    /**
+     * @param  array{success: bool, steps: list<array{label: string, success: bool, error: ?string}>}  $result
+     * @return array{success: bool, steps: list<array{label: string, success: bool, error: ?string}>}
+     */
+    private static function appendDeviceModeFix(array $result): array
     {
         foreach ($result['steps'] as $i => $step) {
             if (! $step['success'] && str_contains((string) $step['error'], 'device-mode')) {
