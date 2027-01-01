@@ -8,7 +8,8 @@ use App\Models\Payment;
 use App\Models\PosDevice;
 use App\Models\Shop;
 use App\Models\User;
-use App\Rules\NigerianPhoneNumber;
+use App\Rules\PhoneNumber;
+use App\Support\PhoneNumbers;
 use App\Support\TenantAccess;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -50,7 +51,7 @@ class PosDeviceManagementService
             'device_name' => ['required', 'string', 'max:255'],
             'mac_address' => ['required', 'string', 'max:32', 'regex:/^([A-Fa-f0-9]{2}[:-]?){5}[A-Fa-f0-9]{2}$/', Rule::unique('pos_devices')->ignore($device)],
             'owner_name' => ['nullable', 'string', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:255', new NigerianPhoneNumber],
+            'phone' => ['nullable', 'string', 'max:255', new PhoneNumber($user->tenant?->country)],
             'email' => ['nullable', 'email', 'max:255'],
             'starts_at' => ['nullable', 'date'],
             'expires_at' => ['nullable', 'date', 'after:starts_at'],
@@ -193,7 +194,7 @@ class PosDeviceManagementService
         }
 
         if ($data['phone'] !== null) {
-            $data['phone'] = NigerianPhoneNumber::normalize($data['phone']);
+            $data['phone'] = PhoneNumbers::normalize($data['phone'], Shop::query()->find($data['shop_id'] ?? null)?->tenant?->country ?? $user->tenant?->country) ?? $data['phone'];
         }
 
         return $data;

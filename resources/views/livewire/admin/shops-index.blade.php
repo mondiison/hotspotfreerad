@@ -141,7 +141,7 @@
 
                     <flux:field>
                         <flux:label>Contact phone</flux:label>
-                        <flux:input wire:model.blur="contact_phone" icon="phone" placeholder="+234 800 000 0000" />
+                        <flux:input wire:model.blur="contact_phone" icon="phone" placeholder="Phone number with country code" />
                         <flux:description>Shown on the hotspot portal's "Call to get a voucher" link. Leave blank to use the tenant's own contact phone.</flux:description>
                         <flux:error name="contact_phone" />
                     </flux:field>

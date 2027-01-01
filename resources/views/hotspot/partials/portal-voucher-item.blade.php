@@ -34,7 +34,7 @@
                             <div class="mt-3">
                                 <p class="text-xs font-medium text-zinc-500">Don't have a code? Reach us to get one:</p>
                                 <div class="mt-2">
-                                    <x-hotspot.contact-icons :phone="$shop->contactPhone()" />
+                                    <x-hotspot.contact-icons :phone="$shop->contactPhone()" :region="$shop->tenant?->country" />
                                 </div>
                             </div>
                         @endif

@@ -5,7 +5,7 @@ namespace App\Services;
 use App\Models\PlatformSetting;
 use App\Models\Tenant;
 use App\Models\User;
-use App\Rules\NigerianPhoneNumber;
+use App\Support\PhoneNumbers;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -79,9 +79,8 @@ class OfflineBillingPaymentService
         }
 
         $whatsapp = filled($settings['whatsapp_number']) ? $settings['whatsapp_number'] : (string) config('marketing.whatsapp_number', '');
-        // wa.me wants the international form: 0801... becomes 234801...
-        $local = NigerianPhoneNumber::normalize($whatsapp);
-        $digits = str_starts_with($local, '0') ? '234'.substr($local, 1) : $local;
+        // wa.me wants the international digits (any country, 2027-01-01).
+        $digits = PhoneNumbers::whatsappDigits($whatsapp) ?? '';
 
         // A renewal coupon (2026-12-28) is mentioned so the super admin applies it when recording.
         $offer = $tenant ? app(RenewalCouponService::class)->offerFor($tenant) : null;

@@ -7,6 +7,7 @@ use App\Models\PosDevice;
 use App\Models\PppoeSubscriber;
 use App\Models\Shop;
 use App\Models\User;
+use App\Support\PhoneNumbers;
 use App\Support\TenantAccess;
 use Illuminate\Support\Collection;
 
@@ -36,16 +37,25 @@ class CustomerContactDirectoryService
     /**
      * @return Collection<int, array{phone: string, contact_name: ?string, sources: list<string>, shops: list<string>}>
      */
+    /**
+     * One format (E.164) for every source, so "0801..." and "+234801..."
+     * are the same person (2027-01-01). Read in the shop's own country.
+     */
+    private static function e164(?string $phone, ?Shop $shop): string
+    {
+        return PhoneNumbers::normalize($phone, $shop?->tenant?->country) ?? (string) $phone;
+    }
+
     public function uniqueContacts(User $user, ?int $shopId = null): Collection
     {
         $customers = TenantAccess::scopeCustomers(Customer::query(), $user)
             ->whereNotNull('phone')
             ->where('phone', '!=', '')
             ->when($shopId, fn ($query) => $query->where('shop_id', $shopId))
-            ->with('shop')
+            ->with('shop.tenant')
             ->get()
             ->map(fn (Customer $customer): array => [
-                'phone' => $customer->phone,
+                'phone' => self::e164($customer->phone, $customer->shop),
                 'contact_name' => null,
                 'source' => 'Hotspot',
                 'shop' => $customer->shop?->name,
@@ -55,10 +65,10 @@ class CustomerContactDirectoryService
             ->whereNotNull('phone')
             ->where('phone', '!=', '')
             ->when($shopId, fn ($query) => $query->where('shop_id', $shopId))
-            ->with('shop')
+            ->with('shop.tenant')
             ->get()
             ->map(fn (PppoeSubscriber $subscriber): array => [
-                'phone' => $subscriber->phone,
+                'phone' => self::e164($subscriber->phone, $subscriber->shop),
                 'contact_name' => $subscriber->full_name,
                 'source' => 'PPPoE',
                 'shop' => $subscriber->shop?->name,
@@ -68,10 +78,10 @@ class CustomerContactDirectoryService
             ->whereNotNull('phone')
             ->where('phone', '!=', '')
             ->when($shopId, fn ($query) => $query->where('shop_id', $shopId))
-            ->with('shop')
+            ->with('shop.tenant')
             ->get()
             ->map(fn (PosDevice $device): array => [
-                'phone' => $device->phone,
+                'phone' => self::e164($device->phone, $device->shop),
                 'contact_name' => $device->owner_name,
                 'source' => 'POS',
                 'shop' => $device->shop?->name,
@@ -81,6 +91,7 @@ class CustomerContactDirectoryService
             ->groupBy('phone')
             ->map(fn (Collection $rows, string $phone): array => [
                 'phone' => $phone,
+                'phone_display' => PhoneNumbers::display($phone, $user->tenant?->country),
                 'contact_name' => $rows->pluck('contact_name')->filter()->first(),
                 'sources' => $rows->pluck('source')->unique()->sort()->values()->all(),
                 'shops' => $rows->pluck('shop')->filter()->unique()->sort()->values()->all(),

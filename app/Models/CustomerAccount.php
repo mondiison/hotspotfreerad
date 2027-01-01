@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Rules\NigerianPhoneNumber;
+use App\Support\PhoneNumbers;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Laravel\Sanctum\HasApiTokens;
@@ -67,7 +67,7 @@ class CustomerAccount extends Model
             return null;
         }
 
-        return self::where('phone', NigerianPhoneNumber::normalize($phone))
+        return self::where('phone', PhoneNumbers::normalize($phone) ?? $phone)
             ->whereNotNull('email_verified_at')
             ->whereNotNull('pin_hash')
             ->first();

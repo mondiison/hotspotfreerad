@@ -140,8 +140,8 @@ class AdminDowntimeCompensationTest extends TestCase
             ->set('downtimeStart', '2026-12-08 08:00:00')
             ->set('downtimeEnd', '2026-12-08 20:00:00')
             ->call('runPreview')
-            ->assertSee('08012345678')
-            ->assertSee('tel:08012345678', false)
+            ->assertSee('0801 234 5678')
+            ->assertSee('tel:+2348012345678', false)
             ->assertSee('https://wa.me/2348012345678', false)
             ->assertSee($subscription->starts_at->format('Y-m-d H:i'));
     }

@@ -8,6 +8,7 @@ use App\Models\PppoeSubscriber;
 use App\Models\Shop;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\RadiusProvisioningService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
@@ -188,7 +189,7 @@ class AdminPppoeSubscriberTest extends TestCase
             'expires_at' => now()->addMonth(),
             'is_active' => true,
         ]);
-        app(\App\Services\RadiusProvisioningService::class)->provisionPppoeSubscriber($subscriber);
+        app(RadiusProvisioningService::class)->provisionPppoeSubscriber($subscriber);
         $user = User::factory()->create([
             'tenant_id' => $tenant->id,
             'role' => 'tenant_admin',
@@ -425,7 +426,9 @@ class AdminPppoeSubscriberTest extends TestCase
             ->assertSee('WAN connection type: PPPoE')
             ->assertSee('Username: customer001')
             ->assertSee('Password: secret-pass')
-            ->assertSee('https://wa.me/07063218823', false);
+            // 2027-01-01: the link now carries the real country code (it used to be a
+            // broken wa.me/0706... link).
+            ->assertSee('https://wa.me/2347063218823', false);
     }
 
     public function test_tenant_admin_can_filter_pppoe_customers_due_for_renewal(): void

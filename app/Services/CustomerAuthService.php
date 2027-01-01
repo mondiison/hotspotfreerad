@@ -4,7 +4,7 @@ namespace App\Services;
 
 use App\Mail\CustomerOtpMail;
 use App\Models\CustomerAccount;
-use App\Rules\NigerianPhoneNumber;
+use App\Support\PhoneNumbers;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -26,7 +26,7 @@ class CustomerAuthService
 
     public function register(string $phone, ?string $name, string $email): CustomerAccount
     {
-        $normalizedPhone = NigerianPhoneNumber::normalize($phone);
+        $normalizedPhone = (PhoneNumbers::normalize($phone) ?? $phone);
 
         $account = CustomerAccount::firstOrNew(['phone' => $normalizedPhone]);
 
@@ -44,7 +44,7 @@ class CustomerAuthService
 
     public function resendOtp(string $phone): CustomerAccount
     {
-        $account = CustomerAccount::where('phone', NigerianPhoneNumber::normalize($phone))->first();
+        $account = CustomerAccount::where('phone', (PhoneNumbers::normalize($phone) ?? $phone))->first();
 
         if (! $account || $account->isVerified()) {
             throw ValidationException::withMessages([
@@ -77,7 +77,7 @@ class CustomerAuthService
     public function completeRegistration(string $phone, string $otp, string $pin, string $deviceName): array
     {
         return DB::transaction(function () use ($phone, $otp, $pin, $deviceName): array {
-            $account = CustomerAccount::where('phone', NigerianPhoneNumber::normalize($phone))->first();
+            $account = CustomerAccount::where('phone', (PhoneNumbers::normalize($phone) ?? $phone))->first();
 
             if (! $account || $account->isVerified()) {
                 throw ValidationException::withMessages(['phone' => 'No pending registration found for this phone number.']);
@@ -102,7 +102,7 @@ class CustomerAuthService
 
     public function attemptLogin(string $phone, string $pin): CustomerAccount
     {
-        $account = CustomerAccount::where('phone', NigerianPhoneNumber::normalize($phone))->first();
+        $account = CustomerAccount::where('phone', (PhoneNumbers::normalize($phone) ?? $phone))->first();
 
         if (! $account || ! $account->isVerified() || ! Hash::check($pin, $account->pin_hash)) {
             throw ValidationException::withMessages([

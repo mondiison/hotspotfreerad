@@ -499,8 +499,7 @@
                     'After saving the CPE/ONT, confirm it appears online in MMS Radius accounting.',
                 ];
                 $setupText = implode("\n", $setupLines);
-                $whatsAppPhone = preg_replace('/\D+/', '', (string) $setupNoteSubscriber->phone);
-                $whatsAppUrl = $whatsAppPhone ? 'https://wa.me/'.$whatsAppPhone.'?text='.rawurlencode($setupText) : null;
+                $whatsAppUrl = \App\Support\PhoneNumbers::whatsappUrl($setupNoteSubscriber->phone, $setupNoteSubscriber->shop?->tenant?->country, $setupText);
             @endphp
 
             <div class="space-y-6">

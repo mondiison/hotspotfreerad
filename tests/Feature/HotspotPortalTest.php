@@ -387,7 +387,7 @@ class HotspotPortalTest extends TestCase
         $this->assertDatabaseHas('customers', [
             'shop_id' => $router->shop_id,
             'mac_address' => 'AA:BB:CC:DD:EE:FF',
-            'phone' => '08000000000',
+            'phone' => '+2348000000000',
         ]);
     }
 
@@ -1575,7 +1575,7 @@ class HotspotPortalTest extends TestCase
             'shop_id' => $router->shop_id,
             'mac_address' => 'AA:BB:CC:DD:EE:FF',
             'email' => 'customer@example.com',
-            'phone' => '08000000000',
+            'phone' => '+2348000000000',
         ]);
         $this->assertDatabaseHas('payments', [
             'shop_id' => $router->shop_id,

@@ -25,7 +25,7 @@ class CustomerContactApiTest extends TestCase
         $tenant = Tenant::create(['company_name' => 'Demo Tenant', 'owner_email' => fake()->unique()->safeEmail()]);
         $shop = Shop::create(['tenant_id' => $tenant->id, 'name' => 'Demo Shop']);
         Customer::create([
-            'shop_id' => $shop->id, 'mac_address' => 'AA:BB:CC:DD:EE:01', 'phone' => '08012345678',
+            'shop_id' => $shop->id, 'mac_address' => 'AA:BB:CC:DD:EE:01', 'phone' => '+2348012345678',
         ]);
         $user = User::factory()->create(['tenant_id' => $tenant->id, 'role' => 'tenant_admin', 'is_active' => true]);
         $token = $user->createToken('Test Device')->plainTextToken;
@@ -34,14 +34,14 @@ class CustomerContactApiTest extends TestCase
             ->getJson('/api/customer-contacts')
             ->assertOk()
             ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.phone', '08012345678');
+            ->assertJsonPath('data.0.phone', '+2348012345678');
     }
 
     public function test_a_tenant_admin_cannot_see_another_tenants_contacts(): void
     {
         $tenantOne = Tenant::create(['company_name' => 'Tenant One', 'owner_email' => fake()->unique()->safeEmail()]);
         $shopOne = Shop::create(['tenant_id' => $tenantOne->id, 'name' => 'Shop One']);
-        Customer::create(['shop_id' => $shopOne->id, 'mac_address' => 'AA:BB:CC:DD:EE:02', 'phone' => '08011112222']);
+        Customer::create(['shop_id' => $shopOne->id, 'mac_address' => 'AA:BB:CC:DD:EE:02', 'phone' => '+2348011112222']);
 
         $tenantTwo = Tenant::create(['company_name' => 'Tenant Two', 'owner_email' => fake()->unique()->safeEmail()]);
         $user = User::factory()->create(['tenant_id' => $tenantTwo->id, 'role' => 'tenant_admin', 'is_active' => true]);

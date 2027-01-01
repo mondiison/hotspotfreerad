@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Api\Customer;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\CustomerAccountResource;
-use App\Rules\NigerianPhoneNumber;
+use App\Rules\PhoneNumber;
 use App\Services\CustomerAuthService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,7 +14,7 @@ class AuthController extends Controller
     public function register(Request $request, CustomerAuthService $auth): JsonResponse
     {
         $data = $request->validate([
-            'phone' => ['required', 'string', new NigerianPhoneNumber],
+            'phone' => ['required', 'string', new PhoneNumber],
             'name' => ['nullable', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255'],
         ]);
@@ -27,7 +27,7 @@ class AuthController extends Controller
     public function resendOtp(Request $request, CustomerAuthService $auth): JsonResponse
     {
         $data = $request->validate([
-            'phone' => ['required', 'string', new NigerianPhoneNumber],
+            'phone' => ['required', 'string', new PhoneNumber],
         ]);
 
         $auth->resendOtp($data['phone']);
@@ -38,7 +38,7 @@ class AuthController extends Controller
     public function completeRegistration(Request $request, CustomerAuthService $auth): JsonResponse
     {
         $data = $request->validate([
-            'phone' => ['required', 'string', new NigerianPhoneNumber],
+            'phone' => ['required', 'string', new PhoneNumber],
             'otp' => ['required', 'string'],
             'pin' => ['required', 'string', 'min:4', 'max:8', 'confirmed'],
         ]);
@@ -59,7 +59,7 @@ class AuthController extends Controller
     public function login(Request $request, CustomerAuthService $auth): JsonResponse
     {
         $data = $request->validate([
-            'phone' => ['required', 'string', new NigerianPhoneNumber],
+            'phone' => ['required', 'string', new PhoneNumber],
             'pin' => ['required', 'string'],
             'device_name' => ['required', 'string', 'max:255'],
         ]);

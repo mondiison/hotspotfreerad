@@ -62,7 +62,7 @@
             <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
                 @forelse ($contacts as $contact)
                     <tr>
-                        <td class="px-4 py-3 font-mono font-medium">{{ $contact['phone'] }}</td>
+                        <td class="px-4 py-3 font-mono font-medium">{{ $contact['phone_display'] ?? $contact['phone'] }}</td>
                         <td class="px-4 py-3 text-zinc-600 dark:text-zinc-400">{{ $contact['contact_name'] ?: '-' }}</td>
                         <td class="px-4 py-3">
                             @foreach ($contact['sources'] as $source)
@@ -76,7 +76,7 @@
                                 size="xs"
                                 variant="outline"
                                 icon="chat-bubble-left-right"
-                                href="https://wa.me/234{{ substr($contact['phone'], 1) }}"
+                                href="{{ \App\Support\PhoneNumbers::whatsappUrl($contact['phone'], auth()->user()?->tenant?->country) }}"
                                 target="_blank"
                             >
                                 WhatsApp

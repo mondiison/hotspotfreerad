@@ -2186,3 +2186,43 @@ Direct decision: support any country, with time zone settings, and the currency 
 - 2b: phone numbers for any country. `NigerianPhoneNumber` is still used, and WhatsApp links still prefix 234.
 - 2c: showing times in the tenant time zone across the web admin, portal and reports. The column exists but display is still in the app timezone. The app already shows the phone's local time.
 - Offering only gateways that support the tenant's currency (`PaymentGatewayCatalog` already lists `currencies` per gateway).
+
+### International, step 2b: phone numbers for any country (2027-01-01)
+
+`App\Rules\NigerianPhoneNumber` is gone. `giggsey/libphonenumber-for-php-lite` (Google's libphonenumber) backs `App\Support\PhoneNumbers`:
+- `normalize($input, $region)` returns E.164.
+- `isValid()` uses `isPossibleNumber`, deliberately lenient, so a real new prefix is never rejected.
+- `display()` shows the national format for a number from the tenant's own country, international otherwise.
+- `whatsappUrl()`/`whatsappDigits()`/`telHref()` build links.
+- `example($region)` gives placeholders.
+
+`App\Rules\PhoneNumber($region)` is the validation rule. `$region` is the tenant's country. A local number ("0801...", "0712...") is read as that country's, and "+...", "00..." and bare country-code digits ("2348...") work from anywhere. No region falls back to NG.
+
+**Storage.** Phone numbers are stored in E.164. The migration `2027_01_01_110000_store_phone_numbers_in_international_format` converted existing `customers`/`pppoe_subscribers`/`pos_devices`/`customer_accounts` values, all Nigerian because the old rule only allowed those.
+
+**Where it's applied.**
+- The portal's optional phone field: checked after the router/tenant is known, inside `PortalController::pay()`.
+- POS and PPPoE services, normalized in the shop's tenant country.
+- Customer app sign-up and login (region NG fallback, "+" works).
+- The offline-billing WhatsApp link.
+
+**WhatsApp links.** Every wa.me link that used to prepend "234" by hand now goes through `PhoneNumbers`: customer contacts, downtime compensation, `<x-hotspot.contact-icons :region=...>` and the Client support page. This also fixed the PPPoE setup note's link, which was a broken `wa.me/0706...`.
+
+**Customer Contacts.**
+- Rows are normalized per shop's country before grouping, so old and new formats dedupe.
+- They carry `phone_display`.
+- Search matches the digits of the displayed form, so typing "0801..." still finds "+234801...".
+
+**App.** `PhoneActionsRow` uses a "+" number's own digits for WhatsApp (an old local "0..." value is still read as Nigerian). The POS/PPPoE form hints no longer show a Nigerian example.
+
+Payment-gateway payloads (e.g. Flutterwave's `phoneParts()` assuming 234) are untouched. They're gateway-specific and Flutterwave is Nigeria-first.
+
+### Voucher PDF pages came out scattered or empty (2027-01-01)
+
+Reported: Standard and Compact PDFs from the app were "scattered or empty", while Cut strips worked. Reproduced by rendering the generated PDFs with poppler's `pdftoppm` (installed at `C:\Program Files\poppler`). Standard produced a page with only the header line, and Compact fitted 4 per row instead of 5.
+
+Cause: `VoucherPdfBuilder` laid cards out with a `pw.Wrap` whose cell widths summed to exactly the page's usable width. Millimetre-to-point rounding made the last card of a row a hair too wide, so it wrapped, rows overflowed the page, and the pdf package dropped what didn't fit. Strips happened to round the other way.
+
+Fix: explicit rows (`pw.Row` of `pw.Expanded` cells with fixed gaps, fixed row height), so cards share the row width and can never wrap. Text lines in a card are capped (`maxLines`). Verified by rendering all layouts, with and without QR, at 100 vouchers.
+
+To check PDF output in future, dump bytes from a throwaway flutter test and run `pdftoppm -png -r 50` on them. Don't eyeball only the per-page count test.

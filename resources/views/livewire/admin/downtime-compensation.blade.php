@@ -90,10 +90,10 @@
                                     <td class="px-6 py-3">
                                         @if (filled($row['phone']))
                                             <div class="flex items-center gap-2">
-                                                <a href="tel:{{ $row['phone'] }}" class="text-xs font-medium text-zinc-600 underline decoration-zinc-300 underline-offset-2 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white" title="Call {{ $row['phone'] }}">
-                                                    {{ $row['phone'] }}
+                                                <a href="{{ \App\Support\PhoneNumbers::telHref($row['phone'], auth()->user()?->tenant?->country) ?? 'tel:'.$row['phone'] }}" class="text-xs font-medium text-zinc-600 underline decoration-zinc-300 underline-offset-2 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white" title="Call {{ $row['phone'] }}">
+                                                    {{ \App\Support\PhoneNumbers::display($row['phone'], auth()->user()?->tenant?->country) }}
                                                 </a>
-                                                <a href="https://wa.me/234{{ substr($row['phone'], 1) }}" target="_blank" class="rounded-md bg-emerald-600 px-2 py-1 text-xs font-medium text-white hover:bg-emerald-700" title="Message on WhatsApp">
+                                                <a href="{{ \App\Support\PhoneNumbers::whatsappUrl($row['phone'], auth()->user()?->tenant?->country) }}" target="_blank" class="rounded-md bg-emerald-600 px-2 py-1 text-xs font-medium text-white hover:bg-emerald-700" title="Message on WhatsApp">
                                                     WhatsApp
                                                 </a>
                                             </div>

@@ -118,7 +118,7 @@
                 <div class="mt-4 grid gap-5 md:grid-cols-2">
                     <flux:field>
                         <flux:label>Contact phone</flux:label>
-                        <flux:input name="contact_phone" value="{{ old('contact_phone', $tenant->contact_phone) }}" icon="phone" placeholder="+234 800 000 0000" />
+                        <flux:input name="contact_phone" value="{{ old('contact_phone', $tenant->contact_phone) }}" icon="phone" placeholder="Phone number with country code" />
                         <flux:error name="contact_phone" />
                     </flux:field>
 

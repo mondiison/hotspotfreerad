@@ -10,7 +10,7 @@
 
         <div class="mt-4 flex flex-wrap gap-3">
             @if ($tenant->contact_phone)
-                <a href="https://wa.me/{{ preg_replace('/\D+/', '', $tenant->contact_phone) }}" target="_blank" class="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">
+                <a href="{{ \App\Support\PhoneNumbers::whatsappUrl($tenant->contact_phone, $tenant->country) ?? 'https://wa.me/'.preg_replace('/\D+/', '', $tenant->contact_phone) }}" target="_blank" class="rounded-md bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700">
                     Message on WhatsApp
                 </a>
                 <a href="tel:{{ $tenant->contact_phone }}" class="rounded-md border border-zinc-200 px-4 py-2 text-sm font-medium text-zinc-700 hover:border-zinc-400">

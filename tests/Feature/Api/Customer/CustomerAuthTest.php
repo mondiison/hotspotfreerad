@@ -29,12 +29,12 @@ class CustomerAuthTest extends TestCase
         Mail::fake();
 
         $this->postJson('/api/customer/register', [
-            'phone' => '08012345678',
+            'phone' => '+2348012345678',
             'name' => 'Jane Doe',
             'email' => 'jane@example.com',
         ])->assertOk();
 
-        $this->assertDatabaseHas('customer_accounts', ['phone' => '08012345678', 'name' => 'Jane Doe']);
+        $this->assertDatabaseHas('customer_accounts', ['phone' => '+2348012345678', 'name' => 'Jane Doe']);
         Mail::assertSent(CustomerOtpMail::class);
     }
 
@@ -59,7 +59,7 @@ class CustomerAuthTest extends TestCase
         );
 
         $this->postJson('/api/customer/register', [
-            'phone' => '08012345678',
+            'phone' => '+2348012345678',
             'name' => 'Jane Doe',
             'email' => 'jane@example.com',
         ])->assertStatus(422)->assertJsonValidationErrors('email');
@@ -80,10 +80,10 @@ class CustomerAuthTest extends TestCase
     public function test_register_rejects_an_already_verified_phone_number(): void
     {
         Mail::fake();
-        $this->verifiedAccount('08012345678', '1234');
+        $this->verifiedAccount('+2348012345678', '1234');
 
         $this->postJson('/api/customer/register', [
-            'phone' => '08012345678',
+            'phone' => '+2348012345678',
             'email' => 'jane@example.com',
         ])->assertStatus(422);
     }
@@ -92,15 +92,15 @@ class CustomerAuthTest extends TestCase
     {
         Mail::fake();
         $this->postJson('/api/customer/register', [
-            'phone' => '08012345678',
+            'phone' => '+2348012345678',
             'email' => 'jane@example.com',
         ])->assertOk();
 
-        $account = CustomerAccount::where('phone', '08012345678')->first();
+        $account = CustomerAccount::where('phone', '+2348012345678')->first();
         $otp = $this->capturedOtp($account);
 
         $response = $this->postJson('/api/customer/complete-registration', [
-            'phone' => '08012345678',
+            'phone' => '+2348012345678',
             'otp' => $otp,
             'pin' => '1234',
             'pin_confirmation' => '1234',
@@ -119,10 +119,10 @@ class CustomerAuthTest extends TestCase
     public function test_complete_registration_rejects_wrong_otp(): void
     {
         Mail::fake();
-        $this->postJson('/api/customer/register', ['phone' => '08012345678', 'email' => 'jane@example.com']);
+        $this->postJson('/api/customer/register', ['phone' => '+2348012345678', 'email' => 'jane@example.com']);
 
         $this->postJson('/api/customer/complete-registration', [
-            'phone' => '08012345678',
+            'phone' => '+2348012345678',
             'otp' => '000000',
             'pin' => '1234',
             'pin_confirmation' => '1234',
@@ -132,14 +132,14 @@ class CustomerAuthTest extends TestCase
     public function test_complete_registration_rejects_an_expired_otp(): void
     {
         Mail::fake();
-        $this->postJson('/api/customer/register', ['phone' => '08012345678', 'email' => 'jane@example.com']);
+        $this->postJson('/api/customer/register', ['phone' => '+2348012345678', 'email' => 'jane@example.com']);
 
-        $account = CustomerAccount::where('phone', '08012345678')->first();
+        $account = CustomerAccount::where('phone', '+2348012345678')->first();
         $otp = $this->capturedOtp($account);
         $account->forceFill(['otp_expires_at' => now()->subMinute()])->save();
 
         $this->postJson('/api/customer/complete-registration', [
-            'phone' => '08012345678',
+            'phone' => '+2348012345678',
             'otp' => $otp,
             'pin' => '1234',
             'pin_confirmation' => '1234',
@@ -149,11 +149,11 @@ class CustomerAuthTest extends TestCase
     public function test_resend_otp_issues_a_new_code(): void
     {
         Mail::fake();
-        $this->postJson('/api/customer/register', ['phone' => '08012345678', 'email' => 'jane@example.com']);
-        $account = CustomerAccount::where('phone', '08012345678')->first();
+        $this->postJson('/api/customer/register', ['phone' => '+2348012345678', 'email' => 'jane@example.com']);
+        $account = CustomerAccount::where('phone', '+2348012345678')->first();
         $firstOtpHash = $account->otp_hash;
 
-        $this->postJson('/api/customer/resend-otp', ['phone' => '08012345678'])->assertOk();
+        $this->postJson('/api/customer/resend-otp', ['phone' => '+2348012345678'])->assertOk();
 
         $account->refresh();
         $this->assertNotSame($firstOtpHash, $account->otp_hash);
@@ -162,10 +162,10 @@ class CustomerAuthTest extends TestCase
 
     public function test_login_succeeds_with_the_correct_phone_and_pin(): void
     {
-        $this->verifiedAccount('08012345678', '1234');
+        $this->verifiedAccount('+2348012345678', '1234');
 
         $response = $this->postJson('/api/customer/login', [
-            'phone' => '08012345678',
+            'phone' => '+2348012345678',
             'pin' => '1234',
             'device_name' => 'Test Phone',
         ]);
@@ -175,10 +175,10 @@ class CustomerAuthTest extends TestCase
 
     public function test_login_rejects_the_wrong_pin(): void
     {
-        $this->verifiedAccount('08012345678', '1234');
+        $this->verifiedAccount('+2348012345678', '1234');
 
         $this->postJson('/api/customer/login', [
-            'phone' => '08012345678',
+            'phone' => '+2348012345678',
             'pin' => '9999',
             'device_name' => 'Test Phone',
         ])->assertStatus(422);
@@ -187,10 +187,10 @@ class CustomerAuthTest extends TestCase
     public function test_login_rejects_an_account_that_never_completed_registration(): void
     {
         Mail::fake();
-        $this->postJson('/api/customer/register', ['phone' => '08012345678', 'email' => 'jane@example.com']);
+        $this->postJson('/api/customer/register', ['phone' => '+2348012345678', 'email' => 'jane@example.com']);
 
         $this->postJson('/api/customer/login', [
-            'phone' => '08012345678',
+            'phone' => '+2348012345678',
             'pin' => '1234',
             'device_name' => 'Test Phone',
         ])->assertStatus(422);
@@ -198,7 +198,7 @@ class CustomerAuthTest extends TestCase
 
     public function test_logout_deletes_the_current_token(): void
     {
-        $account = $this->verifiedAccount('08012345678', '1234');
+        $account = $this->verifiedAccount('+2348012345678', '1234');
         $token = $account->createToken('Test Phone', ['customer'])->plainTextToken;
 
         $this->withHeader('Authorization', "Bearer {$token}")
@@ -210,7 +210,7 @@ class CustomerAuthTest extends TestCase
 
     public function test_me_returns_the_authenticated_account(): void
     {
-        $account = $this->verifiedAccount('08012345678', '1234', name: 'Jane Doe');
+        $account = $this->verifiedAccount('+2348012345678', '1234', name: 'Jane Doe');
         $token = $account->createToken('Test Phone', ['customer'])->plainTextToken;
 
         $this->withHeader('Authorization', "Bearer {$token}")
@@ -232,7 +232,7 @@ class CustomerAuthTest extends TestCase
 
     public function test_a_customer_token_cannot_reach_operator_routes(): void
     {
-        $account = $this->verifiedAccount('08012345678', '1234');
+        $account = $this->verifiedAccount('+2348012345678', '1234');
         $token = $account->createToken('Test Phone', ['customer'])->plainTextToken;
 
         $this->withHeader('Authorization', "Bearer {$token}")

@@ -33,7 +33,7 @@ class CustomerContactController extends Controller
 
         if ($search !== '') {
             $needle = strtolower($search);
-            $contacts = $contacts->filter(fn (array $contact): bool => str_contains($contact['phone'], $search)
+            $contacts = $contacts->filter(fn (array $contact): bool => (str_contains($contact['phone'], $search) || str_contains(preg_replace('/\D+/', '', $contact['phone_display'] ?? ''), preg_replace('/\D+/', '', $search) ?: '~'))
                 || str_contains(strtolower((string) $contact['contact_name']), $needle)
                 || collect($contact['shops'])->contains(fn (string $shop): bool => str_contains(strtolower($shop), $needle)));
         }

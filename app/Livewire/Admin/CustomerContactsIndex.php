@@ -51,7 +51,7 @@ class CustomerContactsIndex extends Component
 
         if ($this->search !== '') {
             $needle = strtolower($this->search);
-            $contacts = $contacts->filter(fn (array $contact): bool => str_contains($contact['phone'], $this->search)
+            $contacts = $contacts->filter(fn (array $contact): bool => (str_contains($contact['phone'], $this->search) || str_contains(preg_replace('/\D+/', '', $contact['phone_display'] ?? ''), preg_replace('/\D+/', '', $this->search) ?: '~'))
                 || str_contains(strtolower((string) $contact['contact_name']), $needle)
                 || collect($contact['shops'])->contains(fn (string $shop): bool => str_contains(strtolower($shop), $needle)));
         }
