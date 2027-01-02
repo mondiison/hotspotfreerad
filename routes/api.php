@@ -91,6 +91,7 @@ Route::middleware(['auth:sanctum', AuthorizeTenantStaff::class])->group(function
     // the Home screen's own window onto the same "Needs Your Attention"
     // oversight figures the web admin dashboard already shows.
     Route::get('/dashboard/attention', [DashboardController::class, 'attention'])->name('api.dashboard.attention');
+    Route::get('/dashboard/glance', [DashboardController::class, 'glance'])->name('api.dashboard.glance');
     // The tenant's own platform subscription (2026-12-27); tenant admins only.
     Route::get('/platform-billing', [PlatformBillingController::class, 'status'])->name('api.platform-billing.status');
 

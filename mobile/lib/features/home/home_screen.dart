@@ -33,6 +33,7 @@ import '../vouchers/awaiting_redemption_screen.dart';
 import '../vouchers/create_voucher_screen.dart';
 import '../vouchers/voucher_providers.dart';
 import 'dashboard_repository.dart';
+import 'home_filter_bar.dart';
 import 'online_sessions_screen.dart';
 
 import 'package:mobile/i18n/i18n.dart';
@@ -45,8 +46,18 @@ import 'package:mobile/i18n/i18n.dart';
 /// PPPoE/POS/voucher/payment/router oversight view.
 final _attentionSummaryProvider =
     FutureProvider.autoDispose<DashboardAttention>((ref) {
-      return ref.read(dashboardRepositoryProvider).fetchAttention();
+      final filter = ref.watch(homeFilterProvider);
+      return ref
+          .read(dashboardRepositoryProvider)
+          .fetchAttention(filter: filter);
     });
+
+/// The four tiles for a super admin (2027-01-02), narrowed by the Home
+/// filter. Other roles keep the per-list tiles below.
+final _glanceProvider = FutureProvider.autoDispose<DashboardGlance>((ref) {
+  final filter = ref.watch(homeFilterProvider);
+  return ref.read(dashboardRepositoryProvider).fetchGlance(filter: filter);
+});
 
 /// Client-only (both the backend endpoint and this widget) -- a compact
 /// "this month" revenue snapshot, reusing ClientSalesReportService (the
@@ -109,6 +120,7 @@ class HomeScreen extends ConsumerWidget {
     // of this screen's Client-only sections already are.
     final isClient = user?.isClient ?? false;
     final isTenantAdmin = user?.isTenantAdmin ?? false;
+    final isSuperAdmin = user?.isSuperAdmin ?? false;
     final canSeeFinance = !isClient && (user?.canManageReports ?? false);
 
     return RefreshIndicator(
@@ -124,6 +136,7 @@ class HomeScreen extends ConsumerWidget {
         } else {
           ref.invalidate(_attentionSummaryProvider);
         }
+        if (isSuperAdmin) ref.invalidate(_glanceProvider);
         ref.invalidate(unreadNotificationCountProvider);
         if (isTenantAdmin) ref.invalidate(platformSubscriptionProvider);
         if (canSeeFinance) {
@@ -133,6 +146,14 @@ class HomeScreen extends ConsumerWidget {
       },
       child: ListView(
         padding: EdgeInsets.zero,
+        // The content below is lifted 32px over the header. ListView's
+        // per-item RepaintBoundary/IndexedSemantics wrappers only accept
+        // taps inside each item's original box, so that top 32px (the
+        // first card or filter) couldn't be tapped. Two items don't need
+        // either wrapper (2027-01-02).
+        addRepaintBoundaries: false,
+        addSemanticIndexes: false,
+        addAutomaticKeepAlives: false,
         children: [
           _HomeHeader(
             firstName: user?.name.split(' ').first,
@@ -150,6 +171,7 @@ class HomeScreen extends ConsumerWidget {
                   if (canManageBilling) const _BillingBanner(),
                   if (isClient) const _FinanceCard(),
                   if (canSeeFinance) const _OperatorFinanceCard(),
+                  if (isSuperAdmin) const _HomeFilterBar(),
                   if (!isClient) const _AttentionCard(),
                   GridView(
                     shrinkWrap: true,
@@ -169,23 +191,55 @@ class HomeScreen extends ConsumerWidget {
                           crossAxisSpacing: 12,
                           mainAxisExtent: 100,
                         ),
-                    children: [
-                      _ShopsStatCard(
-                        onTap: canManageShops
-                            ? () => Navigator.of(context).push(
+                    children: isSuperAdmin
+                        ? [
+                            _GlanceStatCard(
+                              icon: Icons.store_outlined,
+                              label: tr('Shops'),
+                              value: (g) => '${g.shops}',
+                              onTap: () => Navigator.of(context).push(
                                 MaterialPageRoute(
                                   builder: (_) => const ShopsScreen(),
                                 ),
-                              )
-                            : null,
-                      ),
-                      if (canSeeRouters) _RoutersStatCard(onTap: onOpenRouters),
-                      if (canManageVouchers)
-                        _VoucherStatCard(onTap: onOpenVouchers),
-                      if (canManagePackages)
-                        _PackagesStatCard(onTap: onOpenPackages),
-                      if (isClient) const _UsersOnlineStatCard(),
-                    ],
+                              ),
+                            ),
+                            _GlanceStatCard(
+                              icon: Icons.router_outlined,
+                              label: tr('Routers online'),
+                              value: (g) => '${g.routersOnline}/${g.routers}',
+                              onTap: onOpenRouters,
+                            ),
+                            _GlanceStatCard(
+                              icon: Icons.confirmation_number_outlined,
+                              label: tr('Voucher batches'),
+                              value: (g) => '${g.voucherBatches}',
+                              onTap: onOpenVouchers,
+                            ),
+                            _GlanceStatCard(
+                              icon: Icons.inventory_2_outlined,
+                              label: tr('Active plans'),
+                              value: (g) => '${g.activePlans}',
+                              onTap: onOpenPackages,
+                            ),
+                          ]
+                        : [
+                            _ShopsStatCard(
+                              onTap: canManageShops
+                                  ? () => Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => const ShopsScreen(),
+                                      ),
+                                    )
+                                  : null,
+                            ),
+                            if (canSeeRouters)
+                              _RoutersStatCard(onTap: onOpenRouters),
+                            if (canManageVouchers)
+                              _VoucherStatCard(onTap: onOpenVouchers),
+                            if (canManagePackages)
+                              _PackagesStatCard(onTap: onOpenPackages),
+                            if (isClient) const _UsersOnlineStatCard(),
+                          ],
                   ),
                   const SizedBox(height: 24),
                   if (canManageVouchers ||
@@ -854,6 +908,41 @@ class _PackagesStatCard extends ConsumerWidget {
         loading: () => '…',
         error: (_, _) => '--',
       ),
+    );
+  }
+}
+
+class _HomeFilterBar extends ConsumerWidget {
+  const _HomeFilterBar();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) =>
+      HomeFilterBar(glance: ref.watch(_glanceProvider).value);
+}
+
+/// A tile fed by the super admin's filtered glance call.
+class _GlanceStatCard extends ConsumerWidget {
+  const _GlanceStatCard({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String Function(DashboardGlance glance) value;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return _StatCard(
+      icon: icon,
+      label: label,
+      onTap: onTap,
+      value: ref
+          .watch(_glanceProvider)
+          .when(data: value, loading: () => '…', error: (_, _) => '--'),
     );
   }
 }

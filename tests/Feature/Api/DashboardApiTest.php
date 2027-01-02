@@ -96,4 +96,63 @@ class DashboardApiTest extends TestCase
             ->getJson('/api/dashboard/attention')
             ->assertForbidden();
     }
+
+    public function test_a_super_admin_can_narrow_the_glance_figures_to_one_tenant_or_shop(): void
+    {
+        $makeShop = function (string $tenantName, string $shopName, int $activePlans): Shop {
+            $tenant = Tenant::firstOrCreate(['company_name' => $tenantName], ['owner_email' => fake()->unique()->safeEmail()]);
+            $shop = Shop::create(['tenant_id' => $tenant->id, 'name' => $shopName]);
+            for ($i = 0; $i < $activePlans; $i++) {
+                Package::create([
+                    'shop_id' => $shop->id, 'name' => "Plan {$i}", 'service_type' => 'hotspot',
+                    'price' => 500, 'currency' => 'NGN', 'limit_uptime_seconds' => 3600, 'speed_limit_profile' => '5M/5M', 'is_active' => true,
+                ]);
+            }
+
+            return $shop;
+        };
+
+        $alphaOne = $makeShop('Alpha ISP', 'Alpha One', 1);
+        $makeShop('Alpha ISP', 'Alpha Two', 2);
+        $makeShop('Beta ISP', 'Beta One', 4);
+
+        $super = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+        $this->withToken($super->createToken('Phone')->plainTextToken);
+
+        $this->getJson('/api/dashboard/glance')
+            ->assertOk()
+            ->assertJsonPath('shops', 3)
+            ->assertJsonPath('active_plans', 7)
+            ->assertJsonCount(2, 'tenants')
+            ->assertJsonCount(3, 'shop_options');
+
+        $this->getJson('/api/dashboard/glance?tenant_id='.$alphaOne->tenant_id)
+            ->assertOk()
+            ->assertJsonPath('shops', 2)
+            ->assertJsonPath('active_plans', 3)
+            ->assertJsonCount(2, 'shop_options');
+
+        $this->getJson('/api/dashboard/glance?tenant_id='.$alphaOne->tenant_id.'&shop_id='.$alphaOne->id)
+            ->assertOk()
+            ->assertJsonPath('shops', 1)
+            ->assertJsonPath('active_plans', 1);
+
+        $this->getJson('/api/dashboard/attention?shop_id='.$alphaOne->id)->assertOk();
+    }
+
+    public function test_a_tenant_admin_cannot_reach_another_tenants_shop_through_the_filter(): void
+    {
+        $mine = Tenant::create(['company_name' => 'Mine', 'owner_email' => fake()->unique()->safeEmail()]);
+        $theirs = Tenant::create(['company_name' => 'Theirs', 'owner_email' => fake()->unique()->safeEmail()]);
+        Shop::create(['tenant_id' => $mine->id, 'name' => 'My Shop']);
+        $otherShop = Shop::create(['tenant_id' => $theirs->id, 'name' => 'Their Shop']);
+
+        $admin = User::factory()->create(['tenant_id' => $mine->id, 'role' => 'tenant_admin', 'is_active' => true]);
+
+        $this->withToken($admin->createToken('Phone')->plainTextToken)
+            ->getJson('/api/dashboard/glance?shop_id='.$otherShop->id)
+            ->assertOk()
+            ->assertJsonPath('shops', 0)
+            ->assertJsonMissingPath('tenants');
+    }
 }

@@ -37,10 +37,24 @@ class DashboardAttentionService
 {
     public function __construct(private readonly RadiusAccountingStats $radiusStats) {}
 
-    public function summary(User $user): array
+    /**
+     * The shops the figures cover: everything the user can see, optionally
+     * narrowed to one tenant and/or one shop (the super admin's Home filter,
+     * 2027-01-02). Narrowing only ever happens inside what TenantAccess
+     * already allows, so an id outside the user's reach just returns nothing.
+     */
+    public function shopIds(User $user, ?int $tenantId = null, ?int $shopId = null)
     {
-        $shopIds = TenantAccess::scopeShops(Shop::query(), $user)->pluck('id');
-        $routers = TenantAccess::scopeRouters(Router::query(), $user)->get();
+        return TenantAccess::scopeShops(Shop::query(), $user)
+            ->when($tenantId, fn ($query) => $query->where('tenant_id', $tenantId))
+            ->when($shopId, fn ($query) => $query->whereKey($shopId))
+            ->pluck('id');
+    }
+
+    public function summary(User $user, ?int $tenantId = null, ?int $shopId = null): array
+    {
+        $shopIds = $this->shopIds($user, $tenantId, $shopId);
+        $routers = TenantAccess::scopeRouters(Router::query(), $user)->whereIn('shop_id', $shopIds)->get();
         $this->radiusStats->refreshRouterHealth($routers);
 
         $awaitingRedemption = $this->awaitingRedemption($shopIds);

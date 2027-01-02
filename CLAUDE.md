@@ -2301,3 +2301,9 @@ The portal's pay button follows `onlinePaymentsAvailable()`; the free trial and 
 After the guard above, the router still had six identical `10.8.0.1` entries. Two bugs in `RouterOsConnectionService::syncRadiusClients()`:
 - `planRadiusClientChanges()` used `'Remove duplicate RADIUS client (<address>)'` as the array key for every duplicate, so only the last one survived and each run removed a single copy. Labels now include the row id, so every extra copy goes in one run (the stale-entry label got the same fix).
 - `existingRadiusClients()` returned an empty list when `/radius print` failed, so the sync then added every desired entry again on a flaky connection. It now returns null, and the sync reports a failed step without changing anything.
+
+### Super admin Home filter on the app, and a dead tap zone on Home (2027-01-02)
+
+The app's Home now lets a super admin narrow the four tiles (shops, routers online, voucher batches, active plans) and the "Needs your attention" card to one tenant and/or shop. `GET /api/dashboard/glance` (`Api\DashboardController::glance()`, under the open `api.dashboard` prefix) returns the four counts plus, for super admins only, `tenants` and `shop_options` to pick from. `attention` takes the same `tenant_id`/`shop_id`. `DashboardAttentionService::shopIds()` narrows inside `TenantAccess`, so another tenant's id just returns zeros. Mobile: `homeFilterProvider` and `DashboardGlance` in `features/home/dashboard_repository.dart`, the picker in `home_filter_bar.dart`; other roles keep the per-list tiles. The finance card is not filtered, and the web dashboard has no filter.
+
+Home's content is pulled 32px up over the header (`Transform.translate`). ListView wraps each item in a RepaintBoundary/IndexedSemantics box that only accepts taps inside the item's original position, so the top 32px of the first card could never be tapped. Home's ListView now turns those wrappers off.
