@@ -20,6 +20,10 @@ return [
     // Where the Android app can be downloaded (APK or Play Store link).
     'app_download_url' => env('MARKETING_APP_DOWNLOAD_URL'),
 
+    // Added to a direct .apk download link as ?v=... so each release gets a
+    // fresh URL past Cloudflare's cache. Blank = read mobile/pubspec.yaml.
+    'app_version' => env('MARKETING_APP_VERSION'),
+
     // WhatsApp number for the floating chat button, international format
     // without "+" (e.g. 2348012345678).
     'whatsapp_number' => env('MARKETING_WHATSAPP_NUMBER'),

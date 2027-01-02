@@ -36,8 +36,44 @@ class MarketingLinks
         return 'mailto:'.config('mail.from.address').($query !== '' ? '?'.$query : '');
     }
 
+    /**
+     * The app download link. A direct .apk link gets the current app version
+     * added (?v=1.1.11), so each release is a new URL and Cloudflare can't
+     * keep serving the previous build from its cache (2027-01-02).
+     */
     public static function appDownloadUrl(): ?string
     {
-        return config('marketing.app_download_url') ?: null;
+        $url = (string) config('marketing.app_download_url');
+        if ($url === '') {
+            return null;
+        }
+
+        $version = self::appVersion();
+        $path = (string) parse_url($url, PHP_URL_PATH);
+        if ($version === null || ! str_ends_with(strtolower($path), '.apk') || str_contains($url, 'v=')) {
+            return $url;
+        }
+
+        return $url.(str_contains($url, '?') ? '&' : '?').'v='.rawurlencode($version);
+    }
+
+    /** MARKETING_APP_VERSION if set, else the version in mobile/pubspec.yaml (without the build number). */
+    public static function appVersion(): ?string
+    {
+        $configured = trim((string) config('marketing.app_version'));
+        if ($configured !== '') {
+            return $configured;
+        }
+
+        return once(function (): ?string {
+            $pubspec = base_path('mobile/pubspec.yaml');
+            if (! is_file($pubspec)) {
+                return null;
+            }
+
+            return preg_match('/^version:\s*([0-9][0-9A-Za-z.\-]*)/m', (string) file_get_contents($pubspec), $match)
+                ? $match[1]
+                : null;
+        });
     }
 }
