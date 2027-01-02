@@ -3785,6 +3785,15 @@ class RouterOsConnectionService
 
         $desired = self::desiredRadiusClients($router, $service);
         $existing = $this->existingRadiusClients($router);
+
+        // Never add blind: when the list can't be read, adding would stack
+        // another copy onto entries that are already there.
+        if ($existing === null) {
+            return [
+                'success' => false,
+                'steps' => [['label' => 'RADIUS client sync', 'success' => false, 'error' => 'Could not read the router\x27s RADIUS clients, so nothing was changed. It will be retried.']],
+            ];
+        }
         $managedAddresses = array_values(array_filter([
             (string) config('services.radius.server_ip'),
             (string) config('services.zerotier.pi_ip'),
@@ -3958,8 +3967,12 @@ class RouterOsConnectionService
                 // it never re-adds a duplicate, but it also never used to clean
                 // one up. Keep the first entry seen for a given address, remove
                 // any further ones.
+                // The row id goes in the label: labels are array keys, so a
+                // shared label kept only the last duplicate and each run
+                // removed just one (confirmed live 2027-01-02, six entries
+                // at one address on a hAP ax3).
                 if (isset($keptDesiredAddresses[$address])) {
-                    $remove['Remove duplicate RADIUS client ('.$address.')'] = (string) ($row['.id'] ?? '');
+                    $remove['Remove duplicate RADIUS client ('.$address.', '.($row['.id'] ?? '?').')'] = (string) ($row['.id'] ?? '');
                 } else {
                     $keptDesiredAddresses[$address] = true;
                 }
@@ -3971,29 +3984,27 @@ class RouterOsConnectionService
                 continue;
             }
 
-            $remove['Remove stale RADIUS client ('.$address.')'] = (string) ($row['.id'] ?? '');
+            $remove['Remove stale RADIUS client ('.$address.', '.($row['.id'] ?? '?').')'] = (string) ($row['.id'] ?? '');
         }
 
         return ['add' => $add, 'remove' => $remove, 'unchanged' => $unchanged, 'move' => $move];
     }
 
     /**
-     * The RADIUS clients actually on this router right now. Falls back to an
-     * empty list -- meaning every desired entry gets attempted as an "add",
-     * the same behavior as before syncRadiusClients() existed -- if the
-     * router can't be reached to list them; a failed listing shouldn't block
-     * the sync itself (mirrors existingWalledGardenHosts()).
+     * The RADIUS clients actually on this router right now, or null when
+     * the router couldn't be read. It used to return an empty list instead,
+     * which made the sync add every entry again on a flaky connection.
      *
-     * @return list<array<string,mixed>>
+     * @return list<array<string,mixed>>|null
      */
-    private function existingRadiusClients(Router $router): array
+    private function existingRadiusClients(Router $router): ?array
     {
         try {
             $rows = $this->client($router, 8)->query(new Query('/radius/print'))->read();
 
             return collect($rows)->filter(fn ($row) => is_array($row) && filled($row['address'] ?? null))->values()->all();
         } catch (\Throwable) {
-            return [];
+            return null;
         }
     }
 

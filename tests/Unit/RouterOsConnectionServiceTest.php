@@ -389,8 +389,19 @@ class RouterOsConnectionServiceTest extends TestCase
         $plan = RouterOsConnectionService::planRadiusClientChanges($desired, $existing, ['10.8.0.1', '10.9.0.1']);
 
         $this->assertSame([], $plan['add']);
-        $this->assertSame(['Remove duplicate RADIUS client (10.9.0.1)' => '*2'], $plan['remove']);
+        $this->assertSame(['Remove duplicate RADIUS client (10.9.0.1, *2)' => '*2'], $plan['remove']);
         $this->assertSame(['RADIUS client (ZeroTier)'], $plan['unchanged']);
+    }
+
+    public function test_plan_radius_client_changes_removes_every_extra_copy_in_one_run(): void
+    {
+        $desired = ['wireguard' => ['address' => '10.8.0.1']];
+        $existing = array_map(fn ($id) => ['.id' => $id, 'address' => '10.8.0.1'], ['*1', '*8', '*9', '*A', '*B', '*C']);
+
+        $plan = RouterOsConnectionService::planRadiusClientChanges($desired, $existing, ['10.8.0.1']);
+
+        $this->assertSame([], $plan['add']);
+        $this->assertSame(['*8', '*9', '*A', '*B', '*C'], array_values($plan['remove']));
     }
 
     public function test_plan_radius_client_changes_removes_a_stale_managed_entry(): void
@@ -406,7 +417,7 @@ class RouterOsConnectionServiceTest extends TestCase
 
         $plan = RouterOsConnectionService::planRadiusClientChanges($desired, $existing, ['10.8.0.1', '10.9.0.1']);
 
-        $this->assertSame(['Remove stale RADIUS client (10.9.0.1)' => '*2'], $plan['remove']);
+        $this->assertSame(['Remove stale RADIUS client (10.9.0.1, *2)' => '*2'], $plan['remove']);
     }
 
     public function test_plan_radius_client_changes_never_touches_an_unmanaged_address(): void

@@ -2295,3 +2295,9 @@ The portal's pay button follows `onlinePaymentsAvailable()`; the free trial and 
 - **Duplicate RADIUS client on the hAP ax3**: Fresh Infrastructure Script's `/radius add` was unguarded, and when its push fails (device-mode blocking a later line) the auto-provisioner retries it every minute, adding another entry each time; the live sync then removed the extra copy. `radiusClientLines()` now wraps each line in `guardedAdd()` by address and always uses `service=hotspot,ppp` (the PPPoE script and `provisionPppoe()` used `ppp`, so whichever ran first could leave hotspot logins with no RADIUS client, since both the guard and the live sync match on address only).
 - **Tests**: expense date filters use `whereDate()` (web list and CSV; the SQLite date gotcha), and `AdminExpenseTest`/`ClientResellingTest` no longer depend on the calendar date.
 - Service-health alerts stay English: they're built by joining strings and only super admins see them.
+
+### Six RADIUS entries on the hAP ax3: the live sync could only remove one per run (2027-01-02)
+
+After the guard above, the router still had six identical `10.8.0.1` entries. Two bugs in `RouterOsConnectionService::syncRadiusClients()`:
+- `planRadiusClientChanges()` used `'Remove duplicate RADIUS client (<address>)'` as the array key for every duplicate, so only the last one survived and each run removed a single copy. Labels now include the row id, so every extra copy goes in one run (the stale-entry label got the same fix).
+- `existingRadiusClients()` returned an empty list when `/radius print` failed, so the sync then added every desired entry again on a flaky connection. It now returns null, and the sync reports a failed step without changing anything.
