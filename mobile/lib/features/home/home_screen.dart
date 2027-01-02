@@ -1030,17 +1030,27 @@ class _StatCard extends StatelessWidget {
 final _todaySalesProvider = FutureProvider.autoDispose<OperatorSalesReport>((
   ref,
 ) {
+  final filter = ref.watch(homeFilterProvider);
   return ref
       .read(reportsRepositoryProvider)
-      .fetchOperatorSales(preset: 'today');
+      .fetchOperatorSales(
+        preset: 'today',
+        tenantId: filter.tenantId,
+        shopId: filter.shopId,
+      );
 });
 
 final _monthSalesProvider = FutureProvider.autoDispose<OperatorSalesReport>((
   ref,
 ) {
+  final filter = ref.watch(homeFilterProvider);
   return ref
       .read(reportsRepositoryProvider)
-      .fetchOperatorSales(preset: 'this_month');
+      .fetchOperatorSales(
+        preset: 'this_month',
+        tenantId: filter.tenantId,
+        shopId: filter.shopId,
+      );
 });
 
 class _OperatorFinanceCard extends ConsumerWidget {
@@ -1052,7 +1062,10 @@ class _OperatorFinanceCard extends ConsumerWidget {
     final month = ref.watch(_monthSalesProvider).value;
     if (today == null && month == null) return const SizedBox.shrink();
 
-    final currency = ref.watch(authControllerProvider).user?.tenant?.currency;
+    final currency =
+        month?.currency ??
+        today?.currency ??
+        ref.watch(authControllerProvider).user?.tenant?.currency;
     String money(num? amount) => formatMoney(amount, currency);
     final theme = Theme.of(context);
     final change = month?.summary.revenueChange;

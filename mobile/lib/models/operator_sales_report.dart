@@ -12,6 +12,10 @@ class OperatorSalesReport {
   final int? shopIdSelected;
   final int? packageIdSelected;
   final String? operatorSelected;
+
+  /// The currency these figures are in, or null for a super admin viewing
+  /// every tenant at once.
+  final String? currency;
   final String from;
   final String to;
   final List<OperatorSalesReportPreset> presets;
@@ -31,6 +35,7 @@ class OperatorSalesReport {
     required this.shopIdSelected,
     this.packageIdSelected,
     this.operatorSelected,
+    this.currency,
     this.from = '',
     this.to = '',
     required this.presets,
@@ -55,6 +60,7 @@ class OperatorSalesReport {
       shopIdSelected: filters['shop_id'] as int?,
       packageIdSelected: filters['package_id'] as int?,
       operatorSelected: filters['operator'] as String?,
+      currency: filters['currency'] as String?,
       from: filters['from'] as String? ?? '',
       to: filters['to'] as String? ?? '',
       packages: (json['packages'] as List<dynamic>? ?? [])

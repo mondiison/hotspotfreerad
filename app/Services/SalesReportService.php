@@ -6,6 +6,7 @@ use App\Models\Expense;
 use App\Models\Package;
 use App\Models\Payment;
 use App\Models\Shop;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Support\DisplayTime;
@@ -30,7 +31,13 @@ class SalesReportService
         // TenantAccess::scopeShops() rather than trusted as-submitted, so a
         // shop_id belonging to another tenant silently falls back to "every
         // shop this user can see" instead of leaking or erroring.
-        $shops = TenantAccess::scopeShops(Shop::query(), $user)->orderBy('name')->get(['id', 'name']);
+        // tenant_id (2027-01-02, the super admin's Home filter) only narrows what
+        // TenantAccess already allows, so for anyone else it is a no-op or empty.
+        $tenantId = $filters['tenant_id'];
+        $shops = TenantAccess::scopeShops(Shop::query(), $user)
+            ->when($tenantId, fn ($query) => $query->where('tenant_id', $tenantId))
+            ->orderBy('name')
+            ->get(['id', 'name', 'tenant_id']);
         $shopId = $filters['shop_id'] && $shops->contains('id', $filters['shop_id']) ? $filters['shop_id'] : null;
 
         // 2026-12-18 (Phase 1 reports): plan and operator filters. Both are
@@ -45,7 +52,7 @@ class SalesReportService
         $operators = $this->operatorOptions($user);
         $operator = $this->resolveOperator($filters['operator'], $operators);
 
-        $paymentsBetween = fn (Carbon $start, Carbon $end) => $this->filteredPayments($user, $shopId, $packageId, $operator)
+        $paymentsBetween = fn (Carbon $start, Carbon $end) => $this->filteredPayments($user, $shopId, $packageId, $operator, $tenantId)
             ->where(function ($query) use ($start, $end): void {
                 $query
                     ->whereBetween('paid_at', [DisplayTime::toApp($start), DisplayTime::toApp($end)])
@@ -118,6 +125,7 @@ class SalesReportService
             Expense::query()->with('category'),
             $user
         )
+            ->when($tenantId, fn ($query) => $query->where('tenant_id', $tenantId))
             ->whereBetween('incurred_on', [$from->toDateString(), $to->toDateString()])
             ->get();
         $expensePeriods = $expenses
@@ -200,6 +208,10 @@ class SalesReportService
                 'from' => $from->toDateString(),
                 'to' => $to->toDateString(),
                 'group' => $group,
+                'tenant_id' => $tenantId,
+                // Whose money this is: the chosen tenant, the chosen shop's tenant,
+                // or the viewer's own (null for a super admin looking at everyone).
+                'currency' => ($tenantId ? Tenant::find($tenantId) : ($shopId ? Shop::find($shopId)?->tenant : $user->tenant))?->currencyCode(),
                 'shop_id' => $shopId,
                 'package_id' => $packageId,
                 'operator' => $operator,
@@ -240,6 +252,7 @@ class SalesReportService
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
             'group' => ['nullable', 'in:day,month,year'],
+            'tenant_id' => ['nullable', 'integer'],
             'shop_id' => ['nullable', 'integer'],
             'package_id' => ['nullable', 'integer'],
             'operator' => ['nullable', 'string', 'max:20'],
@@ -266,6 +279,7 @@ class SalesReportService
             'from_date' => DisplayTime::toApp($from),
             'to_date' => DisplayTime::toApp($to),
             'group' => $group,
+            'tenant_id' => filled($data['tenant_id'] ?? null) ? (int) $data['tenant_id'] : null,
             'shop_id' => filled($data['shop_id'] ?? null) ? (int) $data['shop_id'] : null,
             'package_id' => filled($data['package_id'] ?? null) ? (int) $data['package_id'] : null,
             'operator' => filled($data['operator'] ?? null) ? (string) $data['operator'] : null,
@@ -310,11 +324,12 @@ class SalesReportService
         return $operator !== null && collect($options)->contains('value', $operator) ? $operator : null;
     }
 
-    private function filteredPayments(User $user, ?int $shopId, ?int $packageId, ?string $operator): Builder
+    private function filteredPayments(User $user, ?int $shopId, ?int $packageId, ?string $operator, ?int $tenantId = null): Builder
     {
         $online = PaymentGatewayCatalog::onlineProviderKeys();
 
         return TenantAccess::scopePayments(Payment::query()->where('status', 'successful'), $user)
+            ->when($tenantId, fn ($query) => $query->whereHas('shop', fn ($shop) => $shop->where('tenant_id', $tenantId)))
             ->when($shopId, fn ($query) => $query->where('shop_id', $shopId))
             ->when($packageId, fn ($query) => $query->where('package_id', $packageId))
             ->when($operator === self::OPERATOR_ONLINE, fn ($query) => $query->whereIn('provider', $online))
@@ -363,6 +378,7 @@ class SalesReportService
             'from' => $filters['preset'] ? null : $filters['from'],
             'to' => $filters['preset'] ? null : $filters['to'],
             'group' => $filters['group'],
+            'tenant_id' => $filters['tenant_id'] ?? null,
             'shop_id' => $filters['shop_id'] ?? null,
             'package_id' => $filters['package_id'] ?? null,
             'operator' => $filters['operator'] ?? null,
@@ -423,7 +439,11 @@ class SalesReportService
 
     private function grossAmount(Payment $payment): float
     {
-        return (float) ($payment->gross_amount ?: $payment->amount);
+        // A null gross_amount reads back as the string "0.00" (decimal cast),
+        // which is truthy, so `?:` never fell back to amount.
+        $gross = (float) $payment->gross_amount;
+
+        return $gross > 0.0 ? $gross : (float) $payment->amount;
     }
 
     private function proratedBudget(float $monthlyBudget, Carbon $from, Carbon $to): float
