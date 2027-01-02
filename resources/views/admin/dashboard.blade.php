@@ -4,7 +4,8 @@
     subheading="{{ __('Tenant, router, package, and access overview for your hotspot network.') }}"
 >
     @php
-        $currencyPrefix = (auth()->user()->tenant?->currencyCode() ?? 'NGN').' ';
+        // The filtered tenant's currency for a super admin (2027-01-02), else the viewer's own.
+        $currencyPrefix = ($dashboardCurrency ?? auth()->user()->tenant?->currencyCode() ?? 'NGN').' ';
         $formatBytes = function (?int $bytes): string {
             if (! $bytes) {
                 return '0 B';
@@ -54,6 +55,12 @@
                 ->implode(' ');
         };
     @endphp
+
+    @if (auth()->user()->isSuperAdmin())
+        <div class="mb-6">
+            @include('admin.partials.dashboard-filter')
+        </div>
+    @endif
 
     @if ($tenantWorkspaceSummary)
         <section class="mb-6 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-5 shadow-sm">

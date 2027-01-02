@@ -25,18 +25,24 @@ use App\Support\SchedulerHealth;
 use App\Support\TenantAccess;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 class DashboardController extends Controller
 {
+    private ?int $filterTenantId = null;
+
     public function __invoke(Request $request, RadiusAccountingStats $radiusStats, SecurityActivityReportService $securityActivities, SchedulerHealth $schedulerHealth): View
     {
         $user = $request->user();
-        $shopQuery = TenantAccess::scopeShops(Shop::query(), $user);
-        $routerQuery = TenantAccess::scopeRouters(Router::query(), $user);
-        $packageQuery = TenantAccess::scopePackages(Package::query(), $user);
+        $filter = $this->resolveFilter($request);
+        $shopQuery = TenantAccess::scopeShops(Shop::query(), $user)
+            ->when($filter['tenant_id'], fn ($query) => $query->where('tenant_id', $filter['tenant_id']))
+            ->when($filter['shop_id'], fn ($query) => $query->whereKey($filter['shop_id']));
         $shopIds = (clone $shopQuery)->pluck('id');
+        $routerQuery = TenantAccess::scopeRouters(Router::query(), $user)->whereIn('shop_id', $shopIds);
+        $packageQuery = TenantAccess::scopePackages(Package::query(), $user)->whereIn('shop_id', $shopIds);
         $routers = (clone $routerQuery)->with('shop.tenant')->get();
         $routers = $radiusStats->refreshRouterHealth($routers);
         $radiusSummary = $radiusStats->summary($routers);
@@ -76,7 +82,7 @@ class DashboardController extends Controller
             ->whereIn('shop_id', $shopIds)
             ->where('status', 'successful')
             ->sum(DB::raw('coalesce(nullif(tenant_net_amount, 0), coalesce(nullif(gross_amount, 0), amount) - platform_fee_amount)'));
-        $totalExpenses = TenantAccess::scopeExpenses(Expense::query(), $user)->sum('amount');
+        $totalExpenses = $this->scopeExpenses(Expense::query(), $user)->sum('amount');
         // Local calendar month for labels/expense dates; app-zone instants for queries (step 2c).
         $localMonthStart = DisplayTime::now()->startOfMonth();
         $localMonthEnd = DisplayTime::now()->endOfDay();
@@ -98,16 +104,16 @@ class DashboardController extends Controller
             ->sum('platform_fee_amount');
         $currentMonthTenantNet = (float) (clone $currentMonthPaymentQuery)
             ->sum(DB::raw('coalesce(nullif(tenant_net_amount, 0), coalesce(nullif(gross_amount, 0), amount) - platform_fee_amount)'));
-        $currentMonthExpenses = (float) TenantAccess::scopeExpenses(Expense::query(), $user)
+        $currentMonthExpenses = (float) $this->scopeExpenses(Expense::query(), $user)
             ->whereDate('incurred_on', '>=', $localMonthStart->toDateString())
             ->whereDate('incurred_on', '<=', $localMonthEnd->toDateString())
             ->sum('amount');
         $currentMonthProfit = $currentMonthTenantNet - $currentMonthExpenses;
-        $budgetCategoryCount = TenantAccess::scopeExpenseCategories(ExpenseCategory::query(), $user)
+        $budgetCategoryCount = $this->scopeExpenseCategories(ExpenseCategory::query(), $user)
             ->whereNotNull('monthly_budget')
             ->where('monthly_budget', '>', 0)
             ->count();
-        $budgetWatch = TenantAccess::scopeExpenses(
+        $budgetWatch = $this->scopeExpenses(
             Expense::query()->with(['category', 'tenant']),
             $user
         )
@@ -137,7 +143,7 @@ class DashboardController extends Controller
             ->sortByDesc('usage')
             ->take(5)
             ->values();
-        $upcomingRecurringExpenses = TenantAccess::scopeExpenses(
+        $upcomingRecurringExpenses = $this->scopeExpenses(
             Expense::query()->with(['tenant', 'category']),
             $user
         )
@@ -147,7 +153,7 @@ class DashboardController extends Controller
             ->orderBy('next_due_on')
             ->take(6)
             ->get();
-        $overdueRecurringExpenses = TenantAccess::scopeExpenses(
+        $overdueRecurringExpenses = $this->scopeExpenses(
             Expense::query()->with(['tenant', 'category']),
             $user
         )
@@ -181,8 +187,10 @@ class DashboardController extends Controller
         $newHome = $user->new_ui && request()->query('view') !== 'full';
 
         return view($newHome ? 'admin.dashboard-v2' : 'admin.dashboard', [
-            'attention' => $newHome ? app(DashboardAttentionService::class)->summary($user) : null,
-            'tenantCount' => $user->isSuperAdmin() ? Tenant::count() : 1,
+            'attention' => $newHome ? app(DashboardAttentionService::class)->summary($user, $filter['tenant_id'], $filter['shop_id']) : null,
+            'dashboardFilter' => $filter,
+            'dashboardCurrency' => ($filter['tenant'] ?? $user->tenant)?->currencyCode() ?? 'NGN',
+            'tenantCount' => $user->isSuperAdmin() ? ($filter['tenant_id'] ? 1 : Tenant::count()) : 1,
             'shopCount' => $shopIds->count(),
             'routerCount' => $routers->count(),
             'onlineRouterCount' => $routers->where('detected_status', 'Online')->count(),
@@ -268,6 +276,53 @@ class DashboardController extends Controller
                 ],
             ],
         ]);
+    }
+
+    /**
+     * The super admin's tenant/shop filter (2027-01-02), the web mirror of
+     * the app's Home filter. Ignored for everyone else, and a foreign or
+     * stale id just means "all".
+     *
+     * @return array{tenant_id: ?int, shop_id: ?int, tenant: ?Tenant, tenants: Collection, shops: Collection}
+     */
+    private function resolveFilter(Request $request): array
+    {
+        $empty = ['tenant_id' => null, 'shop_id' => null, 'tenant' => null, 'tenants' => collect(), 'shops' => collect()];
+        if (! $request->user()->isSuperAdmin()) {
+            return $empty;
+        }
+
+        $tenants = Tenant::query()->orderBy('company_name')->get(['id', 'company_name', 'currency']);
+        $tenant = $tenants->firstWhere('id', $request->integer('tenant_id') ?: null);
+        $shops = Shop::query()
+            ->when($tenant, fn ($query) => $query->where('tenant_id', $tenant->id))
+            ->orderBy('name')
+            ->get(['id', 'name', 'tenant_id']);
+        $shop = $shops->firstWhere('id', $request->integer('shop_id') ?: null);
+        // A shop alone still narrows expenses and currency to its own tenant.
+        $tenant ??= $shop ? $tenants->firstWhere('id', $shop->tenant_id) : null;
+        $this->filterTenantId = $tenant?->id;
+
+        return [
+            'tenant_id' => $tenant?->id,
+            'shop_id' => $shop?->id,
+            'tenant' => $tenant,
+            'tenants' => $tenants,
+            'shops' => $shops,
+        ];
+    }
+
+    /** Expenses belong to a tenant, not a shop, so only the tenant part of the filter applies. */
+    private function scopeExpenses($query, User $user)
+    {
+        return TenantAccess::scopeExpenses($query, $user)
+            ->when($this->filterTenantId, fn ($query) => $query->where('tenant_id', $this->filterTenantId));
+    }
+
+    private function scopeExpenseCategories($query, User $user)
+    {
+        return TenantAccess::scopeExpenseCategories($query, $user)
+            ->when($this->filterTenantId, fn ($query) => $query->where('tenant_id', $this->filterTenantId));
     }
 
     private function securityAttention(User $user, SecurityActivityReportService $securityActivities): array
@@ -631,7 +686,7 @@ class DashboardController extends Controller
                     ->sum(DB::raw('coalesce(nullif(gross_amount, 0), amount)'));
                 $net = (float) (clone $paymentQuery)
                     ->sum(DB::raw('coalesce(nullif(tenant_net_amount, 0), coalesce(nullif(gross_amount, 0), amount) - platform_fee_amount)'));
-                $expenses = (float) TenantAccess::scopeExpenses(Expense::query(), $user)
+                $expenses = (float) $this->scopeExpenses(Expense::query(), $user)
                     ->whereDate('incurred_on', '>=', $start->toDateString())
                     ->whereDate('incurred_on', '<=', $end->toDateString())
                     ->sum('amount');

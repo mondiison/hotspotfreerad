@@ -8,7 +8,7 @@
         $user = auth()->user();
         $can = fn (string $route): bool => $user->canAccessRoute($route);
         // The tenant's own currency (international step 2a), not a fixed naira sign.
-        $currencyCode = $user->tenant?->currencyCode() ?? 'NGN';
+        $currencyCode = $dashboardCurrency ?? $user->tenant?->currencyCode() ?? 'NGN';
         $money = fn ($value): string => \App\Support\PricingRegions::format(round((float) $value), $currencyCode);
         $hour = (int) now()->displayTz()->format('G');
         $greeting = $hour < 12 ? __('Good morning') : ($hour < 17 ? __('Good afternoon') : __('Good evening'));
@@ -84,6 +84,7 @@
     @endphp
 
     <div class="space-y-6">
+        @include('admin.partials.dashboard-filter')
 
         <section class="rounded-3xl p-5 text-white sm:p-6" style="background: linear-gradient(135deg, var(--brand), color-mix(in oklab, var(--brand) 65%, #000));">
             <p class="text-sm opacity-80">{{ now()->displayTz()->format('l, j F') }}</p>
@@ -256,7 +257,7 @@
             </div>
         </div>
         <p class="text-center">
-            <a href="{{ route('admin.dashboard', ['view' => 'full']) }}" wire:navigate class="text-sm font-medium" style="color: var(--brand-ink)">{{ __('See the full dashboard') }}</a>
+            <a href="{{ route('admin.dashboard', array_filter(['view' => 'full', 'tenant_id' => $dashboardFilter['tenant_id'] ?? null, 'shop_id' => $dashboardFilter['shop_id'] ?? null])) }}" wire:navigate class="text-sm font-medium" style="color: var(--brand-ink)">{{ __('See the full dashboard') }}</a>
         </p>
     </div>
 </x-layouts.admin>

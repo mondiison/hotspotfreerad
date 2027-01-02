@@ -1377,6 +1377,71 @@ class AdminDashboardTest extends TestCase
      * bottom of the 6-row table -- the exact opposite of what an oversight
      * view needs. The fix prioritizes any non-"Online" router first.
      */
+    public function test_super_admin_can_filter_the_dashboard_by_tenant_or_shop(): void
+    {
+        $sell = function (string $tenantName, string $currency, array $shopSales): Tenant {
+            $tenant = Tenant::create(['company_name' => $tenantName, 'owner_email' => fake()->unique()->safeEmail(), 'currency' => $currency]);
+            foreach ($shopSales as $shopName => $amount) {
+                $shop = Shop::create(['tenant_id' => $tenant->id, 'name' => $shopName]);
+                $package = Package::create([
+                    'shop_id' => $shop->id, 'name' => 'Daily', 'service_type' => 'hotspot',
+                    'price' => $amount, 'currency' => $currency, 'limit_uptime_seconds' => 86400, 'speed_limit_profile' => '5M/5M', 'is_active' => true,
+                ]);
+                Payment::create([
+                    'shop_id' => $shop->id, 'package_id' => $package->id, 'provider' => 'flutterwave', 'tx_ref' => 'TX-'.$shopName,
+                    'amount' => $amount, 'currency' => $currency, 'status' => 'successful', 'paid_at' => now(),
+                ]);
+            }
+
+            return $tenant;
+        };
+
+        $alpha = $sell('Alpha ISP', 'KES', ['Alpha One' => 100, 'Alpha Two' => 200]);
+        $sell('Beta ISP', 'NGN', ['Beta One' => 400]);
+        $alphaOne = Shop::where('name', 'Alpha One')->first();
+
+        $super = User::factory()->create(['role' => 'super_admin', 'is_active' => true]);
+
+        $this->actingAs($super)->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertViewHas('shopCount', 3)
+            ->assertViewHas('paidRevenue', fn ($value) => (float) $value === 700.0)
+            ->assertSee('All tenants');
+
+        $this->actingAs($super)->get(route('admin.dashboard', ['tenant_id' => $alpha->id]))
+            ->assertOk()
+            ->assertViewHas('shopCount', 2)
+            ->assertViewHas('paidRevenue', fn ($value) => (float) $value === 300.0)
+            ->assertViewHas('dashboardCurrency', 'KES');
+
+        $this->actingAs($super)->get(route('admin.dashboard', ['shop_id' => $alphaOne->id]))
+            ->assertOk()
+            ->assertViewHas('shopCount', 1)
+            ->assertViewHas('paidRevenue', fn ($value) => (float) $value === 100.0)
+            ->assertViewHas('dashboardCurrency', 'KES');
+
+        $super->forceFill(['new_ui' => true])->save();
+        $this->actingAs($super)->get(route('admin.dashboard', ['tenant_id' => $alpha->id]))
+            ->assertOk()
+            ->assertViewIs('admin.dashboard-v2')
+            ->assertSee('All tenants')
+            ->assertViewHas('attention', fn ($attention) => is_array($attention));
+    }
+
+    public function test_tenant_admin_dashboard_ignores_the_tenant_filter(): void
+    {
+        $own = Tenant::create(['company_name' => 'Own', 'owner_email' => fake()->unique()->safeEmail()]);
+        $other = Tenant::create(['company_name' => 'Other', 'owner_email' => fake()->unique()->safeEmail()]);
+        Shop::create(['tenant_id' => $own->id, 'name' => 'Own Shop']);
+        Shop::create(['tenant_id' => $other->id, 'name' => 'Other Shop']);
+        $admin = User::factory()->create(['tenant_id' => $own->id, 'role' => 'tenant_admin', 'is_active' => true]);
+
+        $this->actingAs($admin)->get(route('admin.dashboard', ['tenant_id' => $other->id]))
+            ->assertOk()
+            ->assertViewHas('shopCount', 1)
+            ->assertDontSee('All tenants');
+    }
+
     public function test_dashboard_router_health_flags_offline_routers_first(): void
     {
         $tenant = Tenant::create(['company_name' => 'Fleet Tenant', 'owner_email' => 'fleet@example.com']);
